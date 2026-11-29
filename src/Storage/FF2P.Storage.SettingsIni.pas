@@ -148,6 +148,7 @@ begin
   AddMissing('ButtonOutline', Ord(ADefaults.ButtonOutline));
   AddMissing('PanelGap', ADefaults.PanelGap);
   AddMissing('ButtonGap', ADefaults.ButtonGap);
+  AddMissing('MaxTopButtonWidth', ADefaults.MaxTopButtonWidth);
   AddMissing('PaddingTop', ADefaults.PaddingTop);
   AddMissing('PaddingBottom', ADefaults.PaddingBottom);
   AddMissing('PaddingLeft', ADefaults.PaddingLeft);
@@ -179,6 +180,8 @@ begin
     end;
     EnsureLayoutKeys(Ini, Result);
     Result.MaxWidth := EnsureRange(Ini.ReadInteger(Section, 'MaxWidth', Result.MaxWidth), 144, 1600);
+    Result.MaxTopButtonWidth := EnsureRange(Ini.ReadInteger(Section, 'MaxTopButtonWidth',
+      Result.MaxTopButtonWidth), 24, 1600);
     Result.MaxRows := EnsureRange(Ini.ReadInteger(Section, 'MaxRows', Result.MaxRows), 1, 100);
     Result.RowHeight := EnsureRange(Ini.ReadInteger(Section, 'RowHeight', Result.RowHeight), 16, 80);
     Result.ButtonOutline := Ini.ReadBool(Section, 'ButtonOutline', Result.ButtonOutline);

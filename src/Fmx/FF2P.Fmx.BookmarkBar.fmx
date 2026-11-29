@@ -26,7 +26,6 @@ object BookmarkBarFrame: TBookmarkBarFrame
     HitTest = True
     object TopButtons: TFlowLayout
       HitTest = True
-      Tag = 108
       Size.Width = 1.000000000000000000
       Size.Height = 30.000000000000000000
       Size.PlatformDefault = False

@@ -389,6 +389,7 @@ var
   Bar: TBookmarkBarFrame;
   GroupId, NestedId, RightPath, LeftPath, RootLink: string;
   TargetButton: TRectangle;
+  FullTitle: string;
   PopupMenu: TBookmarkMenuFrame;
   Drag: TDragObject;
   Operation: TDragOperation;
@@ -530,13 +531,24 @@ begin
       Items := BookmarkChildren(ABookmarks.Snapshot, NestedId);
       Check((Length(Items) = 2) and (Items[1].Title = 'on-nested-folder'),
         'nested folder button receives a drop without opening its submenu');
+
+      FullTitle := StringOfChar('W', 85);
+      ABookmarks.Add(bkFolder, '', 'X', '');
+      ABookmarks.Add(bkLink, '', FullTitle, 'D:\work');
+      TargetButton := Bar.TopButton(Bar.TopButtons.ChildrenCount - 1);
+      Check((TargetButton.Width = DefaultBookmarkMenuSettings.MaxTopButtonWidth) and
+        (Bar.TopButton(Bar.TopButtons.ChildrenCount - 2).Width < TargetButton.Width),
+        'top bookmark width follows short captions and caps long captions');
+      Check(TargetButton.ShowHint and (TargetButton.Hint = FullTitle) and
+        (TBookmarkButtonFrame(TargetButton.Owner).Caption.TextSettings.Trimming = TTextTrimming.Character),
+        'truncated top bookmark retains its full tooltip');
     finally
       Bar.Free;
     end;
   finally
     Tree.Free;
   end;
-  WriteSmokeLine('Bookmark FMX Tests Found: 20; Passed: 20');
+  WriteSmokeLine('Bookmark FMX Tests Found: 22; Passed: 22');
 end;
 
 procedure RequireSkin(AForm: TWorkspaceForm; const AFileName: string);

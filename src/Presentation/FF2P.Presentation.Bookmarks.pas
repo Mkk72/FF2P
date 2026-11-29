@@ -10,7 +10,7 @@ uses
 
 type
   TBookmarkMenuSettings = record
-    MaxWidth, MaxRows, RowHeight: Integer;
+    MaxWidth, MaxTopButtonWidth, MaxRows, RowHeight: Integer;
     PanelGap, ButtonGap: Integer;
     PaddingTop, PaddingBottom, PaddingLeft, PaddingRight: Integer;
     ButtonOutline: Boolean;
@@ -67,6 +67,8 @@ type
   end;
 
 function DefaultBookmarkMenuSettings: TBookmarkMenuSettings;
+function BookmarkTopButtonWidth(ATextWidth, ALeftMargin, ARightMargin, AMaximum: Single): Single;
+function BookmarkTopButtonsSpan(const AWidths: TArray<Single>; const ASettings: TBookmarkMenuSettings): Single;
 function BookmarkMenuWidth(ATextWidth, AMinimum, AMaximum: Single): Single;
 function BookmarkMenuHeight(ARowHeight: Single; ACount, AMaxRows: Integer;
   AGap: Single = 0; APadding: Single = 12): Single;
@@ -85,6 +87,7 @@ uses
 function DefaultBookmarkMenuSettings: TBookmarkMenuSettings;
 begin
   Result.MaxWidth := 420;
+  Result.MaxTopButtonWidth := 180;
   Result.MaxRows := 30;
   Result.RowHeight := 27;
   Result.ButtonOutline := False;
@@ -98,6 +101,21 @@ begin
   Result.ButtonGlowColor := $FFFFD338;
   Result.PanelGlowWidth := 0.55;
   Result.ButtonGlowWidth := 0.30;
+end;
+
+function BookmarkTopButtonWidth(ATextWidth, ALeftMargin, ARightMargin, AMaximum: Single): Single;
+begin
+  Result := EnsureRange(Ceil(ATextWidth + ALeftMargin + ARightMargin + 2), Min(24, AMaximum), AMaximum);
+end;
+
+function BookmarkTopButtonsSpan(const AWidths: TArray<Single>; const ASettings: TBookmarkMenuSettings): Single;
+var
+  Width: Single;
+begin
+  Result := BookmarkRectSpan(0, Length(AWidths), ASettings.ButtonGap) +
+    ASettings.PaddingLeft + ASettings.PaddingRight;
+  for Width in AWidths do
+    Result := Result + Width;
 end;
 
 function BookmarkMenuWidth(ATextWidth, AMinimum, AMaximum: Single): Single;

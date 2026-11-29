@@ -359,9 +359,13 @@ begin
     PopupSize := BookmarkPopupSize([TSizeF.Create(144, 200), TSizeF.Create(420, 60)]);
     Check((PopupSize.Width = 564) and (PopupSize.Height = 200),
       'cascade keeps different column widths and fits the tallest group');
+    Check((BookmarkTopButtonWidth(12, 6, 6, 180) = 26) and
+      (BookmarkTopButtonWidth(300, 6, 6, 180) = 180) and
+      (BookmarkTopButtonsSpan([26, 180], DefaultBookmarkMenuSettings) = 212),
+      'top bookmark layout uses real widths, gap and padding');
     CheckBookmarkIni(TPath.Combine(Root, 'ff2p.ini'));
     CheckLanguage(Root);
-    Writeln('Bookmark Headless Tests Found: 32; Passed: 32');
+    Writeln('Bookmark Headless Tests Found: 33; Passed: 33');
   finally
     RemoveSmokeRoot(Root);
   end;

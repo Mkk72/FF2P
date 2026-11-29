@@ -250,10 +250,13 @@ var
   Metric: TTextLayout;
   Entries: TArray<TBookmark>;
   Width, RowHeight: Single;
+  ButtonWidths: TArray<Single>;
+  FitTopButtons: Boolean;
   Index: Integer;
 begin
   AHost.TagString := AGroup;
   Entries := BookmarkChildren(FItems, AGroup);
+  FitTopButtons := (ALevel < 0) and (FOrientation = aoHorizontal);
   AHost.HorizontalGap := FSettings.ButtonGap;
   AHost.VerticalGap := FSettings.ButtonGap;
   AHost.BeginUpdate;
@@ -261,12 +264,15 @@ begin
     AHost.DeleteChildren;
     Width := 0;
     RowHeight := 0;
+    if FitTopButtons then
+      SetLength(ButtonWidths, Length(Entries));
     Metric := TTextLayoutManager.DefaultTextLayout.Create;
     try
       Metric.WordWrap := False;
-      Metric.MaxSize := PointF(FSettings.MaxWidth, FSettings.RowHeight);
-      for Entry in Entries do
+      Metric.MaxSize := PointF(Max(FSettings.MaxWidth, FSettings.MaxTopButtonWidth), FSettings.RowHeight);
+      for Index := 0 to High(Entries) do
       begin
+        Entry := Entries[Index];
         Frame := TBookmarkButtonFrame.Create(nil);
         Frame.Parent := AHost;
         Frame.Caption.Text := BookmarkCaption(Entry);
@@ -291,15 +297,20 @@ begin
         Metric.Font.Assign(Frame.Caption.TextSettings.Font);
         Metric.Text := Frame.Caption.Text;
         Width := Max(Width, Metric.TextWidth);
+        if FitTopButtons then
+        begin
+          Frame.Width := BookmarkTopButtonWidth(Metric.TextWidth,
+            Frame.Caption.Margins.Left, Frame.Caption.Margins.Right, FSettings.MaxTopButtonWidth);
+          ButtonWidths[Index] := Frame.Width;
+        end;
       end;
     finally
       Metric.Free;
     end;
 
-    if (ALevel < 0) and (FOrientation = aoHorizontal) then
+    if FitTopButtons then
     begin
-      AHost.Width := BookmarkRectSpan(AHost.Tag, AHost.ChildrenCount, FSettings.ButtonGap) +
-        FSettings.PaddingLeft + FSettings.PaddingRight;
+      AHost.Width := BookmarkTopButtonsSpan(ButtonWidths, FSettings);
       AHost.Height := RowHeight + FSettings.PaddingTop + FSettings.PaddingBottom;
       Exit;
     end;
