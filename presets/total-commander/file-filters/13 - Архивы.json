@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "presets": [
+    {
+      "name": "Архивы",
+      "mask": "*.7z; *.a0?; *.ace; *.arj; *.bz2; *.cab; *.cpio; *.edc; *.gz; *.GZip; *.ha; *.ice; *.iso; *.jar; *.lfd; *.lha; *.lof; *.lst; *.lzh; *.pk3; *.r0?; *.rar; *.rpm; *.tar; *.uc2; .uha; *.uue; *.z; *.zip; *.zoo; *.zz"
+    }
+  ]
+}

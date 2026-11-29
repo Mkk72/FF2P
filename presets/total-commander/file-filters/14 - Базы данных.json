@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "presets": [
+    {
+      "name": "Базы данных",
+      "mask": "*.db; *.dbf; *.mdb"
+    }
+  ]
+}

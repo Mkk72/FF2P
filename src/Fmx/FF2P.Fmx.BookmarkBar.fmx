@@ -23,6 +23,10 @@ object BookmarkBarFrame: TBookmarkBarFrame
   end
   object TopScroll: THorzScrollBox
     Align = Client
+    Tag = 15
+    AutoHide = False
+    ShowScrollBars = False
+    OnResize = TopScrollResized
     HitTest = True
     object TopButtons: TFlowLayout
       HitTest = True
@@ -44,7 +48,20 @@ object BookmarkBarFrame: TBookmarkBarFrame
     Size.Height = 22.000000000000000000
     Size.PlatformDefault = False
   end
+  object DragHoverTimer: TTimer
+    Enabled = False
+    Interval = 220
+    OnTimer = DragHoverTick
+  end
   object BookmarkContextMenu: TPopupMenu
+    object RenameBookmarkItem: TMenuItem
+      Text = 'Rename'
+      OnClick = RenameBookmarkClick
+    end
+    object CutBookmarkItem: TMenuItem
+      Text = 'Cut'
+      OnClick = CutBookmarkClick
+    end
     object CopyBookmarkItem: TMenuItem
       Text = 'Copy'
       OnClick = CopyBookmarkClick
@@ -58,8 +75,12 @@ object BookmarkBarFrame: TBookmarkBarFrame
       OnClick = DeleteBookmarkClick
     end
     object EditBookmarkItem: TMenuItem
-      Text = 'Edit'
+      Text = 'Edit target'
       OnClick = EditBookmarkClick
+    end
+    object NewBookmarkFolderItem: TMenuItem
+      Text = 'New folder'
+      OnClick = NewBookmarkFolderClick
     end
   end
   object GroupPopup: TPopup

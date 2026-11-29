@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "presets": [
+    {
+      "name": "Офис-Текст",
+      "mask": "*.doc; *.dot; *.docx; *.docm; *.dotx; *.dotm; *.wps; *.odt; *.ott; *.sxw; *.fodt; *.xml; *.uot; *.uof; *.hwp; *.lwp; *.wpd"
+    }
+  ]
+}

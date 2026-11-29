@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "presets": [
+    {
+      "name": "Исполняемые файлы",
+      "mask": "*.bat; *.cmd; *.com; *.cpl; *.exe; *.js; *.lnk; *.msi; *.pif; *.scr; *.vbs; *.wsf"
+    }
+  ]
+}

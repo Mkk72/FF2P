@@ -18,10 +18,12 @@ uses
   FMX.Menus,
   FF2P.Core.Bookmarks,
   FF2P.Presentation.Bookmarks,
+  FF2P.Presentation.Copy,
   FF2P.Presentation.Skin,
   FF2P.Fmx.BookmarkDrag,
   FF2P.Fmx.BookmarkMenu,
-  FF2P.Fmx.BookmarkButton;
+  FF2P.Fmx.BookmarkButton,
+  FF2P.Fmx.StripScroll;
 
 type
   TPendingBookmarkDrop = record
@@ -39,17 +41,27 @@ type
     StatusText: TLabel;
     BookmarkContextMenu: TPopupMenu;
     CopyBookmarkItem: TMenuItem;
+    CutBookmarkItem: TMenuItem;
+    RenameBookmarkItem: TMenuItem;
+    NewBookmarkFolderItem: TMenuItem;
+    DragHoverTimer: TTimer;
     PasteBookmarkItem: TMenuItem;
     DeleteBookmarkItem: TMenuItem;
     EditBookmarkItem: TMenuItem;
+    procedure DragHoverTick(Sender: TObject);
+    procedure CutBookmarkClick(Sender: TObject);
+    procedure RenameBookmarkClick(Sender: TObject);
+    procedure NewBookmarkFolderClick(Sender: TObject);
     procedure CopyBookmarkClick(Sender: TObject);
     procedure PasteBookmarkClick(Sender: TObject);
     procedure DeleteBookmarkClick(Sender: TObject);
     procedure EditBookmarkClick(Sender: TObject);
     procedure TopClick(Sender: TObject);
     procedure ToggleEditing(Sender: TObject);
+    procedure TopScrollResized(Sender: TObject);
   private
     FPresenter: TBookmarkPresenter;
+    FStripScroll: THorizontalStripScroll;
     FLinkDrag: TBookmarkLinkDrag;
     FItems: TArray<TBookmark>;
     FMenus: TObjectList<TBookmarkMenuFrame>;
@@ -57,8 +69,13 @@ type
     FToggleEditor: TProc;
     FEditing: Boolean;
     FContextId: string;
+    FDragHover: TRectangle;
     FOrientation: TActionOrientation;
     FSettings: TBookmarkMenuSettings;
+    procedure CancelDragHover;
+    procedure DragButtonLeft(Sender: TObject);
+    procedure DragOverButton(Sender: TObject; const Data: TDragObject; const Point: TPointF;
+      var Operation: TDragOperation);
     procedure OpenBookmarkContext(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Single);
     procedure FillButtons(AHost: TFlowLayout; const AGroup: string; ALevel: Integer);
     procedure HoverButton(Sender: TObject);
@@ -75,6 +92,7 @@ type
     destructor Destroy; override;
     procedure ConfigureMenus(const ASettings: TBookmarkMenuSettings; AOrientation: TActionOrientation);
     procedure Attach(APresenter: TBookmarkPresenter);
+    procedure BindStripHeight(const AChanged: TProc<Single>);
     procedure ConfigureEditor(const AToggle: TProc; AEditing: Boolean);
     function TopButton(AIndex: Integer): TRectangle;
     function MenuButton(ALevel, AIndex: Integer): TRectangle;
@@ -96,6 +114,9 @@ destructor TBookmarkBarFrame.Destroy;
 begin
   if Assigned(GroupPopup) then
     GroupPopup.IsOpen := False;
+  if Assigned(DragHoverTimer) then
+    CancelDragHover;
+  FreeAndNil(FStripScroll);
   TThread.RemoveQueuedEvents(nil, ApplyPendingDrops);
   FPendingDrops.Free;
   FMenus.Free;
@@ -126,14 +147,51 @@ procedure TBookmarkBarFrame.OpenBookmarkContext(Sender: TObject; Button: TMouseB
 var
   Control: TControl;
   Cursor: TPointF;
+  Index: Integer;
 begin
   if Button <> TMouseButton.mbRight then
     Exit;
   Control := TControl(Sender);
   FContextId := Control.TagString;
+  Index := BookmarkIndex(FItems, FContextId);
+  RenameBookmarkItem.Enabled := Index >= 0;
+  CutBookmarkItem.Enabled := RenameBookmarkItem.Enabled;
+  CopyBookmarkItem.Enabled := RenameBookmarkItem.Enabled;
+  DeleteBookmarkItem.Enabled := RenameBookmarkItem.Enabled;
+  EditBookmarkItem.Visible := (Index >= 0) and (FItems[Index].Kind = bkLink);
   PasteBookmarkItem.Enabled := FPresenter.CanPaste;
   Cursor := Control.LocalToScreen(PointF(X, Y));
+  GroupPopup.IsOpen := False;
   BookmarkContextMenu.Popup(Cursor.X, Cursor.Y);
+end;
+
+procedure TBookmarkBarFrame.CutBookmarkClick(Sender: TObject);
+begin
+  FPresenter.CutBookmark(FContextId);
+end;
+
+procedure TBookmarkBarFrame.RenameBookmarkClick(Sender: TObject);
+var
+  Prompt: IFileNamePrompt;
+  Name: string;
+  Index: Integer;
+begin
+  Index := BookmarkIndex(FItems, FContextId);
+  if Index < 0 then
+    Exit;
+  Prompt := TFileCommandPrompt.Create(Self);
+  if Prompt.AskName('Rename bookmark', FItems[Index].Title, Name) then
+    FPresenter.Rename(FContextId, Name);
+end;
+
+procedure TBookmarkBarFrame.NewBookmarkFolderClick(Sender: TObject);
+var
+  Prompt: IFileNamePrompt;
+  Name: string;
+begin
+  Prompt := TFileCommandPrompt.Create(Self);
+  if Prompt.AskName('New bookmark folder', '', Name) then
+    FPresenter.CreateFolderAt(FContextId, Name);
 end;
 
 procedure TBookmarkBarFrame.CopyBookmarkClick(Sender: TObject);
@@ -167,6 +225,7 @@ end;
 procedure TBookmarkBarFrame.ConfigureDrop(AControl: TControl; const ATarget: string);
 begin
   AControl.TagString := ATarget;
+  AControl.OnMouseDown := OpenBookmarkContext;
   AControl.OnDragOver := FolderDragOver;
   AControl.OnDragDrop := FolderDropped;
 end;
@@ -174,6 +233,7 @@ end;
 procedure TBookmarkBarFrame.Attach(APresenter: TBookmarkPresenter);
 begin
   FPresenter := APresenter;
+  FStripScroll := THorizontalStripScroll.Create(TopScroll, TopButtons);
   if FSettings.MaxRows = 0 then
     FSettings := DefaultBookmarkMenuSettings;
   GroupPopup.VerticalOffset := FSettings.PanelGap;
@@ -241,6 +301,18 @@ begin
   TrimMenus(0);
   FItems := AItems;
   FillButtons(TopButtons, '', -1);
+  TopScrollResized(TopScroll);
+end;
+
+procedure TBookmarkBarFrame.TopScrollResized(Sender: TObject);
+begin
+  if Assigned(FStripScroll) and TopScroll.Visible then
+    FStripScroll.Refresh;
+end;
+
+procedure TBookmarkBarFrame.BindStripHeight(const AChanged: TProc<Single>);
+begin
+  FStripScroll.BindHeight(AChanged);
 end;
 
 procedure TBookmarkBarFrame.FillButtons(AHost: TFlowLayout; const AGroup: string; ALevel: Integer);
@@ -282,6 +354,8 @@ begin
         Frame.Button.Tag := ALevel;
         ConfigureDrop(Frame, Entry.Id);
         ConfigureDrop(Frame.Button, Entry.Id);
+        Frame.Button.OnDragOver := DragOverButton;
+        Frame.Button.OnDragLeave := DragButtonLeft;
         Frame.Button.OnClick := TopClick;
         Frame.Button.OnMouseEnter := HoverButton;
         Frame.Button.OnMouseLeave := LeaveButton;
@@ -364,6 +438,7 @@ end;
 
 procedure TBookmarkBarFrame.TrimMenus(AKeep: Integer);
 begin
+  CancelDragHover;
   while FMenus.Count > AKeep do
     FMenus.Delete(FMenus.Count - 1);
   ResizePopup;
@@ -438,10 +513,54 @@ begin
   end;
 end;
 
+procedure TBookmarkBarFrame.DragOverButton(Sender: TObject; const Data: TDragObject;
+  const Point: TPointF; var Operation: TDragOperation);
+var
+  Button: TRectangle;
+  Index: Integer;
+begin
+  FolderDragOver(Sender, Data, Point, Operation);
+  if Operation = TDragOperation.None then
+    Exit;
+  Button := TRectangle(Sender);
+  if Button = FDragHover then
+    Exit;
+  CancelDragHover;
+  Index := BookmarkIndex(FItems, Button.TagString);
+  if (Index >= 0) and (FItems[Index].Kind = bkFolder) then
+  begin
+    FDragHover := Button;
+    DragHoverTimer.Enabled := True;
+  end;
+end;
+
+procedure TBookmarkBarFrame.CancelDragHover;
+begin
+  DragHoverTimer.Enabled := False;
+  FDragHover := nil;
+end;
+
+procedure TBookmarkBarFrame.DragButtonLeft(Sender: TObject);
+begin
+  if Sender = FDragHover then
+    CancelDragHover;
+end;
+
+procedure TBookmarkBarFrame.DragHoverTick(Sender: TObject);
+var
+  Button: TRectangle;
+begin
+  Button := FDragHover;
+  CancelDragHover;
+  if Assigned(Button) then
+    OpenMenu(Button, Button.Tag + 1);
+end;
+
 procedure TBookmarkBarFrame.FolderDropped(Sender: TObject; const Data: TDragObject; const Point: TPointF);
 var
   Pending: TPendingBookmarkDrop;
 begin
+  CancelDragHover;
   if not TryBookmarkDrag(Data, Pending.Payload) then
     Exit;
   Pending.Target := TControl(Sender).TagString;

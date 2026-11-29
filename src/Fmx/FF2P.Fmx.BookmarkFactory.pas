@@ -78,6 +78,8 @@ begin
     View.Attach(TBookmarkPresenter.Create(ASpec.Id, View, FBookmarks, FNavigate));
     View.ConfigureEditor(FToggle, False);
     Result.View := View;
+    if ASpec.ActionOrientation = aoHorizontal then
+      Result.BindStripHeight := View.BindStripHeight;
   except
     View.Free;
     raise;

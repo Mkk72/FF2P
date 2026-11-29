@@ -10,6 +10,7 @@ uses
   FMX.Edit,
   FMX.Forms,
   FMX.Grid,
+  FMX.Layouts,
   FMX.ListBox,
   FMX.StdCtrls,
   FMX.TabControl,
@@ -19,7 +20,8 @@ uses
   FF2P.Core.Operations,
   FF2P.Presentation.FilePanel,
   FF2P.Presentation.Language,
-  FF2P.Presentation.Search;
+  FF2P.Presentation.Search,
+  FF2P.Fmx.TemplatePicker;
 
 type
   TSearchForm = class(TForm, ISearchView)
@@ -27,11 +29,7 @@ type
     GeneralTab: TTabItem;
     AdvancedTab: TTabItem;
     TemplatesTab: TTabItem;
-    TemplateNameEdit: TEdit;
-    TemplatesBox: TComboBox;
-    TemplateSaveButton: TButton;
-    TemplateLoadButton: TButton;
-    TemplateDeleteButton: TButton;
+    TemplateSlot: TLayout;
     DepthLabel: TLabel;
     FromLabel: TLabel;
     UntilLabel: TLabel;
@@ -65,16 +63,13 @@ type
     CloseButton: TButton;
     procedure FindClick(Sender: TObject);
     procedure StopClick(Sender: TObject);
-    procedure SaveTemplateClick(Sender: TObject);
-    procedure LoadTemplateClick(Sender: TObject);
-    procedure DeleteTemplateClick(Sender: TObject);
+
   private
     FPresenter: TSearchPresenter;
     FNavigator: ILocationNavigator;
     FLanguage: IUiLanguage;
-    procedure RefreshTemplateNames;
-    procedure ApplyTemplate(const ATemplate: TSearchTemplate);
-    function SelectedTemplateName: string;
+    FTemplatePicker: TTemplatePickerFrame;
+    procedure ApplyTemplate(ATemplate: TSearchTemplate);
     function CaptureTemplate: TSearchTemplate;
     function CriteriaInput: TSearchCriteriaInput;
     procedure SearchStarted;
@@ -97,6 +92,7 @@ uses
 
 destructor TSearchForm.Destroy;
 begin
+  FTemplatePicker.Free;
   FPresenter.Free;
   inherited;
 end;
@@ -133,39 +129,18 @@ begin
   PublishButton.Text := UiText(ALanguage, 'search.publish', 'Show in file panel');
   CloseButton.Text := UiText(ALanguage, 'common.cancel', 'Cancel');
   TemplatesTab.Text := UiText(ALanguage, 'search.templates', 'Templates');
-  TemplateNameEdit.TextPrompt := UiText(ALanguage, 'search.template_name', 'Template name');
-  TemplateSaveButton.Text := UiText(ALanguage, 'search.template_save', 'Save');
-  TemplateLoadButton.Text := UiText(ALanguage, 'search.template_load', 'Load');
-  TemplateDeleteButton.Text := UiText(ALanguage, 'search.template_delete', 'Delete');
   TemplatesTab.Enabled := Assigned(ATemplates);
-  RefreshTemplateNames;
-end;
-
-procedure TSearchForm.RefreshTemplateNames;
-var
-  Name: string;
-begin
-  TemplatesBox.Items.BeginUpdate;
-  try
-    TemplatesBox.Items.Clear;
-    for Name in FPresenter.TemplateNames do
-      TemplatesBox.Items.Add(Name);
-    TemplatesBox.ItemIndex := TemplatesBox.Items.IndexOf(TemplateNameEdit.Text);
-  finally
-    TemplatesBox.Items.EndUpdate;
+  if TemplatesTab.Enabled then
+  begin
+    FTemplatePicker := TTemplatePickerFrame.Create(Self);
+    FTemplatePicker.Parent := TemplateSlot;
+    FTemplatePicker.Attach(FPresenter.TemplatePicker(CaptureTemplate, ApplyTemplate), ALanguage);
   end;
-end;
-
-function TSearchForm.SelectedTemplateName: string;
-begin
-  if TemplatesBox.ItemIndex >= 0 then
-    Exit(TemplatesBox.Items[TemplatesBox.ItemIndex]);
-  Result := '';
 end;
 
 function TSearchForm.CaptureTemplate: TSearchTemplate;
 begin
-  Result.Name := TemplateNameEdit.Text.Trim;
+  Result := Default(TSearchTemplate);
   Result.Path := PathEdit.Text;
   Result.Mask := PatternEdit.Text;
   Result.Content := ContentEdit.Text;
@@ -174,9 +149,9 @@ begin
   Result.Criteria := CriteriaInput;
 end;
 
-procedure TSearchForm.ApplyTemplate(const ATemplate: TSearchTemplate);
+procedure TSearchForm.ApplyTemplate(ATemplate: TSearchTemplate);
 begin
-  TemplateNameEdit.Text := ATemplate.Name;
+  SearchTabs.ActiveTab := GeneralTab;
   PathEdit.Text := ATemplate.Path;
   PatternEdit.Text := ATemplate.Mask;
   ContentEdit.Text := ATemplate.Content;
@@ -193,44 +168,6 @@ begin
   ArchiveBox.IsChecked := fatArchive in ATemplate.Criteria.RequiredAttributes;
   CompressedBox.IsChecked := fatCompressed in ATemplate.Criteria.RequiredAttributes;
   EncryptedBox.IsChecked := fatEncrypted in ATemplate.Criteria.RequiredAttributes;
-end;
-
-procedure TSearchForm.SaveTemplateClick(Sender: TObject);
-begin
-  try
-    FPresenter.SaveTemplate(CaptureTemplate);
-    RefreshTemplateNames;
-  except
-    on Error: Exception do
-      StatusText.Text := Error.Message;
-  end;
-end;
-
-procedure TSearchForm.LoadTemplateClick(Sender: TObject);
-var
-  Template: TSearchTemplate;
-begin
-  try
-    if FPresenter.LoadTemplate(SelectedTemplateName, Template) then
-    begin
-      ApplyTemplate(Template);
-      SearchTabs.ActiveTab := GeneralTab;
-    end;
-  except
-    on Error: Exception do
-      StatusText.Text := Error.Message;
-  end;
-end;
-
-procedure TSearchForm.DeleteTemplateClick(Sender: TObject);
-begin
-  try
-    FPresenter.RemoveTemplate(SelectedTemplateName);
-    RefreshTemplateNames;
-  except
-    on Error: Exception do
-      StatusText.Text := Error.Message;
-  end;
 end;
 
 function TSearchForm.CriteriaInput: TSearchCriteriaInput;

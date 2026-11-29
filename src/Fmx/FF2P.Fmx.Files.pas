@@ -14,6 +14,7 @@ uses
   FMX.Layouts,
   FMX.StdCtrls,
   FMX.Edit,
+  FMX.ComboEdit,
   FMX.ListBox,
   FMX.Objects,
   FMX.Grid,
@@ -24,18 +25,25 @@ uses
   FF2P.Presentation.FilePanel,
   FF2P.Fmx.Shortcuts,
   FF2P.Fmx.FileStatus,
+  FF2P.Fmx.StripScroll,
   FF2P.Fmx.BookmarkDrag,
-  FF2P.Presentation.Bookmarks;
+  FF2P.Presentation.Bookmarks,
+  FF2P.Presentation.Language,
+  FF2P.Presentation.Search;
 
 type
-  TFilePanelFrame = class(TFrame, IFilePanelView, ISelectionView, IFileDetailsView, ISearchResultsView)
+  TFilePanelFrame = class(TFrame, IFilePanelView, ISelectionView, IFileDetailsView,
+    ISearchResultsView, IFileColumnWidthView)
+    AddressScroll: THorzScrollBox;
     AddressBar: TLayout;
     AddressBackground: TRectangle;
     RefreshButton: TButton;
     ReturnToFilesButton: TButton;
     AddressEdit: TEdit;
     StatusSlot: TLayout;
-    FilterEdit: TEdit;
+    FilterEdit: TComboEdit;
+    ClearFilterButton: TButton;
+    FilterPresetButton: TButton;
     ModeButton: TButton;
     DetailGrid: TStringGrid;
     NameColumn: TStringColumn;
@@ -44,23 +52,30 @@ type
     ModifiedColumn: TStringColumn;
     FileIconsCheck: TCheckBox;
     FolderIconsCheck: TCheckBox;
+    ColumnsScroll: THorzScrollBox;
     ColumnsBar: TLayout;
     ExtensionCheck: TCheckBox;
     SizeCheck: TCheckBox;
     ModifiedCheck: TCheckBox;
-    MaskRow: TLayout;
+    MaskRow: THorzScrollBox;
+    MaskContent: TLayout;
     MaskEdit: TEdit;
     MaskScope: TComboBox;
     MaskApply: TButton;
     MaskCancel: TButton;
     procedure AddressStyleApplied(Sender: TObject);
-    procedure ViewChanged(Sender: TObject);
+    procedure ScrollRowsResized(Sender: TObject);
+    procedure ClearFilterClick(Sender: TObject);
+    procedure FilterEntered(Sender: TObject);
+    procedure FilterHistoryClosed(Sender: TObject);
+    procedure FilterPresetClick(Sender: TObject);
     procedure ModeClick(Sender: TObject);
     procedure ColumnsChanged(Sender: TObject);
     procedure IconsChanged(Sender: TObject);
     procedure GridChanged(Sender: TObject);
     procedure FitBriefColumn(Sender: TObject);
     procedure GridHeaderClick(const Column: TColumn);
+    procedure ColumnResized(Sender: TObject);
     procedure GridHeaderDraw(Sender: TObject; const Canvas: TCanvas; const Column: TColumn;
       const Bounds: TRectF);
     procedure GridBackground(Sender: TObject; const Canvas: TCanvas; const Column: TColumn;
@@ -80,6 +95,10 @@ type
     procedure ReturnToFilesClick(Sender: TObject);
   private
     FPresenter: TFilePanelPresenter;
+    FAddressScroll, FColumnsScroll, FMaskScroll: THorizontalControlRow;
+    FColumnWidths: TFileColumnWidthPresenter;
+    FFilterPresets: IFileFilterPresetStore;
+    FFilterLanguage: IUiLanguage;
     FStatus: TFileStatusFrame;
     FUpdating, FApplyingViewSettings: Boolean;
     FDetails: TArray<TFileDetailRow>;
@@ -90,14 +109,20 @@ type
     FCursor: Integer;
     FDetailedNameWidth: Single;
     FFolderDrag: TFileBookmarkDrag;
+    procedure ApplyFilter(const AMask: string);
+    procedure UpdateFilterHistory;
     procedure UpdateRowCaptions;
-    function SortColumn(const AColumn: TColumn): TFileSort;
+    function SortColumn(const AColumn: TColumn): TFileColumn;
+    procedure ShowColumnWidth(AColumn: TFileColumn; AWidth: Integer);
     procedure FocusRows;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
     procedure ApplyAppearance(const AAppearance: TFilePanelAppearance);
     procedure Attach(APresenter: TFilePanelPresenter);
+    procedure ConfigureColumnWidths(const AStore: IFileColumnWidthStore; const ASkin, APanel: string);
+    procedure ConfigureFilter(const AHistory: IFileMaskHistory; const APresets: IFileFilterPresetStore;
+      const ALanguage: IUiLanguage);
     procedure FocusFileList;
     procedure ShowDirectory(const APath: string; const ARows: TArray<string>);
     procedure ShowDetails(const ARows: TArray<TFileDetailRow>);
@@ -112,6 +137,8 @@ type
 implementation
 
 uses
+  System.SysUtils,
+  FF2P.Fmx.FilterPresets,
   FMX.Grid.Style
   {$IFDEF MSWINDOWS}
   , Winapi.Windows
@@ -134,7 +161,14 @@ begin
   FCursor := -1;
   FSettings := DefaultFileViewSettings;
   FDetailedNameWidth := NameColumn.Width;
+  FAddressScroll := THorizontalControlRow.Create(AddressScroll, AddressBar,
+    [RefreshButton, ReturnToFilesButton, ClearFilterButton, FilterPresetButton, FilterEdit], AddressEdit.Tag);
+  FColumnsScroll := THorizontalControlRow.Create(ColumnsScroll, ColumnsBar,
+    [ModeButton, FileIconsCheck, FolderIconsCheck, ExtensionCheck, SizeCheck, ModifiedCheck]);
+  FMaskScroll := THorizontalControlRow.Create(MaskRow, MaskContent,
+    [MaskApply, MaskCancel, MaskScope], MaskEdit.Tag);
   ApplyAppearance(DefaultFilePanelAppearance);
+  ScrollRowsResized(Self);
 end;
 
 procedure TFilePanelFrame.ApplyAppearance(const AAppearance: TFilePanelAppearance);
@@ -148,6 +182,10 @@ end;
 
 destructor TFilePanelFrame.Destroy;
 begin
+  FreeAndNil(FAddressScroll);
+  FreeAndNil(FColumnsScroll);
+  FreeAndNil(FMaskScroll);
+  FreeAndNil(FColumnWidths);
   FFolderDrag.Free;
   FPresenter.Free;
   FPresenter := nil;
@@ -213,6 +251,16 @@ begin
   DetailGrid.Repaint;
 end;
 
+procedure TFilePanelFrame.ScrollRowsResized(Sender: TObject);
+begin
+  if Assigned(FAddressScroll) then
+    FAddressScroll.Refresh;
+  if Assigned(FColumnsScroll) then
+    FColumnsScroll.Refresh;
+  if Assigned(FMaskScroll) then
+    FMaskScroll.Refresh;
+end;
+
 procedure TFilePanelFrame.AddressStyleApplied(Sender: TObject);
 var
   Background: TControl;
@@ -221,15 +269,80 @@ begin
     Background.Opacity := 0;
 end;
 
-procedure TFilePanelFrame.ViewChanged(Sender: TObject);
-var
-  Settings: TFileViewSettings;
+procedure TFilePanelFrame.ConfigureFilter(const AHistory: IFileMaskHistory;
+  const APresets: IFileFilterPresetStore; const ALanguage: IUiLanguage);
 begin
-  if FApplyingViewSettings or not Assigned(FPresenter) then
+  FFilterPresets := APresets;
+  FFilterLanguage := ALanguage;
+  FilterPresetButton.Enabled := Assigned(APresets);
+  FPresenter.ConfigureFilterHistory(AHistory);
+  UpdateFilterHistory;
+end;
+
+procedure TFilePanelFrame.UpdateFilterHistory;
+var
+  CurrentText, Mask: string;
+begin
+  CurrentText := FilterEdit.Text;
+  FilterEdit.Items.BeginUpdate;
+  try
+    FilterEdit.Items.Clear;
+    for Mask in FPresenter.FilterHistory do
+      FilterEdit.Items.Add(Mask);
+  finally
+    FilterEdit.Items.EndUpdate;
+  end;
+  FilterEdit.Text := CurrentText;
+end;
+
+procedure TFilePanelFrame.ApplyFilter(const AMask: string);
+begin
+  FPresenter.SetFilter(AMask);
+  UpdateFilterHistory;
+end;
+
+procedure TFilePanelFrame.FilterEntered(Sender: TObject);
+begin
+  PanelEntered(Sender);
+  if Assigned(FPresenter) then
+    UpdateFilterHistory;
+end;
+
+procedure TFilePanelFrame.FilterHistoryClosed(Sender: TObject);
+begin
+  if Assigned(FPresenter) and (FilterEdit.ItemIndex >= 0) and
+    (FilterEdit.Text = FilterEdit.Items[FilterEdit.ItemIndex]) then
+    ApplyFilter(FilterEdit.Text);
+end;
+
+procedure TFilePanelFrame.FilterPresetClick(Sender: TObject);
+var
+  Dialog: TFilterPresetsForm;
+begin
+  if not Assigned(FFilterPresets) then
     Exit;
-  Settings := FPresenter.ViewSettings;
-  Settings.Pattern := FilterEdit.Text;
-  FPresenter.ChangeView(Settings);
+  FPresenter.Activate;
+  Dialog := TFilterPresetsForm.Create(Self);
+  try
+    Dialog.Attach(FFilterPresets, FilterEdit.Text, FFilterLanguage);
+    if Dialog.ShowModal = mrOk then
+    begin
+      ApplyFilter(Dialog.SelectedMask);
+      FilterEdit.Text := FPresenter.ViewSettings.Pattern;
+    end;
+  finally
+    Dialog.Free;
+  end;
+end;
+
+procedure TFilePanelFrame.ClearFilterClick(Sender: TObject);
+begin
+  if not Assigned(FPresenter) then
+    Exit;
+  FPresenter.Activate;
+  ApplyFilter('');
+  FilterEdit.Text := FPresenter.ViewSettings.Pattern;
+  FilterEdit.SetFocus;
 end;
 
 procedure TFilePanelFrame.ModeClick(Sender: TObject);
@@ -281,11 +394,13 @@ begin
       FDetailedNameWidth := NameColumn.Width;
     if not FSettings.Detailed and ASettings.Detailed then
       NameColumn.Width := FDetailedNameWidth;
+    if (FilterEdit.Text = FSettings.Pattern) or (ASettings.Pattern <> FSettings.Pattern) then
+      FilterEdit.Text := ASettings.Pattern;
     FSettings := ASettings;
-    FilterEdit.Text := ASettings.Pattern;
     ExtensionCheck.Visible := ASettings.Detailed;
     SizeCheck.Visible := ASettings.Detailed;
     ModifiedCheck.Visible := ASettings.Detailed;
+    FColumnsScroll.Refresh;
     ModeButton.Text := ModeText[ASettings.Detailed];
     ExtensionColumn.Visible := ASettings.Detailed and not (dcExtension in ASettings.Hidden);
     SizeColumn.Visible := ASettings.Detailed and not (dcSize in ASettings.Hidden);
@@ -303,9 +418,45 @@ begin
   end;
 end;
 
-function TFilePanelFrame.SortColumn(const AColumn: TColumn): TFileSort;
+procedure TFilePanelFrame.ConfigureColumnWidths(const AStore: IFileColumnWidthStore;
+  const ASkin, APanel: string);
+begin
+  if AStore = nil then
+    Exit;
+  FColumnWidths := TFileColumnWidthPresenter.Create(Self, AStore, ASkin, APanel);
+  FApplyingViewSettings := True;
+  try
+    FColumnWidths.Restore;
+  finally
+    FApplyingViewSettings := False;
+  end;
+end;
+
+procedure TFilePanelFrame.ShowColumnWidth(AColumn: TFileColumn; AWidth: Integer);
+begin
+  if AColumn = fsName then
+  begin
+    FDetailedNameWidth := AWidth;
+    if not FSettings.Detailed then
+      Exit;
+  end;
+  DetailGrid.Columns[Ord(AColumn)].Width := AWidth;
+end;
+
+procedure TFilePanelFrame.ColumnResized(Sender: TObject);
+var
+  Column: TColumn;
+begin
+  if FApplyingViewSettings or not FSettings.Detailed or not Assigned(FColumnWidths) then
+    Exit;
+  Column := TColumn(Sender);
+  if Column.Visible then
+    FColumnWidths.ChangeWidth(SortColumn(Column), Column.Width);
+end;
+
+function TFilePanelFrame.SortColumn(const AColumn: TColumn): TFileColumn;
 const
-  SortColumns: array[0..3] of TFileSort = (fsName, fsExtension, fsSize, fsModified);
+  SortColumns: array[0..3] of TFileColumn = (fsName, fsExtension, fsSize, fsModified);
 begin
   Result := SortColumns[AColumn.Index];
 end;
@@ -409,9 +560,9 @@ end;
 procedure TFilePanelFrame.FilterKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar;
   Shift: TShiftState);
 begin
-  if Key <> vkReturn then
+  if (Key <> vkReturn) or not Assigned(FPresenter) then
     Exit;
-  ViewChanged(Sender);
+  ApplyFilter(FilterEdit.Text);
   Key := 0;
   KeyChar := #0;
 end;
@@ -458,6 +609,7 @@ end;
 procedure TFilePanelFrame.ShowMaskPrompt(AVisible: Boolean);
 begin
   MaskRow.Visible := AVisible;
+  FMaskScroll.Refresh;
   if AVisible then
   begin
     MaskEdit.SetFocus;
@@ -552,7 +704,10 @@ begin
   ReturnToFilesButton.Visible := AActive;
   RefreshButton.Visible := not AActive;
   AddressEdit.ReadOnly := AActive;
-  FilterEdit.Enabled := not AActive;
+  FilterEdit.Visible := not AActive;
+  ClearFilterButton.Visible := not AActive;
+  FilterPresetButton.Visible := not AActive;
+  FAddressScroll.Refresh;
 end;
 
 procedure TFilePanelFrame.ReturnToFilesClick(Sender: TObject);

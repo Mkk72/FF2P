@@ -8,6 +8,7 @@ uses
   FF2P.Presentation.FileView,
   FF2P.Presentation.Language,
   FF2P.Presentation.Skin,
+  FF2P.Presentation.Search,
   FF2P.Presentation.Workspace,
   FF2P.Fmx.FrameHost,
   FF2P.Fmx.Files,
@@ -27,11 +28,16 @@ type
     FDefaultDirectory: string;
     FViewStore: IFileViewStore;
     FNavigationStore: IPanelNavigationStore;
+    FColumnWidthStore: IFileColumnWidthStore;
+    FMaskHistory: IFileMaskHistory;
+    FFilterPresets: IFileFilterPresetStore;
   public
     constructor Create(const AJobs: IDirectoryJobs; const ANavigator: ILocationNavigator;
       const AOpener: IFileOpen; const AActivity: IPanelActivity; const ADefaultDirectory: string;
       const AViewStore: IFileViewStore; const ASizeJobs: IFolderSizeJobs; const AAppearance: TFilePanelAppearance;
-      const ALanguage: IUiLanguage; const ANavigationStore: IPanelNavigationStore);
+      const ALanguage: IUiLanguage; const ANavigationStore: IPanelNavigationStore;
+      const AColumnWidthStore: IFileColumnWidthStore; const AMaskHistory: IFileMaskHistory;
+      const AFilterPresets: IFileFilterPresetStore);
     function MakeFrame(const ASpec: TFrameSpec): TFrameInstance;
   end;
 
@@ -43,7 +49,9 @@ implementation
 constructor TFilePanelFactory.Create(const AJobs: IDirectoryJobs; const ANavigator: ILocationNavigator;
   const AOpener: IFileOpen; const AActivity: IPanelActivity; const ADefaultDirectory: string;
       const AViewStore: IFileViewStore; const ASizeJobs: IFolderSizeJobs; const AAppearance: TFilePanelAppearance;
-      const ALanguage: IUiLanguage; const ANavigationStore: IPanelNavigationStore);
+      const ALanguage: IUiLanguage; const ANavigationStore: IPanelNavigationStore;
+      const AColumnWidthStore: IFileColumnWidthStore; const AMaskHistory: IFileMaskHistory;
+      const AFilterPresets: IFileFilterPresetStore);
 begin
   inherited Create;
   FJobs := AJobs;
@@ -51,6 +59,9 @@ begin
   FAppearance := AAppearance;
   FLanguage := ALanguage;
   FNavigationStore := ANavigationStore;
+  FColumnWidthStore := AColumnWidthStore;
+  FMaskHistory := AMaskHistory;
+  FFilterPresets := AFilterPresets;
   FNavigator := ANavigator;
   FOpener := AOpener;
   FActivity := AActivity;
@@ -68,6 +79,10 @@ begin
     Result.View := Frame;
     Frame.ApplyAppearance(FAppearance);
     Frame.ReturnToFilesButton.Text := UiText(FLanguage, 'search.return_to_files', 'Return to files');
+    Frame.RefreshButton.Text := UiText(FLanguage, 'panel.refresh', 'Refresh');
+    Frame.RefreshButton.Hint := UiText(FLanguage, 'panel.refresh.hint', 'Reread the file list in the current folder');
+    Frame.ClearFilterButton.Hint := UiText(FLanguage, 'panel.filter.clear.hint', 'Clear the file filter');
+    Frame.FilterPresetButton.Text := UiText(FLanguage, 'panel.filter.preset', 'Preset');
     Result.FilePresenter := TFilePanelPresenter.Create(ASpec.Id, Frame,
       FJobs, FNavigator, FOpener, FActivity, FSizeJobs);
     Frame.Attach(Result.FilePresenter);
@@ -76,6 +91,8 @@ begin
     Result.FilePresenter.ConfigureDetails(Frame);
     Result.FilePresenter.ConfigureSearchResults(Frame);
     Result.FilePresenter.ConfigureViewProfile(ASpec.SkinId + '--' + ASpec.Id, FViewStore);
+    Frame.ConfigureColumnWidths(FColumnWidthStore, ASpec.SkinId, ASpec.Id);
+    Frame.ConfigureFilter(FMaskHistory, FFilterPresets, FLanguage);
     Result.FilePresenter.ConfigureNavigation(ASpec.SkinId + '--' + ASpec.Id, FNavigationStore);
     Directory := ASpec.InitialDirectory;
     if Directory = '' then
@@ -92,6 +109,7 @@ var
   Frame: TSplitHorizontalFrame;
 begin
   Frame := TSplitHorizontalFrame.Create(nil);
+  Result.ConfigureRatio := Frame.ConfigureRatio;
   if AFirstSize > 0 then
   begin
     if Frame.Divider.MinSize > AFirstSize then
@@ -114,6 +132,7 @@ var
   Frame: TSplitVerticalFrame;
 begin
   Frame := TSplitVerticalFrame.Create(nil);
+  Result.SetFirstScrollReserve := Frame.SetScrollReserve;
   if AFirstSize > 0 then
   begin
     if Frame.Divider.MinSize > AFirstSize then

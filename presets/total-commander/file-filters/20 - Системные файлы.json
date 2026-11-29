@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "presets": [
+    {
+      "name": "Системные файлы",
+      "mask": "*.386; *.bin; *.cpl; *.dll; *.drv; *.ocx; *.msc; *.swp; *.sys; *.vxd"
+    }
+  ]
+}

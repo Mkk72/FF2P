@@ -5,17 +5,22 @@ interface
 uses
   System.Classes,
   System.SysUtils,
+  System.Types,
+  System.UITypes,
   System.Generics.Collections,
   FMX.Types,
   FMX.Controls,
   FMX.Forms,
   FMX.Layouts,
   FMX.StdCtrls,
+  FMX.Menus,
   FF2P.Core.Bookmarks,
   FF2P.Presentation.Bookmarks,
+  FF2P.Presentation.Copy,
   FF2P.Presentation.Skin,
   FF2P.Fmx.FrameHost,
-  FF2P.Fmx.DriveButton;
+  FF2P.Fmx.DriveButton,
+  FF2P.Fmx.StripScroll;
 
 type
   TQuickBookmarkStoreFactory = reference to function(const AId: string): IBookmarkStore;
@@ -24,13 +29,19 @@ type
     FolderScroll: THorzScrollBox;
     FolderButtons: TFlowLayout;
     ClickTimer: TTimer;
+    FolderMenu: TPopupMenu;
+    RenameFolderItem: TMenuItem;
+    procedure RenameFolderClick(Sender: TObject);
     procedure OpenPending(Sender: TObject);
+    procedure ScrollResized(Sender: TObject);
   private
     FPresenter: TBookmarkPresenter;
+    FScroll: THorizontalStripScroll;
     FButtons: TObjectList<TDriveButtonFrame>;
     FItems: TArray<TBookmark>;
-    FOpenId, FRemoveId: string;
+    FOpenId, FRemoveId, FContextId: string;
     FVisibilityChanged: TProc<Boolean>;
+    procedure OpenFolderMenu(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Single);
     procedure Pick(Sender: TObject);
     procedure CloseFolder(Sender: TObject);
     procedure RemovePending;
@@ -39,6 +50,7 @@ type
     procedure Attach(APresenter: TBookmarkPresenter);
     procedure Pin(const APath: string);
     procedure BindVisibility(const AChanged: TProc<Boolean>);
+    procedure BindStripHeight(const AChanged: TProc<Single>);
     procedure ShowBookmarks(const AItems: TArray<TBookmark>);
     procedure ShowBookmarkStatus(const AMessage: string);
   end;
@@ -56,13 +68,15 @@ implementation
 
 uses
   Winapi.Windows,
-  FF2P.Presentation.Drives;
+  FF2P.Presentation.Drives,
+  FF2P.Fmx.FileOperationDialog;
 
 {$R *.fmx}
 
 destructor TQuickFoldersFrame.Destroy;
 begin
   TThread.RemoveQueuedEvents(nil, RemovePending);
+  FreeAndNil(FScroll);
   FButtons.Free;
   FPresenter.Free;
   inherited;
@@ -72,6 +86,7 @@ procedure TQuickFoldersFrame.Attach(APresenter: TBookmarkPresenter);
 begin
   FPresenter := APresenter;
   FButtons := TObjectList<TDriveButtonFrame>.Create;
+  FScroll := THorizontalStripScroll.Create(FolderScroll, FolderButtons);
   ClickTimer.Interval := GetDoubleClickTime;
   FPresenter.Refresh;
 end;
@@ -111,6 +126,7 @@ begin
       Template.ChooseDrive.TagString := Item.Id;
       Template.ChooseDrive.Hint := Item.Address;
       Template.ChooseDrive.ShowHint := True;
+      Template.ChooseDrive.OnMouseDown := OpenFolderMenu;
       Template.ChooseDrive.OnClick := Pick;
       Template.ChooseDrive.OnDblClick := CloseFolder;
       Template.Parent := FolderButtons;
@@ -120,12 +136,54 @@ begin
   finally
     FolderButtons.EndUpdate;
   end;
+  FScroll.Refresh;
+end;
+
+procedure TQuickFoldersFrame.BindStripHeight(const AChanged: TProc<Single>);
+begin
+  FScroll.BindHeight(AChanged);
+end;
+
+procedure TQuickFoldersFrame.ScrollResized(Sender: TObject);
+begin
+  if Assigned(FScroll) then
+    FScroll.Refresh;
 end;
 
 procedure TQuickFoldersFrame.ShowBookmarkStatus(const AMessage: string);
 begin
   Hint := AMessage;
   ShowHint := AMessage <> '';
+end;
+
+procedure TQuickFoldersFrame.OpenFolderMenu(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Single);
+var
+  Control: TControl;
+  Cursor: TPointF;
+begin
+  if Button <> TMouseButton.mbRight then
+    Exit;
+  ClickTimer.Enabled := False;
+  FOpenId := '';
+  Control := TControl(Sender);
+  FContextId := Control.TagString;
+  Cursor := Control.LocalToScreen(PointF(X, Y));
+  FolderMenu.Popup(Cursor.X, Cursor.Y);
+end;
+
+procedure TQuickFoldersFrame.RenameFolderClick(Sender: TObject);
+var
+  Index: Integer;
+  Prompt: IFileNamePrompt;
+  Name: string;
+begin
+  Index := BookmarkIndex(FItems, FContextId);
+  if Index < 0 then
+    Exit;
+  Prompt := TFileCommandPrompt.Create(Self);
+  if Prompt.AskName('Rename quick folder', FItems[Index].Title, Name) then
+    FPresenter.Rename(FContextId, Name);
 end;
 
 procedure TQuickFoldersFrame.Pick(Sender: TObject);
@@ -187,6 +245,7 @@ begin
     Frame.Attach(TBookmarkPresenter.Create(ASpec.Id, Frame,
       TBookmarkManager.Create(FStore(ASpec.SkinId + '--' + ASpec.Id)), FNavigate));
     Result.View := Frame;
+    Result.BindStripHeight := Frame.BindStripHeight;
     Result.BindVisibility :=
       procedure(const AChanged: TProc<Boolean>)
       begin

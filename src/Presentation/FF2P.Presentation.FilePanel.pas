@@ -74,6 +74,7 @@ type
     FDetails: IFileDetailsView;
     FSummary: IFileSummaryView;
     FViewStore: IFileViewStore;
+    FFilterHistory: IFileMaskHistory;
     FViewProfile: string;
     FNavigationProfile: string;
     FNavigationStore: IPanelNavigationStore;
@@ -111,6 +112,9 @@ type
     procedure ConfigureViewProfile(const AId: string; const AStore: IFileViewStore);
     procedure SortBy(AColumn: TFileSort; AAdditive: Boolean);
     procedure ChangeView(const ASettings: TFileViewSettings);
+    procedure SetFilter(const APattern: string);
+    procedure ConfigureFilterHistory(const AHistory: IFileMaskHistory);
+    function FilterHistory: TArray<string>;
     property ViewSettings: TFileViewSettings read FDisplay;
     procedure ConfigureTabs(const AView: IFolderTabsView);
     procedure NewTab(AInBackground: Boolean);
@@ -539,6 +543,44 @@ begin
   ChangeView(ChangeFileSort(FDisplay, AColumn, AAdditive));
 end;
 
+procedure TFilePanelPresenter.SetFilter(const APattern: string);
+var
+  Settings: TFileViewSettings;
+begin
+  if FSearchActive then
+    Exit;
+  if APattern <> FDisplay.Pattern then
+  begin
+    Settings := FDisplay;
+    Settings.Pattern := APattern;
+    ChangeView(Settings);
+  end;
+  if Assigned(FFilterHistory) and (APattern = FDisplay.Pattern) then
+    try
+      FFilterHistory.Remember(APattern);
+    except
+      on Error: Exception do
+        FView.ShowStatus(Error.Message);
+    end;
+end;
+
+procedure TFilePanelPresenter.ConfigureFilterHistory(const AHistory: IFileMaskHistory);
+begin
+  FFilterHistory := AHistory;
+end;
+
+function TFilePanelPresenter.FilterHistory: TArray<string>;
+begin
+  Result := nil;
+  if Assigned(FFilterHistory) then
+    try
+      Result := FFilterHistory.Masks;
+    except
+      on Error: Exception do
+        FView.ShowStatus(Error.Message);
+    end;
+end;
+
 procedure TFilePanelPresenter.ChangeView(const ASettings: TFileViewSettings);
 var
   Items: TArray<TFileEntry>;
@@ -663,15 +705,15 @@ end;
 
 procedure TFilePanelPresenter.Refresh;
 begin
-  if FDirectory.Location.Path <> '' then
+  if (FDirectory.Location.Path <> '') and
+    ((FRequestedPath = '') or (FRequestedPath = FDirectory.Location.Path)) then
     ReadDirectory(FDirectory.Location.Path);
 end;
 
 procedure TFilePanelPresenter.RefreshIfCurrent(const ALocation: TFileLocation);
 begin
   if (FDirectory.Location.ProviderId = ALocation.ProviderId) and
-    (FDirectory.Location.Path = ALocation.Path) and
-    ((FRequestedPath = '') or (FRequestedPath = ALocation.Path)) then
+    (FDirectory.Location.Path = ALocation.Path) then
     Refresh;
 end;
 

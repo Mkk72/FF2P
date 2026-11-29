@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "presets": [
+    {
+      "name": "Книги",
+      "mask": "*.CBR; *.CBZ; *.DCX; *.DJV; *.DJVU; *.FB2; *.FB2.ZIP; *.JB2; *.JBIG2; *.PCX; *.PDB; *.PDF; *.TCR; *.XPS; *.WWF"
+    }
+  ]
+}

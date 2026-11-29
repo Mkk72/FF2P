@@ -4,140 +4,188 @@ object FilePanelFrame: TFilePanelFrame
   Size.Height = 420.000000000000000000
   Size.PlatformDefault = False
   TabOrder = 0
-  object ColumnsBar: TLayout
+  object ColumnsScroll: THorzScrollBox
     Align = Top
     Size.Height = 24.000000000000000000
     Size.PlatformDefault = False
-    Padding.Top = 1.000000000000000000
-    Padding.Bottom = 1.000000000000000000
-    object ModeButton: TButton
-      Align = Right
-      Size.Width = 54.000000000000000000
+    Tag = 15
+    AutoHide = False
+    ShowScrollBars = False
+    OnResize = ScrollRowsResized
+    object ColumnsBar: TLayout
+      Size.Width = 420.000000000000000000
+      Size.Height = 24.000000000000000000
       Size.PlatformDefault = False
-      Text = 'Details'
-      OnClick = ModeClick
-    end
-    object FileIconsCheck: TCheckBox
-      Align = Left
-      Size.Width = 77.000000000000000000
-      Size.PlatformDefault = False
-      Text = 'File icons'
-      IsChecked = True
-      OnChange = IconsChanged
-    end
-    object FolderIconsCheck: TCheckBox
-      Align = Left
-      Position.X = 77.000000000000000000
-      Size.Width = 82.000000000000000000
-      Size.PlatformDefault = False
-      Text = 'Folder icons'
-      IsChecked = True
-      OnChange = IconsChanged
-    end
-    object ExtensionCheck: TCheckBox
-      Align = Left
-      Position.X = 159.000000000000000000
-      Size.Width = 68.000000000000000000
-      Size.PlatformDefault = False
-      Text = 'Extension'
-      IsChecked = True
-      OnChange = ColumnsChanged
-    end
-    object SizeCheck: TCheckBox
-      Align = Left
-      Position.X = 227.000000000000000000
-      Size.Width = 54.000000000000000000
-      Size.PlatformDefault = False
-      Text = 'Bytes'
-      IsChecked = True
-      OnChange = ColumnsChanged
-    end
-    object ModifiedCheck: TCheckBox
-      Align = Left
-      Position.X = 281.000000000000000000
-      Size.Width = 77.000000000000000000
-      Size.PlatformDefault = False
-      Text = 'Modified'
-      IsChecked = True
-      OnChange = ColumnsChanged
+      Padding.Top = 1.000000000000000000
+      Padding.Bottom = 1.000000000000000000
+      object ModeButton: TButton
+        Align = Right
+        Size.Width = 54.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Details'
+        OnClick = ModeClick
+      end
+      object FileIconsCheck: TCheckBox
+        Align = Left
+        Size.Width = 77.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'File icons'
+        IsChecked = True
+        OnChange = IconsChanged
+      end
+      object FolderIconsCheck: TCheckBox
+        Align = Left
+        Position.X = 77.000000000000000000
+        Size.Width = 82.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Folder icons'
+        IsChecked = True
+        OnChange = IconsChanged
+      end
+      object ExtensionCheck: TCheckBox
+        Align = Left
+        Position.X = 159.000000000000000000
+        Size.Width = 68.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Extension'
+        IsChecked = True
+        OnChange = ColumnsChanged
+      end
+      object SizeCheck: TCheckBox
+        Align = Left
+        Position.X = 227.000000000000000000
+        Size.Width = 54.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Bytes'
+        IsChecked = True
+        OnChange = ColumnsChanged
+      end
+      object ModifiedCheck: TCheckBox
+        Align = Left
+        Position.X = 281.000000000000000000
+        Size.Width = 77.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Modified'
+        IsChecked = True
+        OnChange = ColumnsChanged
+      end
     end
   end
-  object MaskRow: TLayout
+  object MaskRow: THorzScrollBox
     Align = Top
     Position.Y = 24.000000000000000000
     Size.Height = 28.000000000000000000
     Size.PlatformDefault = False
+    Tag = 15
+    AutoHide = False
+    ShowScrollBars = False
     Visible = False
-    object MaskCancel: TButton
-      Align = Right
-      Size.Width = 56.000000000000000000
+    OnResize = ScrollRowsResized
+    object MaskContent: TLayout
+      Size.Width = 420.000000000000000000
+      Size.Height = 28.000000000000000000
       Size.PlatformDefault = False
-      Text = 'Cancel'
-      OnClick = CancelMaskClick
-    end
-    object MaskApply: TButton
-      Align = Right
-      Size.Width = 50.000000000000000000
-      Size.PlatformDefault = False
-      Text = 'Apply'
-      OnClick = ApplyMaskClick
-    end
-    object MaskScope: TComboBox
-      Align = Right
-      Size.Width = 122.000000000000000000
-      Size.PlatformDefault = False
-      Items.Strings = (
-        'Files and folders'
-        'Files'
-        'Folders')
-      ItemIndex = 0
-    end
-    object MaskEdit: TEdit
-      Align = Client
-      Text = '*'
-      TextPrompt = 'File mask'
-      OnKeyDown = MaskKeyDown
+      object MaskCancel: TButton
+        Align = Right
+        Size.Width = 56.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Cancel'
+        OnClick = CancelMaskClick
+      end
+      object MaskApply: TButton
+        Align = Right
+        Size.Width = 50.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Apply'
+        OnClick = ApplyMaskClick
+      end
+      object MaskScope: TComboBox
+        Align = Right
+        Size.Width = 122.000000000000000000
+        Size.PlatformDefault = False
+        Items.Strings = (
+          'Files and folders'
+          'Files'
+          'Folders')
+        ItemIndex = 0
+      end
+      object MaskEdit: TEdit
+        Align = Client
+        Tag = 96
+        Text = '*'
+        TextPrompt = 'File mask'
+        OnKeyDown = MaskKeyDown
+      end
     end
   end
-  object AddressBar: TLayout
+  object AddressScroll: THorzScrollBox
     Align = Top
     Position.Y = 52.000000000000000000
     Size.Height = 22.000000000000000000
     Size.PlatformDefault = False
-    object AddressBackground: TRectangle
-      Align = Contents
-      Fill.Color = xFFBFCCDA
-      Stroke.Kind = None
-      HitTest = False
-    end
-    object RefreshButton: TButton
-      Align = Right
-      Size.Width = 50.000000000000000000
+    Tag = 15
+    AutoHide = False
+    ShowScrollBars = False
+    OnResize = ScrollRowsResized
+    object AddressBar: TLayout
+      Size.Width = 420.000000000000000000
+      Size.Height = 22.000000000000000000
       Size.PlatformDefault = False
-      Text = 'Refresh'
-      OnClick = RefreshClick
-    end
-    object ReturnToFilesButton: TButton
-      Align = Right
-      Size.Width = 115.000000000000000000
-      Size.PlatformDefault = False
-      Text = 'Return to files'
-      Visible = False
-      OnClick = ReturnToFilesClick
-    end
-    object FilterEdit: TEdit
-      Align = Right
-      Size.Width = 62.000000000000000000
-      Size.PlatformDefault = False
-      TextPrompt = '*.*'
-      OnKeyDown = FilterKeyDown
-    end
-    object AddressEdit: TEdit
-      Align = Client
-      TextPrompt = 'Folder path'
-      OnApplyStyleLookup = AddressStyleApplied
-      OnEnter = PanelEntered
-      OnKeyDown = AddressKeyDown
+      object AddressBackground: TRectangle
+        Align = Contents
+        Fill.Color = xFFBFCCDA
+        Stroke.Kind = None
+        HitTest = False
+      end
+      object RefreshButton: TButton
+        Align = Right
+        Size.Width = 69.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Refresh'
+        Hint = 'Reread the file list in the current folder'
+        ShowHint = True
+        OnClick = RefreshClick
+      end
+      object ReturnToFilesButton: TButton
+        Align = Right
+        Size.Width = 115.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Return to files'
+        Visible = False
+        OnClick = ReturnToFilesClick
+      end
+      object ClearFilterButton: TButton
+        Align = Right
+        Size.Width = 35.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Clr'
+        Hint = 'Clear the file filter'
+        ShowHint = True
+        OnClick = ClearFilterClick
+      end
+      object FilterPresetButton: TButton
+        Align = Right
+        Size.Width = 55.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Preset'
+        OnClick = FilterPresetClick
+      end
+      object FilterEdit: TComboEdit
+        Align = Right
+        Size.Width = 110.000000000000000000
+        Size.PlatformDefault = False
+        OnEnter = FilterEntered
+        OnClosePopup = FilterHistoryClosed
+        OnKeyDown = FilterKeyDown
+      end
+      object AddressEdit: TEdit
+        Align = Client
+        Tag = 96
+        TextPrompt = 'Folder path'
+        OnApplyStyleLookup = AddressStyleApplied
+        OnEnter = PanelEntered
+        OnKeyDown = AddressKeyDown
+      end
     end
   end
   object StatusSlot: TLayout
@@ -159,18 +207,22 @@ object FilePanelFrame: TFilePanelFrame
     object NameColumn: TStringColumn
       Header = #1048#1084#1103
       Width = 270.000000000000000000
+      OnResize = ColumnResized
     end
     object ExtensionColumn: TStringColumn
       Header = #1058#1080#1087
       Width = 72.000000000000000000
+      OnResize = ColumnResized
     end
     object SizeColumn: TStringColumn
       Header = #1056#1072#1079#1084#1077#1088
       Width = 74.000000000000000000
+      OnResize = ColumnResized
     end
     object ModifiedColumn: TStringColumn
       Header = #1044#1072#1090#1072
       Width = 126.000000000000000000
+      OnResize = ColumnResized
     end
   end
 end

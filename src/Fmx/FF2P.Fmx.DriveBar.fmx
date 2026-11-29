@@ -19,6 +19,10 @@ object DriveBarFrame: TDriveBarFrame
   end
   object DriveScroll: THorzScrollBox
     Align = Client
+    Tag = 15
+    AutoHide = False
+    ShowScrollBars = False
+    OnResize = ScrollResized
     object DriveButtons: TFlowLayout
       Size.Width = 1.000000000000000000
       Size.Height = 28.000000000000000000

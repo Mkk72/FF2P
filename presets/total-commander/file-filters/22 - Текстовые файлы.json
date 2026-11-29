@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "presets": [
+    {
+      "name": "Текстовые файлы",
+      "mask": "*.bbs; *.cfg; *.dir; *.diz; *.htm; *.html; *.inf; *.ini; *.ion; *.log; *.me; *.nfo; *.reg; *.rtf; *.rus; *.scp; *.txt; *.wri; *.!!!"
+    }
+  ]
+}

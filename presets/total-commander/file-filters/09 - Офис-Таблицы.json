@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "presets": [
+    {
+      "name": "Офис-Таблицы",
+      "mask": "*.xls; *.xlsx; *.xlsm; *.xlsb; *.xlc; *.xlm; *.xlw; *.xlk; *.xlt; *.ods; *.ots; *.sxc; *.stc; *.fods; *.uos; *.uof; *.fodt; *.dif; *.dbf; *.wk1; *.wks; *.123; *.wb2; *.slk; *.sylk"
+    }
+  ]
+}

@@ -33,6 +33,9 @@
     <DCCReference Include="FF2P.Smoke.CommandCases.pas"/>
     <DCCReference Include="FF2P.Smoke.WindowsCases.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Skin.pas"/>
+    <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Actions.pas"/>
+    <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.ExternalPrograms.pas"/>
+    <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.SplitRatio.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Workspace.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Cancellation.pas"/>
     <DCCReference Include="..\..\src\Core\FF2P.Core.FileSelection.pas"/>
@@ -52,8 +55,10 @@
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Bookmarks.pas"/>
     <DCCReference Include="FF2P.Smoke.PanelCases.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Copy.pas"/>
+    <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.TemplatePicker.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Search.pas"/>
     <DCCReference Include="..\..\src\Storage\FF2P.Storage.SearchTemplates.pas"/>
+    <DCCReference Include="..\..\src\Storage\FF2P.Storage.FilterPresetsJson.pas"/>
     <DCCReference Include="FF2P.Smoke.BookmarkCases.pas"/>
     <DCCReference Include="FF2P.Smoke.CopyCases.pas"/>
     <DCCReference Include="FF2P.Smoke.SelectionCases.pas"/>

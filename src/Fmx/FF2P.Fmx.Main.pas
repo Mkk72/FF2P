@@ -39,6 +39,8 @@ type
     FCopy: TWorkspaceCopyPresenter;
     FResetBookmarks: TProc;
     FStartSearch: TBindingCallback;
+    FActions: IActionDispatcher;
+    function InvokeActionKey(const AShortcut: string): Boolean;
     function InvokeSearchKey(const AShortcut: string): Boolean;
   public
     destructor Destroy; override;
@@ -51,6 +53,7 @@ type
     procedure ShowSkinError(const AMessage: string);
     procedure ApplyLanguage(const ALanguage: IUiLanguage);
     procedure ConfigureSearch(const AStartSearch: TBindingCallback);
+    procedure ConfigureActions(const AActions: IActionDispatcher);
     procedure ConfigureCopy(APresenter: TWorkspaceCopyPresenter);
     procedure ShowCopyStatus(const AText: string);
     procedure ShowFileProgress(const AProgress: TFileProgressDisplay);
@@ -131,6 +134,21 @@ begin
   CancelOperationButton.Text := UiText(ALanguage, 'common.cancel', 'Cancel');
 end;
 
+procedure TWorkspaceForm.ConfigureActions(const AActions: IActionDispatcher);
+begin
+  FActions := AActions;
+end;
+
+function TWorkspaceForm.InvokeActionKey(const AShortcut: string): Boolean;
+begin
+  Result := Assigned(FActions) and InvokeActionShortcut(FActions, FHost.Bindings,
+    AShortcut,
+    procedure(AMessage: string)
+    begin
+      ShowSkinError(AMessage);
+    end);
+end;
+
 procedure TWorkspaceForm.ConfigureSearch(const AStartSearch: TBindingCallback);
 begin
   FStartSearch := AStartSearch;
@@ -187,7 +205,8 @@ procedure TWorkspaceForm.WorkspaceKeyDown(Sender: TObject; var Key: Word; var Ke
   Shift: TShiftState);
 begin
   if not BookmarkEditorArea.Visible and Assigned(FCopy) and (Key <> 0) and
-    (FCopy.InvokeKey(ShortcutName(Key, Shift)) or InvokeSearchKey(ShortcutName(Key, Shift))) then
+    (FCopy.InvokeKey(ShortcutName(Key, Shift)) or InvokeSearchKey(ShortcutName(Key, Shift)) or
+      InvokeActionKey(ShortcutName(Key, Shift))) then
   begin
     Key := 0;
     KeyChar := #0;

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "presets": [
+    {
+      "name": "Изображения",
+      "mask": "*.ARW; *.BMP; *.CR2; *.CRW; *.CUR; *.DNG; *.EPS; *.GIF; *.J2K; *.JP2; *.JPG; *.JPE; *.JPEG; *.ICO; *.MRW; *.NEF; *.ORF; *.PCX; *.PEF; *.PNG; *.PPM; *.PSD; *.RAF; *.RW2; *.SR2; *.SRF; *.TGA; *.TIF; *.TIFF; *.WMF; *.X3F"
+    }
+  ]
+}

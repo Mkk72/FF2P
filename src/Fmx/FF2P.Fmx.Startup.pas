@@ -21,6 +21,7 @@ uses
   FF2P.Storage.SettingsIni,
   FF2P.Storage.LanguageIni,
   FF2P.Storage.SearchTemplates,
+  FF2P.Storage.FilterPresetsJson,
   FF2P.Presentation.Language,
   FF2P.Storage.AliasesJson,
   FF2P.Storage.FileViewJson,
@@ -32,6 +33,7 @@ uses
   FF2P.Presentation.FilePanel,
   FF2P.Presentation.Workspace,
   FF2P.Presentation.Skin,
+  FF2P.Presentation.SplitRatio,
   FF2P.Fmx.DriveBar,
   FF2P.Presentation.Actions,
   FF2P.Fmx.ActionBar,
@@ -39,6 +41,8 @@ uses
   FF2P.Windows.FileSources,
   FF2P.Windows.Navigation,
   FF2P.Windows.ShellFiles,
+  FF2P.Windows.ExternalPrograms,
+  FF2P.Presentation.ExternalPrograms,
   FF2P.Windows.ShellSession,
   FF2P.Fmx.FrameHost,
   FF2P.Fmx.Factories,
@@ -62,7 +66,9 @@ procedure RegisterFactories(AHost: TFrameHost; const AActivity: IPanelActivity;
   const AAliases: IAliasTargets; const AQuickStore: TQuickBookmarkStoreFactory;
   const AToggleBookmarkEditor: TProc; const AMenuSettings: TBookmarkMenuSettings;
   const AAppearance: TFilePanelAppearance; ADriveTop, ADriveBottom: Integer;
-  const ALanguage: IUiLanguage; const ANavigationStore: IPanelNavigationStore);
+  const ALanguage: IUiLanguage; const ANavigationStore: IPanelNavigationStore;
+  const AColumnWidthStore: IFileColumnWidthStore; const AMaskHistory: IFileMaskHistory;
+  const AFilterPresets: IFileFilterPresetStore);
 var
   Settings: TShellSettings;
   Navigate: IOperation<TFileLocation, TDirectoryContents>;
@@ -74,7 +80,8 @@ begin
   Navigate := TOpenLocation.Create(Reader);
   AHost.RegisterFrameType('files', TFilePanelFactory.Create(TDirectoryJobs.Create(Navigate),
     TWindowsLocationNavigator.Create(AAliases), TShellFileOpener.Create(Settings), AActivity, TPath.GetHomePath, AViewStore,
-    TFolderSizeJobs.Create(TMeasureFolder.Create(Reader)), AAppearance, ALanguage, ANavigationStore));
+    TFolderSizeJobs.Create(TMeasureFolder.Create(Reader)), AAppearance, ALanguage, ANavigationStore,
+    AColumnWidthStore, AMaskHistory, AFilterPresets));
   AHost.RegisterFrameType('bookmarks.tree', TBookmarkTreeFactory.Create(ABookmarks, ANavigate));
   AHost.RegisterFrameType('bookmarks.bar', TBookmarkBarFactory.Create(ABookmarks, ANavigate, AToggleBookmarkEditor, AMenuSettings));
   AHost.RegisterFrameType('quickfolders.bar', TQuickFoldersFactory.Create(AQuickStore, ANavigate));
@@ -209,6 +216,23 @@ begin
     end));
 end;
 
+procedure ConfigureExternalPrograms(AForm: TWorkspaceForm; AHost: TFrameHost;
+  AActions: TCommandRegistry<TSkinBinding, TNoOutput>; const ASettingsName: string;
+  const ALanguage: IUiLanguage);
+var
+  Launcher: IExternalProgramLauncher;
+  Viewer, Editor, MessageText: string;
+begin
+  LoadExternalProgramPaths(ASettingsName, Viewer, Editor);
+  Launcher := TWindowsExternalProgramLauncher.Create(ExtractFileDir(ParamStr(0)));
+  MessageText := UiText(ALanguage, 'external.file_required', 'Place the cursor on a file');
+  AActions.RegisterCommand(ViewFileCommandId,
+    TExternalProgramAction.Create(AHost.TryCursorEntry, Launcher, Viewer, MessageText));
+  AActions.RegisterCommand(EditFileCommandId,
+    TExternalProgramAction.Create(AHost.TryCursorEntry, Launcher, Editor, MessageText));
+  AForm.ConfigureActions(AActions);
+end;
+
 procedure ConfigureSearch(AForm: TWorkspaceForm; AHost: TFrameHost; AActivity: TWorkspaceActivity;
   const AAliases: IAliasTargets; const ALanguage: IUiLanguage; const AProfileDirectory: string);
 var
@@ -273,6 +297,7 @@ var
   ToggleEditor: TProc;
   MenuSettings: TBookmarkMenuSettings;
   SettingsName: string;
+  SplitRatios: ISplitRatioStore;
   Language: IUiLanguage;
   Appearance: TFilePanelAppearance;
   DriveTop, DriveBottom: Integer;
@@ -283,11 +308,19 @@ begin
 
   ActivityObject := TWorkspaceActivity.Create;
   Activity := ActivityObject;
+  if ASmoke then
+    SettingsName := TPath.Combine(ASmokeRoot, 'ff2p.ini')
+  else
+  begin
+    ProfileDirectory := ExtractFileDir(BookmarkFileName);
+    SettingsName := TPath.Combine(ProfileDirectory, 'ff2p.ini');
+  end;
+  SplitRatios := TSplitRatioIni.Create(SettingsName);
   Host := TFrameHost.Create(WorkspaceForm.WorkspaceArea, Activity,
     function: string
     begin
       Result := ActivityObject.ActiveId;
-    end);
+    end, SplitRatios);
   WorkspaceForm.Configure(Host, TJsonSkinSource.Create);
   Navigate := BindLocation(Host, ActivityObject);
   NavigateDrive := BindDriveLocation(Host, ActivityObject);
@@ -295,7 +328,6 @@ begin
     Bookmarks := TBookmarkManager.Create(CreateSmokeBookmarkStore)
   else
   begin
-    ProfileDirectory := ExtractFileDir(BookmarkFileName);
     Bookmarks := TBookmarkManager.Create(TBookmarkJsonStore.Create(BookmarkFileName));
     BookmarkInitError := InitializeWindowsBookmarks(Bookmarks, ProfileDirectory);
     ViewStore := TFileViewJsonStore.Create(TPath.Combine(ProfileDirectory, 'views'));
@@ -321,7 +353,6 @@ begin
   DriveBottom := 1;
   if not ASmoke then
   begin
-    SettingsName := TPath.Combine(ProfileDirectory, 'ff2p.ini');
     try
       MenuSettings := LoadBookmarkMenuSettings(SettingsName);
       Appearance := LoadFilePanelAppearance(SettingsName);
@@ -349,8 +380,13 @@ begin
       Editor.Reset;
     end);
   RegisterFactories(Host, Activity, Bookmarks, Navigate, NavigateDrive, ViewStore, ActionDispatcher, Aliases,
-    QuickStore, ToggleEditor, MenuSettings, Appearance, DriveTop, DriveBottom, Language, NavigationStore);
+    QuickStore, ToggleEditor, MenuSettings, Appearance, DriveTop, DriveBottom, Language, NavigationStore,
+    TFileColumnWidthIni.Create(SettingsName), TFileMaskHistoryIni.Create(SettingsName),
+    TFilterPresetsJson.Create(TPath.Combine(ExtractFileDir(SettingsName), 'filter-presets.json'),
+      TPath.Combine(ExtractFilePath(ParamStr(0)), 'presets\file-filters.json'),
+      TPath.Combine(ExtractFilePath(ParamStr(0)), 'presets\total-commander\file-filters')));
   ConfigureSearch(WorkspaceForm, Host, ActivityObject, Aliases, Language, ProfileDirectory);
+  ConfigureExternalPrograms(WorkspaceForm, Host, Actions, SettingsName, Language);
   SkinDirectory := TPath.Combine(ExtractFilePath(ParamStr(0)), 'skins');
 
   if ASmoke then

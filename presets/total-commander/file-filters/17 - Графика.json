@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "presets": [
+    {
+      "name": "Графика",
+      "mask": "*.ani; *.cdr; *.clp; *.cgm; *.dib; *.drw; *.dxf; *.emf; *.icl; *.iff; *img; *.lbm; *.ldf; *.lwf; *.pbm; *.pcd; *.pgm; *.pic; *.pct; *.psp; *.qtif; *.ras; *.rgb; *.rle; *.sfw; *.wpg"
+    }
+  ]
+}

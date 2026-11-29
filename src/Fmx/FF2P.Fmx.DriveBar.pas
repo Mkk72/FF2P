@@ -4,6 +4,7 @@ interface
 
 uses
   System.Classes,
+  System.SysUtils,
   System.Generics.Collections,
   FMX.Types,
   FMX.Controls,
@@ -14,7 +15,8 @@ uses
   FF2P.Presentation.Drives,
   FF2P.Presentation.Skin,
   FF2P.Fmx.FrameHost,
-  FF2P.Fmx.DriveButton;
+  FF2P.Fmx.DriveButton,
+  FF2P.Fmx.StripScroll;
 
 type
   TDriveBarFrame = class(TFrame, IDriveBarView)
@@ -24,13 +26,16 @@ type
     StatusText: TLabel;
     procedure DriveClick(Sender: TObject);
     procedure RefreshClick(Sender: TObject);
+    procedure ScrollResized(Sender: TObject);
   private
     FPresenter: TDriveBarPresenter;
+    FScroll: THorizontalStripScroll;
     FButtons: TObjectList<TDriveButtonFrame>;
     FPaddingTop, FPaddingBottom: Integer;
   public
     destructor Destroy; override;
     procedure Attach(APresenter: TDriveBarPresenter; APaddingTop, APaddingBottom: Integer);
+    procedure BindStripHeight(const AChanged: TProc<Single>);
     procedure ShowDrives(const ATitles: TArray<string>);
     procedure ShowDriveStatus(const AMessage: string);
   end;
@@ -52,6 +57,7 @@ implementation
 
 destructor TDriveBarFrame.Destroy;
 begin
+  FreeAndNil(FScroll);
   FButtons.Free;
   FPresenter.Free;
   inherited;
@@ -63,6 +69,7 @@ begin
   FPaddingTop := APaddingTop;
   FPaddingBottom := APaddingBottom;
   FButtons := TObjectList<TDriveButtonFrame>.Create;
+  FScroll := THorizontalStripScroll.Create(DriveScroll, DriveButtons);
   FPresenter.Refresh;
 end;
 
@@ -92,6 +99,18 @@ begin
   finally
     DriveButtons.EndUpdate;
   end;
+  FScroll.Refresh;
+end;
+
+procedure TDriveBarFrame.BindStripHeight(const AChanged: TProc<Single>);
+begin
+  FScroll.BindHeight(AChanged);
+end;
+
+procedure TDriveBarFrame.ScrollResized(Sender: TObject);
+begin
+  if Assigned(FScroll) then
+    FScroll.Refresh;
 end;
 
 procedure TDriveBarFrame.ShowDriveStatus(const AMessage: string);
@@ -131,6 +150,7 @@ begin
     View.Attach(TDriveBarPresenter.Create(ASpec.Id, View, FReader, FOpenLocation),
       FPaddingTop, FPaddingBottom);
     Result.View := View;
+    Result.BindStripHeight := View.BindStripHeight;
   except
     View.Free;
     raise;

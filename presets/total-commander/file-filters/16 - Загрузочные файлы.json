@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "presets": [
+    {
+      "name": "Загрузочные файлы",
+      "mask": "boot.bak; boot.ini; bootfont.bin; cmldr; ntdetect.com; ntldr"
+    }
+  ]
+}

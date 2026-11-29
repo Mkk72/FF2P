@@ -3,6 +3,7 @@ object FileOperationForm: TFileOperationForm
   ClientWidth = 450
   ClientHeight = 150
   Position = ScreenCenter
+  OnActivate = FocusNameOnActivate
   OnKeyDown = DialogKeyDown
   object Description: TLabel
     Position.X = 16.000000000000000000

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "presets": [
+    {
+      "name": "Офис-Презентации",
+      "mask": "*.pptx; *.pptm; *.ppsx; *.potm; *.potx; *.ppt; *.pps; *.pot; *.odp; *.otp; *.odg; *.sxi; *.sti; *.sxd; *.fodp; *.uop; *.cgm"
+    }
+  ]
+}

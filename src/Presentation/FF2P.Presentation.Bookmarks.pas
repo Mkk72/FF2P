@@ -42,6 +42,7 @@ type
     FNavigate: TBookmarkNavigation;
     FSubscription: Integer;
     FCopiedId: string;
+    FPaste: TProc<string>;
     procedure Apply(const AChange: TProc);
     function DropParent(const AHoveredId: string): string;
   public
@@ -55,6 +56,8 @@ type
     procedure Rename(const AId, ATitle: string);
     procedure Edit(const AId, ATitle, AAddress: string);
     procedure CopyBookmark(const AId: string);
+    procedure CutBookmark(const AId: string);
+    procedure CreateFolderAt(const ATarget, ATitle: string);
     function CanPaste: Boolean;
     procedure PasteBookmark(const ATarget: string);
     procedure Move(const AId, AParentId: string);
@@ -261,6 +264,25 @@ end;
 procedure TBookmarkPresenter.CopyBookmark(const AId: string);
 begin
   FCopiedId := AId;
+  FPaste := procedure(AParentId: string)
+    begin
+      FBookmarks.CopyItems([FCopiedId], AParentId);
+    end;
+end;
+
+procedure TBookmarkPresenter.CutBookmark(const AId: string);
+begin
+  FCopiedId := AId;
+  FPaste := procedure(AParentId: string)
+    begin
+      FBookmarks.Move(FCopiedId, AParentId);
+      FCopiedId := '';
+    end;
+end;
+
+procedure TBookmarkPresenter.CreateFolderAt(const ATarget, ATitle: string);
+begin
+  Add(bkFolder, DropParent(ATarget), ATitle, '');
 end;
 
 function TBookmarkPresenter.CanPaste: Boolean;
@@ -273,7 +295,7 @@ begin
   if CanPaste then
     Apply(procedure
       begin
-        FBookmarks.CopyItems([FCopiedId], DropParent(ATarget));
+        FPaste(DropParent(ATarget));
       end);
 end;
 

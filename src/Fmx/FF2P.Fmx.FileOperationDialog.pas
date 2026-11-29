@@ -27,7 +27,10 @@ type
     BackgroundButton: TButton;
     QueueButton: TButton;
     CancelButton: TButton;
+    procedure FocusNameOnActivate(Sender: TObject);
     procedure DialogKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar; Shift: TShiftState);
+  private
+    FInitialFocusSet: Boolean;
   end;
 
   TFileCommandPrompt = class(TInterfacedObject, IFileCommandPrompt, IFileNamePrompt)
@@ -79,6 +82,16 @@ begin
   inherited Create;
   FOwner := AOwner;
   FLanguage := ALanguage;
+end;
+
+procedure TFileOperationForm.FocusNameOnActivate(Sender: TObject);
+begin
+  if FInitialFocusSet or not NameEdit.Visible then
+    Exit;
+  FInitialFocusSet := True;
+  ActiveControl := NameEdit;
+  NameEdit.SetFocus;
+  NameEdit.SelectAll;
 end;
 
 procedure TFileOperationForm.DialogKeyDown(Sender: TObject; var Key: Word;

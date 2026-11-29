@@ -1,0 +1,67 @@
+object TemplatePickerFrame: TTemplatePickerFrame
+  Align = Client
+  Size.Width = 460.000000000000000000
+  Size.Height = 240.000000000000000000
+  Size.PlatformDefault = False
+  Padding.Left = 6.000000000000000000
+  Padding.Top = 4.000000000000000000
+  Padding.Right = 6.000000000000000000
+  Padding.Bottom = 4.000000000000000000
+  object ActionRow: TLayout
+    Align = Bottom
+    Position.Y = 216.000000000000000000
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    object LoadButton: TButton
+      Align = Left
+      Size.Width = 92.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Load'
+      Enabled = False
+      OnClick = LoadClick
+    end
+    object SaveButton: TButton
+      Align = Left
+      Position.X = 92.000000000000000000
+      Size.Width = 92.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Save'
+      OnClick = SaveClick
+    end
+    object DeleteButton: TButton
+      Align = Left
+      Position.X = 184.000000000000000000
+      Size.Width = 92.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Delete'
+      Enabled = False
+      OnClick = DeleteClick
+    end
+  end
+  object ErrorText: TLabel
+    Align = Bottom
+    Position.Y = 192.000000000000000000
+    Size.Height = 18.000000000000000000
+    Size.PlatformDefault = False
+    TextSettings.WordWrap = False
+  end
+  object PreviewText: TLabel
+    Align = Bottom
+    Position.Y = 174.000000000000000000
+    Size.Height = 20.000000000000000000
+    Size.PlatformDefault = False
+    TextSettings.WordWrap = False
+    ShowHint = True
+  end
+  object NameEdit: TEdit
+    Align = Top
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    TextPrompt = 'Template name'
+  end
+  object NamesBox: TListBox
+    Align = Client
+    OnChange = SelectionChanged
+    OnDblClick = LoadClick
+  end
+end

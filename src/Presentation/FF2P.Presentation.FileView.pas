@@ -12,6 +12,8 @@ uses
 
 type
   TFileSort = (fsName, fsExtension, fsSize, fsModified, fsUnsorted);
+  TFileColumn = fsName..fsModified;
+  TFileColumnWidths = array[TFileColumn] of Integer;
   TDetailColumn = (dcExtension, dcSize, dcModified);
   TDetailColumns = set of TDetailColumn;
   TRowColorScope = (rcAll, rcFiles, rcFolders);
@@ -55,6 +57,33 @@ type
     procedure Save(const AId: string; const ASettings: TFileViewSettings);
   end;
 
+  IFileMaskHistory = interface
+    function Masks: TArray<string>;
+    procedure Remember(const AMask: string);
+  end;
+
+  IFileColumnWidthStore = interface
+    function LoadWidths(const ASkin, APanel: string): TFileColumnWidths;
+    procedure SaveWidth(const ASkin, APanel: string; AColumn: TFileColumn; AWidth: Integer);
+  end;
+
+  IFileColumnWidthView = interface
+    procedure ShowColumnWidth(AColumn: TFileColumn; AWidth: Integer);
+  end;
+
+  TFileColumnWidthPresenter = class
+  private
+    FView: IFileColumnWidthView;
+    FStore: IFileColumnWidthStore;
+    FSkin, FPanel: string;
+    FWidths: TFileColumnWidths;
+  public
+    constructor Create(const AView: IFileColumnWidthView; const AStore: IFileColumnWidthStore;
+      const ASkin, APanel: string);
+    procedure Restore;
+    procedure ChangeWidth(AColumn: TFileColumn; AWidth: Single);
+  end;
+
   IFileSummaryView = interface
     procedure ShowSummary(const AText: string);
   end;
@@ -64,6 +93,7 @@ type
     procedure ShowDetails(const ARows: TArray<TFileDetailRow>);
   end;
 
+function RememberFileMask(const AHistory: TArray<string>; const AMask: string): TArray<string>;
 procedure FileHeaderTextBounds(const ABounds: TRectF; ASorted: Boolean;
   out ACaption, AIndicator: TRectF);
 function DefaultFilePanelAppearance: TFilePanelAppearance;
@@ -88,6 +118,59 @@ implementation
 
 uses
   System.DateUtils;
+
+const
+  MaxFileColumnWidth = 32767;
+
+constructor TFileColumnWidthPresenter.Create(const AView: IFileColumnWidthView;
+  const AStore: IFileColumnWidthStore; const ASkin, APanel: string);
+begin
+  inherited Create;
+  FView := AView;
+  FStore := AStore;
+  FSkin := ASkin;
+  FPanel := APanel;
+end;
+
+procedure TFileColumnWidthPresenter.Restore;
+var
+  Column: TFileColumn;
+begin
+  FWidths := FStore.LoadWidths(FSkin, FPanel);
+  for Column := Low(TFileColumn) to High(TFileColumn) do
+    if (FWidths[Column] > 0) and (FWidths[Column] <= MaxFileColumnWidth) then
+      FView.ShowColumnWidth(Column, FWidths[Column]);
+end;
+
+procedure TFileColumnWidthPresenter.ChangeWidth(AColumn: TFileColumn; AWidth: Single);
+var
+  Width: Integer;
+begin
+  if (AWidth < 1) or (AWidth > MaxFileColumnWidth) then
+    Exit;
+  Width := Round(AWidth);
+  if FWidths[AColumn] = Width then
+    Exit;
+  FStore.SaveWidth(FSkin, FPanel, AColumn, Width);
+  FWidths[AColumn] := Width;
+end;
+
+function RememberFileMask(const AHistory: TArray<string>; const AMask: string): TArray<string>;
+var
+  Mask, Previous: string;
+begin
+  Mask := AMask.Trim;
+  if Mask = '' then
+    Exit(Copy(AHistory));
+  Result := [Mask];
+  for Previous in AHistory do
+  begin
+    if Length(Result) >= 25 then
+      Break;
+    if not SameText(Previous, Mask) then
+      Result := Result + [Previous];
+  end;
+end;
 
 procedure FileHeaderTextBounds(const ABounds: TRectF; ASorted: Boolean;
   out ACaption, AIndicator: TRectF);
@@ -198,6 +281,52 @@ end;
 type
   TEntryComparator = function(const A, B: TFileEntry): Integer;
 
+function MaskPatterns(const APattern: string): TArray<string>;
+var
+  Index, Start: Integer;
+  InSet: Boolean;
+  Pattern: string;
+
+  procedure AddPattern(const AValue: string);
+  begin
+    Pattern := AValue.Trim;
+    if Pattern = '*.*' then
+      Pattern := '*';
+    if Pattern <> '' then
+      Result := Result + [Pattern];
+  end;
+
+begin
+  Result := nil;
+  InSet := False;
+  Start := 1;
+  for Index := 1 to Length(APattern) do
+    case APattern[Index] of
+      '[': InSet := True;
+      ']': InSet := False;
+      ';':
+        if not InSet then
+        begin
+          AddPattern(Copy(APattern, Start, Index - Start));
+          Start := Index + 1;
+        end;
+    end;
+  AddPattern(Copy(APattern, Start, MaxInt));
+  if Length(Result) = 0 then
+    AddPattern(APattern);
+end;
+
+function MatchesFileMasks(const AMasks: TObjectList<TMask>; const AName: string): Boolean;
+var
+  Mask: TMask;
+begin
+  for Mask in AMasks do
+    if Mask.Matches(AName) then
+      Exit(True);
+  Result := AMasks.Count = 0;
+end;
+
+
 function VisibleEntries(const AEntries: TArray<TFileEntry>;
   const ASettings: TFileViewSettings): TArray<TFileEntry>;
 const
@@ -205,24 +334,25 @@ const
     (CompareName, CompareExtension, CompareSize, CompareModified, nil);
 var
   Entries: TList<TFileEntry>;
-  Mask: TMask;
+  Masks: TObjectList<TMask>;
   Item: TFileEntry;
   Compare: TEntryComparator;
   Direction, L, R: Integer;
   Secondary: TArray<TFileSortKey>;
   Pattern: string;
 begin
-  Pattern := ASettings.Pattern.Trim;
-  if Pattern = '*.*' then
-    Pattern := '*';
-  Mask := nil;
   Entries := TList<TFileEntry>.Create;
   try
-    if Pattern <> '' then
-      Mask := TMask.Create(Pattern);
-    for Item in AEntries do
-      if not Assigned(Mask) or Mask.Matches(Item.Name) then
-        Entries.Add(Item);
+    Masks := TObjectList<TMask>.Create;
+    try
+      for Pattern in MaskPatterns(ASettings.Pattern) do
+        Masks.Add(TMask.Create(Pattern));
+      for Item in AEntries do
+        if MatchesFileMasks(Masks, Item.Name) then
+          Entries.Add(Item);
+    finally
+      Masks.Free;
+    end;
     Compare := Comparators[ASettings.Sort];
     Secondary := ASettings.SecondarySort;
     Direction := 1 - 2 * Ord(ASettings.Reverse);
@@ -260,7 +390,6 @@ begin
         Result[R] := Item;
       end;
   finally
-    Mask.Free;
     Entries.Free;
   end;
 end;

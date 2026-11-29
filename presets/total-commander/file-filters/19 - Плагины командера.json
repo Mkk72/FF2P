@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "presets": [
+    {
+      "name": "Плагины командера",
+      "mask": "*.wcx; *.wlx; *.wfx; *.wdx"
+    }
+  ]
+}

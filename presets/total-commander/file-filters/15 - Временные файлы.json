@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "presets": [
+    {
+      "name": "Временные файлы",
+      "mask": "~*.*; *.~~~; $*.*; *.$??; *.bak; *.log; *.old; *.org; *.pk; *.swp; *.tmp; *.temp; *.wbk"
+    }
+  ]
+}

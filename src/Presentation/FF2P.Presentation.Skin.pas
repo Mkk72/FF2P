@@ -28,14 +28,16 @@ type
     FFrame: TFrameSpec;
     FAxis: string;
     FFirstSize: Integer;
+    FRatioId: string;
     FChildren: TObjectList<TSkinNode>;
   public
     constructor CreateFrame(const AFrame: TFrameSpec);
-    constructor CreateSplit(const AAxis: string; AFirstSize: Integer = 0);
+    constructor CreateSplit(const AAxis: string; AFirstSize: Integer = 0; const ARatioId: string = '');
     destructor Destroy; override;
     property Frame: TFrameSpec read FFrame;
     property Axis: string read FAxis;
     property FirstSize: Integer read FFirstSize;
+    property RatioId: string read FRatioId;
     property Children: TObjectList<TSkinNode> read FChildren;
   end;
 
@@ -71,11 +73,40 @@ function IsQuickPinKey(const ABindings: TArray<TSkinBinding>; const AKey: string
 function OpenLocationDestination(const ABindings: TArray<TSkinBinding>;
   const AFrameId, AActiveId: string): string;
 
+function HorizontalScrollReserve(AViewportWidth, AContentWidth, AScrollbarHeight: Single): Single;
+function HorizontalRowWidth(AViewportWidth, AMinimumFieldWidth: Single;
+  const AFixedWidths: TArray<Single>): Single;
+function AdjustStripHeight(AHeight, APreviousReserve, ANewReserve: Single): Single;
+
 implementation
 
 uses
   System.SysUtils,
   FF2P.Core.FileCommands;
+
+function HorizontalScrollReserve(AViewportWidth, AContentWidth, AScrollbarHeight: Single): Single;
+begin
+  if AContentWidth > AViewportWidth then
+    Exit(AScrollbarHeight);
+  Result := 0;
+end;
+
+function HorizontalRowWidth(AViewportWidth, AMinimumFieldWidth: Single;
+  const AFixedWidths: TArray<Single>): Single;
+var
+  Width: Single;
+begin
+  Result := AMinimumFieldWidth;
+  for Width in AFixedWidths do
+    Result := Result + Width;
+  if Result < AViewportWidth then
+    Result := AViewportWidth;
+end;
+
+function AdjustStripHeight(AHeight, APreviousReserve, ANewReserve: Single): Single;
+begin
+  Result := AHeight - APreviousReserve + ANewReserve;
+end;
 
 function IsQuickPinKey(const ABindings: TArray<TSkinBinding>; const AKey: string): Boolean;
 var
@@ -110,11 +141,12 @@ begin
   FFrame := AFrame;
 end;
 
-constructor TSkinNode.CreateSplit(const AAxis: string; AFirstSize: Integer);
+constructor TSkinNode.CreateSplit(const AAxis: string; AFirstSize: Integer; const ARatioId: string);
 begin
   inherited Create;
   FAxis := AAxis;
   FFirstSize := AFirstSize;
+  FRatioId := ARatioId;
   FChildren := TObjectList<TSkinNode>.Create;
 end;
 

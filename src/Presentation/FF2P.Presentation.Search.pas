@@ -6,6 +6,8 @@ uses
   FF2P.Core.FilePorts,
   FF2P.Core.FileSearch,
   FF2P.Core.Operations,
+  System.SysUtils,
+  FF2P.Presentation.TemplatePicker,
   FF2P.Presentation.Cancellation;
 
 const
@@ -27,6 +29,13 @@ type
     function Names: TArray<string>;
     function TryLoad(const AName: string; out ATemplate: TSearchTemplate): Boolean;
     procedure Save(const ATemplate: TSearchTemplate);
+    procedure Remove(const AName: string);
+  end;
+
+  IFileFilterPresetStore = interface
+    function Names: TArray<string>;
+    function TryLoad(const AName: string; out AMask: string): Boolean;
+    procedure Save(const AName, AMask: string);
     procedure Remove(const AName: string);
   end;
 
@@ -66,6 +75,8 @@ type
     procedure Run(const AQuery: TFileSearchRequest);
     procedure Cancel;
     function Results: TArray<TFileEntry>;
+    function TemplatePicker(const ACapture: TFunc<TSearchTemplate>;
+      const AApply: TProc<TSearchTemplate>): TTemplatePickerActions;
     function TemplateNames: TArray<string>;
     function LoadTemplate(const AName: string; out ATemplate: TSearchTemplate): Boolean;
     procedure SaveTemplate(const ATemplate: TSearchTemplate);
@@ -74,11 +85,14 @@ type
 
 function TrySearchCriteria(const AInput: TSearchCriteriaInput; out ACriteria: TFileSearchCriteria): Boolean;
 
+function FileFilterTemplatePicker(const AStore: IFileFilterPresetStore; const AMask: string;
+  const AApply: TProc<string>): TTemplatePickerActions;
+
 implementation
 
 uses
-  System.Classes,
-  System.SysUtils, System.DateUtils;
+  System.Classes, System.DateUtils,
+  FF2P.Presentation.FileView;
 
 function ParseOptionalSize(const AText: string; out AValue: Int64; out APresent: Boolean): Boolean;
 begin
@@ -215,6 +229,85 @@ end;
 function TSearchPresenter.Results: TArray<TFileEntry>;
 begin
   Result := Copy(FResults);
+end;
+
+function TSearchPresenter.TemplatePicker(const ACapture: TFunc<TSearchTemplate>;
+  const AApply: TProc<TSearchTemplate>): TTemplatePickerActions;
+begin
+  Result.Names := TemplateNames;
+  Result.Preview :=
+    function(AName: string): string
+    var
+      Template: TSearchTemplate;
+    begin
+      if LoadTemplate(AName, Template) then
+        Exit(Template.Mask);
+      Result := '';
+    end;
+  Result.Load :=
+    procedure(AName: string)
+    var
+      Template: TSearchTemplate;
+    begin
+      if LoadTemplate(AName, Template) then
+        AApply(Template);
+    end;
+  Result.Save :=
+    procedure(AName: string)
+    var
+      Template: TSearchTemplate;
+    begin
+      Template := ACapture();
+      Template.Name := AName;
+      SaveTemplate(Template);
+    end;
+  Result.Remove :=
+    procedure(AName: string)
+    begin
+      RemoveTemplate(AName);
+    end;
+end;
+
+function FileFilterTemplatePicker(const AStore: IFileFilterPresetStore; const AMask: string;
+  const AApply: TProc<string>): TTemplatePickerActions;
+begin
+  Result.Names :=
+    function: TArray<string>
+    begin
+      Result := AStore.Names;
+    end;
+  Result.Preview :=
+    function(AName: string): string
+    var
+      Mask: string;
+    begin
+      if (AName <> '') and AStore.TryLoad(AName, Mask) then
+        Exit(Mask);
+      Result := '';
+    end;
+  Result.Load :=
+    procedure(AName: string)
+    var
+      Mask: string;
+    begin
+      if AStore.TryLoad(AName, Mask) then
+        AApply(Mask);
+    end;
+  Result.Save :=
+    procedure(AName: string)
+    var
+      Settings: TFileViewSettings;
+    begin
+      Settings := DefaultFileViewSettings;
+      Settings.Pattern := AMask;
+      VisibleEntries(nil, Settings);
+      AStore.Save(AName, AMask);
+    end;
+  Result.Remove :=
+    procedure(AName: string)
+    begin
+      AStore.Remove(AName);
+    end;
 end;
 
 function TSearchPresenter.TemplateNames: TArray<string>;

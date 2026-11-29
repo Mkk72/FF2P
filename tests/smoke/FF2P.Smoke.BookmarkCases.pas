@@ -244,6 +244,25 @@ begin
     Check(Length(Copied) = 4, 'marked bookmarks move together');
     Model.RemoveItems([Link, Folder, Target, Copied[High(Copied)].Id]);
     Check(Length(Model.Snapshot) = 0, 'group deletion commits the selected subtrees together');
+
+    Folder := Model.Add(bkFolder, '', 'Parent', '');
+    Target := Model.Add(bkFolder, Folder, 'Nested', '');
+    Presenter.CutBookmark(Folder);
+    Presenter.PasteBookmark(Target);
+    Check(Presenter.CanPaste and (BookmarkParent(Model.Snapshot, Folder) = ''),
+      'invalid cut destination preserves the source and the pending cut');
+    Presenter.CreateFolderAt(Target, 'New child');
+    Check(Length(BookmarkChildren(Model.Snapshot, Target)) = 1,
+      'creating a bookmark folder uses the selected nested folder');
+    Link := Model.Add(bkLink, '', 'Quick', DirectoryName);
+    Presenter.CutBookmark(Link);
+    Check(BookmarkParent(Model.Snapshot, Link) = '', 'cut does not remove the bookmark before paste');
+    Presenter.PasteBookmark(Target);
+    Presenter.Rename(Link, 'New title');
+    Copied := BookmarkChildren(Model.Snapshot, Target);
+    Check((Length(Copied) = 2) and (Copied[1].Id = Link) and (Copied[1].Title = 'New title') and
+      (Copied[1].Address = DirectoryName) and not Presenter.CanPaste,
+      'pasting a cut bookmark moves it once and renaming keeps its destination');
   finally
     Presenter.Free;
   end;

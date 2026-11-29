@@ -73,6 +73,10 @@
                 "$ref": "#/$defs/layout"
               }
             },
+            "ratioId": {
+              "description": "Unique ID for a horizontal two-child split with a saved ratio. Defaults to equal widths.",
+              "$ref": "#/$defs/id"
+            },
             "firstSize": {
               "type": "integer",
               "minimum": 1,

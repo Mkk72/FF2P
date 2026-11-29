@@ -1,0 +1,27 @@
+object FilterPresetsForm: TFilterPresetsForm
+  Caption = 'Filter presets'
+  ClientWidth = 460
+  ClientHeight = 312
+  Position = OwnerFormCenter
+  object Footer: TLayout
+    Align = Bottom
+    Position.Y = 278.000000000000000000
+    Size.Height = 34.000000000000000000
+    Size.PlatformDefault = False
+    Padding.Left = 6.000000000000000000
+    Padding.Top = 4.000000000000000000
+    Padding.Right = 6.000000000000000000
+    Padding.Bottom = 4.000000000000000000
+    object CloseButton: TButton
+      Align = Right
+      Size.Width = 86.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Cancel'
+      Cancel = True
+      ModalResult = 2
+    end
+  end
+  object TemplateSlot: TLayout
+    Align = Client
+  end
+end

@@ -6,9 +6,38 @@ uses
   System.IniFiles,
   FF2P.Presentation.FilePanel,
   FF2P.Presentation.Bookmarks,
-  FF2P.Presentation.FileView;
+  FF2P.Presentation.FileView,
+  FF2P.Presentation.SplitRatio,
+  FF2P.Presentation.ExternalPrograms;
 
 type
+  TFileMaskHistoryIni = class(TInterfacedObject, IFileMaskHistory)
+  private
+    FFileName: string;
+  public
+    constructor Create(const AFileName: string);
+    function Masks: TArray<string>;
+    procedure Remember(const AMask: string);
+  end;
+
+  TFileColumnWidthIni = class(TInterfacedObject, IFileColumnWidthStore)
+  private
+    FFileName: string;
+  public
+    constructor Create(const AFileName: string);
+    function LoadWidths(const ASkin, APanel: string): TFileColumnWidths;
+    procedure SaveWidth(const ASkin, APanel: string; AColumn: TFileColumn; AWidth: Integer);
+  end;
+
+  TSplitRatioIni = class(TInterfacedObject, ISplitRatioStore)
+  private
+    FFileName: string;
+  public
+    constructor Create(const AFileName: string);
+    function LoadRatio(const ASkinId, ASplitId: string): Integer;
+    procedure SaveRatio(const ASkinId, ASplitId: string; ARatio: Integer);
+  end;
+
   TPanelNavigationIni = class(TInterfacedObject, IPanelNavigationStore)
   private
     FFileName: string;
@@ -19,6 +48,7 @@ type
   end;
 
 procedure SaveIniAtomically(AIni: TMemIniFile; const AFileName: string);
+procedure LoadExternalProgramPaths(const AFileName: string; out AViewer, AEditor: string);
 function LoadUiLanguageCode(const AFileName: string): string;
 function LoadBookmarkMenuSettings(const AFileName: string): TBookmarkMenuSettings;
 function LoadFilePanelAppearance(const AFileName: string): TFilePanelAppearance;
@@ -62,6 +92,141 @@ begin
   finally
     if TFile.Exists(Temp) then
       TFile.Delete(Temp);
+  end;
+end;
+
+const
+  MaskHistorySection = 'FileFilterHistory';
+  FileColumnKeys: array[TFileColumn] of string = ('Name', 'Extension', 'Size', 'Modified');
+
+function ReadMaskHistory(AIni: TMemIniFile): TArray<string>;
+var
+  Index, Count: Integer;
+  Mask: string;
+begin
+  Count := EnsureRange(AIni.ReadInteger(MaskHistorySection, 'Count', 0), 0, 25);
+  Result := nil;
+  for Index := 0 to Count - 1 do
+  begin
+    Mask := AIni.ReadString(MaskHistorySection, 'Mask' + IntToStr(Index), '');
+    if Mask <> '' then
+      Result := Result + [Mask];
+  end;
+end;
+
+constructor TFileMaskHistoryIni.Create(const AFileName: string);
+begin
+  inherited Create;
+  FFileName := AFileName;
+end;
+
+function TFileMaskHistoryIni.Masks: TArray<string>;
+var
+  Ini: TMemIniFile;
+begin
+  Ini := TMemIniFile.Create(FFileName, TEncoding.UTF8);
+  try
+    Result := ReadMaskHistory(Ini);
+  finally
+    Ini.Free;
+  end;
+end;
+
+procedure TFileMaskHistoryIni.Remember(const AMask: string);
+var
+  Ini: TMemIniFile;
+  History: TArray<string>;
+  Index: Integer;
+begin
+  if AMask.Trim = '' then
+    Exit;
+  Ini := TMemIniFile.Create(FFileName, TEncoding.UTF8);
+  try
+    Ini.AutoSave := False;
+    History := RememberFileMask(ReadMaskHistory(Ini), AMask);
+    Ini.WriteInteger(MaskHistorySection, 'Count', Length(History));
+    for Index := 0 to High(History) do
+      Ini.WriteString(MaskHistorySection, 'Mask' + IntToStr(Index), History[Index]);
+    if Ini.Modified then
+      SaveIniAtomically(Ini, FFileName);
+  finally
+    Ini.Free;
+  end;
+end;
+
+function FileColumnSection(const ASkin, APanel: string): string;
+begin
+  Result := 'ColumnWidths.' + ASkin + '--' + APanel;
+end;
+
+constructor TFileColumnWidthIni.Create(const AFileName: string);
+begin
+  inherited Create;
+  FFileName := AFileName;
+end;
+
+function TFileColumnWidthIni.LoadWidths(const ASkin, APanel: string): TFileColumnWidths;
+var
+  Ini: TMemIniFile;
+  Column: TFileColumn;
+  SectionName: string;
+begin
+  SectionName := FileColumnSection(ASkin, APanel);
+  Ini := TMemIniFile.Create(FFileName, TEncoding.UTF8);
+  try
+    for Column := Low(TFileColumn) to High(TFileColumn) do
+      Result[Column] := Ini.ReadInteger(SectionName, FileColumnKeys[Column], 0);
+  finally
+    Ini.Free;
+  end;
+end;
+
+procedure TFileColumnWidthIni.SaveWidth(const ASkin, APanel: string; AColumn: TFileColumn;
+  AWidth: Integer);
+var
+  Ini: TMemIniFile;
+begin
+  Ini := TMemIniFile.Create(FFileName, TEncoding.UTF8);
+  try
+    Ini.AutoSave := False;
+    Ini.WriteInteger(FileColumnSection(ASkin, APanel), FileColumnKeys[AColumn], AWidth);
+    if Ini.Modified then
+      SaveIniAtomically(Ini, FFileName);
+  finally
+    Ini.Free;
+  end;
+end;
+
+constructor TSplitRatioIni.Create(const AFileName: string);
+begin
+  inherited Create;
+  FFileName := AFileName;
+end;
+
+function TSplitRatioIni.LoadRatio(const ASkinId, ASplitId: string): Integer;
+var
+  Ini: TMemIniFile;
+begin
+  Ini := TMemIniFile.Create(FFileName, TEncoding.UTF8);
+  try
+    Result := Ini.ReadInteger('SplitRatios.' + ASkinId, ASplitId, 0);
+  finally
+    Ini.Free;
+  end;
+end;
+
+procedure TSplitRatioIni.SaveRatio(const ASkinId, ASplitId: string; ARatio: Integer);
+var
+  Ini: TMemIniFile;
+begin
+  Ini := TMemIniFile.Create(FFileName, TEncoding.UTF8);
+  try
+    Ini.AutoSave := False;
+    Ini.WriteInteger('SplitRatios.' + ASkinId, ASplitId, ARatio);
+    if Ini.Modified then
+      SaveIniAtomically(Ini, FFileName);
+  finally
+    Ini.Free;
   end;
 end;
 
@@ -254,6 +419,19 @@ begin
       Ini.UpdateFile;
     ATop := EnsureRange(Ini.ReadInteger(DriveSection, 'PaddingTop', 1), 0, 32);
     ABottom := EnsureRange(Ini.ReadInteger(DriveSection, 'PaddingBottom', 1), 0, 32);
+  finally
+    Ini.Free;
+  end;
+end;
+
+procedure LoadExternalProgramPaths(const AFileName: string; out AViewer, AEditor: string);
+var
+  Ini: TMemIniFile;
+begin
+  Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
+  try
+    AViewer := Ini.ReadString('ExternalPrograms', 'Viewer', DefaultViewerProgram).Trim;
+    AEditor := Ini.ReadString('ExternalPrograms', 'Editor', DefaultEditorProgram).Trim;
   finally
     Ini.Free;
   end;

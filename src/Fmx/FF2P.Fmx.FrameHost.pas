@@ -7,12 +7,20 @@ uses
   System.Generics.Collections,
   FMX.Types,
   FMX.Forms,
+  FF2P.Core.FilePorts,
   FF2P.Presentation.Skin,
+  FF2P.Presentation.SplitRatio,
   FF2P.Presentation.FilePanel,
   FF2P.Presentation.Workspace;
 
 type
   TVisibilityBinder = reference to procedure(const AChanged: TProc<Boolean>);
+  TStripHeightBinder = reference to procedure(const AChanged: TProc<Single>);
+
+  TFrameLayoutBindings = record
+    Visibility: TVisibilityBinder;
+    StripHeight: TStripHeightBinder;
+  end;
 
   TFrameInstance = record
     View: TFrame;
@@ -20,6 +28,7 @@ type
     FocusFileList: TProc;
     PinFolder: TProc<string>;
     BindVisibility: TVisibilityBinder;
+    BindStripHeight: TStripHeightBinder;
   end;
 
   IFrameFactory = interface
@@ -31,6 +40,8 @@ type
     FirstSlot: TFmxObject;
     SecondSlot: TFmxObject;
     ShowFirst: TProc<Boolean>;
+    SetFirstScrollReserve: TProc<Single>;
+    ConfigureRatio: TProc<ISplitRatioStore, string, string>;
   end;
 
   TSplitFactory = reference to function(AFirstSize: Integer): TSplitInstance;
@@ -50,6 +61,7 @@ type
     FViewport: TFmxObject;
     FActivity: IPanelActivity;
     FActiveId: TFunc<string>;
+    FSplitRatios: ISplitRatioStore;
     FFileOrder: TArray<TFilePanelSlot>;
     FPanelFactories: TDictionary<string, IFrameFactory>;
     FSplitFactories: TDictionary<string, TSplitFactory>;
@@ -58,19 +70,20 @@ type
     FBindings: TArray<TSkinBinding>;
     FBuildingSkinId: string;
     FBuildingPins, FPins: TArray<TQuickPinSlot>;
-    FBuildingVisibility: TDictionary<TFrame, TVisibilityBinder>;
+    FBuildingLayout: TDictionary<TFrame, TFrameLayoutBindings>;
     function BuildNode(ANode: TSkinNode; APanels: TDictionary<string, TFilePanelPresenter>;
       var AOrder: TArray<TFilePanelSlot>): TFrame;
     function BuildSplit(ANode: TSkinNode; AIndex: Integer;
       APanels: TDictionary<string, TFilePanelPresenter>; var AOrder: TArray<TFilePanelSlot>): TFrame;
   public
     constructor Create(AViewport: TFmxObject; const AActivity: IPanelActivity;
-      const AActiveId: TFunc<string>);
+      const AActiveId: TFunc<string>; const ASplitRatios: ISplitRatioStore = nil);
     destructor Destroy; override;
     procedure RegisterFrameType(const AKind: string; const AFactory: IFrameFactory);
     procedure RegisterSplit(const AAxis: string; const AFactory: TSplitFactory);
     procedure Mount(ASkin: TSkinDefinition);
     function FindFilePanel(const AId: string): TFilePanelPresenter;
+    function TryCursorEntry(const ASource: string; out AEntry: TFileEntry): Boolean;
     function FilePanelCount: Integer;
     function FilePanelIds: TArray<string>;
     function FocusForKey(const AKey: string): Boolean;
@@ -92,12 +105,13 @@ begin
 end;
 
 constructor TFrameHost.Create(AViewport: TFmxObject; const AActivity: IPanelActivity;
-  const AActiveId: TFunc<string>);
+  const AActiveId: TFunc<string>; const ASplitRatios: ISplitRatioStore);
 begin
   inherited Create;
   FViewport := AViewport;
   FActivity := AActivity;
   FActiveId := AActiveId;
+  FSplitRatios := ASplitRatios;
   FPanelFactories := TDictionary<string, IFrameFactory>.Create;
   FSplitFactories := TDictionary<string, TSplitFactory>.Create;
   FPanels := TDictionary<string, TFilePanelPresenter>.Create;
@@ -130,6 +144,7 @@ var
   Spec: TFrameSpec;
   Slot: TFilePanelSlot;
   PinSlot: TQuickPinSlot;
+  Layout: TFrameLayoutBindings;
 begin
   if Assigned(ANode.Children) then
     Exit(BuildSplit(ANode, 0, APanels, AOrder));
@@ -154,8 +169,12 @@ begin
       PinSlot.Pin := Instance.PinFolder;
       FBuildingPins := FBuildingPins + [PinSlot];
     end;
-    if Assigned(Instance.BindVisibility) then
-      FBuildingVisibility.Add(Instance.View, Instance.BindVisibility);
+    if Assigned(Instance.BindVisibility) or Assigned(Instance.BindStripHeight) then
+    begin
+      Layout.Visibility := Instance.BindVisibility;
+      Layout.StripHeight := Instance.BindStripHeight;
+      FBuildingLayout.Add(Instance.View, Layout);
+    end;
     Result := Instance.View;
   except
     Instance.View.Free;
@@ -169,7 +188,7 @@ var
   Factory: TSplitFactory;
   Split: TSplitInstance;
   Child: TFrame;
-  Binder: TVisibilityBinder;
+  Layout: TFrameLayoutBindings;
 begin
   if not FSplitFactories.TryGetValue(ANode.Axis, Factory) then
     raise EConvertError.CreateFmt('Unregistered split: %s', [ANode.Axis]);
@@ -178,13 +197,20 @@ begin
   try
     Child := BuildNode(ANode.Children[AIndex], APanels, AOrder);
     Attach(Child, Split.FirstSlot);
-    if FBuildingVisibility.TryGetValue(Child, Binder) and Assigned(Split.ShowFirst) then
-      Binder(Split.ShowFirst);
+    if FBuildingLayout.TryGetValue(Child, Layout) then
+    begin
+      if Assigned(Layout.Visibility) and Assigned(Split.ShowFirst) then
+        Layout.Visibility(Split.ShowFirst);
+      if Assigned(Layout.StripHeight) and Assigned(Split.SetFirstScrollReserve) then
+        Layout.StripHeight(Split.SetFirstScrollReserve);
+    end;
     if AIndex = ANode.Children.Count - 2 then
       Child := BuildNode(ANode.Children[AIndex + 1], APanels, AOrder)
     else
       Child := BuildSplit(ANode, AIndex + 1, APanels, AOrder);
     Attach(Child, Split.SecondSlot);
+    if (ANode.RatioId <> '') and Assigned(Split.ConfigureRatio) then
+      Split.ConfigureRatio(FSplitRatios, FBuildingSkinId, ANode.RatioId);
     Result := Split.View;
   except
     Split.View.Free;
@@ -203,7 +229,7 @@ begin
   try
     FBuildingSkinId := ASkin.Id;
     FBuildingPins := nil;
-    FBuildingVisibility := TDictionary<TFrame, TVisibilityBinder>.Create;
+    FBuildingLayout := TDictionary<TFrame, TFrameLayoutBindings>.Create;
     NewRoot := BuildNode(ASkin.Root, Panels, Order);
     Attach(NewRoot, FViewport);
     OldRoot := FRoot;
@@ -222,10 +248,23 @@ begin
     else
       FActivity.Activate('');
   finally
-    FreeAndNil(FBuildingVisibility);
+    FreeAndNil(FBuildingLayout);
     FBuildingPins := nil;
     Panels.Free;
   end;
+end;
+
+function TFrameHost.TryCursorEntry(const ASource: string; out AEntry: TFileEntry): Boolean;
+var
+  Id: string;
+  Panel: TFilePanelPresenter;
+begin
+  Id := ResolvePanelRole(ASource, FActiveId(), FilePanelIds);
+  if ASource = '' then
+    Id := FActiveId();
+  Panel := FindFilePanel(Id);
+  AEntry := Default(TFileEntry);
+  Result := Assigned(Panel) and Panel.TryCursorEntry(AEntry);
 end;
 
 function TFrameHost.FindFilePanel(const AId: string): TFilePanelPresenter;

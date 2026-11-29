@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "presets": [
+    {
+      "name": "VirtualBox",
+      "mask": "*.ova; *.ovf"
+    }
+  ]
+}

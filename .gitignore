@@ -1,6 +1,9 @@
 # Local reference copy from AiMD
 /work/
 
+# Locally unpacked third-party applications
+/Modules/
+
 # Delphi compiler and IDE output
 /bin/
 /build/

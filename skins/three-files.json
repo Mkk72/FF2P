@@ -379,6 +379,20 @@
       "command": "files.search",
       "source": "active",
       "resultTarget": "files.right"
+    },
+    {
+      "trigger": {
+        "key": "F3"
+      },
+      "command": "files.view",
+      "source": "active"
+    },
+    {
+      "trigger": {
+        "key": "F4"
+      },
+      "command": "files.edit",
+      "source": "active"
     }
   ]
 }

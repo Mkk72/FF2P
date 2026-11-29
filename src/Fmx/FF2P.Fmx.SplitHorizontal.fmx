@@ -3,6 +3,7 @@ object SplitHorizontalFrame: TSplitHorizontalFrame
   Size.Width = 760.000000000000000000
   Size.Height = 440.000000000000000000
   Size.PlatformDefault = False
+  OnResize = SplitResize
   object FirstSlot: TLayout
     Align = Left
     Size.Width = 350.000000000000000000
@@ -14,6 +15,8 @@ object SplitHorizontalFrame: TSplitHorizontalFrame
     MinSize = 72.000000000000000000
     Size.Width = 3.000000000000000000
     Size.PlatformDefault = False
+    OnMouseUp = DividerMouseUp
+    OnDblClick = DividerDblClick
     object DividerLine: TRectangle
       Align = Client
       Fill.Color = claSilver

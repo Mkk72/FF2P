@@ -9,7 +9,8 @@ uses
   FMX.Forms,
   FMX.Layouts,
   FMX.StdCtrls,
-  FMX.Objects;
+  FMX.Objects,
+  FF2P.Presentation.Skin;
 
 type
   TSplitVerticalFrame = class(TFrame)
@@ -17,10 +18,25 @@ type
     Divider: TSplitter;
     DividerLine: TRectangle;
     SecondSlot: TLayout;
+  private
+    FScrollReserve: Single;
+  public
+    procedure SetScrollReserve(AReserve: Single);
   end;
 
 implementation
 
 {$R *.fmx}
+
+procedure TSplitVerticalFrame.SetScrollReserve(AReserve: Single);
+var
+  Height: Single;
+begin
+  if FScrollReserve = AReserve then
+    Exit;
+  Height := AdjustStripHeight(FirstSlot.Height, FScrollReserve, AReserve);
+  FScrollReserve := AReserve;
+  FirstSlot.Height := Height;
+end;
 
 end.

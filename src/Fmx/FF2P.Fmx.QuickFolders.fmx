@@ -5,6 +5,10 @@ object QuickFoldersFrame: TQuickFoldersFrame
   Size.PlatformDefault = False
   object FolderScroll: THorzScrollBox
     Align = Client
+    Tag = 15
+    AutoHide = False
+    ShowScrollBars = False
+    OnResize = ScrollResized
     object FolderButtons: TFlowLayout
       Tag = 110
       Size.Width = 1.000000000000000000
@@ -12,6 +16,12 @@ object QuickFoldersFrame: TQuickFoldersFrame
       Size.PlatformDefault = False
       HorizontalGap = 0.000000000000000000
       VerticalGap = 0.000000000000000000
+    end
+  end
+  object FolderMenu: TPopupMenu
+    object RenameFolderItem: TMenuItem
+      Text = 'Rename'
+      OnClick = RenameFolderClick
     end
   end
   object ClickTimer: TTimer

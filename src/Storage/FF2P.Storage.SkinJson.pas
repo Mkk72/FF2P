@@ -92,7 +92,7 @@ end;
 function ReadNode(AObject: TJSONObject; AIds: TDictionary<string, Byte>): TSkinNode;
 var
   Spec: TFrameSpec;
-  Axis: string;
+  Axis, RatioId: string;
   Children: TJSONArray;
   Child: TJSONValue;
   Options, SizeValue: TJSONValue;
@@ -130,7 +130,15 @@ begin
   if Assigned(SizeValue) and ((SizeValue.ClassType <> TJSONNumber) or
     not TryStrToInt(SizeValue.Value, FirstSize) or (FirstSize <= 0)) then
     raise EConvertError.Create('firstSize must be a positive integer');
-  Result := TSkinNode.CreateSplit(Axis, FirstSize);
+  RatioId := ReadId(AObject, 'ratioId', False);
+  if RatioId <> '' then
+  begin
+    if (Axis <> 'horizontal') or (Children.Count <> 2) then
+      raise EConvertError.Create('ratioId requires a horizontal split with two children');
+    if not AIds.TryAdd(':ratio:' + RatioId, 0) then
+      raise EConvertError.CreateFmt('Duplicate split ratio ID: %s', [RatioId]);
+  end;
+  Result := TSkinNode.CreateSplit(Axis, FirstSize, RatioId);
   try
     for Child in Children do
       Result.Children.Add(ReadNode(RequireObject(Child, 'child'), AIds));

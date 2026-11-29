@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "presets": [
+    {
+      "name": "Интернет",
+      "mask": "*.CSS; *.HTM; *.HTML; *.JHTML; *.MHT; *.PHP; *.PHP3; *.PHTM; *.PHTML; *.SHT; *.SHTM; *.SHTML; *.URL; *.WIN; *.XHTM; *.XHTML; *.XML"
+    }
+  ]
+}

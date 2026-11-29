@@ -14,6 +14,10 @@ uses
   FF2P.Fmx.Files,
   FF2P.Fmx.FileOperationDialog,
   FF2P.Fmx.SearchDialog,
+  FF2P.Fmx.FilterPresets,
+  FF2P.Fmx.TemplatePicker,
+  FF2P.Storage.SearchTemplates,
+  FF2P.Storage.FilterPresetsJson,
   FF2P.Fmx.DriveBar,
   FF2P.Fmx.DriveButton,
   FF2P.Fmx.QuickFolders,
@@ -201,6 +205,162 @@ begin
     'right drive buttons navigate the right panel');
 end;
 
+procedure CheckDriveStripOverflow(AForm: TWorkspaceForm);
+var
+  Bar: TDriveBarFrame;
+  Titles: TArray<string>;
+  BaseHeight: Single;
+  Index: Integer;
+begin
+  Bar := FindDriveBar(AForm.WorkspaceArea, 'drives.left');
+  Bar.ShowDrives(['Test drive']);
+  BaseHeight := TControl(Bar.Parent).Height;
+  Check(not Bar.DriveScroll.ShowScrollBars, 'a single drive fits without a scrollbar');
+  SetLength(Titles, 30);
+  for Index := 0 to High(Titles) do
+    Titles[Index] := 'Test drive ' + IntToStr(Index);
+  Bar.ShowDrives(Titles);
+  Check(Bar.DriveScroll.ShowScrollBars and (TControl(Bar.Parent).Height = BaseHeight + Bar.DriveScroll.Tag),
+    Format('overflowing drive buttons reserve height for the scrollbar (visible=%s; bar=%g; slot=%g; base=%g; view=%g; content=%g)',
+      [BoolToStr(Bar.DriveScroll.ShowScrollBars, True), Bar.Height, TControl(Bar.Parent).Height,
+      BaseHeight, Bar.DriveScroll.Width, Bar.DriveButtons.Width]));
+  Bar.ShowDrives(['Test drive']);
+  Check(not Bar.DriveScroll.ShowScrollBars and (TControl(Bar.Parent).Height = BaseHeight),
+    'the drive strip returns to its original height once content fits');
+  Bar.RefreshClick(Bar.RefreshButton);
+end;
+
+procedure CheckExternalProgramKeys(AForm: TWorkspaceForm; APanel: TFilePanelPresenter);
+var
+  Key: Word;
+  KeyChar: WideChar;
+begin
+  APanel.Activate;
+  APanel.Select(0);
+  Key := vkF3;
+  KeyChar := #0;
+  AForm.WorkspaceKeyDown(AForm, Key, KeyChar, []);
+  Check((Key = 0) and (AForm.StatusLabel.Text = 'Place the cursor on a file'),
+    'F3 routes through the skin and skips the parent directory');
+  Key := vkF4;
+  AForm.WorkspaceKeyDown(AForm, Key, KeyChar, []);
+  Check((Key = 0) and (AForm.StatusLabel.Text = 'Place the cursor on a file'),
+    'F4 routes through the skin and skips the parent directory');
+end;
+
+procedure CheckFileRowOverflow(AForm: TWorkspaceForm);
+var
+  Split: TSplitHorizontalFrame;
+  Frame: TFilePanelFrame;
+begin
+  Split := TSplitHorizontalFrame(FindFrameOfType(AForm.WorkspaceArea, TSplitHorizontalFrame));
+  Frame := TFilePanelFrame(FindFrameOfType(Split.FirstSlot, TFilePanelFrame));
+  Split.FirstSlot.Width := 220;
+  Split.DividerMouseUp(Split.Divider, TMouseButton.mbLeft, [], 0, 0);
+  Check(Frame.AddressScroll.ShowScrollBars and
+    (Frame.AddressScroll.Height = Frame.AddressBar.Height + Frame.AddressScroll.Tag) and
+    (Frame.AddressEdit.Width >= Frame.AddressEdit.Tag),
+    'narrow address row reserves scrollbar height and preserves the path field');
+  Check(Frame.ColumnsScroll.ShowScrollBars and
+    (Frame.ColumnsScroll.Height = Frame.ColumnsBar.Height + Frame.ColumnsScroll.Tag) and
+    (Frame.ModeButton.Position.X >= Frame.ModifiedCheck.Position.X + Frame.ModifiedCheck.Width),
+    'column switches remain separate when a file panel is narrow');
+  Frame.ShowSearchMode(True);
+  Check(not Frame.AddressScroll.ShowScrollBars,
+    'the shorter search-results row fits without a scrollbar');
+  Frame.ShowSearchMode(False);
+  Frame.ShowMaskPrompt(True);
+  Check(Frame.MaskRow.ShowScrollBars and (Frame.MaskEdit.Width >= Frame.MaskEdit.Tag),
+    'the selection mask prompt keeps its field when narrowed');
+  Frame.ShowMaskPrompt(False);
+  Split.DividerDblClick(Split.Divider);
+  Check(not Frame.AddressScroll.ShowScrollBars and not Frame.ColumnsScroll.ShowScrollBars and
+    (Frame.AddressScroll.Height = Frame.AddressBar.Height) and
+    (Frame.ColumnsScroll.Height = Frame.ColumnsBar.Height),
+    'widening the panels restores compact address and column rows');
+end;
+
+procedure CheckFileFilter(AFrame: TFilePanelFrame; APanel: TFilePanelPresenter);
+var
+  Key: Word;
+  KeyChar: WideChar;
+begin
+  AFrame.FilterEdit.Text := '*.txt';
+  APanel.SortBy(fsName, False);
+  Check(AFrame.FilterEdit.Text = '*.txt', 'view updates preserve a filter draft');
+  Key := vkReturn;
+  KeyChar := #0;
+  AFrame.FilterKeyDown(AFrame.FilterEdit, Key, KeyChar, []);
+  Check((Key = 0) and (APanel.ViewSettings.Pattern = '*.txt'), 'Enter applies the file mask');
+  AFrame.ClearFilterClick(AFrame.ClearFilterButton);
+  Check((AFrame.FilterEdit.Text = '') and (APanel.ViewSettings.Pattern = ''),
+    'Clr clears the active filter and the field');
+  Check(AFrame.FilterEdit.Items.IndexOf('*.txt') >= 0,
+    'editable filter dropdown offers recently applied masks');
+  AFrame.FilterEdit.ItemIndex := AFrame.FilterEdit.Items.IndexOf('*.txt');
+  AFrame.FilterHistoryClosed(AFrame.FilterEdit);
+  Check(APanel.ViewSettings.Pattern = '*.txt', 'selecting a recent mask reapplies it');
+  AFrame.ClearFilterClick(AFrame.ClearFilterButton);
+  AFrame.ShowSearchMode(True);
+  Check(not AFrame.FilterEdit.Visible and not AFrame.ClearFilterButton.Visible,
+    'search results hide the folder filter');
+  AFrame.ShowSearchMode(False);
+  Check(AFrame.FilterEdit.Visible and AFrame.ClearFilterButton.Visible,
+    'returning to the folder restores the filter controls');
+end;
+
+procedure CheckFileColumnWidths(AForm: TWorkspaceForm; AHost: TFrameHost; const ASkinPath: string);
+var
+  Split: TSplitHorizontalFrame;
+  LeftFrame, RightFrame: TFilePanelFrame;
+  RightWidth: Single;
+  LeftPanel: TFilePanelPresenter;
+  Settings: TFileViewSettings;
+begin
+  Split := TSplitHorizontalFrame(FindFrameOfType(AForm.WorkspaceArea, TSplitHorizontalFrame));
+  LeftFrame := TFilePanelFrame(FindFrameOfType(Split.FirstSlot, TFilePanelFrame));
+  RightFrame := TFilePanelFrame(FindFrameOfType(Split.SecondSlot, TFilePanelFrame));
+  RightWidth := RightFrame.SizeColumn.Width;
+  LeftFrame.SizeColumn.Width := 123;
+  Check(AForm.LoadSkin(ASkinPath), 'reload commander after changing a column width');
+  Split := TSplitHorizontalFrame(FindFrameOfType(AForm.WorkspaceArea, TSplitHorizontalFrame));
+  LeftFrame := TFilePanelFrame(FindFrameOfType(Split.FirstSlot, TFilePanelFrame));
+  RightFrame := TFilePanelFrame(FindFrameOfType(Split.SecondSlot, TFilePanelFrame));
+  Check((LeftFrame.SizeColumn.Width = 123) and (RightFrame.SizeColumn.Width = RightWidth),
+    'each file panel has an independent column width after reload');
+
+  LeftPanel := AHost.FindFilePanel('files.left');
+  Settings := LeftPanel.ViewSettings;
+  Include(Settings.Hidden, dcSize);
+  LeftPanel.ChangeView(Settings);
+  Check(not LeftFrame.SizeColumn.Visible, 'file size column can be hidden with a saved width');
+  Exclude(Settings.Hidden, dcSize);
+  LeftPanel.ChangeView(Settings);
+  Check(LeftFrame.SizeColumn.Visible and (LeftFrame.SizeColumn.Width = 123),
+    'showing the hidden column restores its chosen width');
+end;
+
+procedure CheckFileSplit(AForm: TWorkspaceForm; const ASkinPath: string);
+var
+  Split: TSplitHorizontalFrame;
+  Available: Single;
+begin
+  Split := TSplitHorizontalFrame(FindFrameOfType(AForm.WorkspaceArea, TSplitHorizontalFrame));
+  Available := Split.Width - Split.Divider.Width;
+  Check(Abs(Split.FirstSlot.Width - Split.SecondSlot.Width) <= 1,
+    'commander starts with equal file panel widths');
+  Split.FirstSlot.Width := Round(Available * 0.65);
+  Split.Divider.OnMouseUp(Split.Divider, TMouseButton.mbLeft, [], 0, 0);
+  Check(AForm.LoadSkin(ASkinPath), 'reload commander after moving file divider');
+  Split := TSplitHorizontalFrame(FindFrameOfType(AForm.WorkspaceArea, TSplitHorizontalFrame));
+  Available := Split.Width - Split.Divider.Width;
+  Check(Abs(Split.FirstSlot.Width - Available * 0.65) <= 2,
+    'mounted skin restores the dragged divider from INI');
+  Split.Divider.OnDblClick(Split.Divider);
+  Check(Abs(Split.FirstSlot.Width - Split.SecondSlot.Width) <= 1,
+    'divider double click restores equal widths');
+end;
+
 procedure RunFmxSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
   AActivity: TWorkspaceActivity; const ASkinDirectory: string);
 var
@@ -213,8 +373,13 @@ begin
   Check(AForm.CancelOperationButton.Text = #$041E#$0442#$043C#$0435#$043D#$0430,
     'workspace applies packaged Russian translation');
   AForm.ApplyLanguage(nil);
-  Check(AForm.LoadSkin(TPath.Combine(ASkinDirectory, 'commander.json')) and
-    (AHost.FilePanelCount = 2), 'commander mounts two designed file frames');
+  if not AForm.LoadSkin(TPath.Combine(ASkinDirectory, 'commander.json')) then
+    raise Exception.Create(AForm.StatusLabel.Text);
+  Check(AHost.FilePanelCount = 2, 'commander mounts two designed file frames');
+  CheckFileSplit(AForm, TPath.Combine(ASkinDirectory, 'commander.json'));
+  CheckFileColumnWidths(AForm, AHost, TPath.Combine(ASkinDirectory, 'commander.json'));
+  CheckDriveStripOverflow(AForm);
+  CheckFileRowOverflow(AForm);
 
   LeftPanel := AHost.FindFilePanel('files.left');
   RightPanel := AHost.FindFilePanel('files.right');
@@ -224,6 +389,7 @@ begin
     'detailed grid has its FireMonkey styled presentation');
   Check(Assigned(LeftPanel) and Assigned(RightPanel) and (LeftPanel <> RightPanel) and
     (AActivity.ActiveId = 'files.left'), 'file frames have separate presenters and initial focus target');
+  CheckFileFilter(MountedFrame, LeftPanel);
 
   LeftDirectory := ExtractFileDir(ParamStr(0));
   RightDirectory := ExcludeTrailingPathDelimiter(TPath.GetTempPath);
@@ -232,6 +398,7 @@ begin
   RightPanel.Navigate(RightDirectory);
   Check(WaitForDirectory(LeftPanel, LeftDirectory) and WaitForDirectory(RightPanel, RightDirectory),
     'independent lookups and stale navigation cancellation');
+  CheckExternalProgramKeys(AForm, LeftPanel);
 
   LeftPanel.Select(1);
   RightPanel.Activate;
@@ -531,6 +698,30 @@ begin
       Items := BookmarkChildren(ABookmarks.Snapshot, NestedId);
       Check((Length(Items) = 2) and (Items[1].Title = 'on-nested-folder'),
         'nested folder button receives a drop without opening its submenu');
+      Check(Assigned(Bar.TopButtons.OnMouseDown) and Assigned(Bar.TopButton(0).OnMouseDown),
+        'bookmark strip and folder button have context mouse handlers');
+
+      Drag := BookmarkDragData('', Tree, RootLink);
+      TargetButton := Bar.TopButton(0);
+      TargetButton.OnDragOver(TargetButton, Drag, PointF(12, 10), Operation);
+      Check(Bar.DragHoverTimer.Enabled and (Operation = TDragOperation.Move),
+        'dragging a bookmark onto a folder schedules its popup');
+      TargetButton.OnDragLeave(TargetButton);
+      Check(not Bar.DragHoverTimer.Enabled, 'leaving a hovered folder cancels auto-open');
+      TargetButton.OnDragOver(TargetButton, Drag, PointF(12, 10), Operation);
+      Bar.DragHoverTick(Bar.DragHoverTimer);
+      TargetButton := Bar.MenuButton(0, 0);
+      TargetButton.OnDragOver(TargetButton, Drag, PointF(12, 10), Operation);
+      Bar.DragHoverTick(Bar.DragHoverTimer);
+      Check(Bar.GroupPopup.IsOpen and (Bar.MenuCount = 2),
+        'holding a bookmark over nested folders opens the complete cascade');
+      TargetButton := Bar.MenuButton(1, 0);
+      PopupMenu := TBookmarkMenuFrame(TBookmarkButtonFrame(TargetButton.Owner).Parent.Owner);
+      PopupMenu.Card.OnDragDrop(PopupMenu.Card, Drag, PointF(1, 1));
+      CheckSynchronize;
+      Check(BookmarkParent(ABookmarks.Snapshot, RootLink) = NestedId,
+        'drop in the revealed nested popup moves the bookmark into that folder');
+      ABookmarks.Move(RootLink, '');
 
       FullTitle := StringOfChar('W', 85);
       ABookmarks.Add(bkFolder, '', 'X', '');
@@ -1035,6 +1226,8 @@ end;
 procedure CheckSearchPanel(AForm: TWorkspaceForm; AHost: TFrameHost; const ARoot: string);
 var
   Dialog: TSearchForm;
+  FilterDialog: TFilterPresetsForm;
+  Picker: TTemplatePickerFrame;
   Source, RightPanel: TFilePanelPresenter;
   RightPath, SourcePath: string;
   Before, Found: TArray<TFileEntry>;
@@ -1049,8 +1242,17 @@ begin
   Dialog := TSearchForm.Create(nil);
   try
     Dialog.Attach(SourcePath, TWindowsLocationNavigator.Create,
-      TThreadSearchJobs.Create(TFileSearch.Create(TWindowsDirectoryReader.Create, TWindowsSearchText.Create)), nil);
+      TThreadSearchJobs.Create(TFileSearch.Create(TWindowsDirectoryReader.Create, TWindowsSearchText.Create)),
+      nil, TSearchTemplateIni.Create(TPath.Combine(ARoot, 'test-search-templates.ini')));
+    Picker := TTemplatePickerFrame(FindFrameOfType(Dialog.TemplateSlot, TTemplatePickerFrame));
+    Check(Assigned(Picker), 'search mounts the reusable template picker');
     Dialog.PatternEdit.Text := 'data.bin';
+    Picker.NameEdit.Text := 'Nested binary';
+    Picker.SaveClick(Picker.SaveButton);
+    Check(Picker.PreviewText.Text = 'data.bin', 'search template picker previews the saved mask');
+    Dialog.PatternEdit.Text := 'other.bin';
+    Picker.LoadClick(Picker.LoadButton);
+    Check(Dialog.PatternEdit.Text = 'data.bin', 'the picker restores search criteria');
     Dialog.FindClick(Dialog.FindButton);
     Watch := TStopwatch.StartNew;
     while not Dialog.FindButton.Enabled and (Watch.ElapsedMilliseconds < 5000) do
@@ -1068,6 +1270,27 @@ begin
       (Length(Dialog.Results) = 0), 'empty search clears previously published candidates');
   finally
     Dialog.Free;
+  end;
+
+  FilterDialog := TFilterPresetsForm.Create(nil);
+  try
+    FilterDialog.Attach(TFilterPresetsJson.Create(TPath.Combine(ARoot, 'test-filter-presets.json'),
+      TPath.Combine(ExtractFileDir(ParamStr(0)), 'presets\file-filters.json'),
+      TPath.Combine(ExtractFileDir(ParamStr(0)), 'presets\total-commander\file-filters')),
+      '[!0-9]*', nil);
+    Picker := TTemplatePickerFrame(FindFrameOfType(FilterDialog.TemplateSlot, TTemplatePickerFrame));
+    Check(Assigned(Picker), 'filter presets mount the same template picker');
+    Check(Picker.NamesBox.Items.Count = 25, 'filter preset dialog loads all distinct packaged groups');
+    Picker.NamesBox.ItemIndex := Picker.NamesBox.Items.IndexOf(#$0412#$0438#$0434#$0435#$043E);
+    Check((Picker.NamesBox.ItemIndex >= 0) and Picker.PreviewText.Text.Contains('*.mp4;') and
+      Picker.PreviewText.Text.Contains('*.mkv;'), 'filter preset dialog previews the full imported Video mask');
+    Picker.NameEdit.Text := 'Non-digit names';
+    Picker.SaveClick(Picker.SaveButton);
+    Picker.LoadClick(Picker.LoadButton);
+    Check((Picker.PreviewText.Text = '[!0-9]*') and (FilterDialog.SelectedMask = '[!0-9]*'),
+      'filter preset picker returns the stored mask');
+  finally
+    FilterDialog.Free;
   end;
 
   RightPanel.Select(1);

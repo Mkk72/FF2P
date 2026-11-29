@@ -40,7 +40,42 @@ type
     procedure Activate(AIndex: Integer);
   end;
 
+function InvokeActionShortcut(const ADispatcher: IActionDispatcher; const ABindings: TArray<TSkinBinding>;
+  const AKey: string; const AReport: TProc<string>): Boolean;
+function ActionScrollReserve(AOrientation: TActionOrientation; AViewportWidth, AItemWidth,
+  AScrollbarHeight: Single; ACount: Integer): Single;
+
 implementation
+
+function InvokeActionShortcut(const ADispatcher: IActionDispatcher; const ABindings: TArray<TSkinBinding>;
+  const AKey: string; const AReport: TProc<string>): Boolean;
+var
+  Binding: TSkinBinding;
+  Outcome: TOperationOutcome;
+  Output: TNoOutput;
+begin
+  if (ADispatcher <> nil) and (AKey <> '') then
+    for Binding in ABindings do
+      if SameText(Binding.Key, AKey) then
+      begin
+        Outcome := ADispatcher.Invoke(Binding.CommandId, Binding, Default(TOperationContext), Output);
+        if Outcome.Status <> osUnavailable then
+        begin
+          if (Outcome.MessageText <> '') and Assigned(AReport) then
+            AReport(Outcome.MessageText);
+          Exit(True);
+        end;
+      end;
+  Result := False;
+end;
+
+function ActionScrollReserve(AOrientation: TActionOrientation; AViewportWidth, AItemWidth,
+  AScrollbarHeight: Single; ACount: Integer): Single;
+begin
+  if AOrientation = aoVertical then
+    Exit(0);
+  Result := HorizontalScrollReserve(AViewportWidth, AItemWidth * ACount, AScrollbarHeight);
+end;
 
 constructor TBindingAction.Create(const ARun: TBindingCallback);
 begin

@@ -9,8 +9,16 @@ uses
   FF2P.Storage.FileViewJson,
   FF2P.Storage.AliasesJson,
   FF2P.Storage.SettingsIni,
+  FF2P.Storage.FilterPresetsJson,
+  FF2P.Presentation.Search,
+  FF2P.Presentation.TemplatePicker,
+  FF2P.Presentation.Skin,
+  FF2P.Presentation.Actions,
+  FF2P.Presentation.ExternalPrograms,
+  FF2P.Core.CommandRegistry,
   FF2P.Presentation.FolderTabs,
   FF2P.Presentation.FileView,
+  FF2P.Presentation.SplitRatio,
   System.Generics.Collections,
   FF2P.Core.FilePorts,
   FF2P.Core.FileCommands,
@@ -25,6 +33,25 @@ procedure RunViewSmoke;
 implementation
 
 type
+  TTestColumnWidthView = class(TInterfacedObject, IFileColumnWidthView)
+  public
+    Widths: TFileColumnWidths;
+    procedure ShowColumnWidth(AColumn: TFileColumn; AWidth: Integer);
+  end;
+
+  TRecordedProgramLauncher = class(TInterfacedObject, IExternalProgramLauncher)
+  public
+    Executable, FilePath: string;
+    Calls: Integer;
+    function Launch(const AExecutable: string; const AFile: TFileLocation): TOperationOutcome;
+  end;
+
+  TTestSplitView = class(TInterfacedObject, ISplitRatioView)
+  public
+    FirstWidth: Single;
+    procedure ShowFirstWidth(AWidth: Single);
+  end;
+
   TPendingRead = record
     Location: TFileLocation;
     Cancellation: IOperationCancellation;
@@ -40,7 +67,8 @@ type
     procedure Read(const ALocation: TFileLocation; const ACancellation: IOperationCancellation;
       const ACompleted: TDirectoryCompletion);
     function Cancelled(AIndex: Integer): Boolean;
-    procedure Complete(AIndex: Integer; AStatus: TOperationStatus);
+    procedure Complete(AIndex: Integer; AStatus: TOperationStatus;
+      const AFileName: string = 'report.txt');
   end;
 
   TTestView = class(TInterfacedObject, IFilePanelView)
@@ -85,19 +113,24 @@ begin
   Result := FPending[AIndex].Cancellation.IsCancellationRequested;
 end;
 
-procedure TTestJobs.Complete(AIndex: Integer; AStatus: TOperationStatus);
+procedure TTestJobs.Complete(AIndex: Integer; AStatus: TOperationStatus;
+  const AFileName: string);
 var
   Data: TDirectoryContents;
   Job: TPendingRead;
 begin
   Job := FPending[AIndex];
   Data.Location := Job.Location;
-  SetLength(Data.Entries, 2);
+  SetLength(Data.Entries, 1);
   Data.Entries[0].Name := 'child';
   Data.Entries[0].IsDirectory := True;
-  Data.Entries[1].Name := 'report.txt';
-  Data.Entries[1].Location.ProviderId := Job.Location.ProviderId;
-  Data.Entries[1].Location.Path := Job.Location.Path + '\report.txt';
+  if AFileName <> '' then
+  begin
+    SetLength(Data.Entries, 2);
+    Data.Entries[1].Name := AFileName;
+    Data.Entries[1].Location.ProviderId := Job.Location.ProviderId;
+    Data.Entries[1].Location.Path := Job.Location.Path + '\' + AFileName;
+  end;
   Job.Callback(TOperationOutcome.Create(AStatus, 'Read failed'), Data);
 end;
 
@@ -173,6 +206,7 @@ begin
 
     Presenter.Navigate('C:\next');
     Presenter.RefreshIfCurrent(Presenter.CurrentLocation);
+    Presenter.Refresh;
     Check(not JobsObject.Cancelled(4), 'copy refresh does not interrupt navigation to another folder');
   finally
     Presenter.Free;
@@ -182,6 +216,247 @@ begin
   Check(ViewObject.Status = 'Loading...', 'completion after destruction does not touch the view');
   Writeln('A3 Headless Tests Found: 7; Passed: 7');
   Writeln('B3 Alias Navigation Tests Found: 1; Passed: 1');
+end;
+
+procedure CheckFilterHistoryAndPresets;
+var
+  Root, IniPath, Defaults, Applied: string;
+  History: IFileMaskHistory;
+  Store: IFileFilterPresetStore;
+  Masks: TArray<string>;
+  Actions: TTemplatePickerActions;
+  Index: Integer;
+begin
+  Root := CreateSmokeRoot('FilterPresets');
+  try
+    IniPath := TPath.Combine(Root, 'ff2p.ini');
+    History := TFileMaskHistoryIni.Create(IniPath);
+    for Index := 0 to 26 do
+      History.Remember('mask-' + IntToStr(Index));
+    History.Remember('mask-10');
+    History.Remember('');
+    History := TFileMaskHistoryIni.Create(IniPath);
+    Masks := History.Masks;
+    Check((Length(Masks) = 25) and (Masks[0] = 'mask-10') and
+      (Masks[1] = 'mask-26') and (Masks[24] = 'mask-2'),
+      'filter history keeps 25 masks, promotes duplicates and ignores clearing');
+
+    Defaults := TPath.Combine(Root, 'default-filters.json');
+    TFile.WriteAllText(Defaults, '{"version":1,"presets":[{"name":"Text","mask":"*.txt"}]}', TEncoding.UTF8);
+    Store := TFilterPresetsJson.Create(TPath.Combine(Root, 'filter-presets.json'), Defaults);
+    Masks := Store.Names;
+    Check((Length(Masks) = 1) and (Masks[0] = 'Text'), 'filter picker opens packaged JSON presets');
+    TFile.WriteAllText(Defaults, '{"version":1,"presets":[{"name":"All","mask":"*.*"}]}', TEncoding.UTF8);
+    Masks := Store.Names;
+    Check((Length(Masks) = 1) and (Masks[0] = 'All'), 'each opening reads the current preset JSON');
+    Actions := FileFilterTemplatePicker(Store, '[!0-9]*',
+      procedure(AMask: string)
+      begin
+        Applied := AMask;
+      end);
+    Actions.Save('Non-digit names');
+    Check((Length(Actions.Names()) = 2) and (Actions.Preview('Non-digit names') = '[!0-9]*'),
+      'filter preset saves and previews the named mask');
+    Actions.Load('Non-digit names');
+    Check(Applied = '[!0-9]*', 'loading a filter preset supplies its exact mask');
+    Actions.Remove('Non-digit names');
+    Check(Length(Actions.Names()) = 1, 'deleting a filter preset removes the stored name');
+    Actions.Remove('All');
+    Check(Length(Actions.Names()) = 0, 'an empty profile does not restore deleted presets');
+  finally
+    RemoveSmokeRoot(Root);
+  end;
+end;
+
+function TRecordedProgramLauncher.Launch(const AExecutable: string;
+  const AFile: TFileLocation): TOperationOutcome;
+begin
+  Inc(Calls);
+  Executable := AExecutable;
+  FilePath := AFile.Path;
+  Result := TOperationOutcome.Create(osSucceeded);
+end;
+
+procedure CheckExternalPrograms;
+var
+  Registry: TCommandRegistry<TSkinBinding, TNoOutput>;
+  Dispatch: IActionDispatcher;
+  Launcher: TRecordedProgramLauncher;
+  LaunchPort: IExternalProgramLauncher;
+  Resolve: TFileCursorSource;
+  Bindings: TArray<TSkinBinding>;
+  Path, Report, Root, SettingsName, Viewer, Editor: string;
+  Directory: Boolean;
+begin
+  Registry := TCommandRegistry<TSkinBinding, TNoOutput>.Create;
+  Dispatch := Registry;
+  Launcher := TRecordedProgramLauncher.Create;
+  LaunchPort := Launcher;
+  Path := '\\server\shared docs\' + #$0442#$0435#$0441#$0442 + '.txt';
+  Directory := False;
+  Resolve :=
+    function(const ASource: string; out AEntry: TFileEntry): Boolean
+    begin
+      AEntry := Default(TFileEntry);
+      AEntry.Location.Path := Path;
+      AEntry.IsDirectory := Directory;
+      Result := ASource = 'active';
+    end;
+  Root := CreateSmokeRoot('ExternalPrograms');
+  try
+    SettingsName := TPath.Combine(Root, 'ff2p.ini');
+    LoadExternalProgramPaths(SettingsName, Viewer, Editor);
+    Check((Viewer = DefaultViewerProgram) and (Editor = DefaultEditorProgram),
+      'FF2P defaults to the packaged QuickLook and Notepad++');
+    TFile.WriteAllText(SettingsName, '[ExternalPrograms]' + sLineBreak + 'Editor=edit\Other.exe', TEncoding.UTF8);
+    LoadExternalProgramPaths(SettingsName, Viewer, Editor);
+    Check((Viewer = DefaultViewerProgram) and (Editor = 'edit\Other.exe'),
+      'the editor and viewer can be configured independently');
+  finally
+    RemoveSmokeRoot(Root);
+  end;
+  Registry.RegisterCommand(ViewFileCommandId, TExternalProgramAction.Create(Resolve, LaunchPort, Viewer, 'File required'));
+  Registry.RegisterCommand(EditFileCommandId, TExternalProgramAction.Create(Resolve, LaunchPort, Editor, 'File required'));
+  SetLength(Bindings, 2);
+  Bindings[0].Key := 'F3';
+  Bindings[0].CommandId := ViewFileCommandId;
+  Bindings[0].Source := 'active';
+  Bindings[1].Key := 'F4';
+  Bindings[1].CommandId := EditFileCommandId;
+  Bindings[1].Source := 'active';
+  Check(InvokeActionShortcut(Dispatch, Bindings, 'F3', nil) and
+    (Launcher.Executable = Viewer) and (Launcher.FilePath = Path), 'F3 passes the complete UNC path to the viewer');
+  Check(InvokeActionShortcut(Dispatch, Bindings, 'F4', nil) and
+    (Launcher.Executable = Editor) and (Launcher.FilePath = Path), 'F4 passes the same cursor path to the selected editor');
+  Directory := True;
+  Check(InvokeActionShortcut(Dispatch, Bindings, 'F4',
+    procedure(AMessage: string)
+    begin
+      Report := AMessage;
+    end) and (Report = 'File required') and (Launcher.Calls = 2),
+    'directories do not launch external programs');
+end;
+
+procedure CheckImportedPresetStore;
+var
+  Root, Legacy, Starter, Imported, Mask: string;
+  Store: IFileFilterPresetStore;
+begin
+  Root := CreateSmokeRoot('ImportedPresets');
+  try
+    Legacy := TPath.Combine(Root, 'filter-presets.json');
+    Starter := TPath.Combine(Root, 'starter.json');
+    Imported := TPath.Combine(Root, 'imported');
+    TDirectory.CreateDirectory(Imported);
+    TFile.WriteAllText(Starter, '{"version":1,"presets":[{"name":"Text","mask":"*.txt"}]}', TEncoding.UTF8);
+    TFile.WriteAllText(TPath.Combine(Imported, 'Text.json'),
+      '{"version":1,"presets":[{"name":"Text","mask":"*.txt; *.ini"}]}', TEncoding.UTF8);
+    TFile.WriteAllText(TPath.Combine(Imported, 'Video.json'),
+      '{"version":1,"presets":[{"name":"Video","mask":"*.mp4; *.mkv"}]}', TEncoding.UTF8);
+    Store := TFilterPresetsJson.Create(Legacy, Starter, Imported);
+    Check((Length(Store.Names) = 2) and Store.TryLoad('Text', Mask) and (Mask = '*.txt; *.ini'),
+      'imported groups load from separate files and replace a same-name starter');
+    TFile.WriteAllText(Legacy, '{"version":1,"presets":[{"name":"Text","mask":"*.log"}]}', TEncoding.UTF8);
+    Check((Length(Store.Names) = 2) and Store.TryLoad('Text', Mask) and (Mask = '*.log'),
+      'legacy user presets remain available alongside newly imported groups');
+    Store.Save('Text', '*.pas; *.dfm');
+    Store.Save('Personal', '*.md');
+    Store.Remove('Video');
+    Store := TFilterPresetsJson.Create(Legacy, Starter, Imported);
+    Check((Length(TDirectory.GetFiles(ChangeFileExt(Legacy, ''), '*.json')) = 3) and
+      Store.TryLoad('Text', Mask) and (Mask = '*.pas; *.dfm') and
+      not Store.TryLoad('Video', Mask) and Store.TryLoad('Personal', Mask),
+      'user saves and deletions override bundled data one file per preset');
+    Check(TFile.ReadAllText(Legacy, TEncoding.UTF8).Contains('*.log'),
+      'editing presets preserves the legacy user document');
+  finally
+    RemoveSmokeRoot(Root);
+  end;
+end;
+
+procedure CheckFileMaskGroups;
+var
+  Entries, Filtered: TArray<TFileEntry>;
+  Settings: TFileViewSettings;
+begin
+  SetLength(Entries, 4);
+  Entries[0].Name := 'sample.MP4';
+  Entries[1].Name := 'sample.mkv';
+  Entries[2].Name := 'sample.log';
+  Entries[3].Name := 'literal;name';
+  Settings := DefaultFileViewSettings;
+  Settings.Pattern := '*.mp4; *.mkv;';
+  Check(Length(VisibleEntries(Entries, Settings)) = 2,
+    'semicolon-separated masks include matches for any part');
+  Settings.Pattern := '*[;]*; *.log';
+  Filtered := VisibleEntries(Entries, Settings);
+  Check((Length(Filtered) = 2) and (Filtered[0].Name = 'literal;name'),
+    'semicolon inside a character set is literal');
+end;
+
+procedure CheckFileMasks;
+var
+  Entries, Filtered: TArray<TFileEntry>;
+  Settings: TFileViewSettings;
+begin
+  SetLength(Entries, 3);
+  Entries[0].Name := '0name.txt';
+  Entries[1].Name := '9name.txt';
+  Entries[2].Name := 'name';
+  Settings := DefaultFileViewSettings;
+  Settings.Pattern := '[!0-9]*';
+  Filtered := VisibleEntries(Entries, Settings);
+  Check((Length(Filtered) = 1) and (Filtered[0].Name = 'name'),
+    'negative digit range matches only names that begin with a non-digit');
+  Settings.Pattern := '[0-9]*';
+  Check(Length(VisibleEntries(Entries, Settings)) = 2,
+    'positive digit range matches both endpoints');
+  Settings.Pattern := '*.txt';
+  Check(Length(VisibleEntries(Entries, Settings)) = 2, 'file extension glob still matches');
+  Settings.Pattern := '*.*';
+  Check(Length(VisibleEntries(Entries, Settings)) = 3, 'all-files glob admits extensionless names');
+end;
+
+procedure CheckFilterAndRefresh;
+var
+  Jobs: TTestJobs;
+  JobsPort: IDirectoryJobs;
+  View: TTestView;
+  ViewPort: IFilePanelView;
+  Panel: TFilePanelPresenter;
+begin
+  Jobs := TTestJobs.Create;
+  JobsPort := Jobs;
+  View := TTestView.Create;
+  ViewPort := View;
+  Panel := TFilePanelPresenter.Create('files.test', ViewPort, JobsPort,
+    TWindowsLocationNavigator.Create, TTestOpener.Create, TWorkspaceActivity.Create);
+  try
+    Panel.Navigate('C:\test');
+    Jobs.Complete(0, osSucceeded);
+    Panel.SetFilter('*.txt');
+    Check((Panel.ViewSettings.Pattern = '*.txt') and (Length(View.Rows) = 2),
+      'filter applies to the current panel');
+    Panel.SetFilter('[!0-9');
+    Check((Panel.ViewSettings.Pattern = '*.txt') and (Length(View.Rows) = 2) and (View.Status <> ''),
+      'invalid range keeps the working mask and list');
+    Panel.SetFilter('');
+    Check((Panel.ViewSettings.Pattern = '') and (Length(View.Rows) = 3),
+      'clearing the filter shows all cached items immediately');
+    Panel.Refresh;
+    Jobs.Complete(1, osSucceeded, 'renamed.txt');
+    Check((View.Path = 'C:\test') and (View.Rows[2] = 'renamed.txt'),
+      'refresh rereads the current folder and shows changed names');
+    Panel.Refresh;
+    Jobs.Complete(2, osSucceeded, '');
+    Check(Length(View.Rows) = 2, 'refresh drops entries deleted outside the app');
+    Panel.Refresh;
+    Jobs.Complete(3, osSucceeded, 'new.txt');
+    Check((Length(View.Rows) = 3) and (View.Rows[2] = 'new.txt'),
+      'refresh shows newly created entries');
+  finally
+    Panel.Free;
+  end;
 end;
 
 procedure CheckPanelNavigation;
@@ -423,12 +698,123 @@ begin
     'selection summary counts bytes, files and folders without the parent row');
 end;
 
+procedure TTestSplitView.ShowFirstWidth(AWidth: Single);
+begin
+  FirstWidth := AWidth;
+end;
+
+procedure TTestColumnWidthView.ShowColumnWidth(AColumn: TFileColumn; AWidth: Integer);
+begin
+  Widths[AColumn] := AWidth;
+end;
+
+procedure CheckColumnWidths;
+var
+  Root, IniPath: string;
+  View: TTestColumnWidthView;
+  WidthView: IFileColumnWidthView;
+  Store: IFileColumnWidthStore;
+  Presenter: TFileColumnWidthPresenter;
+  Widths: TFileColumnWidths;
+begin
+  Root := CreateSmokeRoot('ColumnWidths');
+  try
+    IniPath := TPath.Combine(Root, 'ff2p.ini');
+    Store := TFileColumnWidthIni.Create(IniPath);
+    View := TTestColumnWidthView.Create;
+    WidthView := View;
+    Store.SaveWidth('commander', 'files.right', fsName, 200);
+    Presenter := TFileColumnWidthPresenter.Create(WidthView, Store, 'commander', 'files.left');
+    try
+      Presenter.ChangeWidth(fsName, 345);
+      Presenter.ChangeWidth(fsSize, 123);
+      Presenter.ChangeWidth(fsName, 0);
+    finally
+      Presenter.Free;
+    end;
+
+    Store := TFileColumnWidthIni.Create(IniPath);
+    Presenter := TFileColumnWidthPresenter.Create(WidthView, Store, 'commander', 'files.left');
+    try
+      Presenter.Restore;
+      Check((View.Widths[fsName] = 345) and (View.Widths[fsSize] = 123) and
+        (View.Widths[fsExtension] = 0), 'column widths restore individually with designer defaults');
+    finally
+      Presenter.Free;
+    end;
+    Widths := Store.LoadWidths('commander', 'files.right');
+    Check(Widths[fsName] = 200, 'column widths in the opposite panel stay independent');
+    Widths := Store.LoadWidths('three-files', 'files.left');
+    Check(Widths[fsName] = 0, 'column width profiles are independent across skins');
+  finally
+    RemoveSmokeRoot(Root);
+  end;
+end;
+
+procedure CheckSplitRatios;
+var
+  Root, IniPath: string;
+  View: TTestSplitView;
+  ViewPort: ISplitRatioView;
+  Store: ISplitRatioStore;
+  Presenter: TSplitRatioPresenter;
+begin
+  Root := CreateSmokeRoot('SplitRatio');
+  try
+    IniPath := TPath.Combine(Root, 'ff2p.ini');
+    View := TTestSplitView.Create;
+    ViewPort := View;
+    Store := TSplitRatioIni.Create(IniPath);
+    Presenter := TSplitRatioPresenter.Create(ViewPort, Store, 'commander', 'file-panels');
+    try
+      Presenter.Resize(804, 3, 72);
+      Check(Abs(View.FirstWidth * 2 - 801) = 1, 'equal split rounds to within one pixel');
+      Presenter.FinishDrag(803, 3, 72, 600);
+      Check(Store.LoadRatio('commander', 'file-panels') = 750, 'drag stores ratio in INI');
+      Presenter.Resize(100, 3, 72);
+      Presenter.FinishDrag(100, 3, 72, 60);
+      Presenter.Resize(1203, 3, 72);
+      Check(View.FirstWidth = 900, 'narrow layout keeps the chosen proportion for later resize');
+    finally
+      Presenter.Free;
+    end;
+
+    Store := TSplitRatioIni.Create(IniPath);
+    Check((Store.LoadRatio('other', 'file-panels') = 0) and
+      (Store.LoadRatio('commander', 'other') = 0), 'ratio keys isolate skins and dividers');
+    Presenter := TSplitRatioPresenter.Create(ViewPort, Store, 'commander', 'file-panels');
+    try
+      Presenter.Resize(1003, 3, 72);
+      Check(View.FirstWidth = 750, 'fresh presenter restores the saved ratio');
+      Presenter.Reset(1003, 3, 72);
+      Check((View.FirstWidth = 500) and (Store.LoadRatio('commander', 'file-panels') = 500),
+        'reset applies and saves equal widths');
+    finally
+      Presenter.Free;
+    end;
+  finally
+    RemoveSmokeRoot(Root);
+  end;
+end;
+
 procedure RunViewSmoke;
 var
   Tabs: TFolderTabs;
   Items, Rows: TArray<TFileEntry>;
   View: TFileViewSettings;
 begin
+  CheckSplitRatios;
+  Check((HorizontalScrollReserve(100, 100, 15) = 0) and
+    (HorizontalScrollReserve(99, 100, 15) = 15) and
+    (AdjustStripHeight(47, 15, 0) = 32), 'scroll reserve applies only on overflow and restores the base height');
+  Check((HorizontalRowWidth(220, 96, [69, 35, 55, 110]) = 365) and
+    (HorizontalRowWidth(520, 96, [69, 35, 55, 110]) = 520) and
+    (HorizontalRowWidth(220, 96, [115]) = 220),
+    'control rows keep fields and buttons at minimum widths only on overflow');
+  Check((ActionScrollReserve(aoHorizontal, 200, 90, 15, 3) = 15) and
+    (ActionScrollReserve(aoVertical, 200, 90, 15, 3) = 0),
+    'only horizontal action lists reserve extra strip height');
+  CheckColumnWidths;
   Tabs := TFolderTabs.Create;
   try
     Tabs.SetLocation('C:\work');
@@ -479,6 +865,12 @@ begin
     'plain header click replaces the ordered sort keys');
   CheckViewStore;
   CheckPanelNavigation;
+  CheckFileMasks;
+  CheckFileMaskGroups;
+  CheckImportedPresetStore;
+  CheckExternalPrograms;
+  CheckFilterHistoryAndPresets;
+  CheckFilterAndRefresh;
   Writeln('Panel Navigation Tests Found: 7; Passed: 7');
   CheckRowColors;
   CheckFileIcons;

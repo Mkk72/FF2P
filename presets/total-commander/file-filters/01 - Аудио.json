@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "presets": [
+    {
+      "name": "Аудио",
+      "mask": "*.AAC; *.AC3; *.AIF; .AIMPPL; *.APE; *.AU; *.CDA; *.CUE; *.DTS; *.FLA; *.FLAC; *.IT; *.KAR; *.M3U; *.M3U8; *.M4A; *.M4B; *.MAC; *.MED; *.MID; *.MIDI; *.MO3; *.MOD; *.MP+; *.MP1; *.MP2; *.MP3; *.MPA; *.MPC; *.MPP; *.MTM; *.OFS; *.OFR; *.OGA; *.OGG; *.PLC; *.RA; *.RMI; *.RMX; *.RV; *.S3M; *.SND; *.SPC; *.SPX; *.TAK; *.TTA; *.UMX; *.VOC; *.VVS; *.WAV; *.WMA; *.WV; *.XM; *.XSPF"
+    }
+  ]
+}

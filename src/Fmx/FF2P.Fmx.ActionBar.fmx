@@ -5,6 +5,9 @@ object ActionBarFrame: TActionBarFrame
   Size.PlatformDefault = False
   object ActionsList: TListBox
     Align = Client
+    Tag = 15
+    ShowScrollBars = False
+    OnResize = ActionsResized
     StyleLookup = 'scrollboxstyle'
     ListStyle = Horizontal
     ItemWidth = 92.000000000000000000
