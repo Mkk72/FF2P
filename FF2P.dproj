@@ -1,0 +1,153 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <ProjectGuid>{E529FEA5-6FA5-4FBB-8E2C-A19F6EA6CFBA}</ProjectGuid>
+    <MainSource>FF2P.dpr</MainSource>
+    <AppType>Application</AppType>
+    <FrameworkType>FMX</FrameworkType>
+    <TargetedPlatforms>2</TargetedPlatforms>
+    <ProjectVersion>20.3</ProjectVersion>
+    <Config Condition="'$(Config)'==''">Debug</Config>
+    <Platform Condition="'$(Platform)'==''">Win64</Platform>
+    <DCC_ExeOutput>bin\$(Platform)\$(Config)</DCC_ExeOutput>
+    <DCC_DcuOutput>build\$(Platform)\$(Config)\app</DCC_DcuOutput>
+  </PropertyGroup>
+  <ItemGroup>
+    <DelphiCompile Include="$(MainSource)">
+      <MainSource>MainSource</MainSource>
+    </DelphiCompile>
+    <DCCReference Include="src\Core\FF2P.Core.Operations.pas"/>
+    <DCCReference Include="src\Core\FF2P.Core.FilePorts.pas"/>
+    <DCCReference Include="src\Core\FF2P.Core.FileSearch.pas"/>
+    <DCCReference Include="tests\smoke\FF2P.Smoke.Temp.pas"/>
+    <DCCReference Include="src\Core\FF2P.Core.FileCommandContext.pas"/>
+    <DCCReference Include="src\Core\FF2P.Core.FileCommands.pas"/>
+    <DCCReference Include="src\Platform\Windows\FF2P.Windows.Paths.pas"/>
+    <DCCReference Include="src\Platform\Windows\FF2P.Windows.FileSources.pas"/>
+    <DCCReference Include="src\Platform\Windows\FF2P.Windows.ShellProgress.pas"/>
+    <DCCReference Include="src\Platform\Windows\FF2P.Windows.ShellSession.pas"/>
+    <DCCReference Include="src\Platform\Windows\FF2P.Windows.ShellFiles.pas"/>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.Skin.pas"/>
+    <DCCReference Include="src\Storage\FF2P.Storage.SkinJson.pas"/>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.Workspace.pas"/>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.FileView.pas"/>
+    <DCCReference Include="src\Storage\FF2P.Storage.FileViewJson.pas"/>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.FolderTabs.pas"/>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.FilePanel.pas"/>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.DirectoryJobs.pas"/>
+    <DCCReference Include="src\Platform\Windows\FF2P.Windows.Aliases.pas"/>
+    <DCCReference Include="src\Storage\FF2P.Storage.AliasesJson.pas"/>
+    <DCCReference Include="src\Platform\Windows\FF2P.Windows.Navigation.pas"/>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.FileStatus.pas">
+      <Form>FileStatusFrame</Form>
+      <FormType>fmx</FormType>
+      <DesignClass>TFrame</DesignClass>
+    </DCCReference>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.Files.pas">
+      <Form>FilePanelFrame</Form>
+      <FormType>fmx</FormType>
+      <DesignClass>TFrame</DesignClass>
+    </DCCReference>
+    <DCCReference Include="src\Core\FF2P.Core.Bookmarks.pas"/>
+    <DCCReference Include="src\Storage\FF2P.Storage.BookmarkJson.pas"/>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.Bookmarks.pas"/>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.BookmarkTree.pas">
+      <Form>BookmarkTreeFrame</Form>
+      <FormType>fmx</FormType>
+      <DesignClass>TFrame</DesignClass>
+    </DCCReference>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.BookmarkMenu.pas">
+      <Form>BookmarkMenuFrame</Form>
+      <FormType>fmx</FormType>
+      <DesignClass>TFrame</DesignClass>
+    </DCCReference>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.BookmarkEditor.pas"/>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.BookmarkEditPane.pas">
+      <Form>BookmarkEditPane</Form>
+      <FormType>fmx</FormType>
+      <DesignClass>TFrame</DesignClass>
+    </DCCReference>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.BookmarkEditor.pas">
+      <Form>BookmarkEditorFrame</Form>
+      <FormType>fmx</FormType>
+      <DesignClass>TFrame</DesignClass>
+    </DCCReference>
+    <DCCReference Include="src\Storage\FF2P.Storage.SettingsIni.pas"/>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.Language.pas"/>
+    <DCCReference Include="src\Storage\FF2P.Storage.LanguageIni.pas"/>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.BookmarkButton.pas">
+      <Form>BookmarkButtonFrame</Form>
+      <FormType>fmx</FormType>
+      <DesignClass>TFrame</DesignClass>
+    </DCCReference>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.BookmarkBar.pas">
+      <Form>BookmarkBarFrame</Form>
+      <FormType>fmx</FormType>
+      <DesignClass>TFrame</DesignClass>
+    </DCCReference>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.Drives.pas"/>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.Actions.pas"/>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.ActionBar.pas">
+      <Form>ActionBarFrame</Form>
+      <FormType>fmx</FormType>
+      <DesignClass>TFrame</DesignClass>
+    </DCCReference>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.DriveButton.pas">
+      <Form>DriveButtonFrame</Form>
+      <FormType>fmx</FormType>
+      <DesignClass>TFrame</DesignClass>
+    </DCCReference>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.QuickFolders.pas">
+      <Form>QuickFoldersFrame</Form>
+      <FormType>fmx</FormType>
+      <DesignClass>TFrame</DesignClass>
+    </DCCReference>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.DriveBar.pas">
+      <Form>DriveBarFrame</Form>
+      <FormType>fmx</FormType>
+      <DesignClass>TFrame</DesignClass>
+    </DCCReference>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.BookmarkFactory.pas"/>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.SplitHorizontal.pas">
+      <Form>SplitHorizontalFrame</Form>
+      <FormType>fmx</FormType>
+      <DesignClass>TFrame</DesignClass>
+    </DCCReference>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.SplitVertical.pas">
+      <Form>SplitVerticalFrame</Form>
+      <FormType>fmx</FormType>
+      <DesignClass>TFrame</DesignClass>
+    </DCCReference>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.FrameHost.pas"/>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.Factories.pas"/>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.FileOperationDialog.pas">
+      <Form>FileOperationForm</Form>
+      <FormType>fmx</FormType>
+    </DCCReference>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.Main.pas">
+      <Form>WorkspaceForm</Form>
+      <FormType>fmx</FormType>
+      <DesignClass>TForm</DesignClass>
+    </DCCReference>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.Smoke.pas"/>
+    <DCCReference Include="src\Core\FF2P.Core.CommandRegistry.pas"/>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.Cancellation.pas"/>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.Copy.pas"/>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.CopyJobs.pas"/>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.CopyPanels.pas"/>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.Shortcuts.pas"/>
+    <DCCReference Include="src\Core\FF2P.Core.FileSelection.pas"/>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.Selection.pas"/>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.BookmarkDrag.pas"/>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.Startup.pas"/>
+    <BuildConfiguration Include="Debug">
+      <Key>Cfg_Debug</Key>
+    </BuildConfiguration>
+    <SkinFile Include="skins\commander.json;skins\three-files.json;skins\schema-v1.json"/>
+    <LanguageFile Include="languages\*.ini"/>
+  </ItemGroup>
+  <Import Project="$(BDS)\Bin\CodeGear.Delphi.Targets"/>
+  <Target Name="CopySkins" AfterTargets="Build;Make">
+    <Copy SourceFiles="@(SkinFile)" DestinationFolder="$(DCC_ExeOutput)\skins" SkipUnchangedFiles="true"/>
+    <Copy SourceFiles="@(LanguageFile)" DestinationFolder="$(DCC_ExeOutput)\languages" SkipUnchangedFiles="true"/>
+  </Target>
+</Project>

@@ -1,0 +1,168 @@
+object FilePanelFrame: TFilePanelFrame
+  Align = Client
+  Size.Width = 420.000000000000000000
+  Size.Height = 420.000000000000000000
+  Size.PlatformDefault = False
+  TabOrder = 0
+  object ColumnsBar: TLayout
+    Align = Top
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    Padding.Top = 1.000000000000000000
+    Padding.Bottom = 1.000000000000000000
+    object ModeButton: TButton
+      Align = Right
+      Size.Width = 54.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Details'
+      OnClick = ModeClick
+    end
+    object FileIconsCheck: TCheckBox
+      Align = Left
+      Size.Width = 77.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'File icons'
+      IsChecked = True
+      OnChange = IconsChanged
+    end
+    object FolderIconsCheck: TCheckBox
+      Align = Left
+      Position.X = 77.000000000000000000
+      Size.Width = 82.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Folder icons'
+      IsChecked = True
+      OnChange = IconsChanged
+    end
+    object ExtensionCheck: TCheckBox
+      Align = Left
+      Position.X = 159.000000000000000000
+      Size.Width = 68.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Extension'
+      IsChecked = True
+      OnChange = ColumnsChanged
+    end
+    object SizeCheck: TCheckBox
+      Align = Left
+      Position.X = 227.000000000000000000
+      Size.Width = 54.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Bytes'
+      IsChecked = True
+      OnChange = ColumnsChanged
+    end
+    object ModifiedCheck: TCheckBox
+      Align = Left
+      Position.X = 281.000000000000000000
+      Size.Width = 77.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Modified'
+      IsChecked = True
+      OnChange = ColumnsChanged
+    end
+  end
+  object MaskRow: TLayout
+    Align = Top
+    Position.Y = 24.000000000000000000
+    Size.Height = 28.000000000000000000
+    Size.PlatformDefault = False
+    Visible = False
+    object MaskCancel: TButton
+      Align = Right
+      Size.Width = 56.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Cancel'
+      OnClick = CancelMaskClick
+    end
+    object MaskApply: TButton
+      Align = Right
+      Size.Width = 50.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Apply'
+      OnClick = ApplyMaskClick
+    end
+    object MaskScope: TComboBox
+      Align = Right
+      Size.Width = 122.000000000000000000
+      Size.PlatformDefault = False
+      Items.Strings = (
+        'Files and folders'
+        'Files'
+        'Folders')
+      ItemIndex = 0
+    end
+    object MaskEdit: TEdit
+      Align = Client
+      Text = '*'
+      TextPrompt = 'File mask'
+      OnKeyDown = MaskKeyDown
+    end
+  end
+  object AddressBar: TLayout
+    Align = Top
+    Position.Y = 52.000000000000000000
+    Size.Height = 22.000000000000000000
+    Size.PlatformDefault = False
+    object AddressBackground: TRectangle
+      Align = Contents
+      Fill.Color = xFFBFCCDA
+      Stroke.Kind = None
+      HitTest = False
+    end
+    object RefreshButton: TButton
+      Align = Right
+      Size.Width = 50.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Refresh'
+      OnClick = RefreshClick
+    end
+    object FilterEdit: TEdit
+      Align = Right
+      Size.Width = 62.000000000000000000
+      Size.PlatformDefault = False
+      TextPrompt = '*.*'
+      OnKeyDown = FilterKeyDown
+    end
+    object AddressEdit: TEdit
+      Align = Client
+      TextPrompt = 'Folder path'
+      OnApplyStyleLookup = AddressStyleApplied
+      OnEnter = PanelEntered
+      OnKeyDown = AddressKeyDown
+    end
+  end
+  object StatusSlot: TLayout
+    Align = Bottom
+    Size.Height = 20.000000000000000000
+    Size.PlatformDefault = False
+  end
+  object DetailGrid: TStringGrid
+    Align = Client
+    ReadOnly = True
+    RowCount = 0
+    Options = [AlternatingRowBackground, ColumnResize, ColLines, RowSelect, AlwaysShowSelection, Header, HeaderClick]
+    RowHeight = 19.000000000000000000
+    OnHeaderClick = GridHeaderClick
+    OnDrawColumnHeader = GridHeaderDraw
+    OnDrawColumnBackground = GridBackground
+    OnSelChanged = GridChanged
+    OnResize = FitBriefColumn
+    object NameColumn: TStringColumn
+      Header = #1048#1084#1103
+      Width = 270.000000000000000000
+    end
+    object ExtensionColumn: TStringColumn
+      Header = #1058#1080#1087
+      Width = 72.000000000000000000
+    end
+    object SizeColumn: TStringColumn
+      Header = #1056#1072#1079#1084#1077#1088
+      Width = 74.000000000000000000
+    end
+    object ModifiedColumn: TStringColumn
+      Header = #1044#1072#1090#1072
+      Width = 126.000000000000000000
+    end
+  end
+end

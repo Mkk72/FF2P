@@ -1,0 +1,33 @@
+object BookmarkEditPane: TBookmarkEditPane
+  Align = Client
+  Size.Width = 590.000000000000000000
+  Size.Height = 520.000000000000000000
+  Size.PlatformDefault = False
+  object PathLabel: TLabel
+    Align = Top
+    Size.Height = 28.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Bookmarks'
+  end
+  object StatusLabel: TLabel
+    Align = Bottom
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+  end
+  object Rows: TStringGrid
+    Align = Client
+    RowHeight = 19.000000000000000000
+    RowCount = 0
+    Options = [AlternatingRowBackground, Editing, ColumnResize, ColLines, Header, CancelEditingByDefault]
+    OnEditingDone = EditDone
+    OnDrawColumnBackground = DrawBackground
+    object AliasColumn: TStringColumn
+      Header = 'Alias'
+      Width = 220.000000000000000000
+    end
+    object AddressColumn: TStringColumn
+      Header = 'Target path'
+      Width = 350.000000000000000000
+    end
+  end
+end

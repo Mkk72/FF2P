@@ -1,0 +1,56 @@
+object WorkspaceForm: TWorkspaceForm
+  Left = 0
+  Top = 0
+  Caption = 'FF2P'
+  ClientWidth = 1240
+  ClientHeight = 690
+  Position = ScreenCenter
+  OnKeyDown = WorkspaceKeyDown
+  object StatusLabel: TLabel
+    Align = Bottom
+    Margins.Left = 10.000000000000000000
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    TextSettings.WordWrap = False
+  end
+  object ProgressRow: TLayout
+    Align = Bottom
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    Visible = False
+    object FileProgressBar: TProgressBar
+      Align = Left
+      Size.Width = 142.000000000000000000
+      Size.PlatformDefault = False
+      Visible = False
+    end
+    object CancelOperationButton: TButton
+      Align = Right
+      Size.Width = 72.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Cancel'
+      OnClick = CancelOperationClick
+    end
+    object FileProgressLabel: TLabel
+      Align = Client
+      Margins.Left = 8.000000000000000000
+      TextSettings.WordWrap = False
+    end
+  end
+  object FileProgressTimer: TTimer
+    Enabled = False
+    Interval = 150
+    OnTimer = FileProgressTick
+  end
+  object WorkspaceArea: TLayout
+    Align = Client
+    Padding.Left = 8.000000000000000000
+    Padding.Right = 8.000000000000000000
+    Padding.Top = 8.000000000000000000
+    Padding.Bottom = 8.000000000000000000
+  end
+  object BookmarkEditorArea: TLayout
+    Align = Client
+    Visible = False
+  end
+end

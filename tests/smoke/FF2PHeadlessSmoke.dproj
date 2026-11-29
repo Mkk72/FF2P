@@ -1,0 +1,63 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <ProjectGuid>{D065C113-B098-4144-9113-6D4A6E0B5D82}</ProjectGuid>
+    <MainSource>FF2PHeadlessSmoke.dpr</MainSource>
+    <AppType>Console</AppType>
+    <FrameworkType>None</FrameworkType>
+    <TargetedPlatforms>2</TargetedPlatforms>
+    <ProjectVersion>20.3</ProjectVersion>
+    <Config Condition="'$(Config)'==''">Debug</Config>
+    <Platform Condition="'$(Platform)'==''">Win64</Platform>
+    <DCC_ExeOutput>..\..\bin\$(Platform)\$(Config)</DCC_ExeOutput>
+    <DCC_DcuOutput>..\..\build\$(Platform)\$(Config)\smoke</DCC_DcuOutput>
+  </PropertyGroup>
+  <ItemGroup>
+    <DelphiCompile Include="$(MainSource)">
+      <MainSource>MainSource</MainSource>
+    </DelphiCompile>
+    <DCCReference Include="..\..\src\Core\FF2P.Core.Operations.pas"/>
+    <DCCReference Include="..\..\src\Core\FF2P.Core.CommandSlot.pas"/>
+    <DCCReference Include="..\..\src\Core\FF2P.Core.FilePorts.pas"/>
+    <DCCReference Include="..\..\src\Core\FF2P.Core.FileSearch.pas"/>
+    <DCCReference Include="FF2P.Smoke.Temp.pas"/>
+    <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Commands.pas"/>
+    <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.Paths.pas"/>
+    <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.FileSources.pas"/>
+    <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.ShellProgress.pas"/>
+    <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.ShellSession.pas"/>
+    <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.ShellFiles.pas"/>
+    <DCCReference Include="FF2P.Smoke.Cases.pas"/>
+    <DCCReference Include="..\..\src\Core\FF2P.Core.CommandRegistry.pas"/>
+    <DCCReference Include="..\..\src\Core\FF2P.Core.FileCommandContext.pas"/>
+    <DCCReference Include="..\..\src\Core\FF2P.Core.FileCommands.pas"/>
+    <DCCReference Include="FF2P.Smoke.CommandCases.pas"/>
+    <DCCReference Include="FF2P.Smoke.WindowsCases.pas"/>
+    <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Skin.pas"/>
+    <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Workspace.pas"/>
+    <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Cancellation.pas"/>
+    <DCCReference Include="..\..\src\Core\FF2P.Core.FileSelection.pas"/>
+    <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Selection.pas"/>
+    <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.FileView.pas"/>
+    <DCCReference Include="..\..\src\Storage\FF2P.Storage.FileViewJson.pas"/>
+    <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.FolderTabs.pas"/>
+    <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.FilePanel.pas"/>
+    <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.Aliases.pas"/>
+    <DCCReference Include="..\..\src\Storage\FF2P.Storage.AliasesJson.pas"/>
+    <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.Navigation.pas"/>
+    <DCCReference Include="..\..\src\Core\FF2P.Core.Bookmarks.pas"/>
+    <DCCReference Include="..\..\src\Storage\FF2P.Storage.SettingsIni.pas"/>
+    <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Language.pas"/>
+    <DCCReference Include="..\..\src\Storage\FF2P.Storage.LanguageIni.pas"/>
+    <DCCReference Include="..\..\src\Storage\FF2P.Storage.BookmarkJson.pas"/>
+    <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Bookmarks.pas"/>
+    <DCCReference Include="FF2P.Smoke.PanelCases.pas"/>
+    <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Copy.pas"/>
+    <DCCReference Include="FF2P.Smoke.BookmarkCases.pas"/>
+    <DCCReference Include="FF2P.Smoke.CopyCases.pas"/>
+    <DCCReference Include="FF2P.Smoke.SelectionCases.pas"/>
+    <BuildConfiguration Include="Debug">
+      <Key>Cfg_Debug</Key>
+    </BuildConfiguration>
+  </ItemGroup>
+  <Import Project="$(BDS)\Bin\CodeGear.Delphi.Targets"/>
+</Project>

@@ -1,0 +1,81 @@
+object FileOperationForm: TFileOperationForm
+  Caption = 'File operation'
+  ClientWidth = 450
+  ClientHeight = 150
+  Position = ScreenCenter
+  OnKeyDown = DialogKeyDown
+  object Description: TLabel
+    Position.X = 16.000000000000000000
+    Position.Y = 12.000000000000000000
+    Size.Width = 415.000000000000000000
+    Size.PlatformDefault = False
+  end
+  object NameEdit: TEdit
+    Position.X = 16.000000000000000000
+    Position.Y = 40.000000000000000000
+    Size.Width = 415.000000000000000000
+    Size.PlatformDefault = False
+    TabOrder = 0
+  end
+  object AddressEdit: TEdit
+    Position.X = 16.000000000000000000
+    Position.Y = 70.000000000000000000
+    Size.Width = 415.000000000000000000
+    Size.PlatformDefault = False
+    TextPrompt = 'Target path'
+    Visible = False
+  end
+  object SummaryLabel: TLabel
+    Position.X = 16.000000000000000000
+    Position.Y = 70.000000000000000000
+    Size.Width = 415.000000000000000000
+    Size.PlatformDefault = False
+  end
+  object DeclineButton: TButton
+    Position.X = 109.000000000000000000
+    Position.Y = 107.000000000000000000
+    Size.Width = 99.000000000000000000
+    Size.PlatformDefault = False
+    ModalResult = 7
+    Text = 'No'
+    Visible = False
+  end
+  object RunButton: TButton
+    Position.X = 16.000000000000000000
+    Position.Y = 107.000000000000000000
+    Size.Width = 86.000000000000000000
+    Size.PlatformDefault = False
+    Default = True
+    ModalResult = 1
+    Text = 'Start'
+    TabOrder = 1
+  end
+  object BackgroundButton: TButton
+    Position.X = 109.000000000000000000
+    Position.Y = 107.000000000000000000
+    Size.Width = 99.000000000000000000
+    Size.PlatformDefault = False
+    ModalResult = 6
+    Text = 'Background'
+    TabOrder = 2
+  end
+  object QueueButton: TButton
+    Position.X = 215.000000000000000000
+    Position.Y = 107.000000000000000000
+    Size.Width = 105.000000000000000000
+    Size.PlatformDefault = False
+    ModalResult = 4
+    Text = 'Add to queue'
+    TabOrder = 3
+  end
+  object CancelButton: TButton
+    Position.X = 345.000000000000000000
+    Position.Y = 107.000000000000000000
+    Size.Width = 85.000000000000000000
+    Size.PlatformDefault = False
+    Cancel = True
+    ModalResult = 2
+    Text = 'Cancel'
+    TabOrder = 4
+  end
+end

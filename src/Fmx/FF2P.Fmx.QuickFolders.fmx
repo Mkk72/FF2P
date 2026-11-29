@@ -1,0 +1,21 @@
+object QuickFoldersFrame: TQuickFoldersFrame
+  Align = Client
+  Size.Width = 480.000000000000000000
+  Size.Height = 32.000000000000000000
+  Size.PlatformDefault = False
+  object FolderScroll: THorzScrollBox
+    Align = Client
+    object FolderButtons: TFlowLayout
+      Tag = 110
+      Size.Width = 1.000000000000000000
+      Size.Height = 28.000000000000000000
+      Size.PlatformDefault = False
+      HorizontalGap = 0.000000000000000000
+      VerticalGap = 0.000000000000000000
+    end
+  end
+  object ClickTimer: TTimer
+    Enabled = False
+    OnTimer = OpenPending
+  end
+end

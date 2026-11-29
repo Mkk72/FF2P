@@ -1,0 +1,597 @@
+unit FF2P.Presentation.FilePanel;
+
+interface
+
+uses
+  System.SysUtils,
+  System.Generics.Collections,
+  FF2P.Presentation.FolderTabs,
+  FF2P.Presentation.FileView,
+  FF2P.Presentation.Cancellation,
+  FF2P.Core.FilePorts,
+  FF2P.Core.FileCommands,
+  FF2P.Core.FileSelection,
+  FF2P.Presentation.Skin,
+  FF2P.Presentation.Selection,
+  FF2P.Core.Operations,
+  FF2P.Presentation.Workspace;
+
+type
+  IFilePanelView = interface
+    procedure ShowDirectory(const APath: string; const ARows: TArray<string>);
+    procedure ShowStatus(const AMessage: string);
+  end;
+
+  ILocationNavigator = interface
+    function FromText(const AText: string): TFileLocation;
+    function TryParent(const ALocation: TFileLocation; out AParent: TFileLocation): Boolean;
+  end;
+
+  TDirectoryCompletion = reference to procedure(const AOutcome: TOperationOutcome;
+    const AContents: TDirectoryContents);
+
+  IDirectoryJobs = interface
+    procedure Read(const ALocation: TFileLocation; const ACancellation: IOperationCancellation;
+      const ACompleted: TDirectoryCompletion);
+  end;
+
+  TFolderSizeCompletion = reference to procedure(const AOutcome: TOperationOutcome; ASize: Int64);
+
+  IFolderSizeJobs = interface
+    procedure Measure(const ALocation: TFileLocation; const ACancellation: IOperationCancellation;
+      const ACompleted: TFolderSizeCompletion);
+  end;
+
+  TFilePanelPresenter = class
+  private
+    FId: string;
+    FView: IFilePanelView;
+    FJobs: IDirectoryJobs;
+    FNavigator: ILocationNavigator;
+    FOpener: IFileOpen;
+    FActivity: IPanelActivity;
+    FRequest: ICancellationSource;
+    FRequestedPath: string;
+    FDirectory: TDirectoryContents;
+    FSizeJobs: IFolderSizeJobs;
+    FSizeRequest: ICancellationSource;
+    FFolderSizes: TDictionary<string, Int64>;
+    FVisible: TArray<TFileEntry>;
+    FDisplay: TFileViewSettings;
+    FDetails: IFileDetailsView;
+    FSummary: IFileSummaryView;
+    FViewStore: IFileViewStore;
+    FViewProfile: string;
+    FTabs: TFolderTabs;
+    FTabsView: IFolderTabsView;
+    FSelection: TFileSelection;
+    FSelectionPresenter: TSelectionPresenter;
+    function MeasureFolder(AIndex: Integer): Boolean;
+    procedure ResetFolderSizes;
+    procedure UpdateSummary;
+    procedure RenderDirectory(const AEntries: TArray<TFileEntry>; APreserve: Boolean);
+    procedure RenderTabs;
+    procedure LoadActiveTab;
+    function TryResolve(const APath: string; out ALocation: TFileLocation): Boolean;
+    procedure ReadDirectory(const APath: string);
+    procedure ReadLocation(const ALocation: TFileLocation);
+    procedure Accept(const AOutcome: TOperationOutcome; const AContents: TDirectoryContents);
+  public
+    constructor Create(const AId: string; const AView: IFilePanelView;
+      const AJobs: IDirectoryJobs; const ANavigator: ILocationNavigator;
+      const AOpener: IFileOpen; const AActivity: IPanelActivity;
+      const ASizeJobs: IFolderSizeJobs = nil);
+    destructor Destroy; override;
+    procedure ConfigureDetails(const AView: IFileDetailsView);
+    procedure ConfigureSummary(const AView: IFileSummaryView);
+    procedure ConfigureViewProfile(const AId: string; const AStore: IFileViewStore);
+    procedure SortBy(AColumn: TFileSort; AAdditive: Boolean);
+    procedure ChangeView(const ASettings: TFileViewSettings);
+    property ViewSettings: TFileViewSettings read FDisplay;
+    procedure ConfigureTabs(const AView: IFolderTabsView);
+    procedure NewTab(AInBackground: Boolean);
+    procedure OpenTabAt(const APath: string; AInBackground: Boolean);
+    function TabSourcePath: string;
+    function FolderPathAt(AIndex: Integer): string;
+    function BookmarkDragSource(AIndex: Integer; out APath, ACaption: string;
+      out AGroup: Boolean): Boolean;
+    procedure SwitchTab(AIndex: Integer);
+    procedure CloseTab;
+    procedure CycleTabLock;
+    procedure Navigate(const APath: string);
+    procedure NavigateUp;
+    procedure Refresh;
+    procedure RefreshIfCurrent(const ALocation: TFileLocation);
+    procedure Activate;
+    procedure Select(AIndex: Integer);
+    procedure TrackCursor(AIndex: Integer);
+    procedure ConfigureSelection(const AView: ISelectionView);
+    procedure ConfigureSelectionProfile(const ABindings: TArray<TSkinBinding>);
+    procedure OpenSelected;
+    function CurrentLocation: TFileLocation;
+    function SelectedLocations: TArray<TFileLocation>;
+    function SelectedEntries: TArray<TFileEntry>;
+    function ResolveDestination(const APath: string; out ALocation: TFileLocation): Boolean;
+    function TryCursorEntry(out AEntry: TFileEntry): Boolean;
+    property SelectionPresenter: TSelectionPresenter read FSelectionPresenter;
+  end;
+
+implementation
+
+constructor TFilePanelPresenter.Create(const AId: string; const AView: IFilePanelView;
+  const AJobs: IDirectoryJobs; const ANavigator: ILocationNavigator;
+  const AOpener: IFileOpen; const AActivity: IPanelActivity;
+  const ASizeJobs: IFolderSizeJobs);
+begin
+  inherited Create;
+  FId := AId;
+  FDisplay := DefaultFileViewSettings;
+  FView := AView;
+  FJobs := AJobs;
+  FSizeJobs := ASizeJobs;
+  FFolderSizes := TDictionary<string, Int64>.Create;
+  FNavigator := ANavigator;
+  FOpener := AOpener;
+  FActivity := AActivity;
+  FSelection := TFileSelection.Create;
+  FTabs := TFolderTabs.Create;
+end;
+
+destructor TFilePanelPresenter.Destroy;
+begin
+  if Assigned(FRequest) then
+    FRequest.Cancel;
+  if Assigned(FSizeRequest) then
+    FSizeRequest.Cancel;
+  FFolderSizes.Free;
+  FSelectionPresenter.Free;
+  FSelection.Free;
+  FTabs.Free;
+  inherited;
+end;
+
+procedure TFilePanelPresenter.ConfigureTabs(const AView: IFolderTabsView);
+begin
+  FTabsView := AView;
+  RenderTabs;
+end;
+
+procedure TFilePanelPresenter.RenderTabs;
+begin
+  if Assigned(FTabsView) then
+    FTabsView.ShowTabs(FTabs.Titles, FTabs.Active);
+end;
+
+procedure TFilePanelPresenter.NewTab(AInBackground: Boolean);
+begin
+  OpenTabAt(FDirectory.Location.Path, AInBackground);
+end;
+
+function TFilePanelPresenter.TabSourcePath: string;
+begin
+  Result := FDirectory.Location.Path;
+  if (FSelection.Cursor >= 0) and FVisible[FSelection.Cursor].IsDirectory and
+    (FVisible[FSelection.Cursor].Name <> '..') then
+    Result := FVisible[FSelection.Cursor].Location.Path;
+end;
+
+function TFilePanelPresenter.FolderPathAt(AIndex: Integer): string;
+begin
+  Result := '';
+  if (AIndex >= 0) and (AIndex < Length(FVisible)) and FVisible[AIndex].IsDirectory and
+    (FVisible[AIndex].Name <> '..') then
+    Result := FVisible[AIndex].Location.Path;
+end;
+
+function TFilePanelPresenter.BookmarkDragSource(AIndex: Integer; out APath, ACaption: string;
+  out AGroup: Boolean): Boolean;
+var
+  Entry: TFileEntry;
+  Marks: TArray<Boolean>;
+begin
+  APath := '';
+  ACaption := '';
+  AGroup := False;
+  Result := (AIndex >= 0) and (AIndex < Length(FVisible)) and (FVisible[AIndex].Name <> '..');
+  if not Result then
+    Exit;
+  Entry := FVisible[AIndex];
+  Marks := FSelection.Marks;
+  AGroup := (AIndex < Length(Marks)) and Marks[AIndex] and
+    (Length(FSelection.Locations) > 1);
+  ACaption := Entry.Name;
+  if AGroup then
+    ACaption := Format('%d selected items', [Length(FSelection.Locations)]);
+  APath := FDirectory.Location.Path;
+  if Entry.IsDirectory then
+    APath := Entry.Location.Path;
+  APath := IncludeTrailingPathDelimiter(APath);
+  Result := APath <> '';
+end;
+
+procedure TFilePanelPresenter.OpenTabAt(const APath: string; AInBackground: Boolean);
+var
+  Location: TFileLocation;
+begin
+  if (APath = '') or not TryResolve(APath, Location) then
+    Exit;
+  FTabs.Add(Location.Path, AInBackground);
+  if AInBackground then
+    RenderTabs
+  else
+    LoadActiveTab;
+end;
+
+procedure TFilePanelPresenter.LoadActiveTab;
+begin
+  ResetFolderSizes;
+  FDirectory := Default(TDirectoryContents);
+  RenderDirectory(nil, False);
+  FView.ShowDirectory(FTabs.Current.Path, nil);
+  RenderTabs;
+  ReadDirectory(FTabs.Current.Path);
+end;
+
+procedure TFilePanelPresenter.SwitchTab(AIndex: Integer);
+begin
+  if FTabs.Activate(AIndex) then
+    LoadActiveTab;
+end;
+
+procedure TFilePanelPresenter.CloseTab;
+begin
+  if FTabs.CloseActive then
+    LoadActiveTab;
+end;
+
+procedure TFilePanelPresenter.CycleTabLock;
+begin
+  FTabs.CycleLock;
+  RenderTabs;
+end;
+
+procedure TFilePanelPresenter.Navigate(const APath: string);
+var
+  Location: TFileLocation;
+begin
+  if not TryResolve(APath, Location) then
+  begin
+    if Assigned(FRequest) then
+      FRequest.Cancel;
+    FRequestedPath := '';
+    Exit;
+  end;
+  if not FTabs.Allows(Location.Path) then
+  begin
+    FTabs.Add(Location.Path, False);
+    LoadActiveTab;
+    Exit;
+  end;
+  ReadLocation(Location);
+end;
+
+function TFilePanelPresenter.TryResolve(const APath: string; out ALocation: TFileLocation): Boolean;
+begin
+  try
+    ALocation := FNavigator.FromText(APath);
+    Result := True;
+  except
+    on Error: Exception do
+    begin
+      ALocation := Default(TFileLocation);
+      FView.ShowStatus(Error.Message);
+      Result := False;
+    end;
+  end;
+end;
+
+procedure TFilePanelPresenter.ReadDirectory(const APath: string);
+var
+  Location: TFileLocation;
+begin
+  if TryResolve(APath, Location) then
+    ReadLocation(Location);
+end;
+
+procedure TFilePanelPresenter.ReadLocation(const ALocation: TFileLocation);
+var
+  Request: ICancellationSource;
+begin
+  if Assigned(FRequest) then
+    FRequest.Cancel;
+  Request := TCancellationSource.Create;
+  FRequest := Request;
+  FRequestedPath := ALocation.Path;
+  FView.ShowStatus('Loading...');
+  FJobs.Read(ALocation, Request,
+    procedure(const Outcome: TOperationOutcome; const Contents: TDirectoryContents)
+    begin
+      if not Request.IsCancellationRequested then
+        Accept(Outcome, Contents);
+    end);
+end;
+
+procedure TFilePanelPresenter.Accept(const AOutcome: TOperationOutcome;
+  const AContents: TDirectoryContents);
+var
+  Preserve: Boolean;
+begin
+  FRequestedPath := '';
+  if AOutcome.Status <> osSucceeded then
+  begin
+    FView.ShowStatus(AOutcome.MessageText);
+    Exit;
+  end;
+  Preserve := (FDirectory.Location.ProviderId = AContents.Location.ProviderId)
+    and (FDirectory.Location.Path = AContents.Location.Path);
+  if not Preserve then
+    ResetFolderSizes;
+  FDirectory := AContents;
+  FTabs.SetLocation(AContents.Location.Path);
+  RenderTabs;
+  RenderDirectory(VisibleEntries(FDirectory.Entries, FDisplay), Preserve);
+end;
+
+procedure TFilePanelPresenter.ConfigureSummary(const AView: IFileSummaryView);
+begin
+  FSummary := AView;
+  UpdateSummary;
+end;
+
+procedure TFilePanelPresenter.UpdateSummary;
+begin
+  if Assigned(FSummary) then
+    FSummary.ShowSummary(FileSummaryText(FVisible, FSelection.Marks));
+end;
+
+procedure TFilePanelPresenter.ConfigureDetails(const AView: IFileDetailsView);
+begin
+  FDetails := AView;
+end;
+
+procedure TFilePanelPresenter.ConfigureViewProfile(const AId: string; const AStore: IFileViewStore);
+var
+  Settings: TFileViewSettings;
+begin
+  FViewProfile := AId;
+  FViewStore := AStore;
+  if Assigned(FViewStore) then
+    try
+      Settings := FViewStore.Load(AId);
+      VisibleEntries(nil, Settings);
+      ValidateRowColors(Settings.RowColors);
+      FDisplay := Settings;
+    except
+      on Error: Exception do
+        FView.ShowStatus(Error.Message);
+    end;
+  if Assigned(FDetails) then
+    FDetails.ShowViewSettings(FDisplay);
+end;
+
+procedure TFilePanelPresenter.SortBy(AColumn: TFileSort; AAdditive: Boolean);
+begin
+  ChangeView(ChangeFileSort(FDisplay, AColumn, AAdditive));
+end;
+
+procedure TFilePanelPresenter.ChangeView(const ASettings: TFileViewSettings);
+var
+  Items: TArray<TFileEntry>;
+begin
+  try
+    Items := VisibleEntries(FDirectory.Entries, ASettings);
+    ValidateRowColors(ASettings.RowColors);
+    if Assigned(FViewStore) then
+      FViewStore.Save(FViewProfile, ASettings);
+    FDisplay := ASettings;
+    RenderDirectory(Items, True);
+  except
+    on Error: Exception do
+      FView.ShowStatus(Error.Message);
+  end;
+  if Assigned(FDetails) then
+    FDetails.ShowViewSettings(FDisplay);
+end;
+
+procedure TFilePanelPresenter.ResetFolderSizes;
+begin
+  if Assigned(FSizeRequest) then
+    FSizeRequest.Cancel;
+  FSizeRequest := nil;
+  FFolderSizes.Clear;
+end;
+
+function TFilePanelPresenter.MeasureFolder(AIndex: Integer): Boolean;
+var
+  Location: TFileLocation;
+  Request: ICancellationSource;
+begin
+  Result := Assigned(FSizeJobs) and (AIndex >= 0) and (AIndex < Length(FVisible)) and
+    FVisible[AIndex].IsDirectory and (FVisible[AIndex].Name <> '..');
+  if not Result then
+    Exit;
+  if FVisible[AIndex].IsReparsePoint then
+  begin
+    FView.ShowStatus('Folder links are excluded from folder sizes');
+    Exit;
+  end;
+  if Assigned(FSizeRequest) then
+    FSizeRequest.Cancel;
+  Request := TCancellationSource.Create;
+  FSizeRequest := Request;
+  Location := FVisible[AIndex].Location;
+  FView.ShowStatus('Calculating folder size...');
+  FSizeJobs.Measure(Location, Request,
+    procedure(const AOutcome: TOperationOutcome; ASize: Int64)
+    begin
+      if Request.IsCancellationRequested then
+        Exit;
+      FSizeRequest := nil;
+      if AOutcome.Status = osSucceeded then
+      begin
+        FFolderSizes.AddOrSetValue(Location.Path, ASize);
+        RenderDirectory(VisibleEntries(FDirectory.Entries, FDisplay), True);
+      end
+      else
+        FView.ShowStatus(AOutcome.MessageText);
+    end);
+end;
+
+procedure TFilePanelPresenter.RenderDirectory(const AEntries: TArray<TFileEntry>; APreserve: Boolean);
+var
+  Rows: TArray<string>;
+  Details: TArray<TFileDetailRow>;
+  Index: Integer;
+  FolderSize: Int64;
+  Parent: TFileEntry;
+begin
+  FVisible := AEntries;
+  Parent := Default(TFileEntry);
+  if FNavigator.TryParent(FDirectory.Location, Parent.Location) then
+  begin
+    Parent.Name := '..';
+    Parent.IsDirectory := True;
+    FVisible := [Parent] + FVisible;
+  end;
+  FSelection.Replace(FVisible, APreserve);
+  if (FSelection.Cursor < 0) and (Length(FVisible) > 0) then
+    FSelection.SetCursor(0);
+  SetLength(Rows, Length(FVisible));
+  SetLength(Details, Length(FVisible));
+  for Index := 0 to High(FVisible) do
+  begin
+    Details[Index] := FileDetail(FVisible[Index], FDisplay.RowColors);
+    Details[Index].Icon := FileRowIcon(FVisible[Index], FDisplay);
+    if FVisible[Index].IsDirectory and FFolderSizes.TryGetValue(FVisible[Index].Location.Path, FolderSize) then
+      Details[Index].SizeText := FileSizeText(FolderSize);
+    Rows[Index] := FileDisplayName(FVisible[Index]);
+  end;
+  FView.ShowDirectory(FDirectory.Location.Path, Rows);
+  if Assigned(FDetails) then
+    FDetails.ShowDetails(Details);
+  if Assigned(FSelectionPresenter) then
+    FSelectionPresenter.Refresh;
+  FView.ShowStatus('');
+end;
+
+procedure TFilePanelPresenter.NavigateUp;
+var
+  Parent: TFileLocation;
+begin
+  if FNavigator.TryParent(FDirectory.Location, Parent) then
+    Navigate(Parent.Path);
+end;
+
+procedure TFilePanelPresenter.Refresh;
+begin
+  if FDirectory.Location.Path <> '' then
+    ReadDirectory(FDirectory.Location.Path);
+end;
+
+procedure TFilePanelPresenter.RefreshIfCurrent(const ALocation: TFileLocation);
+begin
+  if (FDirectory.Location.ProviderId = ALocation.ProviderId) and
+    (FDirectory.Location.Path = ALocation.Path) and
+    ((FRequestedPath = '') or (FRequestedPath = ALocation.Path)) then
+    Refresh;
+end;
+
+procedure TFilePanelPresenter.Activate;
+begin
+  FActivity.Activate(FId);
+end;
+
+procedure TFilePanelPresenter.Select(AIndex: Integer);
+begin
+  FSelection.SetCursor(AIndex);
+end;
+
+procedure TFilePanelPresenter.TrackCursor(AIndex: Integer);
+begin
+  FSelection.TrackCursor(AIndex);
+end;
+
+procedure TFilePanelPresenter.ConfigureSelection(const AView: ISelectionView);
+begin
+  FSelectionPresenter := TSelectionPresenter.Create(AView, FSelection,
+    function(AIndex: Integer): Boolean
+    begin
+      Result := MeasureFolder(AIndex);
+    end,
+    procedure
+    begin
+      UpdateSummary;
+    end);
+end;
+
+procedure TFilePanelPresenter.ConfigureSelectionProfile(const ABindings: TArray<TSkinBinding>);
+begin
+  if Assigned(FSelectionPresenter) then
+    FSelectionPresenter.Configure(ABindings);
+end;
+
+procedure TFilePanelPresenter.OpenSelected;
+var
+  Entry: TFileEntry;
+  Outcome: TOperationOutcome;
+begin
+  if FSelection.Cursor < 0 then
+    Exit;
+
+  Entry := FVisible[FSelection.Cursor];
+  if Entry.IsDirectory then
+    Navigate(Entry.Location.Path)
+  else
+  begin
+    Outcome := FOpener.Open(Entry.Location, Default(TOperationContext));
+    if Outcome.Status <> osSucceeded then
+      FView.ShowStatus(Outcome.MessageText);
+  end;
+end;
+
+function TFilePanelPresenter.CurrentLocation: TFileLocation;
+begin
+  Result := FDirectory.Location;
+end;
+
+function TFilePanelPresenter.TryCursorEntry(out AEntry: TFileEntry): Boolean;
+begin
+  AEntry := Default(TFileEntry);
+  Result := (FSelection.Cursor >= 0) and (FVisible[FSelection.Cursor].Name <> '..');
+  if Result then
+    AEntry := FVisible[FSelection.Cursor];
+end;
+
+function TFilePanelPresenter.ResolveDestination(const APath: string;
+  out ALocation: TFileLocation): Boolean;
+begin
+  Result := TryResolve(APath, ALocation);
+end;
+
+function TFilePanelPresenter.SelectedEntries: TArray<TFileEntry>;
+var
+  Entries: TList<TFileEntry>;
+  Index: Integer;
+  Marks: TArray<Boolean>;
+  Cursor: TFileEntry;
+begin
+  Entries := TList<TFileEntry>.Create;
+  try
+    Marks := FSelection.Marks;
+    for Index := 0 to High(Marks) do
+      if Marks[Index] then
+        Entries.Add(FVisible[Index]);
+    if (Entries.Count = 0) and TryCursorEntry(Cursor) then
+      Entries.Add(Cursor);
+    Result := Entries.ToArray;
+  finally
+    Entries.Free;
+  end;
+end;
+
+function TFilePanelPresenter.SelectedLocations: TArray<TFileLocation>;
+begin
+  Result := FSelection.Locations;
+end;
+
+end.

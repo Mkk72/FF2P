@@ -1,0 +1,73 @@
+object BookmarkBarFrame: TBookmarkBarFrame
+  Align = Client
+  HitTest = True
+  Size.Width = 560.000000000000000000
+  Size.Height = 100.000000000000000000
+  Size.PlatformDefault = False
+  object EditButton: TSpeedButton
+    Align = Left
+    Size.Width = 36.000000000000000000
+    Size.PlatformDefault = False
+    StaysPressed = True
+    Text = #9638
+    Hint = 'Edit bookmarks'
+    ShowHint = True
+    Visible = False
+    OnClick = ToggleEditing
+    object EditGlow: TGlowEffect
+      Enabled = False
+      GlowColor = claRed
+      Softness = 0.500000000000000000
+      Opacity = 0.900000000000000000
+    end
+  end
+  object TopScroll: THorzScrollBox
+    Align = Client
+    HitTest = True
+    object TopButtons: TFlowLayout
+      HitTest = True
+      Tag = 108
+      Size.Width = 1.000000000000000000
+      Size.Height = 30.000000000000000000
+      Size.PlatformDefault = False
+      HorizontalGap = 0.000000000000000000
+      VerticalGap = 0.000000000000000000
+    end
+  end
+  object VerticalScroll: TVertScrollBox
+    Align = Client
+    HitTest = True
+    Visible = False
+  end
+  object StatusText: TLabel
+    Align = Bottom
+    Visible = False
+    Size.Height = 22.000000000000000000
+    Size.PlatformDefault = False
+  end
+  object BookmarkContextMenu: TPopupMenu
+    object CopyBookmarkItem: TMenuItem
+      Text = 'Copy'
+      OnClick = CopyBookmarkClick
+    end
+    object PasteBookmarkItem: TMenuItem
+      Text = 'Paste'
+      OnClick = PasteBookmarkClick
+    end
+    object DeleteBookmarkItem: TMenuItem
+      Text = 'Delete'
+      OnClick = DeleteBookmarkClick
+    end
+    object EditBookmarkItem: TMenuItem
+      Text = 'Edit'
+      OnClick = EditBookmarkClick
+    end
+  end
+  object GroupPopup: TPopup
+    Size.Width = 272.000000000000000000
+    Size.Height = 226.000000000000000000
+    Size.PlatformDefault = False
+    Placement = Bottom
+    PlacementTarget = TopButtons
+  end
+end

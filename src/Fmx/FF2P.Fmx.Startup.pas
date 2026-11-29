@@ -1,0 +1,315 @@
+unit FF2P.Fmx.Startup;
+
+interface
+
+uses
+  System.SysUtils,
+  System.IOUtils,
+  FMX.Forms,
+  FMX.Platform.Win,
+  FF2P.Core.Operations,
+  FF2P.Core.CommandRegistry,
+  FF2P.Core.FileCommandContext,
+  FF2P.Core.FilePorts,
+  FF2P.Core.Bookmarks,
+  FF2P.Core.FileCommands,
+  FF2P.Storage.SkinJson,
+  FF2P.Storage.BookmarkJson,
+  FF2P.Storage.SettingsIni,
+  FF2P.Storage.LanguageIni,
+  FF2P.Presentation.Language,
+  FF2P.Storage.AliasesJson,
+  FF2P.Storage.FileViewJson,
+  FF2P.Presentation.FileView,
+  FF2P.Presentation.Bookmarks,
+  FF2P.Presentation.Copy,
+  FF2P.Presentation.CopyJobs,
+  FF2P.Presentation.FilePanel,
+  FF2P.Presentation.Workspace,
+  FF2P.Presentation.Skin,
+  FF2P.Fmx.DriveBar,
+  FF2P.Presentation.Actions,
+  FF2P.Fmx.ActionBar,
+  FF2P.Presentation.DirectoryJobs,
+  FF2P.Windows.FileSources,
+  FF2P.Windows.Navigation,
+  FF2P.Windows.ShellFiles,
+  FF2P.Windows.ShellSession,
+  FF2P.Fmx.FrameHost,
+  FF2P.Fmx.Factories,
+  FF2P.Fmx.BookmarkFactory,
+  FF2P.Fmx.BookmarkEditor,
+  FF2P.Fmx.QuickFolders,
+  FF2P.Fmx.CopyPanels,
+  FF2P.Fmx.FileOperationDialog,
+  FF2P.Fmx.Main,
+  FF2P.Fmx.Smoke,
+  FF2P.Smoke.Temp;
+
+procedure RunApplication;
+
+implementation
+
+procedure RegisterFactories(AHost: TFrameHost; const AActivity: IPanelActivity;
+  const ABookmarks: IBookmarks; const ANavigate: TBookmarkNavigation;
+  const AViewStore: IFileViewStore; const AActions: IActionDispatcher;
+  const AAliases: IAliasTargets; const AQuickStore: TQuickBookmarkStoreFactory;
+  const AToggleBookmarkEditor: TProc; const AMenuSettings: TBookmarkMenuSettings;
+  const AAppearance: TFilePanelAppearance; ADriveTop, ADriveBottom: Integer);
+var
+  Settings: TShellSettings;
+  Navigate: IOperation<TFileLocation, TDirectoryContents>;
+  Reader: IDirectoryReader;
+begin
+  Settings := Default(TShellSettings);
+  Settings.UiMode := suInteractive;
+  Reader := TWindowsDirectoryReader.Create;
+  Navigate := TOpenLocation.Create(Reader);
+  AHost.RegisterFrameType('files', TFilePanelFactory.Create(TDirectoryJobs.Create(Navigate),
+    TWindowsLocationNavigator.Create(AAliases), TShellFileOpener.Create(Settings), AActivity, TPath.GetHomePath, AViewStore,
+    TFolderSizeJobs.Create(TMeasureFolder.Create(Reader)), AAppearance));
+  AHost.RegisterFrameType('bookmarks.tree', TBookmarkTreeFactory.Create(ABookmarks, ANavigate));
+  AHost.RegisterFrameType('bookmarks.bar', TBookmarkBarFactory.Create(ABookmarks, ANavigate, AToggleBookmarkEditor, AMenuSettings));
+  AHost.RegisterFrameType('quickfolders.bar', TQuickFoldersFactory.Create(AQuickStore, ANavigate));
+  AHost.RegisterFrameType('drives.bar', TDriveBarFactory.Create(TWindowsVolumeReader.Create, ANavigate,
+    ADriveTop, ADriveBottom));
+  AHost.RegisterFrameType('actions.bar', TActionBarFactory.Create(AActions,
+    function: TArray<TSkinBinding>
+    begin
+      Result := AHost.Bindings;
+    end));
+  AHost.RegisterSplit('horizontal', MakeHorizontalSplit);
+  AHost.RegisterSplit('vertical', MakeVerticalSplit);
+end;
+
+function BookmarkFileName: string;
+var
+  Base: string;
+begin
+  Base := GetEnvironmentVariable('APPDATA');
+  if Base = '' then
+    Base := TPath.GetHomePath;
+  Result := TPath.Combine(TPath.Combine(Base, 'FF2P'), 'bookmarks.json');
+end;
+
+function InitializeWindowsBookmarks(const ABookmarks: IBookmarks;
+  const AProfileDirectory: string): string;
+var
+  Marker, Account, Documents, PublicDocuments: string;
+begin
+  Result := '';
+  Marker := TPath.Combine(AProfileDirectory, '.windows-bookmarks-v1');
+  if TFile.Exists(Marker) or (ABookmarks.LoadError <> '') then
+    Exit;
+  try
+    WindowsDocumentPaths(Documents, PublicDocuments);
+    Account := GetEnvironmentVariable('USERNAME');
+    if Account = '' then
+      Account := ExtractFileName(ExcludeTrailingPathDelimiter(GetEnvironmentVariable('USERPROFILE')));
+    if Account = '' then
+      raise EInOutError.Create('Cannot read the Windows account name');
+    EnsureWindowsDocumentBookmarks(ABookmarks, Account, Documents, PublicDocuments);
+    TFile.WriteAllBytes(Marker, nil);
+  except
+    on Error: Exception do
+      Result := Error.Message;
+  end;
+end;
+
+function BindLocation(AHost: TFrameHost; AActivity: TWorkspaceActivity): TBookmarkNavigation;
+begin
+  Result :=
+    function(const AFrameId, AAddress: string): Boolean
+    var
+      Panel: TFilePanelPresenter;
+    begin
+      Panel := AHost.FindFilePanel(OpenLocationDestination(AHost.Bindings, AFrameId, AActivity.ActiveId));
+      Result := Assigned(Panel);
+      if Result then
+        Panel.Navigate(AAddress);
+    end;
+end;
+
+procedure ConfigureCopy(AForm: TWorkspaceForm; AHost: TFrameHost; AActivity: TWorkspaceActivity;
+  ASmoke: Boolean; const ASmokeRoot: string; const ALanguage: IUiLanguage;
+  AActions: TCommandRegistry<TSkinBinding, TNoOutput>);
+var
+  Settings: TShellSettings;
+  Registry: TCommandRegistry<TFileCommandContext, TNoOutput>;
+  Dispatcher: ICommandDispatcher<TFileCommandContext, TNoOutput>;
+  Copy: TWorkspaceCopyPresenter;
+  Spec: TFileCommandSpec;
+  Prompt: IFileCommandPrompt;
+begin
+  Settings := Default(TShellSettings);
+  Settings.MutationRoot := ASmokeRoot;
+  if not ASmoke then
+  begin
+    Settings.UiMode := suInteractive;
+    Settings.OwnerWindow := WindowHandleToPlatform(AForm.Handle).Wnd;
+  end;
+
+  Registry := TCommandRegistry<TFileCommandContext, TNoOutput>.Create;
+  Dispatcher := Registry;
+  Registry.RegisterCommand(CopyFilesCommandId, TCopyFiles.Create(TShellFileOperations.Create(Settings)));
+  Registry.RegisterCommand(MoveFilesCommandId, TMoveFiles.Create(TShellFileOperations.Create(Settings)));
+  Registry.RegisterCommand(DeleteFilesCommandId, TDeleteFiles.Create(TShellFileOperations.Create(Settings)));
+  Registry.RegisterCommand(RenameFileCommandId, TRenameFile.Create(TShellFileOperations.Create(Settings)));
+  Registry.RegisterCommand(CreateDirectoryCommandId, TCreateDirectory.Create(TShellFileOperations.Create(Settings)));
+  if ASmoke then
+    Prompt := CreateSmokeFileCommandPrompt
+  else
+    Prompt := TFileCommandPrompt.Create(AForm, ALanguage);
+  Copy := TWorkspaceCopyPresenter.Create(AForm, TWorkspaceCopyPanels.Create(AHost, AActivity),
+    TCopyJobs.Create(Dispatcher), Prompt, AForm);
+  AForm.ConfigureCopy(Copy);
+  for Spec in FileCommandSpecs do
+    AActions.RegisterCommand(Spec.Id, TBindingAction.Create(
+    procedure(const ABinding: TSkinBinding)
+    begin
+      Copy.Invoke(ABinding);
+    end));
+end;
+
+procedure Start(ASmoke: Boolean; const ASmokeRoot: string = '');
+var
+  ActivityObject: TWorkspaceActivity;
+  Activity: IPanelActivity;
+  Host: TFrameHost;
+  SkinDirectory, InitialSkin, ProfileDirectory, BookmarkInitError: string;
+  Bookmarks: IBookmarks;
+  Navigate: TBookmarkNavigation;
+  ViewStore: IFileViewStore;
+  Actions: TCommandRegistry<TSkinBinding, TNoOutput>;
+  ActionDispatcher: IActionDispatcher;
+  Aliases: IAliasTargets;
+  QuickStore: TQuickBookmarkStoreFactory;
+  Editor: TBookmarkEditorFrame;
+  ToggleEditor: TProc;
+  MenuSettings: TBookmarkMenuSettings;
+  SettingsName: string;
+  Language: IUiLanguage;
+  Appearance: TFilePanelAppearance;
+  DriveTop, DriveBottom: Integer;
+begin
+  Application.Initialize;
+  Application.CreateForm(TWorkspaceForm, WorkspaceForm);
+  Application.RealCreateForms;
+
+  ActivityObject := TWorkspaceActivity.Create;
+  Activity := ActivityObject;
+  Host := TFrameHost.Create(WorkspaceForm.WorkspaceArea, Activity,
+    function: string
+    begin
+      Result := ActivityObject.ActiveId;
+    end);
+  WorkspaceForm.Configure(Host, TJsonSkinSource.Create);
+  Navigate := BindLocation(Host, ActivityObject);
+  if ASmoke then
+    Bookmarks := TBookmarkManager.Create(CreateSmokeBookmarkStore)
+  else
+  begin
+    ProfileDirectory := ExtractFileDir(BookmarkFileName);
+    Bookmarks := TBookmarkManager.Create(TBookmarkJsonStore.Create(BookmarkFileName));
+    BookmarkInitError := InitializeWindowsBookmarks(Bookmarks, ProfileDirectory);
+    ViewStore := TFileViewJsonStore.Create(TPath.Combine(ProfileDirectory, 'views'));
+  end;
+  Actions := TCommandRegistry<TSkinBinding, TNoOutput>.Create;
+  ActionDispatcher := Actions;
+  if ASmoke then
+    Aliases := CreateSmokeAliasTargets
+  else
+    Aliases := TAliasJsonSource.Create(TPath.Combine(ExtractFileDir(BookmarkFileName), 'aliases.json'));
+  QuickStore :=
+    function(const AId: string): IBookmarkStore
+    begin
+      if ASmoke then
+        Exit(CreateSmokeBookmarkStore);
+      Result := TBookmarkJsonStore.Create(TPath.Combine(
+        TPath.Combine(ProfileDirectory, 'quickfolders'), AId + '.json'));
+    end;
+  MenuSettings := DefaultBookmarkMenuSettings;
+  Appearance := DefaultFilePanelAppearance;
+  DriveTop := 1;
+  DriveBottom := 1;
+  if not ASmoke then
+  begin
+    SettingsName := TPath.Combine(ProfileDirectory, 'ff2p.ini');
+    try
+      MenuSettings := LoadBookmarkMenuSettings(SettingsName);
+      Appearance := LoadFilePanelAppearance(SettingsName);
+      LoadDrivePadding(SettingsName, DriveTop, DriveBottom);
+      Language := LoadUiLanguage(TPath.Combine(ExtractFilePath(ParamStr(0)), 'languages'),
+        LoadUiLanguageCode(SettingsName));
+    except
+      on Error: Exception do
+        if BookmarkInitError = '' then
+          BookmarkInitError := Error.Message;
+    end;
+  end;
+  WorkspaceForm.ApplyLanguage(Language);
+  ConfigureCopy(WorkspaceForm, Host, ActivityObject, ASmoke, ASmokeRoot, Language, Actions);
+  ToggleEditor :=
+    procedure
+    begin
+      WorkspaceForm.ToggleBookmarkEditor;
+    end;
+  Editor := TBookmarkEditorFrame.Create(WorkspaceForm);
+  Editor.Attach(Bookmarks, ToggleEditor, MenuSettings, Appearance);
+  WorkspaceForm.ConfigureBookmarkEditor(Editor,
+    procedure
+    begin
+      Editor.Reset;
+    end);
+  RegisterFactories(Host, Activity, Bookmarks, Navigate, ViewStore, ActionDispatcher, Aliases,
+    QuickStore, ToggleEditor, MenuSettings, Appearance, DriveTop, DriveBottom);
+  SkinDirectory := TPath.Combine(ExtractFilePath(ParamStr(0)), 'skins');
+
+  if ASmoke then
+  begin
+    try
+      RunFmxSmoke(WorkspaceForm, Host, ActivityObject, SkinDirectory);
+      RunBookmarkEditorSmoke(WorkspaceForm, Host, Bookmarks);
+      RunBookmarkFmxSmoke(WorkspaceForm, Host, ActivityObject, Bookmarks, Navigate);
+      RunCopyFmxSmoke(WorkspaceForm, Host, SkinDirectory, ASmokeRoot, Bookmarks, Navigate);
+      RunSelectionFmxSmoke(WorkspaceForm, Host, ActivityObject, SkinDirectory, ASmokeRoot);
+    finally
+      FreeAndNil(WorkspaceForm);
+    end;
+    Exit;
+  end;
+
+  if not FindCmdLineSwitch('skin', InitialSkin, True) then
+    InitialSkin := TPath.Combine(SkinDirectory, 'commander.json');
+  if WorkspaceForm.LoadSkin(InitialSkin) and (BookmarkInitError <> '') then
+    WorkspaceForm.ShowSkinError(BookmarkInitError);
+  Application.Run;
+end;
+
+procedure RunApplication;
+var
+  SmokeRoot: string;
+begin
+  if not FindCmdLineSwitch('smoke', True) and not SameText(ParamStr(1), '--smoke') then
+  begin
+    Start(False);
+    Exit;
+  end;
+
+  try
+    SmokeRoot := CreateSmokeRoot('FMX');
+    try
+      Start(True, SmokeRoot);
+    finally
+      RemoveSmokeRoot(SmokeRoot);
+    end;
+  except
+    on Error: Exception do
+    begin
+      WriteSmokeLine(Error.ClassName + ': ' + Error.Message);
+      ExitCode := 1;
+    end;
+  end;
+end;
+
+end.

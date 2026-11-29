@@ -1,0 +1,17 @@
+object FileStatusFrame: TFileStatusFrame
+  Align = Client
+  Size.Width = 560.000000000000000000
+  Size.Height = 20.000000000000000000
+  Size.PlatformDefault = False
+  object SummaryText: TLabel
+    Align = Client
+    Margins.Left = 4.000000000000000000
+    TextSettings.WordWrap = False
+  end
+  object MessageText: TLabel
+    Align = Client
+    Margins.Left = 4.000000000000000000
+    TextSettings.WordWrap = False
+    Visible = False
+  end
+end

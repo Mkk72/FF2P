@@ -1,0 +1,14 @@
+object BookmarkEditorFrame: TBookmarkEditorFrame
+  Align = Client
+  Size.Width = 760.000000000000000000
+  Size.Height = 520.000000000000000000
+  Size.PlatformDefault = False
+  object BarSlot: TLayout
+    Align = Top
+    Size.Height = 40.000000000000000000
+    Size.PlatformDefault = False
+  end
+  object PaneSlot: TLayout
+    Align = Client
+  end
+end

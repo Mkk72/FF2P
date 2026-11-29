@@ -1,0 +1,29 @@
+object BookmarkButtonFrame: TBookmarkButtonFrame
+  Size.Width = 108.000000000000000000
+  Size.Height = 27.000000000000000000
+  Size.PlatformDefault = False
+  object Button: TRectangle
+    Align = Client
+    HitTest = True
+    XRadius = 4.000000000000000000
+    YRadius = 4.000000000000000000
+    Fill.Color = xFFD7EBFF
+    Fill.Kind = None
+    Stroke.Color = claSilver
+    Stroke.Kind = None
+    object Caption: TLabel
+      Align = Client
+      HitTest = False
+      Margins.Left = 6.000000000000000000
+      Margins.Right = 6.000000000000000000
+      TextSettings.WordWrap = False
+      TextSettings.Trimming = Character
+    end
+    object Glow: TGlowEffect
+      Enabled = False
+      GlowColor = claYellow
+      Softness = 0.350000000000000000
+      Opacity = 0.750000000000000000
+    end
+  end
+end

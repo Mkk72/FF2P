@@ -1,0 +1,376 @@
+{
+  "version": 1,
+  "id": "three-files",
+  "layout": {
+    "axis": "vertical",
+    "children": [
+      {
+        "frame": "bookmarks.main",
+        "type": "bookmarks.bar"
+      },
+      {
+        "axis": "horizontal",
+        "firstSize": 102,
+        "children": [
+          {
+            "frame": "actions.main",
+            "type": "actions.bar",
+            "options": {
+              "orientation": "vertical",
+              "buttons": [
+                {
+                  "id": "copy",
+                  "label": "Copy",
+                  "icon": "⎘"
+                }
+              ]
+            }
+          },
+          {
+            "axis": "horizontal",
+            "children": [
+              {
+                "axis": "vertical",
+                "firstSize": 32,
+                "children": [
+                  {
+                    "frame": "drives.left",
+                    "type": "drives.bar"
+                  },
+                  {
+                    "axis": "vertical",
+                    "firstSize": 32,
+                    "children": [
+                      {
+                        "frame": "quick.left",
+                        "type": "quickfolders.bar"
+                      },
+                      {
+                        "frame": "files.left",
+                        "type": "files"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "axis": "vertical",
+                "firstSize": 32,
+                "children": [
+                  {
+                    "frame": "drives.right",
+                    "type": "drives.bar"
+                  },
+                  {
+                    "axis": "vertical",
+                    "firstSize": 32,
+                    "children": [
+                      {
+                        "frame": "quick.right",
+                        "type": "quickfolders.bar"
+                      },
+                      {
+                        "frame": "files.right",
+                        "type": "files"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "axis": "vertical",
+                "firstSize": 32,
+                "children": [
+                  {
+                    "frame": "drives.third",
+                    "type": "drives.bar"
+                  },
+                  {
+                    "axis": "vertical",
+                    "firstSize": 32,
+                    "children": [
+                      {
+                        "frame": "quick.third",
+                        "type": "quickfolders.bar"
+                      },
+                      {
+                        "frame": "files.third",
+                        "type": "files"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "firstSize": 32
+  },
+  "bindings": [
+    {
+      "trigger": {
+        "frame": "bookmarks.main",
+        "event": "open"
+      },
+      "command": "panel.open-location",
+      "destination": "active"
+    },
+    {
+      "trigger": {
+        "key": "F5"
+      },
+      "command": "files.copy",
+      "source": "active",
+      "destination": "files.third"
+    },
+    {
+      "trigger": {
+        "key": "F6"
+      },
+      "command": "files.move",
+      "source": "active",
+      "destination": "files.third"
+    },
+    {
+      "trigger": {
+        "key": "F7"
+      },
+      "command": "files.create-directory",
+      "source": "active"
+    },
+    {
+      "trigger": {
+        "key": "F2"
+      },
+      "command": "files.rename",
+      "source": "active"
+    },
+    {
+      "trigger": {
+        "key": "F8"
+      },
+      "command": "files.delete",
+      "source": "active"
+    },
+    {
+      "trigger": {
+        "key": "Delete"
+      },
+      "command": "files.delete",
+      "source": "active"
+    },
+    {
+      "trigger": {
+        "key": "Up"
+      },
+      "command": "selection.up"
+    },
+    {
+      "trigger": {
+        "key": "Down"
+      },
+      "command": "selection.down"
+    },
+    {
+      "trigger": {
+        "key": "Shift+Up"
+      },
+      "command": "selection.extend-up"
+    },
+    {
+      "trigger": {
+        "key": "Shift+Down"
+      },
+      "command": "selection.extend-down"
+    },
+    {
+      "trigger": {
+        "key": "Insert"
+      },
+      "command": "selection.toggle-next"
+    },
+    {
+      "trigger": {
+        "key": "Space"
+      },
+      "command": "selection.size-or-toggle"
+    },
+    {
+      "trigger": {
+        "key": "Ctrl+A"
+      },
+      "command": "selection.mark-all"
+    },
+    {
+      "trigger": {
+        "key": "Ctrl+Num+"
+      },
+      "command": "selection.mark-all"
+    },
+    {
+      "trigger": {
+        "key": "Ctrl+Num-"
+      },
+      "command": "selection.clear-all"
+    },
+    {
+      "trigger": {
+        "key": "Num*"
+      },
+      "command": "selection.invert-all"
+    },
+    {
+      "trigger": {
+        "key": "Num+"
+      },
+      "command": "selection.mark-mask"
+    },
+    {
+      "trigger": {
+        "key": "Num-"
+      },
+      "command": "selection.clear-mask"
+    },
+    {
+      "trigger": {
+        "key": "Ctrl+Num/"
+      },
+      "command": "selection.save"
+    },
+    {
+      "trigger": {
+        "key": "Num/"
+      },
+      "command": "selection.restore"
+    },
+    {
+      "trigger": {
+        "key": "Alt+Num+"
+      },
+      "command": "selection.mark-extension"
+    },
+    {
+      "trigger": {
+        "key": "Alt+Num-"
+      },
+      "command": "selection.clear-extension"
+    },
+    {
+      "trigger": {
+        "mouse": "Left"
+      },
+      "command": "selection.cursor"
+    },
+    {
+      "trigger": {
+        "mouse": "Right"
+      },
+      "command": "selection.toggle"
+    },
+    {
+      "trigger": {
+        "mouse": "Ctrl+Left"
+      },
+      "command": "selection.toggle"
+    },
+    {
+      "trigger": {
+        "mouse": "Shift+Left"
+      },
+      "command": "selection.extend"
+    },
+    {
+      "trigger": {
+        "key": "Tab"
+      },
+      "command": "panel.next"
+    },
+    {
+      "trigger": {
+        "key": "Shift+Tab"
+      },
+      "command": "panel.previous"
+    },
+    {
+      "trigger": {
+        "key": "Ctrl+Up"
+      },
+      "command": "panel.open-in-tab",
+      "source": "active",
+      "destination": "active"
+    },
+    {
+      "trigger": {
+        "key": "Ctrl+Shift+Up"
+      },
+      "command": "panel.open-in-tab",
+      "source": "active",
+      "destination": "files.third"
+    },
+    {
+      "trigger": {
+        "frame": "actions.main",
+        "event": "copy"
+      },
+      "command": "files.copy",
+      "source": "active",
+      "destination": "files.third"
+    },
+    {
+      "trigger": {
+        "frame": "drives.left",
+        "event": "open"
+      },
+      "command": "panel.open-location",
+      "destination": "files.left"
+    },
+    {
+      "trigger": {
+        "frame": "drives.right",
+        "event": "open"
+      },
+      "command": "panel.open-location",
+      "destination": "files.right"
+    },
+    {
+      "trigger": {
+        "frame": "drives.third",
+        "event": "open"
+      },
+      "command": "panel.open-location",
+      "destination": "files.third"
+    },
+    {
+      "trigger": {
+        "frame": "quick.left",
+        "event": "open"
+      },
+      "command": "panel.open-location",
+      "destination": "files.left"
+    },
+    {
+      "trigger": {
+        "frame": "quick.right",
+        "event": "open"
+      },
+      "command": "panel.open-location",
+      "destination": "files.right"
+    },
+    {
+      "trigger": {
+        "frame": "quick.third",
+        "event": "open"
+      },
+      "command": "panel.open-location",
+      "destination": "files.third"
+    },
+    {
+      "trigger": {
+        "key": "Ctrl+T"
+      },
+      "command": "tabs.pin-current"
+    }
+  ]
+}

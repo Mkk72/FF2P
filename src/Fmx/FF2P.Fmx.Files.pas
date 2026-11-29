@@ -1,0 +1,556 @@
+unit FF2P.Fmx.Files;
+
+interface
+
+uses
+  System.Classes,
+  System.Types,
+  System.Rtti,
+  System.UITypes,
+  FMX.Types,
+  FMX.Controls,
+  FMX.Controls.Presentation,
+  FMX.Forms,
+  FMX.Layouts,
+  FMX.StdCtrls,
+  FMX.Edit,
+  FMX.ListBox,
+  FMX.Objects,
+  FMX.Grid,
+  FMX.Graphics,
+  FF2P.Presentation.FileView,
+  FF2P.Core.FileSelection,
+  FF2P.Presentation.Selection,
+  FF2P.Presentation.FilePanel,
+  FF2P.Fmx.Shortcuts,
+  FF2P.Fmx.FileStatus,
+  FF2P.Fmx.BookmarkDrag,
+  FF2P.Presentation.Bookmarks;
+
+type
+  TFilePanelFrame = class(TFrame, IFilePanelView, ISelectionView, IFileDetailsView)
+    AddressBar: TLayout;
+    AddressBackground: TRectangle;
+    RefreshButton: TButton;
+    AddressEdit: TEdit;
+    StatusSlot: TLayout;
+    FilterEdit: TEdit;
+    ModeButton: TButton;
+    DetailGrid: TStringGrid;
+    NameColumn: TStringColumn;
+    ExtensionColumn: TStringColumn;
+    SizeColumn: TStringColumn;
+    ModifiedColumn: TStringColumn;
+    FileIconsCheck: TCheckBox;
+    FolderIconsCheck: TCheckBox;
+    ColumnsBar: TLayout;
+    ExtensionCheck: TCheckBox;
+    SizeCheck: TCheckBox;
+    ModifiedCheck: TCheckBox;
+    MaskRow: TLayout;
+    MaskEdit: TEdit;
+    MaskScope: TComboBox;
+    MaskApply: TButton;
+    MaskCancel: TButton;
+    procedure AddressStyleApplied(Sender: TObject);
+    procedure ViewChanged(Sender: TObject);
+    procedure ModeClick(Sender: TObject);
+    procedure ColumnsChanged(Sender: TObject);
+    procedure IconsChanged(Sender: TObject);
+    procedure GridChanged(Sender: TObject);
+    procedure FitBriefColumn(Sender: TObject);
+    procedure GridHeaderClick(const Column: TColumn);
+    procedure GridHeaderDraw(Sender: TObject; const Canvas: TCanvas; const Column: TColumn;
+      const Bounds: TRectF);
+    procedure GridBackground(Sender: TObject; const Canvas: TCanvas; const Column: TColumn;
+      const Bounds: TRectF; const Row: Integer; const Value: TValue; const State: TGridDrawStates);
+    procedure GridMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Single);
+    procedure FilterKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar; Shift: TShiftState);
+    procedure ApplyMaskClick(Sender: TObject);
+    procedure FolderDragMove(Sender: TObject; Shift: TShiftState; X, Y: Single);
+    procedure GridMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Single);
+    procedure CancelMaskClick(Sender: TObject);
+    procedure MaskKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar; Shift: TShiftState);
+    procedure AddressKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar; Shift: TShiftState);
+    procedure ListKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar; Shift: TShiftState);
+    procedure PanelEntered(Sender: TObject);
+    procedure ListOpened(Sender: TObject);
+    procedure RefreshClick(Sender: TObject);
+  private
+    FPresenter: TFilePanelPresenter;
+    FStatus: TFileStatusFrame;
+    FUpdating, FApplyingViewSettings: Boolean;
+    FDetails: TArray<TFileDetailRow>;
+    FBriefNames: TArray<string>;
+    FMarks: TArray<Boolean>;
+    FSettings: TFileViewSettings;
+    FAppearance: TFilePanelAppearance;
+    FCursor: Integer;
+    FDetailedNameWidth: Single;
+    FFolderDrag: TFileBookmarkDrag;
+    procedure UpdateRowCaptions;
+    function SortColumn(const AColumn: TColumn): TFileSort;
+    procedure FocusRows;
+  public
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+    procedure ApplyAppearance(const AAppearance: TFilePanelAppearance);
+    procedure Attach(APresenter: TFilePanelPresenter);
+    procedure FocusFileList;
+    procedure ShowDirectory(const APath: string; const ARows: TArray<string>);
+    procedure ShowDetails(const ARows: TArray<TFileDetailRow>);
+    procedure ShowViewSettings(const ASettings: TFileViewSettings);
+    procedure ShowStatus(const AMessage: string);
+    procedure ShowMarks(const AMarks: TArray<Boolean>; ACursor: Integer);
+    procedure ShowMaskPrompt(AVisible: Boolean);
+    procedure ShowSelectionError(const AMessage: string);
+  end;
+
+implementation
+
+uses
+  FMX.Grid.Style
+  {$IFDEF MSWINDOWS}
+  , Winapi.Windows
+  {$ENDIF}
+  ;
+
+{$R *.fmx}
+
+function RowCaption(const ARow: TFileDetailRow; AMarked: Boolean): string;
+const
+  MarkPrefix: array[Boolean] of string = ('  ', '+ ');
+  IconGlyphs: array[TFileRowIcon] of string = ('', #$D83D#$DCC4' ', #$D83D#$DCC1' ');
+begin
+  Result := MarkPrefix[AMarked] + IconGlyphs[ARow.Icon] + ARow.Name;
+end;
+
+constructor TFilePanelFrame.Create(AOwner: TComponent);
+begin
+  inherited;
+  FCursor := -1;
+  FSettings := DefaultFileViewSettings;
+  FDetailedNameWidth := NameColumn.Width;
+  ApplyAppearance(DefaultFilePanelAppearance);
+end;
+
+procedure TFilePanelFrame.ApplyAppearance(const AAppearance: TFilePanelAppearance);
+begin
+  FAppearance := AAppearance;
+  DetailGrid.RowHeight := AAppearance.RowHeight;
+  ColumnsBar.Padding.Top := AAppearance.ColumnsPaddingTop;
+  ColumnsBar.Padding.Bottom := AAppearance.ColumnsPaddingBottom;
+  DetailGrid.Repaint;
+end;
+
+destructor TFilePanelFrame.Destroy;
+begin
+  FFolderDrag.Free;
+  FPresenter.Free;
+  FPresenter := nil;
+  inherited;
+end;
+
+procedure TFilePanelFrame.Attach(APresenter: TFilePanelPresenter);
+begin
+  FPresenter := APresenter;
+  FStatus := TFileStatusFrame.Create(Self);
+  FStatus.Parent := StatusSlot;
+  FPresenter.ConfigureSummary(FStatus);
+  FFolderDrag := TFileBookmarkDrag.Create(DetailGrid, StartBookmarkDrag);
+  DetailGrid.AutoCapture := True;
+  DetailGrid.OnMouseDown := GridMouseDown;
+  DetailGrid.OnMouseUp := GridMouseUp;
+  DetailGrid.OnMouseMove := FolderDragMove;
+  DetailGrid.OnKeyDown := ListKeyDown;
+  DetailGrid.OnDblClick := ListOpened;
+  DetailGrid.OnEnter := PanelEntered;
+end;
+
+procedure TFilePanelFrame.FocusFileList;
+begin
+  FPresenter.Activate;
+  FocusRows;
+end;
+
+procedure TFilePanelFrame.FocusRows;
+begin
+  DetailGrid.SetFocus;
+end;
+
+procedure TFilePanelFrame.ShowDirectory(const APath: string; const ARows: TArray<string>);
+begin
+  AddressEdit.Text := APath;
+  FBriefNames := ARows;
+end;
+
+procedure TFilePanelFrame.ShowDetails(const ARows: TArray<TFileDetailRow>);
+var
+  Index: Integer;
+begin
+  FUpdating := True;
+  FDetails := ARows;
+  FMarks := nil;
+  FCursor := -1;
+  DetailGrid.BeginUpdate;
+  try
+    DetailGrid.RowCount := Length(ARows);
+    for Index := 0 to High(ARows) do
+    begin
+      DetailGrid.Cells[1, Index] := ARows[Index].Extension;
+      DetailGrid.Cells[2, Index] := ARows[Index].SizeText;
+      DetailGrid.Cells[3, Index] := ARows[Index].ModifiedText;
+    end;
+    UpdateRowCaptions;
+  finally
+    DetailGrid.EndUpdate;
+    FUpdating := False;
+  end;
+  FitBriefColumn(DetailGrid);
+  DetailGrid.Repaint;
+end;
+
+procedure TFilePanelFrame.AddressStyleApplied(Sender: TObject);
+var
+  Background: TControl;
+begin
+  if AddressEdit.FindStyleResource<TControl>('background', Background) then
+    Background.Opacity := 0;
+end;
+
+procedure TFilePanelFrame.ViewChanged(Sender: TObject);
+var
+  Settings: TFileViewSettings;
+begin
+  if FApplyingViewSettings or not Assigned(FPresenter) then
+    Exit;
+  Settings := FPresenter.ViewSettings;
+  Settings.Pattern := FilterEdit.Text;
+  FPresenter.ChangeView(Settings);
+end;
+
+procedure TFilePanelFrame.ModeClick(Sender: TObject);
+var
+  Settings: TFileViewSettings;
+begin
+  Settings := FPresenter.ViewSettings;
+  Settings.Detailed := not Settings.Detailed;
+  FPresenter.ChangeView(Settings);
+  FocusFileList;
+end;
+
+procedure TFilePanelFrame.ColumnsChanged(Sender: TObject);
+var
+  Settings: TFileViewSettings;
+begin
+  if FApplyingViewSettings or not Assigned(FPresenter) then
+    Exit;
+  Settings := FPresenter.ViewSettings;
+  Settings.Hidden := [];
+  if not ExtensionCheck.IsChecked then
+    Include(Settings.Hidden, dcExtension);
+  if not SizeCheck.IsChecked then
+    Include(Settings.Hidden, dcSize);
+  if not ModifiedCheck.IsChecked then
+    Include(Settings.Hidden, dcModified);
+  FPresenter.ChangeView(Settings);
+end;
+
+procedure TFilePanelFrame.IconsChanged(Sender: TObject);
+var
+  Settings: TFileViewSettings;
+begin
+  if FApplyingViewSettings or not Assigned(FPresenter) then
+    Exit;
+  Settings := FPresenter.ViewSettings;
+  Settings.HideFileIcons := not FileIconsCheck.IsChecked;
+  Settings.HideFolderIcons := not FolderIconsCheck.IsChecked;
+  FPresenter.ChangeView(Settings);
+end;
+
+procedure TFilePanelFrame.ShowViewSettings(const ASettings: TFileViewSettings);
+const
+  ModeText: array[Boolean] of string = ('Details', 'Brief');
+begin
+  FApplyingViewSettings := True;
+  try
+    if FSettings.Detailed and not ASettings.Detailed then
+      FDetailedNameWidth := NameColumn.Width;
+    if not FSettings.Detailed and ASettings.Detailed then
+      NameColumn.Width := FDetailedNameWidth;
+    FSettings := ASettings;
+    FilterEdit.Text := ASettings.Pattern;
+    ExtensionCheck.Visible := ASettings.Detailed;
+    SizeCheck.Visible := ASettings.Detailed;
+    ModifiedCheck.Visible := ASettings.Detailed;
+    ModeButton.Text := ModeText[ASettings.Detailed];
+    ExtensionColumn.Visible := ASettings.Detailed and not (dcExtension in ASettings.Hidden);
+    SizeColumn.Visible := ASettings.Detailed and not (dcSize in ASettings.Hidden);
+    ModifiedColumn.Visible := ASettings.Detailed and not (dcModified in ASettings.Hidden);
+    ExtensionCheck.IsChecked := not (dcExtension in ASettings.Hidden);
+    SizeCheck.IsChecked := not (dcSize in ASettings.Hidden);
+    ModifiedCheck.IsChecked := not (dcModified in ASettings.Hidden);
+    FileIconsCheck.IsChecked := not ASettings.HideFileIcons;
+    FolderIconsCheck.IsChecked := not ASettings.HideFolderIcons;
+    UpdateRowCaptions;
+    FitBriefColumn(DetailGrid);
+    DetailGrid.Repaint;
+  finally
+    FApplyingViewSettings := False;
+  end;
+end;
+
+function TFilePanelFrame.SortColumn(const AColumn: TColumn): TFileSort;
+const
+  SortColumns: array[0..3] of TFileSort = (fsName, fsExtension, fsSize, fsModified);
+begin
+  Result := SortColumns[AColumn.Index];
+end;
+
+procedure TFilePanelFrame.GridHeaderClick(const Column: TColumn);
+var
+  Additive: Boolean;
+begin
+  if not Assigned(FPresenter) then
+    Exit;
+  {$IFDEF MSWINDOWS}
+  Additive := GetKeyState(VK_CONTROL) < 0;
+  {$ELSE}
+  Additive := False;
+  {$ENDIF}
+  FPresenter.Activate;
+  FPresenter.SortBy(SortColumn(Column), Additive);
+end;
+
+procedure TFilePanelFrame.GridHeaderDraw(Sender: TObject; const Canvas: TCanvas;
+  const Column: TColumn; const Bounds: TRectF);
+const
+  Glyph: array[Boolean] of string = (#$25B4, #$25BE);
+var
+  Reverse, Sorted: Boolean;
+  TextBounds, ArrowBounds: TRectF;
+  Saved: TCanvasSaveState;
+begin
+  Sorted := FileSortDirection(FSettings, SortColumn(Column), Reverse);
+  FileHeaderTextBounds(Bounds, Sorted, TextBounds, ArrowBounds);
+  Saved := Canvas.SaveState;
+  try
+    Canvas.Fill.Kind := TBrushKind.Solid;
+    Canvas.Fill.Color := TAlphaColors.Black;
+    Canvas.FillText(TextBounds, Column.Header, False, 1, [], TTextAlign.Leading, TTextAlign.Center);
+    if Sorted then
+      Canvas.FillText(ArrowBounds, Glyph[Reverse], False, 1, [], TTextAlign.Trailing, TTextAlign.Center);
+  finally
+    Canvas.RestoreState(Saved);
+  end;
+end;
+
+procedure TFilePanelFrame.GridBackground(Sender: TObject; const Canvas: TCanvas;
+  const Column: TColumn; const Bounds: TRectF; const Row: Integer; const Value: TValue;
+  const State: TGridDrawStates);
+var
+  Saved: TCanvasSaveState;
+  Background: TAlphaColor;
+begin
+  if (Row < 0) or (Row >= Length(FDetails)) then
+    Exit;
+  Background := FileRowBackground(FDetails[Row].Background,
+    (Row < Length(FMarks)) and FMarks[Row], Row = FCursor, FAppearance);
+  if Background = 0 then
+    Exit;
+  Saved := Canvas.SaveState;
+  try
+    Canvas.Fill.Kind := TBrushKind.Solid;
+    Canvas.Fill.Color := Background;
+    Canvas.FillRect(Bounds, 0, 0, [], 1);
+  finally
+    Canvas.RestoreState(Saved);
+  end;
+end;
+
+procedure TFilePanelFrame.FitBriefColumn(Sender: TObject);
+var
+  Width: Single;
+begin
+  if FSettings.Detailed or not Assigned(NameColumn) then
+    Exit;
+  Width := DetailGrid.ViewportSize.Width;
+  if (Width > 0) and (NameColumn.Width <> Width) then
+    NameColumn.Width := Width;
+end;
+
+procedure TFilePanelFrame.GridChanged(Sender: TObject);
+begin
+  if not FUpdating and Assigned(FPresenter) then
+    FPresenter.TrackCursor(DetailGrid.Row);
+end;
+
+procedure TFilePanelFrame.GridMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Single);
+var
+  RowIndex: Integer;
+  Path, Caption: string;
+  Group: Boolean;
+begin
+  if not Assigned(FPresenter) then
+    Exit;
+  FPresenter.Activate;
+  RowIndex := DetailGrid.RowByPoint(X, Y);
+  FFolderDrag.Cancel;
+  if (Button = TMouseButton.mbLeft) and
+    FPresenter.BookmarkDragSource(RowIndex, Path, Caption, Group) then
+    FFolderDrag.Arm(Path, Caption, Group, X, Y);
+  if RowIndex >= 0 then
+    FPresenter.SelectionPresenter.HandleMouse(MouseGesture(Button, Shift), RowIndex);
+end;
+
+procedure TFilePanelFrame.FilterKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar;
+  Shift: TShiftState);
+begin
+  if Key <> vkReturn then
+    Exit;
+  ViewChanged(Sender);
+  Key := 0;
+  KeyChar := #0;
+end;
+
+procedure TFilePanelFrame.ShowStatus(const AMessage: string);
+begin
+  if Assigned(FStatus) then
+    FStatus.ShowMessage(AMessage);
+end;
+
+procedure TFilePanelFrame.UpdateRowCaptions;
+var
+  Index: Integer;
+  Caption: string;
+  Row: TFileDetailRow;
+begin
+  for Index := 0 to High(FDetails) do
+  begin
+    Row := FDetails[Index];
+    if not FSettings.Detailed and (Index < Length(FBriefNames)) then
+      Row.Name := FBriefNames[Index];
+    Caption := RowCaption(Row, (Index < Length(FMarks)) and FMarks[Index]);
+    if DetailGrid.Cells[0, Index] <> Caption then
+      DetailGrid.Cells[0, Index] := Caption;
+  end;
+end;
+
+procedure TFilePanelFrame.ShowMarks(const AMarks: TArray<Boolean>; ACursor: Integer);
+begin
+  FUpdating := True;
+  FMarks := AMarks;
+  FCursor := ACursor;
+  DetailGrid.BeginUpdate;
+  try
+    UpdateRowCaptions;
+    DetailGrid.Row := ACursor;
+  finally
+    DetailGrid.EndUpdate;
+    FUpdating := False;
+  end;
+  DetailGrid.Repaint;
+end;
+
+procedure TFilePanelFrame.ShowMaskPrompt(AVisible: Boolean);
+begin
+  MaskRow.Visible := AVisible;
+  if AVisible then
+  begin
+    MaskEdit.SetFocus;
+    MaskEdit.SelectAll;
+  end
+  else if Assigned(Root) then
+    FocusRows;
+end;
+
+procedure TFilePanelFrame.ShowSelectionError(const AMessage: string);
+begin
+  if Assigned(FStatus) then
+    FStatus.ShowMessage(AMessage);
+end;
+
+procedure TFilePanelFrame.FolderDragMove(Sender: TObject; Shift: TShiftState; X, Y: Single);
+begin
+  if ssLeft in Shift then
+    FFolderDrag.Move(X, Y)
+  else
+    FFolderDrag.Cancel;
+end;
+
+procedure TFilePanelFrame.GridMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Single);
+begin
+  if Button = TMouseButton.mbLeft then
+    FFolderDrag.Cancel;
+end;
+
+procedure TFilePanelFrame.ApplyMaskClick(Sender: TObject);
+begin
+  FPresenter.SelectionPresenter.ApplyMask(MaskEdit.Text, TSelectionScope(MaskScope.ItemIndex));
+end;
+
+procedure TFilePanelFrame.CancelMaskClick(Sender: TObject);
+begin
+  FPresenter.SelectionPresenter.CancelMask;
+end;
+
+procedure TFilePanelFrame.MaskKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar; Shift: TShiftState);
+begin
+  if Key = vkReturn then
+    ApplyMaskClick(Sender)
+  else if Key = vkEscape then
+    CancelMaskClick(Sender)
+  else
+    Exit;
+  Key := 0;
+  KeyChar := #0;
+end;
+
+procedure TFilePanelFrame.AddressKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar;
+  Shift: TShiftState);
+begin
+  if (Key = vkReturn) and Assigned(FPresenter) then
+  begin
+    FPresenter.Navigate(AddressEdit.Text);
+    Key := 0;
+    KeyChar := #0;
+  end;
+end;
+
+procedure TFilePanelFrame.ListKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar;
+  Shift: TShiftState);
+begin
+  if not Assigned(FPresenter) then
+    Exit;
+  if (Key = vkBack) and (Shift = []) then
+    FPresenter.NavigateUp
+  else if Key = vkReturn then
+    FPresenter.OpenSelected
+  else if not FPresenter.SelectionPresenter.HandleKey(ShortcutName(Key, Shift)) then
+    Exit;
+  Key := 0;
+  KeyChar := #0;
+end;
+
+procedure TFilePanelFrame.PanelEntered(Sender: TObject);
+begin
+  if Assigned(FPresenter) then
+    FPresenter.Activate;
+end;
+
+procedure TFilePanelFrame.ListOpened(Sender: TObject);
+begin
+  if Assigned(FPresenter) then
+    FPresenter.OpenSelected;
+end;
+
+procedure TFilePanelFrame.RefreshClick(Sender: TObject);
+begin
+  if Assigned(FPresenter) then
+  begin
+    FPresenter.Activate;
+    FPresenter.Refresh;
+  end;
+end;
+
+end.

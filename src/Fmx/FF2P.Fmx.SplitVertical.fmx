@@ -1,0 +1,27 @@
+object SplitVerticalFrame: TSplitVerticalFrame
+  Align = Client
+  Size.Width = 760.000000000000000000
+  Size.Height = 440.000000000000000000
+  Size.PlatformDefault = False
+  object FirstSlot: TLayout
+    Align = Top
+    Size.Height = 124.000000000000000000
+    Size.PlatformDefault = False
+  end
+  object Divider: TSplitter
+    Align = Top
+    Position.Y = 124.000000000000000000
+    MinSize = 72.000000000000000000
+    Size.Height = 3.000000000000000000
+    Size.PlatformDefault = False
+    object DividerLine: TRectangle
+      Align = Client
+      Fill.Color = claSilver
+      Stroke.Kind = None
+      HitTest = False
+    end
+  end
+  object SecondSlot: TLayout
+    Align = Client
+  end
+end

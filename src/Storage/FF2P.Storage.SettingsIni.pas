@@ -1,0 +1,192 @@
+unit FF2P.Storage.SettingsIni;
+
+interface
+
+uses
+  FF2P.Presentation.Bookmarks,
+  FF2P.Presentation.FileView;
+
+function LoadUiLanguageCode(const AFileName: string): string;
+function LoadBookmarkMenuSettings(const AFileName: string): TBookmarkMenuSettings;
+function LoadFilePanelAppearance(const AFileName: string): TFilePanelAppearance;
+procedure LoadDrivePadding(const AFileName: string; out ATop, ABottom: Integer);
+function LoadFileRowHeight(const AFileName: string): Integer;
+
+implementation
+
+uses
+  System.SysUtils,
+  System.Math,
+  System.IniFiles,
+  System.IOUtils;
+
+const
+  Section = 'BookmarkMenus';
+  FileSection = 'FilePanels';
+  DriveSection = 'DriveButtons';
+
+function ReadColor(AIni: TMemIniFile; const ASection, AKey: string; ADefault: Cardinal): Cardinal;
+var
+  Value: string;
+  Parsed: UInt64;
+begin
+  Result := ADefault;
+  Value := AIni.ReadString(ASection, AKey, '');
+  if (Length(Value) = 9) and (Value[1] = '#') and
+    TryStrToUInt64('$' + Copy(Value, 2, 8), Parsed) then
+    Result := Cardinal(Parsed);
+end;
+
+function ReadGlowWidth(AIni: TMemIniFile; const AKey: string; ADefault: Single): Single;
+var
+  Value: Double;
+begin
+  Result := ADefault;
+  if TryStrToFloat(AIni.ReadString(Section, AKey, ''), Value, TFormatSettings.Invariant) and
+    not IsNan(Value) and not IsInfinite(Value) then
+    Result := EnsureRange(Value, 0.0, 1.0);
+end;
+
+procedure EnsureLayoutKeys(AIni: TMemIniFile; const ADefaults: TBookmarkMenuSettings);
+var
+  Changed: Boolean;
+
+  procedure AddMissing(const AKey: string; AValue: Integer);
+  begin
+    if AIni.ValueExists(Section, AKey) then
+      Exit;
+    AIni.WriteInteger(Section, AKey, AValue);
+    Changed := True;
+  end;
+
+begin
+  Changed := False;
+  AddMissing('ButtonOutline', Ord(ADefaults.ButtonOutline));
+  AddMissing('PanelGap', ADefaults.PanelGap);
+  AddMissing('ButtonGap', ADefaults.ButtonGap);
+  AddMissing('PaddingTop', ADefaults.PaddingTop);
+  AddMissing('PaddingBottom', ADefaults.PaddingBottom);
+  AddMissing('PaddingLeft', ADefaults.PaddingLeft);
+  AddMissing('PaddingRight', ADefaults.PaddingRight);
+  if Changed then
+    AIni.UpdateFile;
+end;
+
+function LoadBookmarkMenuSettings(const AFileName: string): TBookmarkMenuSettings;
+var
+  Ini: TMemIniFile;
+begin
+  Result := DefaultBookmarkMenuSettings;
+  Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
+  try
+    if not TFile.Exists(AFileName) then
+    begin
+      TDirectory.CreateDirectory(ExtractFileDir(AFileName));
+      Ini.WriteInteger(Section, 'MaxWidth', Result.MaxWidth);
+      Ini.WriteInteger(Section, 'MaxRows', Result.MaxRows);
+      Ini.WriteInteger(Section, 'RowHeight', Result.RowHeight);
+      Ini.WriteInteger('FilePanels', 'RowHeight', 19);
+      Ini.WriteString(Section, 'PanelGlowColor', '#' + IntToHex(Result.PanelGlowColor, 8));
+      Ini.WriteString(Section, 'ButtonGlowColor', '#' + IntToHex(Result.ButtonGlowColor, 8));
+      Ini.WriteString(Section, 'PanelGlowWidth',
+        FloatToStr(Result.PanelGlowWidth, TFormatSettings.Invariant));
+      Ini.WriteString(Section, 'ButtonGlowWidth',
+        FloatToStr(Result.ButtonGlowWidth, TFormatSettings.Invariant));
+    end;
+    EnsureLayoutKeys(Ini, Result);
+    Result.MaxWidth := EnsureRange(Ini.ReadInteger(Section, 'MaxWidth', Result.MaxWidth), 144, 1600);
+    Result.MaxRows := EnsureRange(Ini.ReadInteger(Section, 'MaxRows', Result.MaxRows), 1, 100);
+    Result.RowHeight := EnsureRange(Ini.ReadInteger(Section, 'RowHeight', Result.RowHeight), 16, 80);
+    Result.ButtonOutline := Ini.ReadBool(Section, 'ButtonOutline', Result.ButtonOutline);
+    Result.PanelGap := EnsureRange(Ini.ReadInteger(Section, 'PanelGap', Result.PanelGap), 0, 32);
+    Result.ButtonGap := EnsureRange(Ini.ReadInteger(Section, 'ButtonGap', Result.ButtonGap), 0, 32);
+    Result.PaddingTop := EnsureRange(Ini.ReadInteger(Section, 'PaddingTop', Result.PaddingTop), 0, 32);
+    Result.PaddingBottom := EnsureRange(Ini.ReadInteger(Section, 'PaddingBottom', Result.PaddingBottom), 0, 32);
+    Result.PaddingLeft := EnsureRange(Ini.ReadInteger(Section, 'PaddingLeft', Result.PaddingLeft), 0, 32);
+    Result.PaddingRight := EnsureRange(Ini.ReadInteger(Section, 'PaddingRight', Result.PaddingRight), 0, 32);
+    Result.PanelGlowColor := ReadColor(Ini, Section, 'PanelGlowColor', Result.PanelGlowColor);
+    Result.ButtonGlowColor := ReadColor(Ini, Section, 'ButtonGlowColor', Result.ButtonGlowColor);
+    Result.PanelGlowWidth := ReadGlowWidth(Ini, 'PanelGlowWidth', Result.PanelGlowWidth);
+    Result.ButtonGlowWidth := ReadGlowWidth(Ini, 'ButtonGlowWidth', Result.ButtonGlowWidth);
+  finally
+    Ini.Free;
+  end;
+end;
+
+function LoadFileRowHeight(const AFileName: string): Integer;
+var
+  Ini: TMemIniFile;
+begin
+  Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
+  try
+    Result := EnsureRange(Ini.ReadInteger('FilePanels', 'RowHeight', 19), 14, 80);
+  finally
+    Ini.Free;
+  end;
+end;
+
+procedure EnsureSetting(AIni: TMemIniFile; const ASection, AKey, AValue: string);
+begin
+  if not AIni.ValueExists(ASection, AKey) then
+    AIni.WriteString(ASection, AKey, AValue);
+end;
+
+function LoadFilePanelAppearance(const AFileName: string): TFilePanelAppearance;
+var
+  Ini: TMemIniFile;
+begin
+  Result := DefaultFilePanelAppearance;
+  Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
+  try
+    EnsureSetting(Ini, FileSection, 'RowHeight', IntToStr(Result.RowHeight));
+    EnsureSetting(Ini, FileSection, 'ColumnsPaddingTop', IntToStr(Result.ColumnsPaddingTop));
+    EnsureSetting(Ini, FileSection, 'ColumnsPaddingBottom', IntToStr(Result.ColumnsPaddingBottom));
+    EnsureSetting(Ini, FileSection, 'MarkColor', '#' + IntToHex(Result.MarkColor, 8));
+    EnsureSetting(Ini, FileSection, 'CursorColor', '#' + IntToHex(Result.CursorColor, 8));
+    if Ini.Modified then
+      Ini.UpdateFile;
+    Result.RowHeight := EnsureRange(Ini.ReadInteger(FileSection, 'RowHeight', Result.RowHeight), 14, 80);
+    Result.ColumnsPaddingTop := EnsureRange(Ini.ReadInteger(FileSection, 'ColumnsPaddingTop', Result.ColumnsPaddingTop), 0, 32);
+    Result.ColumnsPaddingBottom := EnsureRange(Ini.ReadInteger(FileSection, 'ColumnsPaddingBottom', Result.ColumnsPaddingBottom), 0, 32);
+    Result.MarkColor := ReadColor(Ini, FileSection, 'MarkColor', Result.MarkColor);
+    Result.CursorColor := ReadColor(Ini, FileSection, 'CursorColor', Result.CursorColor);
+  finally
+    Ini.Free;
+  end;
+end;
+
+procedure LoadDrivePadding(const AFileName: string; out ATop, ABottom: Integer);
+var
+  Ini: TMemIniFile;
+begin
+  Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
+  try
+    EnsureSetting(Ini, DriveSection, 'PaddingTop', '1');
+    EnsureSetting(Ini, DriveSection, 'PaddingBottom', '1');
+    if Ini.Modified then
+      Ini.UpdateFile;
+    ATop := EnsureRange(Ini.ReadInteger(DriveSection, 'PaddingTop', 1), 0, 32);
+    ABottom := EnsureRange(Ini.ReadInteger(DriveSection, 'PaddingBottom', 1), 0, 32);
+  finally
+    Ini.Free;
+  end;
+end;
+
+function LoadUiLanguageCode(const AFileName: string): string;
+var
+  Ini: TMemIniFile;
+begin
+  Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
+  try
+    if not Ini.ValueExists('UI', 'Language') then
+    begin
+      Ini.WriteString('UI', 'Language', 'en');
+      Ini.UpdateFile;
+    end;
+    Result := Ini.ReadString('UI', 'Language', 'en').Trim;
+  finally
+    Ini.Free;
+  end;
+end;
+
+end.

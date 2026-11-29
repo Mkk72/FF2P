@@ -1,0 +1,14 @@
+# Local reference copy from AiMD
+/work/
+
+# Delphi compiler and IDE output
+/bin/
+/build/
+*.dcu
+*.exe
+*.dproj.local
+*.identcache
+*.stat
+__history/
+__recovery/
+*.res

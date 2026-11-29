@@ -1,0 +1,103 @@
+object BookmarkTreeFrame: TBookmarkTreeFrame
+  Align = Client
+  Size.Width = 350.000000000000000000
+  Size.Height = 450.000000000000000000
+  Size.PlatformDefault = False
+  object Heading: TLabel
+    Align = Top
+    Margins.Left = 8.000000000000000000
+    Size.Height = 32.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Bookmarks'
+    StyledSettings = [Family, FontColor]
+    TextSettings.Font.Size = 15.000000000000000000
+    TextSettings.Font.Style = [fsBold]
+  end
+  object Details: TLayout
+    Align = Bottom
+    Padding.Left = 5.000000000000000000
+    Padding.Right = 5.000000000000000000
+    Size.Height = 190.000000000000000000
+    Size.PlatformDefault = False
+    object NameEdit: TEdit
+      Align = Top
+      Size.Height = 27.000000000000000000
+      Size.PlatformDefault = False
+      TextPrompt = 'Name'
+    end
+    object AddressEdit: TEdit
+      Align = Top
+      Size.Height = 27.000000000000000000
+      Size.PlatformDefault = False
+      TextPrompt = 'Folder path'
+    end
+    object ParentLabel: TLabel
+      Align = Top
+      Size.Height = 22.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Parent group'
+    end
+    object ParentEdit: TComboBox
+      Align = Top
+      Size.Height = 27.000000000000000000
+      Size.PlatformDefault = False
+    end
+    object AddRow: TLayout
+      Align = Top
+      Size.Height = 30.000000000000000000
+      Size.PlatformDefault = False
+    object GroupButton: TButton
+      Align = Left
+      Size.Width = 90.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'New group'
+      OnClick = AddGroup
+    end
+    object LinkButton: TButton
+      Align = Left
+      Size.Width = 90.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'New link'
+      OnClick = AddLink
+    end
+    end
+    object ChangeRow: TLayout
+      Align = Top
+      Size.Height = 30.000000000000000000
+      Size.PlatformDefault = False
+    object RenameButton: TButton
+      Align = Left
+      Size.Width = 90.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Rename'
+      OnClick = RenameItem
+    end
+    object MoveButton: TButton
+      Align = Left
+      Size.Width = 90.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Move'
+      OnClick = MoveItem
+    end
+    object DeleteButton: TButton
+      Align = Left
+      Size.Width = 90.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Remove'
+      OnClick = DeleteItem
+    end
+    end
+    object StatusText: TLabel
+      Align = Bottom
+      Size.Height = 24.000000000000000000
+      Size.PlatformDefault = False
+      TextSettings.WordWrap = False
+    end
+  end
+  object Tree: TTreeView
+    Align = Client
+    OnChange = TreeChanged
+    OnDblClick = TreeOpened
+    OnKeyDown = TreeKeyDown
+  end
+end

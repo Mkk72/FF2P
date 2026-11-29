@@ -1,0 +1,387 @@
+unit FF2P.Presentation.FileView;
+
+interface
+
+uses
+  System.SysUtils,
+  System.Types,
+  System.Masks,
+  System.Generics.Collections,
+  System.Generics.Defaults,
+  FF2P.Core.FilePorts;
+
+type
+  TFileSort = (fsName, fsExtension, fsSize, fsModified, fsUnsorted);
+  TDetailColumn = (dcExtension, dcSize, dcModified);
+  TDetailColumns = set of TDetailColumn;
+  TRowColorScope = (rcAll, rcFiles, rcFolders);
+  TRowColorRule = record
+    Scope: TRowColorScope;
+    NameMask, Path: string;
+    Background: Cardinal;
+  end;
+
+  TFileRowIcon = (riNone, riFile, riFolder);
+
+  TFileSortKey = record
+    Column: TFileSort;
+    Reverse: Boolean;
+  end;
+
+  TFilePanelAppearance = record
+    RowHeight, ColumnsPaddingTop, ColumnsPaddingBottom: Integer;
+    MarkColor, CursorColor: Cardinal;
+  end;
+
+  TFileViewSettings = record
+    Sort: TFileSort;
+    Reverse: Boolean;
+    SecondarySort: TArray<TFileSortKey>;
+    Pattern: string;
+    Detailed: Boolean;
+    Hidden: TDetailColumns;
+    HideFileIcons, HideFolderIcons: Boolean;
+    RowColors: TArray<TRowColorRule>;
+  end;
+
+  TFileDetailRow = record
+    Name, Extension, SizeText, ModifiedText: string;
+    Icon: TFileRowIcon;
+    Background: Cardinal;
+  end;
+
+  IFileViewStore = interface
+    function Load(const AId: string): TFileViewSettings;
+    procedure Save(const AId: string; const ASettings: TFileViewSettings);
+  end;
+
+  IFileSummaryView = interface
+    procedure ShowSummary(const AText: string);
+  end;
+
+  IFileDetailsView = interface
+    procedure ShowViewSettings(const ASettings: TFileViewSettings);
+    procedure ShowDetails(const ARows: TArray<TFileDetailRow>);
+  end;
+
+procedure FileHeaderTextBounds(const ABounds: TRectF; ASorted: Boolean;
+  out ACaption, AIndicator: TRectF);
+function DefaultFilePanelAppearance: TFilePanelAppearance;
+function FileRowBackground(ABase: Cardinal; AMarked, ACursor: Boolean;
+  const AAppearance: TFilePanelAppearance): Cardinal;
+function FileSortDirection(const ASettings: TFileViewSettings; AColumn: TFileSort;
+  out AReverse: Boolean): Boolean;
+function ChangeFileSort(const ASettings: TFileViewSettings; AColumn: TFileSort;
+  AAdditive: Boolean): TFileViewSettings;
+function DefaultFileViewSettings: TFileViewSettings;
+function VisibleEntries(const AEntries: TArray<TFileEntry>;
+  const ASettings: TFileViewSettings): TArray<TFileEntry>;
+function FileSizeText(ASize: Int64): string;
+function FileSummaryText(const AEntries: TArray<TFileEntry>; const AMarks: TArray<Boolean>): string;
+function FileDisplayName(const AEntry: TFileEntry): string;
+procedure ValidateRowColors(const ARules: TArray<TRowColorRule>);
+function FileRowIcon(const AEntry: TFileEntry; const ASettings: TFileViewSettings): TFileRowIcon;
+function FileDetail(const AEntry: TFileEntry;
+  const ARules: TArray<TRowColorRule> = nil): TFileDetailRow;
+
+implementation
+
+uses
+  System.DateUtils;
+
+procedure FileHeaderTextBounds(const ABounds: TRectF; ASorted: Boolean;
+  out ACaption, AIndicator: TRectF);
+begin
+  AIndicator := ABounds;
+  AIndicator.Inflate(-4, 0);
+  ACaption := AIndicator;
+  if ASorted then
+    ACaption.Right := ACaption.Right - 12;
+end;
+
+function DefaultFilePanelAppearance: TFilePanelAppearance;
+begin
+  Result.RowHeight := 19;
+  Result.ColumnsPaddingTop := 1;
+  Result.ColumnsPaddingBottom := 1;
+  Result.MarkColor := $FFD8EBFF;
+  Result.CursorColor := $FF9BCDF7;
+end;
+
+function FileRowBackground(ABase: Cardinal; AMarked, ACursor: Boolean;
+  const AAppearance: TFilePanelAppearance): Cardinal;
+begin
+  if ACursor then
+    Exit(AAppearance.CursorColor);
+  if AMarked then
+    Exit(AAppearance.MarkColor);
+  Result := ABase;
+end;
+
+function FileSortDirection(const ASettings: TFileViewSettings; AColumn: TFileSort;
+  out AReverse: Boolean): Boolean;
+var
+  Key: TFileSortKey;
+begin
+  AReverse := False;
+  if AColumn = ASettings.Sort then
+  begin
+    AReverse := ASettings.Reverse;
+    Exit(True);
+  end;
+  for Key in ASettings.SecondarySort do
+    if Key.Column = AColumn then
+    begin
+      AReverse := Key.Reverse;
+      Exit(True);
+    end;
+  Result := False;
+end;
+
+function ChangeFileSort(const ASettings: TFileViewSettings; AColumn: TFileSort;
+  AAdditive: Boolean): TFileViewSettings;
+var
+  Index: Integer;
+  Key: TFileSortKey;
+begin
+  Result := ASettings;
+  if not AAdditive or (ASettings.Sort = fsUnsorted) then
+  begin
+    Result.Sort := AColumn;
+    Result.Reverse := (AColumn = ASettings.Sort) and not ASettings.Reverse;
+    Result.SecondarySort := nil;
+    Exit;
+  end;
+  if AColumn = ASettings.Sort then
+  begin
+    Result.Reverse := not ASettings.Reverse;
+    Exit;
+  end;
+  Result.SecondarySort := Copy(ASettings.SecondarySort);
+  for Index := 0 to High(Result.SecondarySort) do
+    if Result.SecondarySort[Index].Column = AColumn then
+    begin
+      Result.SecondarySort[Index].Reverse := not Result.SecondarySort[Index].Reverse;
+      Exit;
+    end;
+  Key.Column := AColumn;
+  Key.Reverse := False;
+  Result.SecondarySort := Result.SecondarySort + [Key];
+end;
+
+function DefaultFileViewSettings: TFileViewSettings;
+begin
+  Result := Default(TFileViewSettings);
+  Result.Detailed := True;
+end;
+
+function CompareName(const A, B: TFileEntry): Integer;
+begin
+  Result := CompareText(A.Name, B.Name);
+end;
+
+function CompareExtension(const A, B: TFileEntry): Integer;
+begin
+  Result := CompareText(ExtractFileExt(A.Name), ExtractFileExt(B.Name));
+end;
+
+function CompareSize(const A, B: TFileEntry): Integer;
+begin
+  Result := Ord(A.SizeBytes > B.SizeBytes) - Ord(A.SizeBytes < B.SizeBytes);
+end;
+
+function CompareModified(const A, B: TFileEntry): Integer;
+begin
+  Result := Ord(A.ModifiedAt > B.ModifiedAt) - Ord(A.ModifiedAt < B.ModifiedAt);
+end;
+
+type
+  TEntryComparator = function(const A, B: TFileEntry): Integer;
+
+function VisibleEntries(const AEntries: TArray<TFileEntry>;
+  const ASettings: TFileViewSettings): TArray<TFileEntry>;
+const
+  Comparators: array[TFileSort] of TEntryComparator =
+    (CompareName, CompareExtension, CompareSize, CompareModified, nil);
+var
+  Entries: TList<TFileEntry>;
+  Mask: TMask;
+  Item: TFileEntry;
+  Compare: TEntryComparator;
+  Direction, L, R: Integer;
+  Secondary: TArray<TFileSortKey>;
+  Pattern: string;
+begin
+  Pattern := ASettings.Pattern.Trim;
+  if Pattern = '*.*' then
+    Pattern := '*';
+  Mask := nil;
+  Entries := TList<TFileEntry>.Create;
+  try
+    if Pattern <> '' then
+      Mask := TMask.Create(Pattern);
+    for Item in AEntries do
+      if not Assigned(Mask) or Mask.Matches(Item.Name) then
+        Entries.Add(Item);
+    Compare := Comparators[ASettings.Sort];
+    Secondary := ASettings.SecondarySort;
+    Direction := 1 - 2 * Ord(ASettings.Reverse);
+    if Assigned(Compare) then
+      Entries.Sort(TComparer<TFileEntry>.Construct(
+        function(const A, B: TFileEntry): Integer
+        var
+          Key: TFileSortKey;
+        begin
+          Result := Ord(B.IsDirectory) - Ord(A.IsDirectory);
+          if Result <> 0 then
+            Exit;
+          Result := Compare(A, B) * Direction;
+          if Result <> 0 then
+            Exit;
+          for Key in Secondary do
+          begin
+            Result := Comparators[Key.Column](A, B) * (1 - 2 * Ord(Key.Reverse));
+            if Result <> 0 then
+              Exit;
+          end;
+          if Result = 0 then
+            Result := CompareName(A, B);
+          if Result = 0 then
+            Result := CompareStr(A.Location.Path, B.Location.Path);
+          Result := Result * Direction;
+        end));
+    Result := Entries.ToArray;
+    if not Assigned(Compare) and ASettings.Reverse then
+      for L := 0 to Length(Result) div 2 - 1 do
+      begin
+        R := High(Result) - L;
+        Item := Result[L];
+        Result[L] := Result[R];
+        Result[R] := Item;
+      end;
+  finally
+    Mask.Free;
+    Entries.Free;
+  end;
+end;
+
+function FileSizeText(ASize: Int64): string;
+var
+  Index: Integer;
+begin
+  Result := IntToStr(ASize);
+  Index := Length(Result) - 2;
+  while Index > 1 do
+  begin
+    Insert(' ', Result, Index);
+    Dec(Index, 3);
+  end;
+end;
+
+function FileSummaryText(const AEntries: TArray<TFileEntry>; const AMarks: TArray<Boolean>): string;
+var
+  Index, Files, Folders, MarkedFiles, MarkedFolders: Integer;
+  Bytes, MarkedBytes: Int64;
+  Marked: Boolean;
+begin
+  Files := 0;
+  Folders := 0;
+  MarkedFiles := 0;
+  MarkedFolders := 0;
+  Bytes := 0;
+  MarkedBytes := 0;
+  for Index := 0 to High(AEntries) do
+  begin
+    if AEntries[Index].Name = '..' then
+      Continue;
+    Marked := (Index < Length(AMarks)) and AMarks[Index];
+    if AEntries[Index].IsDirectory then
+    begin
+      Inc(Folders);
+      Inc(MarkedFolders, Ord(Marked));
+    end
+    else
+    begin
+      Inc(Files);
+      Inc(MarkedFiles, Ord(Marked));
+      Inc(Bytes, AEntries[Index].SizeBytes);
+      if Marked then
+        Inc(MarkedBytes, AEntries[Index].SizeBytes);
+    end;
+  end;
+  Result := Format('%s '#$041A#$0431' '#$0438#$0437' %s '#$041A#$0431', '+
+    #$0444#$0430#$0439#$043B#$043E#$0432': %d '#$0438#$0437' %d, '+
+    #$043F#$0430#$043F#$043E#$043A': %d '#$0438#$0437' %d',
+    [FileSizeText(MarkedBytes div 1024), FileSizeText(Bytes div 1024),
+     MarkedFiles, Files, MarkedFolders, Folders]);
+end;
+
+function FileDisplayName(const AEntry: TFileEntry): string;
+begin
+  Result := AEntry.Name;
+  if AEntry.IsDirectory and (AEntry.Name <> '..') then
+    Result := Result + '/';
+end;
+
+procedure ValidateRowColors(const ARules: TArray<TRowColorRule>);
+var
+  Rule: TRowColorRule;
+begin
+  for Rule in ARules do
+    if Rule.NameMask <> '' then
+      TMask.Create(Rule.NameMask).Free;
+end;
+
+function RowBackground(const AEntry: TFileEntry; const ARules: TArray<TRowColorRule>): Cardinal;
+type
+  TRowColorScopes = set of TRowColorScope;
+const
+  Scopes: array[Boolean] of TRowColorScopes = ([rcAll, rcFiles], [rcAll, rcFolders]);
+var
+  Rule: TRowColorRule;
+begin
+  for Rule in ARules do
+    if (Rule.Scope in Scopes[AEntry.IsDirectory]) and
+      ((Rule.Path = '') or SameText(Rule.Path, AEntry.Location.Path)) and
+      ((Rule.NameMask = '') or MatchesMask(AEntry.Name, Rule.NameMask)) then
+      Exit(Rule.Background);
+  Result := 0;
+end;
+
+function FileRowIcon(const AEntry: TFileEntry; const ASettings: TFileViewSettings): TFileRowIcon;
+const
+  FileIcons: array[Boolean] of TFileRowIcon = (riFile, riNone);
+  FolderIcons: array[Boolean] of TFileRowIcon = (riFolder, riNone);
+begin
+  if AEntry.IsDirectory then
+    Result := FolderIcons[ASettings.HideFolderIcons]
+  else
+    Result := FileIcons[ASettings.HideFileIcons];
+end;
+
+function FileDetail(const AEntry: TFileEntry;
+  const ARules: TArray<TRowColorRule>): TFileDetailRow;
+begin
+  Result := Default(TFileDetailRow);
+  Result.Name := AEntry.Name;
+  if AEntry.Name = '..' then
+    Exit;
+  Result.SizeText := '<'#$041F#$0430#$043F#$043A#$0430'>';
+  Result.Background := RowBackground(AEntry, ARules);
+  if not AEntry.IsDirectory then
+  begin
+    Result.Extension := ExtractFileExt(AEntry.Name);
+    if Length(Result.Extension) < Length(AEntry.Name) then
+    begin
+      Result.Name := ChangeFileExt(AEntry.Name, '');
+      Result.Extension := Copy(Result.Extension, 2, MaxInt);
+    end
+    else
+      Result.Extension := '';
+    Result.SizeText := FileSizeText(AEntry.SizeBytes);
+  end;
+  if AEntry.ModifiedAt > 0 then
+    Result.ModifiedText := FormatDateTime('dd.mm.yyyy hh:nn', TTimeZone.Local.ToLocalTime(AEntry.ModifiedAt));
+end;
+
+end.

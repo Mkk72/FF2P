@@ -1,0 +1,30 @@
+object DriveBarFrame: TDriveBarFrame
+  Align = Client
+  Size.Width = 480.000000000000000000
+  Size.Height = 36.000000000000000000
+  Size.PlatformDefault = False
+  object RefreshButton: TButton
+    Align = Right
+    Size.Width = 70.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Refresh'
+    OnClick = RefreshClick
+  end
+  object StatusText: TLabel
+    Align = Left
+    Size.Width = 176.000000000000000000
+    Size.PlatformDefault = False
+    TextSettings.WordWrap = False
+    Visible = False
+  end
+  object DriveScroll: THorzScrollBox
+    Align = Client
+    object DriveButtons: TFlowLayout
+      Size.Width = 1.000000000000000000
+      Size.Height = 28.000000000000000000
+      Size.PlatformDefault = False
+      HorizontalGap = 0.000000000000000000
+      VerticalGap = 0.000000000000000000
+    end
+  end
+end

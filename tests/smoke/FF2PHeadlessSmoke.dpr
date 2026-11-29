@@ -1,0 +1,65 @@
+program FF2PHeadlessSmoke;
+
+{$APPTYPE CONSOLE}
+
+uses
+  System.SysUtils,
+  FF2P.Core.Operations in '..\..\src\Core\FF2P.Core.Operations.pas',
+  FF2P.Core.CommandSlot in '..\..\src\Core\FF2P.Core.CommandSlot.pas',
+  FF2P.Core.FilePorts in '..\..\src\Core\FF2P.Core.FilePorts.pas',
+  FF2P.Core.FileSearch in '..\..\src\Core\FF2P.Core.FileSearch.pas',
+  FF2P.Smoke.Temp in 'FF2P.Smoke.Temp.pas',
+  FF2P.Presentation.Commands in '..\..\src\Presentation\FF2P.Presentation.Commands.pas',
+  FF2P.Core.CommandRegistry in '..\..\src\Core\FF2P.Core.CommandRegistry.pas',
+  FF2P.Core.FileCommandContext in '..\..\src\Core\FF2P.Core.FileCommandContext.pas',
+  FF2P.Core.FileCommands in '..\..\src\Core\FF2P.Core.FileCommands.pas',
+  FF2P.Windows.Paths in '..\..\src\Platform\Windows\FF2P.Windows.Paths.pas',
+  FF2P.Windows.FileSources in '..\..\src\Platform\Windows\FF2P.Windows.FileSources.pas',
+  FF2P.Windows.ShellProgress in '..\..\src\Platform\Windows\FF2P.Windows.ShellProgress.pas',
+  FF2P.Windows.ShellSession in '..\..\src\Platform\Windows\FF2P.Windows.ShellSession.pas',
+  FF2P.Windows.ShellFiles in '..\..\src\Platform\Windows\FF2P.Windows.ShellFiles.pas',
+  FF2P.Smoke.Cases in 'FF2P.Smoke.Cases.pas',
+  FF2P.Smoke.CommandCases in 'FF2P.Smoke.CommandCases.pas',
+  FF2P.Presentation.Skin in '..\..\src\Presentation\FF2P.Presentation.Skin.pas',
+  FF2P.Presentation.Workspace in '..\..\src\Presentation\FF2P.Presentation.Workspace.pas',
+  FF2P.Presentation.Cancellation in '..\..\src\Presentation\FF2P.Presentation.Cancellation.pas',
+  FF2P.Core.FileSelection in '..\..\src\Core\FF2P.Core.FileSelection.pas',
+  FF2P.Presentation.Selection in '..\..\src\Presentation\FF2P.Presentation.Selection.pas',
+  FF2P.Presentation.FileView in '..\..\src\Presentation\FF2P.Presentation.FileView.pas',
+  FF2P.Storage.FileViewJson in '..\..\src\Storage\FF2P.Storage.FileViewJson.pas',
+  FF2P.Presentation.FolderTabs in '..\..\src\Presentation\FF2P.Presentation.FolderTabs.pas',
+  FF2P.Presentation.FilePanel in '..\..\src\Presentation\FF2P.Presentation.FilePanel.pas',
+  FF2P.Windows.Aliases in '..\..\src\Platform\Windows\FF2P.Windows.Aliases.pas',
+  FF2P.Storage.AliasesJson in '..\..\src\Storage\FF2P.Storage.AliasesJson.pas',
+  FF2P.Windows.Navigation in '..\..\src\Platform\Windows\FF2P.Windows.Navigation.pas',
+  FF2P.Smoke.WindowsCases in 'FF2P.Smoke.WindowsCases.pas',
+  FF2P.Core.Bookmarks in '..\..\src\Core\FF2P.Core.Bookmarks.pas',
+  FF2P.Storage.SettingsIni in '..\..\src\Storage\FF2P.Storage.SettingsIni.pas',
+  FF2P.Presentation.Language in '..\..\src\Presentation\FF2P.Presentation.Language.pas',
+  FF2P.Storage.LanguageIni in '..\..\src\Storage\FF2P.Storage.LanguageIni.pas',
+  FF2P.Storage.BookmarkJson in '..\..\src\Storage\FF2P.Storage.BookmarkJson.pas',
+  FF2P.Presentation.Bookmarks in '..\..\src\Presentation\FF2P.Presentation.Bookmarks.pas',
+  FF2P.Smoke.PanelCases in 'FF2P.Smoke.PanelCases.pas',
+  FF2P.Presentation.Copy in '..\..\src\Presentation\FF2P.Presentation.Copy.pas',
+  FF2P.Smoke.BookmarkCases in 'FF2P.Smoke.BookmarkCases.pas',
+  FF2P.Smoke.CopyCases in 'FF2P.Smoke.CopyCases.pas',
+  FF2P.Smoke.SelectionCases in 'FF2P.Smoke.SelectionCases.pas';
+
+begin
+  try
+    RunSmoke;
+    RunCommandSmoke;
+    RunWindowsSmoke;
+    RunPanelSmoke;
+    RunViewSmoke;
+    RunBookmarkSmoke;
+    RunCopySmoke;
+    RunSelectionSmoke;
+  except
+    on Error: Exception do
+    begin
+      Writeln(ErrOutput, Error.Message);
+      Halt(1);
+    end;
+  end;
+end.

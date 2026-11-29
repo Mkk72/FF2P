@@ -1,0 +1,459 @@
+unit FF2P.Fmx.BookmarkBar;
+
+interface
+
+uses
+  System.Classes,
+  System.Types,
+  System.SysUtils,
+  System.UITypes,
+  System.Generics.Collections,
+  FMX.Types,
+  FMX.Controls,
+  FMX.Effects,
+  FMX.Layouts,
+  FMX.Forms,
+  FMX.StdCtrls,
+  FMX.Objects,
+  FMX.Menus,
+  FF2P.Core.Bookmarks,
+  FF2P.Presentation.Bookmarks,
+  FF2P.Presentation.Skin,
+  FF2P.Fmx.BookmarkDrag,
+  FF2P.Fmx.BookmarkMenu,
+  FF2P.Fmx.BookmarkButton;
+
+type
+  TPendingBookmarkDrop = record
+    Payload: TBookmarkDrop;
+    Target: string;
+  end;
+
+  TBookmarkBarFrame = class(TFrame, IBookmarksView)
+    TopScroll: THorzScrollBox;
+    VerticalScroll: TVertScrollBox;
+    TopButtons: TFlowLayout;
+    EditButton: TSpeedButton;
+    EditGlow: TGlowEffect;
+    GroupPopup: TPopup;
+    StatusText: TLabel;
+    BookmarkContextMenu: TPopupMenu;
+    CopyBookmarkItem: TMenuItem;
+    PasteBookmarkItem: TMenuItem;
+    DeleteBookmarkItem: TMenuItem;
+    EditBookmarkItem: TMenuItem;
+    procedure CopyBookmarkClick(Sender: TObject);
+    procedure PasteBookmarkClick(Sender: TObject);
+    procedure DeleteBookmarkClick(Sender: TObject);
+    procedure EditBookmarkClick(Sender: TObject);
+    procedure TopClick(Sender: TObject);
+    procedure ToggleEditing(Sender: TObject);
+  private
+    FPresenter: TBookmarkPresenter;
+    FLinkDrag: TBookmarkLinkDrag;
+    FItems: TArray<TBookmark>;
+    FMenus: TObjectList<TBookmarkMenuFrame>;
+    FPendingDrops: TQueue<TPendingBookmarkDrop>;
+    FToggleEditor: TProc;
+    FEditing: Boolean;
+    FContextId: string;
+    FOrientation: TActionOrientation;
+    FSettings: TBookmarkMenuSettings;
+    procedure OpenBookmarkContext(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Single);
+    procedure FillButtons(AHost: TFlowLayout; const AGroup: string; ALevel: Integer);
+    procedure HoverButton(Sender: TObject);
+    procedure LeaveButton(Sender: TObject);
+    procedure OpenMenu(AButton: TRectangle; ALevel: Integer);
+    procedure TrimMenus(AKeep: Integer);
+    procedure ResizePopup;
+    procedure ConfigureDrop(AControl: TControl; const ATarget: string);
+    procedure ApplyPendingDrops;
+    procedure FolderDragOver(Sender: TObject; const Data: TDragObject; const Point: TPointF;
+      var Operation: TDragOperation);
+    procedure FolderDropped(Sender: TObject; const Data: TDragObject; const Point: TPointF);
+  public
+    destructor Destroy; override;
+    procedure ConfigureMenus(const ASettings: TBookmarkMenuSettings; AOrientation: TActionOrientation);
+    procedure Attach(APresenter: TBookmarkPresenter);
+    procedure ConfigureEditor(const AToggle: TProc; AEditing: Boolean);
+    function TopButton(AIndex: Integer): TRectangle;
+    function MenuButton(ALevel, AIndex: Integer): TRectangle;
+    function MenuCount: Integer;
+    procedure ShowBookmarks(const AItems: TArray<TBookmark>);
+    procedure ShowBookmarkStatus(const AMessage: string);
+  end;
+
+implementation
+
+uses
+  System.Math,
+  FMX.TextLayout,
+  FF2P.Fmx.FileOperationDialog;
+
+{$R *.fmx}
+
+destructor TBookmarkBarFrame.Destroy;
+begin
+  if Assigned(GroupPopup) then
+    GroupPopup.IsOpen := False;
+  TThread.RemoveQueuedEvents(nil, ApplyPendingDrops);
+  FPendingDrops.Free;
+  FMenus.Free;
+  FLinkDrag.Free;
+  FPresenter.Free;
+  inherited;
+end;
+
+procedure TBookmarkBarFrame.ConfigureMenus(const ASettings: TBookmarkMenuSettings;
+  AOrientation: TActionOrientation);
+begin
+  FSettings := ASettings;
+  FOrientation := AOrientation;
+  GroupPopup.VerticalOffset := ASettings.PanelGap;
+  if AOrientation = aoVertical then
+  begin
+    TopButtons.Parent := VerticalScroll;
+    TopButtons.Align := TAlignLayout.Top;
+    EditButton.Align := TAlignLayout.Top;
+    EditButton.Height := 30;
+  end;
+  TopScroll.Visible := AOrientation = aoHorizontal;
+  VerticalScroll.Visible := AOrientation = aoVertical;
+end;
+
+procedure TBookmarkBarFrame.OpenBookmarkContext(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Single);
+var
+  Control: TControl;
+  Cursor: TPointF;
+begin
+  if Button <> TMouseButton.mbRight then
+    Exit;
+  Control := TControl(Sender);
+  FContextId := Control.TagString;
+  PasteBookmarkItem.Enabled := FPresenter.CanPaste;
+  Cursor := Control.LocalToScreen(PointF(X, Y));
+  BookmarkContextMenu.Popup(Cursor.X, Cursor.Y);
+end;
+
+procedure TBookmarkBarFrame.CopyBookmarkClick(Sender: TObject);
+begin
+  FPresenter.CopyBookmark(FContextId);
+end;
+
+procedure TBookmarkBarFrame.PasteBookmarkClick(Sender: TObject);
+begin
+  FPresenter.PasteBookmark(FContextId);
+end;
+
+procedure TBookmarkBarFrame.DeleteBookmarkClick(Sender: TObject);
+begin
+  FPresenter.Remove(FContextId);
+end;
+
+procedure TBookmarkBarFrame.EditBookmarkClick(Sender: TObject);
+var
+  Item: TBookmark;
+  Index: Integer;
+begin
+  Index := BookmarkIndex(FItems, FContextId);
+  if Index < 0 then
+    Exit;
+  Item := FItems[Index];
+  if EditBookmarkFields(Self, Item.Title, Item.Address, Item.Kind = bkFolder) then
+    FPresenter.Edit(Item.Id, Item.Title, Item.Address);
+end;
+
+procedure TBookmarkBarFrame.ConfigureDrop(AControl: TControl; const ATarget: string);
+begin
+  AControl.TagString := ATarget;
+  AControl.OnDragOver := FolderDragOver;
+  AControl.OnDragDrop := FolderDropped;
+end;
+
+procedure TBookmarkBarFrame.Attach(APresenter: TBookmarkPresenter);
+begin
+  FPresenter := APresenter;
+  if FSettings.MaxRows = 0 then
+    FSettings := DefaultBookmarkMenuSettings;
+  GroupPopup.VerticalOffset := FSettings.PanelGap;
+  TopButtons.Padding.Top := FSettings.PaddingTop;
+  TopButtons.Padding.Bottom := FSettings.PaddingBottom;
+  TopButtons.Padding.Left := FSettings.PaddingLeft;
+  TopButtons.Padding.Right := FSettings.PaddingRight;
+  FLinkDrag := TBookmarkLinkDrag.Create(TopButtons);
+  FLinkDrag.OnContext := OpenBookmarkContext;
+  FMenus := TObjectList<TBookmarkMenuFrame>.Create;
+  FPendingDrops := TQueue<TPendingBookmarkDrop>.Create;
+  ConfigureDrop(Self, '');
+  ConfigureDrop(TopScroll, '');
+  ConfigureDrop(TopScroll.Content, '');
+  ConfigureDrop(VerticalScroll, '');
+  ConfigureDrop(VerticalScroll.Content, '');
+  ConfigureDrop(TopButtons, '');
+  ConfigureDrop(EditButton, '');
+  ConfigureDrop(StatusText, '');
+  FPresenter.Refresh;
+end;
+
+procedure TBookmarkBarFrame.ConfigureEditor(const AToggle: TProc; AEditing: Boolean);
+begin
+  FToggleEditor := AToggle;
+  FEditing := AEditing;
+  EditButton.Visible := Assigned(FToggleEditor);
+  EditButton.IsPressed := FEditing;
+  EditGlow.Enabled := FEditing;
+end;
+
+procedure TBookmarkBarFrame.ToggleEditing(Sender: TObject);
+begin
+  GroupPopup.IsOpen := False;
+  EditButton.IsPressed := FEditing;
+  if Assigned(FToggleEditor) then
+    FToggleEditor();
+end;
+
+function TBookmarkBarFrame.TopButton(AIndex: Integer): TRectangle;
+begin
+  Result := TBookmarkButtonFrame(TopButtons.Children[AIndex]).Button;
+end;
+
+function TBookmarkBarFrame.MenuButton(ALevel, AIndex: Integer): TRectangle;
+begin
+  Result := TBookmarkButtonFrame(FMenus[ALevel].Items.Children[AIndex]).Button;
+end;
+
+function TBookmarkBarFrame.MenuCount: Integer;
+begin
+  Result := FMenus.Count;
+end;
+
+procedure TBookmarkBarFrame.ShowBookmarkStatus(const AMessage: string);
+begin
+  StatusText.Text := AMessage;
+  StatusText.Visible := AMessage <> '';
+end;
+
+procedure TBookmarkBarFrame.ShowBookmarks(const AItems: TArray<TBookmark>);
+begin
+  GroupPopup.IsOpen := False;
+  GroupPopup.PlacementTarget := TopButtons;
+  TrimMenus(0);
+  FItems := AItems;
+  FillButtons(TopButtons, '', -1);
+end;
+
+procedure TBookmarkBarFrame.FillButtons(AHost: TFlowLayout; const AGroup: string; ALevel: Integer);
+var
+  Entry: TBookmark;
+  Frame: TBookmarkButtonFrame;
+  Metric: TTextLayout;
+  Entries: TArray<TBookmark>;
+  Width, RowHeight: Single;
+  Index: Integer;
+begin
+  AHost.TagString := AGroup;
+  Entries := BookmarkChildren(FItems, AGroup);
+  AHost.HorizontalGap := FSettings.ButtonGap;
+  AHost.VerticalGap := FSettings.ButtonGap;
+  AHost.BeginUpdate;
+  try
+    AHost.DeleteChildren;
+    Width := 0;
+    RowHeight := 0;
+    Metric := TTextLayoutManager.DefaultTextLayout.Create;
+    try
+      Metric.WordWrap := False;
+      Metric.MaxSize := PointF(FSettings.MaxWidth, FSettings.RowHeight);
+      for Entry in Entries do
+      begin
+        Frame := TBookmarkButtonFrame.Create(nil);
+        Frame.Parent := AHost;
+        Frame.Caption.Text := BookmarkCaption(Entry);
+        Frame.ShowOutline(FSettings.ButtonOutline);
+        Frame.Button.Hint := Entry.Title;
+        Frame.Button.ShowHint := True;
+        Frame.Button.Tag := ALevel;
+        ConfigureDrop(Frame, Entry.Id);
+        ConfigureDrop(Frame.Button, Entry.Id);
+        Frame.Button.OnClick := TopClick;
+        Frame.Button.OnMouseEnter := HoverButton;
+        Frame.Button.OnMouseLeave := LeaveButton;
+        Frame.Glow.GlowColor := FSettings.ButtonGlowColor;
+        Frame.Glow.Softness := FSettings.ButtonGlowWidth;
+        if Entry.Kind = bkLink then
+          FLinkDrag.AttachRow(Frame.Button, Entry.Id)
+        else
+          Frame.Button.OnMouseDown := OpenBookmarkContext;
+        if ALevel >= 0 then
+          Frame.Height := FSettings.RowHeight;
+        RowHeight := Frame.Height;
+        Metric.Font.Assign(Frame.Caption.TextSettings.Font);
+        Metric.Text := Frame.Caption.Text;
+        Width := Max(Width, Metric.TextWidth);
+      end;
+    finally
+      Metric.Free;
+    end;
+
+    if (ALevel < 0) and (FOrientation = aoHorizontal) then
+    begin
+      AHost.Width := BookmarkRectSpan(AHost.Tag, AHost.ChildrenCount, FSettings.ButtonGap) +
+        FSettings.PaddingLeft + FSettings.PaddingRight;
+      AHost.Height := RowHeight + FSettings.PaddingTop + FSettings.PaddingBottom;
+      Exit;
+    end;
+
+    if ALevel >= 0 then
+      AHost.Width := BookmarkMenuWidth(Width, 144, FSettings.MaxWidth) -
+        FSettings.PaddingLeft - FSettings.PaddingRight;
+    for Index := 0 to AHost.ChildrenCount - 1 do
+      TBookmarkButtonFrame(AHost.Children[Index]).Width := AHost.Width -
+        AHost.Padding.Left - AHost.Padding.Right;
+    AHost.Height := BookmarkRectSpan(RowHeight, AHost.ChildrenCount, FSettings.ButtonGap) +
+      AHost.Padding.Top + AHost.Padding.Bottom;
+  finally
+    AHost.EndUpdate;
+  end;
+end;
+
+procedure TBookmarkBarFrame.HoverButton(Sender: TObject);
+var
+  Button: TRectangle;
+  Index: Integer;
+begin
+  Button := TRectangle(Sender);
+  TBookmarkButtonFrame(Button.Owner).ShowHover(True);
+  Index := BookmarkIndex(FItems, Button.TagString);
+  if (Index >= 0) and (FItems[Index].Kind = bkFolder) then
+    OpenMenu(Button, Button.Tag + 1)
+  else if Button.Tag >= 0 then
+    TrimMenus(Button.Tag + 1);
+end;
+
+procedure TBookmarkBarFrame.LeaveButton(Sender: TObject);
+begin
+  TBookmarkButtonFrame(TRectangle(Sender).Owner).ShowHover(False);
+end;
+
+procedure TBookmarkBarFrame.TopClick(Sender: TObject);
+var
+  Button: TRectangle;
+  Index: Integer;
+begin
+  Button := TRectangle(Sender);
+  Index := BookmarkIndex(FItems, Button.TagString);
+  if Index < 0 then
+    Exit;
+  if FPresenter.Select(FItems[Index]) then
+    OpenMenu(Button, Button.Tag + 1)
+  else
+    GroupPopup.IsOpen := False;
+end;
+
+procedure TBookmarkBarFrame.TrimMenus(AKeep: Integer);
+begin
+  while FMenus.Count > AKeep do
+    FMenus.Delete(FMenus.Count - 1);
+  ResizePopup;
+end;
+
+procedure TBookmarkBarFrame.OpenMenu(AButton: TRectangle; ALevel: Integer);
+var
+  Menu: TBookmarkMenuFrame;
+begin
+  if GroupPopup.IsOpen and (ALevel < FMenus.Count) and
+    (FMenus[ALevel].Items.TagString = AButton.TagString) then
+    Exit;
+  if ALevel = 0 then
+  begin
+    GroupPopup.IsOpen := False;
+    GroupPopup.PlacementTarget := AButton;
+  end;
+  TrimMenus(ALevel);
+  Menu := TBookmarkMenuFrame.Create(nil);
+  FMenus.Add(Menu);
+  if ALevel > 0 then
+  begin
+    Menu.Margins.Left := FSettings.PanelGap;
+    Menu.Position.X := GroupPopup.PopupFormSize.Width;
+  end;
+  Menu.Parent := GroupPopup;
+  Menu.PanelGlow.GlowColor := FSettings.PanelGlowColor;
+  Menu.PanelGlow.Softness := FSettings.PanelGlowWidth;
+  Menu.Card.Padding.Top := FSettings.PaddingTop;
+  Menu.Card.Padding.Bottom := FSettings.PaddingBottom;
+  Menu.Card.Padding.Left := FSettings.PaddingLeft;
+  Menu.Card.Padding.Right := FSettings.PaddingRight;
+  ConfigureDrop(Menu, AButton.TagString);
+  ConfigureDrop(Menu.Card, AButton.TagString);
+  ConfigureDrop(Menu.Scroll, AButton.TagString);
+  ConfigureDrop(Menu.Scroll.Content, AButton.TagString);
+  ConfigureDrop(Menu.Items, AButton.TagString);
+  FillButtons(Menu.Items, AButton.TagString, ALevel);
+  Menu.Width := Menu.Items.Width + FSettings.PaddingLeft + FSettings.PaddingRight;
+  Menu.Card.Height := BookmarkMenuHeight(FSettings.RowHeight, Menu.Items.ChildrenCount,
+    FSettings.MaxRows, FSettings.ButtonGap, FSettings.PaddingTop + FSettings.PaddingBottom);
+  ResizePopup;
+  GroupPopup.IsOpen := True;
+end;
+
+procedure TBookmarkBarFrame.ResizePopup;
+var
+  ColumnSizes: TArray<TSizeF>;
+  Index: Integer;
+begin
+  if FMenus.Count = 0 then
+    Exit;
+  SetLength(ColumnSizes, FMenus.Count);
+  for Index := 0 to FMenus.Count - 1 do
+    ColumnSizes[Index] := TSizeF.Create(FMenus[Index].Width + FMenus[Index].Margins.Left,
+      FMenus[Index].Card.Height + FMenus[Index].Card.Margins.Top + FMenus[Index].Card.Margins.Bottom);
+  GroupPopup.PopupFormSize := BookmarkPopupSize(ColumnSizes);
+end;
+
+procedure TBookmarkBarFrame.FolderDragOver(Sender: TObject; const Data: TDragObject; const Point: TPointF;
+  var Operation: TDragOperation);
+var
+  Drop: TBookmarkDrop;
+begin
+  Operation := TDragOperation.None;
+  if TryBookmarkDrag(Data, Drop) then
+  begin
+    if Drop.LinkId <> '' then
+      Operation := TDragOperation.Move
+    else
+      Operation := TDragOperation.Link;
+  end;
+end;
+
+procedure TBookmarkBarFrame.FolderDropped(Sender: TObject; const Data: TDragObject; const Point: TPointF);
+var
+  Pending: TPendingBookmarkDrop;
+begin
+  if not TryBookmarkDrag(Data, Pending.Payload) then
+    Exit;
+  Pending.Target := TControl(Sender).TagString;
+  FPendingDrops.Enqueue(Pending);
+  if FPendingDrops.Count = 1 then
+    TThread.ForceQueue(nil, ApplyPendingDrops);
+end;
+
+procedure TBookmarkBarFrame.ApplyPendingDrops;
+var
+  Pending: TPendingBookmarkDrop;
+begin
+  while FPendingDrops.Count > 0 do
+  begin
+    Pending := FPendingDrops.Dequeue;
+    // Rebuilding the bookmark buttons can free the control that received OnDragDrop.
+    if Pending.Payload.Group then
+      FPresenter.RefuseGroupDrop
+    else if Pending.Payload.LinkId <> '' then
+      FPresenter.DropLink(Pending.Payload.LinkId, Pending.Target)
+    else
+      FPresenter.DropFolder(Pending.Payload.Path, Pending.Target, Pending.Payload.Alias);
+  end;
+end;
+
+end.

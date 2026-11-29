@@ -1,0 +1,113 @@
+unit FF2P.Presentation.Workspace;
+
+interface
+
+uses
+  System.SysUtils,
+  FF2P.Presentation.Skin;
+
+type
+  IWorkspaceView = interface
+    procedure MountSkin(ASkin: TSkinDefinition);
+    procedure ShowSkinError(const AMessage: string);
+  end;
+
+  TWorkspacePresenter = class
+  private
+    FView: IWorkspaceView;
+    FSource: ISkinSource;
+  public
+    constructor Create(const AView: IWorkspaceView; const ASource: ISkinSource);
+    function LoadSkin(const AFileName: string): Boolean;
+  end;
+
+  IPanelActivity = interface
+    procedure Activate(const AFrameId: string);
+  end;
+
+  TWorkspaceActivity = class(TInterfacedObject, IPanelActivity)
+  private
+    FActiveId: string;
+  public
+    procedure Activate(const AFrameId: string);
+    property ActiveId: string read FActiveId;
+  end;
+
+function PanelSwitchDestination(const ABindings: TArray<TSkinBinding>;
+  const AKey, AActiveId: string; const APanelIds: TArray<string>): string;
+
+function ResolvePanelRole(const AId, AActiveId: string; const APanelIds: TArray<string>): string;
+
+implementation
+
+function ResolvePanelRole(const AId, AActiveId: string; const APanelIds: TArray<string>): string;
+begin
+  if AId = 'active' then
+    Exit(AActiveId);
+  if AId <> 'peer' then
+    Exit(AId);
+  Result := '';
+  if Length(APanelIds) <> 2 then
+    Exit;
+  if APanelIds[0] = AActiveId then
+    Result := APanelIds[1]
+  else if APanelIds[1] = AActiveId then
+    Result := APanelIds[0];
+end;
+
+function PanelSwitchDestination(const ABindings: TArray<TSkinBinding>;
+  const AKey, AActiveId: string; const APanelIds: TArray<string>): string;
+const
+  CommandIds: array[0..1] of string = ('panel.next', 'panel.previous');
+  Steps: array[0..1] of Integer = (1, -1);
+var
+  Binding: TSkinBinding;
+  CommandIndex, PanelIndex: Integer;
+begin
+  Result := '';
+  if (AKey = '') or (Length(APanelIds) < 2) then
+    Exit;
+  for Binding in ABindings do
+    if SameText(Binding.Key, AKey) then
+      for CommandIndex := Low(CommandIds) to High(CommandIds) do
+        if Binding.CommandId = CommandIds[CommandIndex] then
+        begin
+          for PanelIndex := 0 to High(APanelIds) do
+            if APanelIds[PanelIndex] = AActiveId then
+              Exit(APanelIds[(PanelIndex + Steps[CommandIndex] + Length(APanelIds)) mod Length(APanelIds)]);
+          Exit(APanelIds[0]);
+        end;
+end;
+
+constructor TWorkspacePresenter.Create(const AView: IWorkspaceView; const ASource: ISkinSource);
+begin
+  inherited Create;
+  FView := AView;
+  FSource := ASource;
+end;
+
+function TWorkspacePresenter.LoadSkin(const AFileName: string): Boolean;
+var
+  Skin: TSkinDefinition;
+begin
+  Result := False;
+  try
+    Skin := FSource.Load(AFileName);
+    try
+      FView.MountSkin(Skin);
+      Result := True;
+    finally
+      Skin.Free;
+    end;
+  except
+    on Error: Exception do
+      FView.ShowSkinError(Error.Message);
+  end;
+end;
+
+procedure TWorkspaceActivity.Activate(const AFrameId: string);
+begin
+  FActiveId := AFrameId;
+end;
+
+end.

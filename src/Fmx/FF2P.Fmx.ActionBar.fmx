@@ -1,0 +1,14 @@
+object ActionBarFrame: TActionBarFrame
+  Align = Client
+  Size.Width = 320.000000000000000000
+  Size.Height = 36.000000000000000000
+  Size.PlatformDefault = False
+  object ActionsList: TListBox
+    Align = Client
+    StyleLookup = 'scrollboxstyle'
+    ListStyle = Horizontal
+    ItemWidth = 92.000000000000000000
+    ItemHeight = 30.000000000000000000
+    OnItemClick = ActionClick
+  end
+end
