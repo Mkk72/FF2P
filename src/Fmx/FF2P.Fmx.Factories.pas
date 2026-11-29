@@ -26,11 +26,12 @@ type
     FActivity: IPanelActivity;
     FDefaultDirectory: string;
     FViewStore: IFileViewStore;
+    FNavigationStore: IPanelNavigationStore;
   public
     constructor Create(const AJobs: IDirectoryJobs; const ANavigator: ILocationNavigator;
       const AOpener: IFileOpen; const AActivity: IPanelActivity; const ADefaultDirectory: string;
       const AViewStore: IFileViewStore; const ASizeJobs: IFolderSizeJobs; const AAppearance: TFilePanelAppearance;
-      const ALanguage: IUiLanguage);
+      const ALanguage: IUiLanguage; const ANavigationStore: IPanelNavigationStore);
     function MakeFrame(const ASpec: TFrameSpec): TFrameInstance;
   end;
 
@@ -42,13 +43,14 @@ implementation
 constructor TFilePanelFactory.Create(const AJobs: IDirectoryJobs; const ANavigator: ILocationNavigator;
   const AOpener: IFileOpen; const AActivity: IPanelActivity; const ADefaultDirectory: string;
       const AViewStore: IFileViewStore; const ASizeJobs: IFolderSizeJobs; const AAppearance: TFilePanelAppearance;
-      const ALanguage: IUiLanguage);
+      const ALanguage: IUiLanguage; const ANavigationStore: IPanelNavigationStore);
 begin
   inherited Create;
   FJobs := AJobs;
   FSizeJobs := ASizeJobs;
   FAppearance := AAppearance;
   FLanguage := ALanguage;
+  FNavigationStore := ANavigationStore;
   FNavigator := ANavigator;
   FOpener := AOpener;
   FActivity := AActivity;
@@ -74,10 +76,11 @@ begin
     Result.FilePresenter.ConfigureDetails(Frame);
     Result.FilePresenter.ConfigureSearchResults(Frame);
     Result.FilePresenter.ConfigureViewProfile(ASpec.SkinId + '--' + ASpec.Id, FViewStore);
+    Result.FilePresenter.ConfigureNavigation(ASpec.SkinId + '--' + ASpec.Id, FNavigationStore);
     Directory := ASpec.InitialDirectory;
     if Directory = '' then
       Directory := FDefaultDirectory;
-    Result.FilePresenter.Navigate(Directory);
+    Result.FilePresenter.RestoreDirectory(Directory);
   except
     Frame.Free;
     raise;

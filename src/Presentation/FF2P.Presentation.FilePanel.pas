@@ -46,6 +46,11 @@ type
       const ACompleted: TFolderSizeCompletion);
   end;
 
+  IPanelNavigationStore = interface
+    function LastDirectory(const AProfile, AVolume: string): string;
+    procedure SaveDirectory(const AProfile, AVolume, APath: string);
+  end;
+
   TFilePanelPresenter = class
   private
     FId: string;
@@ -70,6 +75,8 @@ type
     FSummary: IFileSummaryView;
     FViewStore: IFileViewStore;
     FViewProfile: string;
+    FNavigationProfile: string;
+    FNavigationStore: IPanelNavigationStore;
     FTabs: TFolderTabs;
     FTabsView: IFolderTabsView;
     FSelection: TFileSelection;
@@ -81,10 +88,13 @@ type
     procedure RenderTabs;
     procedure ClearSearchMode;
     function DisplayEntries: TArray<TFileEntry>;
-    procedure LoadActiveTab;
+    procedure LoadActiveTab(const AFallbacks: TArray<string> = nil);
+    procedure NavigateCandidate(const APath: string; const AFallbacks: TArray<string>);
+    procedure TryFallback(const AFallbacks: TArray<string>);
+    function LastDirectory(const AVolume: string): string;
     function TryResolve(const APath: string; out ALocation: TFileLocation): Boolean;
-    procedure ReadDirectory(const APath: string);
-    procedure ReadLocation(const ALocation: TFileLocation);
+    procedure ReadDirectory(const APath: string; const AFallbacks: TArray<string> = nil);
+    procedure ReadLocation(const ALocation: TFileLocation; const AFallbacks: TArray<string> = nil);
     procedure Accept(const AOutcome: TOperationOutcome; const AContents: TDirectoryContents);
   public
     constructor Create(const AId: string; const AView: IFilePanelView;
@@ -112,6 +122,9 @@ type
     procedure SwitchTab(AIndex: Integer);
     procedure CloseTab;
     procedure CycleTabLock;
+    procedure ConfigureNavigation(const AProfile: string; const AStore: IPanelNavigationStore);
+    procedure RestoreDirectory(const ADefault: string);
+    procedure OpenDrive(const ARoot: string; const ANeighbourPaths: TArray<string>);
     procedure Navigate(const APath: string);
     procedure NavigateUp;
     procedure Refresh;
@@ -131,6 +144,11 @@ type
   end;
 
 implementation
+
+function VolumeKey(const APath: string): string;
+begin
+  Result := ExtractFileDrive(APath).ToUpperInvariant;
+end;
 
 constructor TFilePanelPresenter.Create(const AId: string; const AView: IFilePanelView;
   const AJobs: IDirectoryJobs; const ANavigator: ILocationNavigator;
@@ -236,7 +254,7 @@ begin
     LoadActiveTab;
 end;
 
-procedure TFilePanelPresenter.LoadActiveTab;
+procedure TFilePanelPresenter.LoadActiveTab(const AFallbacks: TArray<string>);
 begin
   ClearSearchMode;
   ResetFolderSizes;
@@ -244,7 +262,7 @@ begin
   RenderDirectory(nil, False);
   FView.ShowDirectory(FTabs.Current.Path, nil);
   RenderTabs;
-  ReadDirectory(FTabs.Current.Path);
+  ReadDirectory(FTabs.Current.Path, AFallbacks);
 end;
 
 procedure TFilePanelPresenter.SwitchTab(AIndex: Integer);
@@ -265,7 +283,73 @@ begin
   RenderTabs;
 end;
 
+procedure TFilePanelPresenter.ConfigureNavigation(const AProfile: string; const AStore: IPanelNavigationStore);
+begin
+  FNavigationProfile := AProfile;
+  FNavigationStore := AStore;
+end;
+
+function TFilePanelPresenter.LastDirectory(const AVolume: string): string;
+begin
+  Result := '';
+  if Assigned(FNavigationStore) then
+    try
+      Result := FNavigationStore.LastDirectory(FNavigationProfile, AVolume);
+    except
+      on Error: Exception do
+        FView.ShowStatus(Error.Message);
+    end;
+end;
+
+procedure TFilePanelPresenter.RestoreDirectory(const ADefault: string);
+var
+  Saved: string;
+begin
+  Saved := LastDirectory('');
+  if (Saved = '') or SameText(Saved, ADefault) then
+    Navigate(ADefault)
+  else
+    NavigateCandidate(Saved, [ADefault]);
+end;
+
+procedure TFilePanelPresenter.OpenDrive(const ARoot: string; const ANeighbourPaths: TArray<string>);
+var
+  Volume, Path, Remembered: string;
+  Candidates: TList<string>;
+begin
+  Volume := VolumeKey(ARoot);
+  Candidates := TList<string>.Create;
+  try
+    if Volume <> '' then
+    begin
+      for Path in ANeighbourPaths do
+        if (VolumeKey(Path) = Volume) and not Candidates.Contains(Path) then
+          Candidates.Add(Path);
+      Remembered := LastDirectory(Volume);
+      if (VolumeKey(Remembered) = Volume) and not SameText(Remembered, ARoot) and
+        not Candidates.Contains(Remembered) then
+        Candidates.Add(Remembered);
+    end;
+    if not Candidates.Contains(ARoot) then
+      Candidates.Add(ARoot);
+    TryFallback(Candidates.ToArray);
+  finally
+    Candidates.Free;
+  end;
+end;
+
+procedure TFilePanelPresenter.TryFallback(const AFallbacks: TArray<string>);
+begin
+  if Length(AFallbacks) > 0 then
+    NavigateCandidate(AFallbacks[0], Copy(AFallbacks, 1, Length(AFallbacks) - 1));
+end;
+
 procedure TFilePanelPresenter.Navigate(const APath: string);
+begin
+  NavigateCandidate(APath, nil);
+end;
+
+procedure TFilePanelPresenter.NavigateCandidate(const APath: string; const AFallbacks: TArray<string>);
 var
   Location: TFileLocation;
 begin
@@ -274,16 +358,17 @@ begin
     if Assigned(FRequest) then
       FRequest.Cancel;
     FRequestedPath := '';
+    TryFallback(AFallbacks);
     Exit;
   end;
   ReturnToFiles;
   if not FTabs.Allows(Location.Path) then
   begin
     FTabs.Add(Location.Path, False);
-    LoadActiveTab;
+    LoadActiveTab(AFallbacks);
     Exit;
   end;
-  ReadLocation(Location);
+  ReadLocation(Location, AFallbacks);
 end;
 
 function TFilePanelPresenter.TryResolve(const APath: string; out ALocation: TFileLocation): Boolean;
@@ -301,15 +386,17 @@ begin
   end;
 end;
 
-procedure TFilePanelPresenter.ReadDirectory(const APath: string);
+procedure TFilePanelPresenter.ReadDirectory(const APath: string; const AFallbacks: TArray<string>);
 var
   Location: TFileLocation;
 begin
   if TryResolve(APath, Location) then
-    ReadLocation(Location);
+    ReadLocation(Location, AFallbacks)
+  else
+    TryFallback(AFallbacks);
 end;
 
-procedure TFilePanelPresenter.ReadLocation(const ALocation: TFileLocation);
+procedure TFilePanelPresenter.ReadLocation(const ALocation: TFileLocation; const AFallbacks: TArray<string>);
 var
   Request: ICancellationSource;
 begin
@@ -322,7 +409,11 @@ begin
   FJobs.Read(ALocation, Request,
     procedure(const Outcome: TOperationOutcome; const Contents: TDirectoryContents)
     begin
-      if not Request.IsCancellationRequested then
+      if Request.IsCancellationRequested then
+        Exit;
+      if (Outcome.Status <> osSucceeded) and (Length(AFallbacks) > 0) then
+        TryFallback(AFallbacks)
+      else
         Accept(Outcome, Contents);
     end);
 end;
@@ -347,6 +438,14 @@ begin
   RenderTabs;
   if not FSearchActive then
     RenderDirectory(VisibleEntries(FDirectory.Entries, FDisplay), Preserve);
+  if Assigned(FNavigationStore) and (AContents.Location.Path <> '') then
+    try
+      FNavigationStore.SaveDirectory(FNavigationProfile, VolumeKey(AContents.Location.Path),
+        AContents.Location.Path);
+    except
+      on Error: Exception do
+        FView.ShowStatus(Error.Message);
+    end;
 end;
 
 procedure TFilePanelPresenter.ConfigureSearchResults(const AView: ISearchResultsView);

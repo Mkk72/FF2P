@@ -25,12 +25,8 @@ implementation
 uses
   System.Classes,
   System.SysUtils,
-  System.IOUtils,
-  FF2P.Core.FilePorts
-  {$IFDEF MSWINDOWS}
-  , Winapi.Windows
-  {$ENDIF}
-  ;
+  FF2P.Core.FilePorts,
+  FF2P.Storage.SettingsIni;
 
 const
   TemplatePrefix = 'Template.';
@@ -59,27 +55,8 @@ begin
 end;
 
 procedure TSearchTemplateIni.Commit(AIni: TMemIniFile);
-var
-  Directory, Temp: string;
 begin
-  Directory := ExtractFileDir(FFileName);
-  TDirectory.CreateDirectory(Directory);
-  Temp := TPath.Combine(Directory, TPath.GetRandomFileName);
-  try
-    AIni.Rename(Temp, False);
-    AIni.UpdateFile;
-    {$IFDEF MSWINDOWS}
-    if not MoveFileExW(PWideChar(Temp), PWideChar(FFileName), MOVEFILE_REPLACE_EXISTING or
-      MOVEFILE_WRITE_THROUGH) then
-      RaiseLastOSError;
-    {$ELSE}
-    if not RenameFile(Temp, FFileName) then
-      RaiseLastOSError;
-    {$ENDIF}
-  finally
-    if TFile.Exists(Temp) then
-      TFile.Delete(Temp);
-  end;
+  SaveIniAtomically(AIni, FFileName);
 end;
 
 function TSearchTemplateIni.Names: TArray<string>;

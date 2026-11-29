@@ -8,6 +8,7 @@ uses
   System.IOUtils,
   FF2P.Storage.FileViewJson,
   FF2P.Storage.AliasesJson,
+  FF2P.Storage.SettingsIni,
   FF2P.Presentation.FolderTabs,
   FF2P.Presentation.FileView,
   System.Generics.Collections,
@@ -181,6 +182,89 @@ begin
   Check(ViewObject.Status = 'Loading...', 'completion after destruction does not touch the view');
   Writeln('A3 Headless Tests Found: 7; Passed: 7');
   Writeln('B3 Alias Navigation Tests Found: 1; Passed: 1');
+end;
+
+procedure CheckPanelNavigation;
+const
+  LeftProfile = 'commander--files.left';
+  RightProfile = 'commander--files.right';
+var
+  Root, FileName: string;
+  Store: IPanelNavigationStore;
+  LeftJobs, RightJobs: TTestJobs;
+  LeftJobsPort, RightJobsPort: IDirectoryJobs;
+  LeftPanel, RightPanel: TFilePanelPresenter;
+
+  function Panel(const AId, AProfile: string; const AJobs: IDirectoryJobs): TFilePanelPresenter;
+  begin
+    Result := TFilePanelPresenter.Create(AId, TTestView.Create, AJobs,
+      TWindowsLocationNavigator.Create, TTestOpener.Create, TWorkspaceActivity.Create);
+    Result.ConfigureNavigation(AProfile, Store);
+  end;
+
+begin
+  Root := CreateSmokeRoot('PanelNavigation');
+  try
+    FileName := TPath.Combine(Root, 'panel-navigation.ini');
+    Store := TPanelNavigationIni.Create(FileName);
+    LeftJobs := TTestJobs.Create;
+    LeftJobsPort := LeftJobs;
+    RightJobs := TTestJobs.Create;
+    RightJobsPort := RightJobs;
+    LeftPanel := Panel('files.left', LeftProfile, LeftJobsPort);
+    RightPanel := Panel('files.right', RightProfile, RightJobsPort);
+    try
+      LeftPanel.Navigate('D:\left-history');
+      LeftJobs.Complete(0, osSucceeded);
+      LeftPanel.Navigate('C:\left');
+      LeftJobs.Complete(1, osSucceeded);
+      RightPanel.Navigate('D:\right');
+      RightJobs.Complete(0, osSucceeded);
+    finally
+      LeftPanel.Free;
+      RightPanel.Free;
+    end;
+
+    Store := TPanelNavigationIni.Create(FileName);
+    Check((Store.LastDirectory(LeftProfile, '') = 'C:\left') and
+      (Store.LastDirectory(LeftProfile, 'D:') = 'D:\left-history') and
+      (Store.LastDirectory(RightProfile, 'D:') = 'D:\right'),
+      'INI keeps current directory and independent drive histories after reopening');
+    LeftPanel := Panel('files.left', LeftProfile, LeftJobsPort);
+    RightPanel := Panel('files.right', RightProfile, RightJobsPort);
+    try
+      LeftPanel.RestoreDirectory('C:\fallback');
+      RightPanel.RestoreDirectory('C:\fallback');
+      LeftJobs.Complete(2, osSucceeded);
+      RightJobs.Complete(1, osSucceeded);
+      Check((LeftPanel.CurrentLocation.Path = 'C:\left') and (RightPanel.CurrentLocation.Path = 'D:\right'),
+        'both panel directories are restored on startup');
+      LeftPanel.OpenDrive('D:\', [RightPanel.CurrentLocation.Path]);
+      LeftJobs.Complete(3, osSucceeded);
+      Check(LeftPanel.CurrentLocation.Path = 'D:\right', 'drive button prefers the adjacent panel directory');
+      LeftPanel.OpenDrive('C:\', ['D:\right']);
+      LeftJobs.Complete(4, osSucceeded);
+      Check(LeftPanel.CurrentLocation.Path = 'C:\left', 'switching drives restores the last folder on this panel');
+      LeftPanel.OpenDrive('D:\', ['D:\unavailable']);
+      LeftJobs.Complete(5, osFailed);
+      LeftJobs.Complete(6, osSucceeded);
+      Check(LeftPanel.CurrentLocation.Path = 'D:\right',
+        'an unavailable adjacent folder falls back to the panel drive history');
+      LeftPanel.OpenDrive('Z:\', ['D:\right']);
+      LeftJobs.Complete(7, osSucceeded);
+      Check(LeftPanel.CurrentLocation.Path = 'Z:\', 'a drive with no history opens its root');
+      Store.SaveDirectory(LeftProfile, 'Z:', 'Z:\gone');
+      LeftPanel.RestoreDirectory('C:\fallback');
+      LeftJobs.Complete(8, osFailed);
+      LeftJobs.Complete(9, osSucceeded);
+      Check(LeftPanel.CurrentLocation.Path = 'C:\fallback', 'an unavailable saved startup folder uses the default');
+    finally
+      LeftPanel.Free;
+      RightPanel.Free;
+    end;
+  finally
+    RemoveSmokeRoot(Root);
+  end;
 end;
 
 procedure CheckAliasResolution(const AFileName: string);
@@ -394,6 +478,8 @@ begin
   Check((View.Sort = fsSize) and not View.Reverse and (Length(View.SecondarySort) = 0),
     'plain header click replaces the ordered sort keys');
   CheckViewStore;
+  CheckPanelNavigation;
+  Writeln('Panel Navigation Tests Found: 7; Passed: 7');
   CheckRowColors;
   CheckFileIcons;
   CheckSummary;

@@ -3,9 +3,22 @@ unit FF2P.Storage.SettingsIni;
 interface
 
 uses
+  System.IniFiles,
+  FF2P.Presentation.FilePanel,
   FF2P.Presentation.Bookmarks,
   FF2P.Presentation.FileView;
 
+type
+  TPanelNavigationIni = class(TInterfacedObject, IPanelNavigationStore)
+  private
+    FFileName: string;
+  public
+    constructor Create(const AFileName: string);
+    function LastDirectory(const AProfile, AVolume: string): string;
+    procedure SaveDirectory(const AProfile, AVolume, APath: string);
+  end;
+
+procedure SaveIniAtomically(AIni: TMemIniFile; const AFileName: string);
 function LoadUiLanguageCode(const AFileName: string): string;
 function LoadBookmarkMenuSettings(const AFileName: string): TBookmarkMenuSettings;
 function LoadFilePanelAppearance(const AFileName: string): TFilePanelAppearance;
@@ -17,13 +30,84 @@ implementation
 uses
   System.SysUtils,
   System.Math,
-  System.IniFiles,
-  System.IOUtils;
+  System.IOUtils
+  {$IFDEF MSWINDOWS}
+  , Winapi.Windows
+  {$ENDIF}
+  ;
 
 const
   Section = 'BookmarkMenus';
   FileSection = 'FilePanels';
   DriveSection = 'DriveButtons';
+
+procedure SaveIniAtomically(AIni: TMemIniFile; const AFileName: string);
+var
+  Directory, Temp: string;
+begin
+  Directory := ExtractFileDir(AFileName);
+  TDirectory.CreateDirectory(Directory);
+  Temp := TPath.Combine(Directory, TPath.GetRandomFileName);
+  try
+    AIni.Rename(Temp, False);
+    AIni.UpdateFile;
+    {$IFDEF MSWINDOWS}
+    if not MoveFileExW(PWideChar(Temp), PWideChar(AFileName), MOVEFILE_REPLACE_EXISTING or
+      MOVEFILE_WRITE_THROUGH) then
+      RaiseLastOSError;
+    {$ELSE}
+    if not RenameFile(Temp, AFileName) then
+      RaiseLastOSError;
+    {$ENDIF}
+  finally
+    if TFile.Exists(Temp) then
+      TFile.Delete(Temp);
+  end;
+end;
+
+function VolumePathKey(const AVolume: string): string;
+var
+  Octet: Byte;
+begin
+  Result := 'Path.';
+  for Octet in TEncoding.UTF8.GetBytes(AVolume) do
+    Result := Result + IntToHex(Octet, 2);
+end;
+
+constructor TPanelNavigationIni.Create(const AFileName: string);
+begin
+  inherited Create;
+  FFileName := AFileName;
+end;
+
+function TPanelNavigationIni.LastDirectory(const AProfile, AVolume: string): string;
+var
+  Ini: TMemIniFile;
+begin
+  Ini := TMemIniFile.Create(FFileName, TEncoding.UTF8);
+  try
+    Result := Ini.ReadString(AProfile, VolumePathKey(AVolume), '');
+  finally
+    Ini.Free;
+  end;
+end;
+
+procedure TPanelNavigationIni.SaveDirectory(const AProfile, AVolume, APath: string);
+var
+  Ini: TMemIniFile;
+begin
+  Ini := TMemIniFile.Create(FFileName, TEncoding.UTF8);
+  try
+    Ini.AutoSave := False;
+    Ini.WriteString(AProfile, VolumePathKey(''), APath);
+    if AVolume <> '' then
+      Ini.WriteString(AProfile, VolumePathKey(AVolume), APath);
+    if Ini.Modified then
+      SaveIniAtomically(Ini, FFileName);
+  finally
+    Ini.Free;
+  end;
+end;
 
 function ReadColor(AIni: TMemIniFile; const ASection, AKey: string; ADefault: Cardinal): Cardinal;
 var

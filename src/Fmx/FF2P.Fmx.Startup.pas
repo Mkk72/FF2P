@@ -4,6 +4,7 @@ interface
 
 uses
   System.SysUtils,
+  System.StrUtils,
   System.UITypes,
   System.IOUtils,
   FMX.Forms,
@@ -56,12 +57,12 @@ procedure RunApplication;
 implementation
 
 procedure RegisterFactories(AHost: TFrameHost; const AActivity: IPanelActivity;
-  const ABookmarks: IBookmarks; const ANavigate: TBookmarkNavigation;
+  const ABookmarks: IBookmarks; const ANavigate, ANavigateDrive: TBookmarkNavigation;
   const AViewStore: IFileViewStore; const AActions: IActionDispatcher;
   const AAliases: IAliasTargets; const AQuickStore: TQuickBookmarkStoreFactory;
   const AToggleBookmarkEditor: TProc; const AMenuSettings: TBookmarkMenuSettings;
   const AAppearance: TFilePanelAppearance; ADriveTop, ADriveBottom: Integer;
-  const ALanguage: IUiLanguage);
+  const ALanguage: IUiLanguage; const ANavigationStore: IPanelNavigationStore);
 var
   Settings: TShellSettings;
   Navigate: IOperation<TFileLocation, TDirectoryContents>;
@@ -73,11 +74,11 @@ begin
   Navigate := TOpenLocation.Create(Reader);
   AHost.RegisterFrameType('files', TFilePanelFactory.Create(TDirectoryJobs.Create(Navigate),
     TWindowsLocationNavigator.Create(AAliases), TShellFileOpener.Create(Settings), AActivity, TPath.GetHomePath, AViewStore,
-    TFolderSizeJobs.Create(TMeasureFolder.Create(Reader)), AAppearance, ALanguage));
+    TFolderSizeJobs.Create(TMeasureFolder.Create(Reader)), AAppearance, ALanguage, ANavigationStore));
   AHost.RegisterFrameType('bookmarks.tree', TBookmarkTreeFactory.Create(ABookmarks, ANavigate));
   AHost.RegisterFrameType('bookmarks.bar', TBookmarkBarFactory.Create(ABookmarks, ANavigate, AToggleBookmarkEditor, AMenuSettings));
   AHost.RegisterFrameType('quickfolders.bar', TQuickFoldersFactory.Create(AQuickStore, ANavigate));
-  AHost.RegisterFrameType('drives.bar', TDriveBarFactory.Create(TWindowsVolumeReader.Create, ANavigate,
+  AHost.RegisterFrameType('drives.bar', TDriveBarFactory.Create(TWindowsVolumeReader.Create, ANavigateDrive,
     ADriveTop, ADriveBottom));
   AHost.RegisterFrameType('actions.bar', TActionBarFactory.Create(AActions,
     function: TArray<TSkinBinding>
@@ -133,6 +134,37 @@ begin
       Result := Assigned(Panel);
       if Result then
         Panel.Navigate(AAddress);
+    end;
+end;
+
+function BindDriveLocation(AHost: TFrameHost; AActivity: TWorkspaceActivity): TBookmarkNavigation;
+begin
+  Result :=
+    function(const AFrameId, AAddress: string): Boolean
+    var
+      Id: string;
+      Panel, Neighbour: TFilePanelPresenter;
+      Paths, Ids: TArray<string>;
+      Index, Adjacent: Integer;
+    begin
+      Id := OpenLocationDestination(AHost.Bindings, AFrameId, AActivity.ActiveId);
+      Panel := AHost.FindFilePanel(Id);
+      Result := Assigned(Panel);
+      if not Result then
+        Exit;
+      Ids := AHost.FilePanelIds;
+      Index := IndexText(Id, Ids);
+      if Index < 0 then
+        Exit(False);
+      Paths := nil;
+      for Adjacent := Index - 1 to Index + 1 do
+        if (Adjacent <> Index) and (Adjacent >= 0) and (Adjacent < Length(Ids)) then
+        begin
+          Neighbour := AHost.FindFilePanel(Ids[Adjacent]);
+          if Assigned(Neighbour) then
+            Paths := Paths + [Neighbour.CurrentLocation.Path];
+        end;
+      Panel.OpenDrive(AAddress, Paths);
     end;
 end;
 
@@ -230,8 +262,9 @@ var
   Host: TFrameHost;
   SkinDirectory, InitialSkin, ProfileDirectory, BookmarkInitError: string;
   Bookmarks: IBookmarks;
-  Navigate: TBookmarkNavigation;
+  Navigate, NavigateDrive: TBookmarkNavigation;
   ViewStore: IFileViewStore;
+  NavigationStore: IPanelNavigationStore;
   Actions: TCommandRegistry<TSkinBinding, TNoOutput>;
   ActionDispatcher: IActionDispatcher;
   Aliases: IAliasTargets;
@@ -257,6 +290,7 @@ begin
     end);
   WorkspaceForm.Configure(Host, TJsonSkinSource.Create);
   Navigate := BindLocation(Host, ActivityObject);
+  NavigateDrive := BindDriveLocation(Host, ActivityObject);
   if ASmoke then
     Bookmarks := TBookmarkManager.Create(CreateSmokeBookmarkStore)
   else
@@ -265,6 +299,7 @@ begin
     Bookmarks := TBookmarkManager.Create(TBookmarkJsonStore.Create(BookmarkFileName));
     BookmarkInitError := InitializeWindowsBookmarks(Bookmarks, ProfileDirectory);
     ViewStore := TFileViewJsonStore.Create(TPath.Combine(ProfileDirectory, 'views'));
+    NavigationStore := TPanelNavigationIni.Create(TPath.Combine(ProfileDirectory, 'panel-navigation.ini'));
   end;
   Actions := TCommandRegistry<TSkinBinding, TNoOutput>.Create;
   ActionDispatcher := Actions;
@@ -313,8 +348,8 @@ begin
     begin
       Editor.Reset;
     end);
-  RegisterFactories(Host, Activity, Bookmarks, Navigate, ViewStore, ActionDispatcher, Aliases,
-    QuickStore, ToggleEditor, MenuSettings, Appearance, DriveTop, DriveBottom, Language);
+  RegisterFactories(Host, Activity, Bookmarks, Navigate, NavigateDrive, ViewStore, ActionDispatcher, Aliases,
+    QuickStore, ToggleEditor, MenuSettings, Appearance, DriveTop, DriveBottom, Language, NavigationStore);
   ConfigureSearch(WorkspaceForm, Host, ActivityObject, Aliases, Language, ProfileDirectory);
   SkinDirectory := TPath.Combine(ExtractFilePath(ParamStr(0)), 'skins');
 
