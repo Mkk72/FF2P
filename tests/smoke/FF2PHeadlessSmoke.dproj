@@ -52,6 +52,8 @@
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Bookmarks.pas"/>
     <DCCReference Include="FF2P.Smoke.PanelCases.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Copy.pas"/>
+    <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Search.pas"/>
+    <DCCReference Include="..\..\src\Storage\FF2P.Storage.SearchTemplates.pas"/>
     <DCCReference Include="FF2P.Smoke.BookmarkCases.pas"/>
     <DCCReference Include="FF2P.Smoke.CopyCases.pas"/>
     <DCCReference Include="FF2P.Smoke.SelectionCases.pas"/>

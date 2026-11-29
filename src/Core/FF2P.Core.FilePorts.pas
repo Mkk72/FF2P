@@ -11,11 +11,15 @@ type
     Path: string;
   end;
 
+  TFileAttribute = (fatReadOnly, fatHidden, fatSystem, fatArchive, fatCompressed, fatEncrypted);
+  TFileAttributes = set of TFileAttribute;
+
   TFileEntry = record
     Location: TFileLocation;
     Name: string;
     IsDirectory: Boolean;
     IsReparsePoint: Boolean;
+    Attributes: TFileAttributes;
     SizeBytes: Int64;
     ModifiedAt: TDateTime;
   end;

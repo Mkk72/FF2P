@@ -63,14 +63,22 @@ begin
 end;
 
 function EntryFromFindData(const APath: string; const AData: TWin32FindDataW): TFileEntry;
+const
+  WindowsAttributes: array[TFileAttribute] of DWORD =
+    (FILE_ATTRIBUTE_READONLY, FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_SYSTEM,
+     FILE_ATTRIBUTE_ARCHIVE, FILE_ATTRIBUTE_COMPRESSED, FILE_ATTRIBUTE_ENCRYPTED);
 var
   Modified: TSystemTime;
+  Attribute: TFileAttribute;
 begin
   Result := Default(TFileEntry);
   Result.Name := PWideChar(@AData.cFileName[0]);
   Result.Location := LocalLocation(IncludeTrailingPathDelimiter(APath) + Result.Name);
   Result.IsDirectory := (AData.dwFileAttributes and FILE_ATTRIBUTE_DIRECTORY) <> 0;
   Result.IsReparsePoint := (AData.dwFileAttributes and FILE_ATTRIBUTE_REPARSE_POINT) <> 0;
+  for Attribute := Low(TFileAttribute) to High(TFileAttribute) do
+    if AData.dwFileAttributes and WindowsAttributes[Attribute] <> 0 then
+      Include(Result.Attributes, Attribute);
   Result.SizeBytes := (Int64(AData.nFileSizeHigh) shl 32) or AData.nFileSizeLow;
   if FileTimeToSystemTime(AData.ftLastWriteTime, Modified) then
     Result.ModifiedAt := SystemTimeToDateTime(Modified);

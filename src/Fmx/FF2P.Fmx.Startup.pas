@@ -19,6 +19,7 @@ uses
   FF2P.Storage.BookmarkJson,
   FF2P.Storage.SettingsIni,
   FF2P.Storage.LanguageIni,
+  FF2P.Storage.SearchTemplates,
   FF2P.Presentation.Language,
   FF2P.Storage.AliasesJson,
   FF2P.Storage.FileViewJson,
@@ -177,15 +178,18 @@ begin
 end;
 
 procedure ConfigureSearch(AForm: TWorkspaceForm; AHost: TFrameHost; AActivity: TWorkspaceActivity;
-  const AAliases: IAliasTargets; const ALanguage: IUiLanguage);
+  const AAliases: IAliasTargets; const ALanguage: IUiLanguage; const AProfileDirectory: string);
 var
   Navigator: ILocationNavigator;
   Jobs: ISearchJobs;
+  Templates: ISearchTemplateStore;
   Language: IUiLanguage;
 begin
   Navigator := TWindowsLocationNavigator.Create(AAliases);
   Jobs := TThreadSearchJobs.Create(TFileSearch.Create(TWindowsDirectoryReader.Create, TWindowsSearchText.Create));
   Language := ALanguage;
+  if AProfileDirectory <> '' then
+    Templates := TSearchTemplateIni.Create(TPath.Combine(AProfileDirectory, 'search-templates.ini'));
   AForm.ConfigureSearch(
     procedure(const ABinding: TSkinBinding)
     var
@@ -207,7 +211,7 @@ begin
       end;
       Dialog := TSearchForm.Create(AForm);
       try
-        Dialog.Attach(Source.CurrentLocation.Path, Navigator, Jobs, Language);
+        Dialog.Attach(Source.CurrentLocation.Path, Navigator, Jobs, Language, Templates);
         if Dialog.ShowModal = mrOk then
         begin
           Target.ShowSearchResults(Dialog.Results);
@@ -311,7 +315,7 @@ begin
     end);
   RegisterFactories(Host, Activity, Bookmarks, Navigate, ViewStore, ActionDispatcher, Aliases,
     QuickStore, ToggleEditor, MenuSettings, Appearance, DriveTop, DriveBottom, Language);
-  ConfigureSearch(WorkspaceForm, Host, ActivityObject, Aliases, Language);
+  ConfigureSearch(WorkspaceForm, Host, ActivityObject, Aliases, Language, ProfileDirectory);
   SkinDirectory := TPath.Combine(ExtractFilePath(ParamStr(0)), 'skins');
 
   if ASmoke then

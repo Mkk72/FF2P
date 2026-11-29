@@ -124,6 +124,7 @@
       <FormType>fmx</FormType>
     </DCCReference>
     <DCCReference Include="src\Presentation\FF2P.Presentation.Search.pas"/>
+    <DCCReference Include="src\Storage\FF2P.Storage.SearchTemplates.pas"/>
     <DCCReference Include="src\Fmx\FF2P.Fmx.SearchDialog.pas">
       <Form>SearchForm</Form>
       <FormType>fmx</FormType>

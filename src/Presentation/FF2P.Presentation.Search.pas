@@ -12,6 +12,24 @@ const
   SearchFilesCommandId = 'files.search';
 
 type
+  TSearchCriteriaInput = record
+    Depth, MinBytes, MaxBytes, FirstDay, LastDay: string;
+    RequiredAttributes: TFileAttributes;
+  end;
+
+  TSearchTemplate = record
+    Name, Path, Mask, Content: string;
+    Recursive, MatchCase: Boolean;
+    Criteria: TSearchCriteriaInput;
+  end;
+
+  ISearchTemplateStore = interface
+    function Names: TArray<string>;
+    function TryLoad(const AName: string; out ATemplate: TSearchTemplate): Boolean;
+    procedure Save(const ATemplate: TSearchTemplate);
+    procedure Remove(const AName: string);
+  end;
+
   TSearchCompletion = reference to procedure(const AOutcome: TOperationOutcome;
     const AEntries: TArray<TFileEntry>);
 
@@ -38,21 +56,72 @@ type
   private
     FView: ISearchView;
     FJobs: ISearchJobs;
+    FTemplates: ISearchTemplateStore;
     FLifetime, FPending: ICancellationSource;
     FResults: TArray<TFileEntry>;
   public
-    constructor Create(const AView: ISearchView; const AJobs: ISearchJobs);
+    constructor Create(const AView: ISearchView; const AJobs: ISearchJobs;
+      const ATemplates: ISearchTemplateStore = nil);
     destructor Destroy; override;
     procedure Run(const AQuery: TFileSearchRequest);
     procedure Cancel;
     function Results: TArray<TFileEntry>;
+    function TemplateNames: TArray<string>;
+    function LoadTemplate(const AName: string; out ATemplate: TSearchTemplate): Boolean;
+    procedure SaveTemplate(const ATemplate: TSearchTemplate);
+    procedure RemoveTemplate(const AName: string);
   end;
+
+function TrySearchCriteria(const AInput: TSearchCriteriaInput; out ACriteria: TFileSearchCriteria): Boolean;
 
 implementation
 
 uses
   System.Classes,
-  System.SysUtils;
+  System.SysUtils, System.DateUtils;
+
+function ParseOptionalSize(const AText: string; out AValue: Int64; out APresent: Boolean): Boolean;
+begin
+  APresent := AText.Trim <> '';
+  Result := not APresent or (TryStrToInt64(AText.Trim, AValue) and (AValue >= 0));
+end;
+
+function ParseOptionalDay(const AText: string; out AValue: TDateTime): Boolean;
+var
+  Value: string;
+  Year, Month, Day: Integer;
+begin
+  AValue := 0;
+  Value := AText.Trim;
+  if Value = '' then
+    Exit(True);
+  Result := (Length(Value) = 10) and (Value[5] = '-') and (Value[8] = '-') and
+    TryStrToInt(Copy(Value, 1, 4), Year) and TryStrToInt(Copy(Value, 6, 2), Month) and
+    TryStrToInt(Copy(Value, 9, 2), Day) and (Year >= 1900) and
+    (Year < 9999) and (Month >= 1) and (Month <= 12) and (Day >= 1) and (Day <= 31) and
+    TryEncodeDate(Year, Month, Day, AValue);
+end;
+
+function TrySearchCriteria(const AInput: TSearchCriteriaInput; out ACriteria: TFileSearchCriteria): Boolean;
+var
+  FirstDay, LastDay: TDateTime;
+begin
+  ACriteria := Default(TFileSearchCriteria);
+  Result := ((AInput.Depth.Trim = '') or
+    (TryStrToInt(AInput.Depth, ACriteria.MaxDepth) and (ACriteria.MaxDepth >= 0))) and
+    ParseOptionalSize(AInput.MinBytes, ACriteria.MinBytes, ACriteria.HasMinBytes) and
+    ParseOptionalSize(AInput.MaxBytes, ACriteria.MaxBytes, ACriteria.HasMaxBytes) and
+    (not (ACriteria.HasMinBytes and ACriteria.HasMaxBytes) or (ACriteria.MinBytes <= ACriteria.MaxBytes)) and
+    ParseOptionalDay(AInput.FirstDay, FirstDay) and ParseOptionalDay(AInput.LastDay, LastDay) and
+    ((FirstDay = 0) or (LastDay = 0) or (FirstDay <= LastDay));
+  if not Result then
+    Exit;
+  if FirstDay <> 0 then
+    ACriteria.ModifiedFrom := TTimeZone.Local.ToUniversalTime(FirstDay);
+  if LastDay <> 0 then
+    ACriteria.ModifiedBefore := TTimeZone.Local.ToUniversalTime(IncDay(LastDay));
+  ACriteria.RequiredAttributes := AInput.RequiredAttributes;
+end;
 
 constructor TThreadSearchJobs.Create(const AOperation: IOperation<TFileSearchRequest, TArray<TFileEntry>>);
 begin
@@ -92,11 +161,13 @@ begin
     end).Start;
 end;
 
-constructor TSearchPresenter.Create(const AView: ISearchView; const AJobs: ISearchJobs);
+constructor TSearchPresenter.Create(const AView: ISearchView; const AJobs: ISearchJobs;
+  const ATemplates: ISearchTemplateStore);
 begin
   inherited Create;
   FView := AView;
   FJobs := AJobs;
+  FTemplates := ATemplates;
   FLifetime := TCancellationSource.Create;
 end;
 
@@ -144,6 +215,34 @@ end;
 function TSearchPresenter.Results: TArray<TFileEntry>;
 begin
   Result := Copy(FResults);
+end;
+
+function TSearchPresenter.TemplateNames: TArray<string>;
+begin
+  if not Assigned(FTemplates) then
+    Exit(nil);
+  Result := FTemplates.Names;
+end;
+
+function TSearchPresenter.LoadTemplate(const AName: string; out ATemplate: TSearchTemplate): Boolean;
+begin
+  Result := Assigned(FTemplates) and (AName <> '') and FTemplates.TryLoad(AName, ATemplate);
+end;
+
+procedure TSearchPresenter.SaveTemplate(const ATemplate: TSearchTemplate);
+var
+  Criteria: TFileSearchCriteria;
+begin
+  if not TrySearchCriteria(ATemplate.Criteria, Criteria) then
+    raise EArgumentException.Create('Invalid search criteria');
+  if Assigned(FTemplates) then
+    FTemplates.Save(ATemplate);
+end;
+
+procedure TSearchPresenter.RemoveTemplate(const AName: string);
+begin
+  if Assigned(FTemplates) and (AName <> '') then
+    FTemplates.Remove(AName);
 end;
 
 end.

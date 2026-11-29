@@ -15,6 +15,8 @@ uses
   FF2P.Core.FileCommandContext,
   FF2P.Core.FileCommands,
   FF2P.Core.FileSearch,
+  FF2P.Presentation.Search,
+  FF2P.Storage.SearchTemplates,
   FF2P.Windows.Paths,
   FF2P.Windows.FileSources,
   FF2P.Windows.ShellFiles,
@@ -317,13 +319,20 @@ var
   Context: TOperationContext;
   Search: IOperation<TFileSearchRequest, TArray<TFileEntry>>;
   Found: TArray<TFileEntry>;
-  Root, Nested, Expected: string;
+  Root, Nested, Deep, Expected: string;
+  Filter: TSearchCriteriaInput;
+  Criteria: TFileSearchCriteria;
 begin
   Root := TPath.Combine(ASmokeRoot, 'search');
   Nested := TPath.Combine(Root, 'nested');
   TDirectory.CreateDirectory(Nested);
   Expected := TPath.Combine(Nested, 'match.txt');
   TFile.WriteAllText(Expected, 'Needle', TEncoding.UTF8);
+  if not SetFileAttributesW(PWideChar(Expected), FILE_ATTRIBUTE_HIDDEN) then
+    RaiseLastOSError;
+  Deep := TPath.Combine(Nested, 'deeper');
+  TDirectory.CreateDirectory(Deep);
+  TFile.WriteAllText(TPath.Combine(Deep, 'match.txt'), 'Needle', TEncoding.UTF8);
   TFile.WriteAllText(TPath.Combine(Root, 'different.txt'), 'another line', TEncoding.UTF8);
   TFile.WriteAllText(TPath.Combine(Nested, 'masked.md'), 'Needle', TEncoding.UTF8);
   Search := TFileSearch.Create(TWindowsDirectoryReader.Create, TWindowsSearchText.Create);
@@ -332,16 +341,75 @@ begin
   Query.NameMask := '*.txt';
   Query.Content := 'needle';
   Query.Recursive := True;
+  Query.Criteria.MaxDepth := 1;
   Context := Default(TOperationContext);
   CheckStatus(Search.Execute(Query, Context, Found), osSucceeded, 'recursive content search');
   Check((Length(Found) = 1) and SameText(Found[0].Location.Path, Expected),
-    'search combines recursive name and content conditions');
+    'search combines name, content and recursion depth');
+  Query.Criteria.RequiredAttributes := [fatHidden];
+  Query.Criteria.HasMaxBytes := True;
+  Query.Criteria.MaxBytes := TFile.GetSize(Expected);
+  Check((Search.Execute(Query, Context, Found).Status = osSucceeded) and (Length(Found) = 1),
+    'search combines size and Windows attributes');
+  Query.Criteria.MaxBytes := Query.Criteria.MaxBytes - 1;
+  Check((Search.Execute(Query, Context, Found).Status = osSucceeded) and (Length(Found) = 0),
+    'maximum size excludes a larger matching file');
+  Query.Criteria.HasMaxBytes := False;
+  Query.Criteria.ModifiedFrom := TFile.GetLastWriteTimeUtc(Expected) + 1;
+  Check((Search.Execute(Query, Context, Found).Status = osSucceeded) and (Length(Found) = 0),
+    'date cutoff excludes older matching files');
+  Query.Criteria.ModifiedFrom := 0;
+  Filter := Default(TSearchCriteriaInput);
+  Filter.LastDay := '2026-02-29';
+  Check(not TrySearchCriteria(Filter, Criteria), 'search rejects an invalid calendar date');
+  Filter.LastDay := '2024-02-29';
+  Filter.MinBytes := '0';
+  Filter.Depth := '2';
+  Check(TrySearchCriteria(Filter, Criteria) and (Criteria.MaxDepth = 2) and
+    Criteria.HasMinBytes and (Criteria.ModifiedBefore > 0), 'valid criteria preserve a zero-byte limit');
   Query.MatchCase := True;
   CheckStatus(Search.Execute(Query, Context, Found), osSucceeded, 'case sensitive search');
   Check(Length(Found) = 0, 'search honors case sensitivity');
   Context.Cancellation := TCancelled.Create;
   Check((Search.Execute(Query, Context, Found).Status = osCancelled) and (Length(Found) = 0),
     'pre-cancelled search exits without opening files');
+end;
+
+procedure CheckSearchTemplates(const ARoot: string);
+var
+  FileName: string;
+  Store: ISearchTemplateStore;
+  Original, Loaded: TSearchTemplate;
+  Names: TArray<string>;
+begin
+  FileName := TPath.Combine(ARoot, 'search-templates.ini');
+  Store := TSearchTemplateIni.Create(FileName);
+  Original := Default(TSearchTemplate);
+  Original.Name := #$041F#$043E#$0438#$0441#$043A;
+  Original.Path := ARoot;
+  Original.Mask := '*.txt';
+  Original.Content := 'needle';
+  Original.Recursive := True;
+  Original.MatchCase := True;
+  Original.Criteria.MaxBytes := '0';
+  Original.Criteria.LastDay := '2024-02-29';
+  Original.Criteria.RequiredAttributes := [fatHidden, fatArchive];
+  Store.Save(Original);
+  Store := TSearchTemplateIni.Create(FileName);
+  Names := Store.Names;
+  Check((Length(Names) = 1) and (Names[0] = Original.Name) and
+    Store.TryLoad(Original.Name, Loaded), 'named search template survives reopening the UTF-8 profile');
+  Check((Loaded.Path = Original.Path) and (Loaded.Criteria.MaxBytes = '0') and
+    (Loaded.Criteria.LastDay = '2024-02-29') and (Loaded.Criteria.RequiredAttributes =
+      Original.Criteria.RequiredAttributes) and Loaded.Recursive and Loaded.MatchCase and
+    (Loaded.Mask = '*.txt') and (Loaded.Content = 'needle'), 'search template preserves all active criteria');
+  Original.Mask := '*.md';
+  Store.Save(Original);
+  Check(Store.TryLoad(Original.Name, Loaded) and (Loaded.Mask = '*.md'),
+    'saving the same named search updates its conditions');
+  Store.Remove(Original.Name);
+  Check(not Store.TryLoad(Original.Name, Loaded) and (Length(Store.Names) = 0),
+    'removing a search template clears it from the profile');
 end;
 
 procedure CheckShellResultMapping;
@@ -387,8 +455,9 @@ begin
     CheckGroupFileCommands(Root);
     CheckMutationScope(Root);
     CheckFileSearch(Root);
+    CheckSearchTemplates(Root);
     CheckShellResultMapping;
-    Writeln('A2 Tests Found: 29; Passed: 29');
+    Writeln('A2 Tests Found: 38; Passed: 38');
   finally
     RemoveSmokeRoot(Root);
   end;

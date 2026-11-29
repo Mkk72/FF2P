@@ -41,6 +41,8 @@ uses
   FF2P.Presentation.Bookmarks in '..\..\src\Presentation\FF2P.Presentation.Bookmarks.pas',
   FF2P.Smoke.PanelCases in 'FF2P.Smoke.PanelCases.pas',
   FF2P.Presentation.Copy in '..\..\src\Presentation\FF2P.Presentation.Copy.pas',
+  FF2P.Presentation.Search in '..\..\src\Presentation\FF2P.Presentation.Search.pas',
+  FF2P.Storage.SearchTemplates in '..\..\src\Storage\FF2P.Storage.SearchTemplates.pas',
   FF2P.Smoke.BookmarkCases in 'FF2P.Smoke.BookmarkCases.pas',
   FF2P.Smoke.CopyCases in 'FF2P.Smoke.CopyCases.pas',
   FF2P.Smoke.SelectionCases in 'FF2P.Smoke.SelectionCases.pas';

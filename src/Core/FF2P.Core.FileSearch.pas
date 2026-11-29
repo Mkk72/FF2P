@@ -7,10 +7,19 @@ uses
   FF2P.Core.Operations;
 
 type
+  TFileSearchCriteria = record
+    MaxDepth: Integer;
+    MinBytes, MaxBytes: Int64;
+    HasMinBytes, HasMaxBytes: Boolean;
+    ModifiedFrom, ModifiedBefore: TDateTime;
+    RequiredAttributes: TFileAttributes;
+  end;
+
   TFileSearchRequest = record
     Root: TFileLocation;
     NameMask, Content: string;
     Recursive, MatchCase: Boolean;
+    Criteria: TFileSearchCriteria;
   end;
 
   ISearchFileText = interface
@@ -37,6 +46,22 @@ uses
   System.Masks,
   System.SysUtils;
 
+type
+  TSearchDirectory = record
+    Location: TFileLocation;
+    Depth: Integer;
+  end;
+
+function MatchesCriteria(const AEntry: TFileEntry; const ACriteria: TFileSearchCriteria): Boolean;
+begin
+  Result := (not ACriteria.HasMinBytes or (AEntry.SizeBytes >= ACriteria.MinBytes)) and
+    (not ACriteria.HasMaxBytes or (AEntry.SizeBytes <= ACriteria.MaxBytes)) and
+    ((ACriteria.ModifiedFrom = 0) or (AEntry.ModifiedAt >= ACriteria.ModifiedFrom)) and
+    ((ACriteria.ModifiedBefore = 0) or ((AEntry.ModifiedAt > 0) and
+      (AEntry.ModifiedAt < ACriteria.ModifiedBefore))) and
+    (ACriteria.RequiredAttributes <= AEntry.Attributes);
+end;
+
 constructor TFileSearch.Create(const ADirectories: IDirectoryReader; const AText: ISearchFileText);
 begin
   inherited Create;
@@ -47,10 +72,10 @@ end;
 function TFileSearch.Execute(const AInput: TFileSearchRequest; const AContext: TOperationContext;
   out AOutput: TArray<TFileEntry>): TOperationOutcome;
 var
-  Pending: TStack<TFileLocation>;
+  Pending: TStack<TSearchDirectory>;
   Found: TList<TFileEntry>;
   Mask: TMask;
-  Directory: TFileLocation;
+  Directory, Child: TSearchDirectory;
   Entry: TFileEntry;
   Entries: TArray<TFileEntry>;
   Pattern: string;
@@ -62,22 +87,24 @@ begin
     Pattern := '*';
   Mask := TMask.Create(Pattern);
   try
-    Pending := TStack<TFileLocation>.Create;
+    Pending := TStack<TSearchDirectory>.Create;
     Found := TList<TFileEntry>.Create;
     try
       Inaccessible := 0;
-      Pending.Push(AInput.Root);
+      Directory.Location := AInput.Root;
+      Directory.Depth := 0;
+      Pending.Push(Directory);
       while Pending.Count > 0 do
       begin
         if AContext.IsCancelled then
           Break;
         Directory := Pending.Pop;
-        Result := FDirectories.List(Directory, AContext, Entries);
+        Result := FDirectories.List(Directory.Location, AContext, Entries);
         if Result.Status = osCancelled then
           Exit;
         if Result.Status <> osSucceeded then
         begin
-          if Directory.Path = AInput.Root.Path then
+          if Directory.Depth = 0 then
             Exit;
           Inc(Inaccessible);
           Continue;
@@ -88,11 +115,16 @@ begin
             Break;
           if Entry.IsDirectory then
           begin
-            if AInput.Recursive and not Entry.IsReparsePoint then
-              Pending.Push(Entry.Location);
+            if AInput.Recursive and not Entry.IsReparsePoint and
+              ((AInput.Criteria.MaxDepth = 0) or (Directory.Depth < AInput.Criteria.MaxDepth)) then
+            begin
+              Child.Location := Entry.Location;
+              Child.Depth := Directory.Depth + 1;
+              Pending.Push(Child);
+            end;
             Continue;
           end;
-          if not Mask.Matches(Entry.Name) then
+          if not Mask.Matches(Entry.Name) or not MatchesCriteria(Entry, AInput.Criteria) then
             Continue;
           try
             if (AInput.Content = '') or FText.Contains(Entry.Location, AInput.Content,

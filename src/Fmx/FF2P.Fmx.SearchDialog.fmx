@@ -1,79 +1,269 @@
 object SearchForm: TSearchForm
   Caption = 'Find files'
   ClientWidth = 675
-  ClientHeight = 490
+  ClientHeight = 535
   Position = ScreenCenter
-  object PathLabel: TLabel
+  object SearchTabs: TTabControl
     Position.X = 12.000000000000000000
-    Position.Y = 12.000000000000000000
-    Size.Width = 100.000000000000000000
-    Size.Height = 24.000000000000000000
+    Position.Y = 8.000000000000000000
+    Size.Width = 648.000000000000000000
+    Size.Height = 172.000000000000000000
     Size.PlatformDefault = False
-    Text = 'Look in'
-  end
-  object PathEdit: TEdit
-    Position.X = 115.000000000000000000
-    Position.Y = 12.000000000000000000
-    Size.Width = 545.000000000000000000
-    Size.Height = 24.000000000000000000
-    Size.PlatformDefault = False
-    Text = ''
     Anchors = [akLeft, akTop, akRight]
-  end
-  object PatternLabel: TLabel
-    Position.X = 12.000000000000000000
-    Position.Y = 42.000000000000000000
-    Size.Width = 100.000000000000000000
-    Size.Height = 24.000000000000000000
-    Size.PlatformDefault = False
-    Text = 'File mask'
-  end
-  object PatternEdit: TEdit
-    Position.X = 115.000000000000000000
-    Position.Y = 42.000000000000000000
-    Size.Width = 545.000000000000000000
-    Size.Height = 24.000000000000000000
-    Size.PlatformDefault = False
-    Text = '*.*'
-    Anchors = [akLeft, akTop, akRight]
-  end
-  object ContentLabel: TLabel
-    Position.X = 12.000000000000000000
-    Position.Y = 72.000000000000000000
-    Size.Width = 100.000000000000000000
-    Size.Height = 24.000000000000000000
-    Size.PlatformDefault = False
-    Text = 'Find text'
-  end
-  object ContentEdit: TEdit
-    Position.X = 115.000000000000000000
-    Position.Y = 72.000000000000000000
-    Size.Width = 545.000000000000000000
-    Size.Height = 24.000000000000000000
-    Size.PlatformDefault = False
-    Text = ''
-    Anchors = [akLeft, akTop, akRight]
-  end
-  object RecursiveBox: TCheckBox
-    Position.X = 115.000000000000000000
-    Position.Y = 102.000000000000000000
-    Size.Width = 190.000000000000000000
-    Size.Height = 26.000000000000000000
-    Size.PlatformDefault = False
-    Text = 'Search subdirectories'
-    IsChecked = True
-  end
-  object CaseBox: TCheckBox
-    Position.X = 312.000000000000000000
-    Position.Y = 102.000000000000000000
-    Size.Width = 150.000000000000000000
-    Size.Height = 26.000000000000000000
-    Size.PlatformDefault = False
-    Text = 'Match case'
+    TabIndex = 0
+    object GeneralTab: TTabItem
+      Text = 'General'
+      object PathLabel: TLabel
+        Position.X = 12.000000000000000000
+        Position.Y = 12.000000000000000000
+        Size.Width = 100.000000000000000000
+        Size.Height = 24.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Look in'
+      end
+      object PathEdit: TEdit
+        Position.X = 115.000000000000000000
+        Position.Y = 12.000000000000000000
+        Size.Width = 545.000000000000000000
+        Size.Height = 24.000000000000000000
+        Size.PlatformDefault = False
+        Text = ''
+        Anchors = [akLeft, akTop, akRight]
+      end
+      object PatternLabel: TLabel
+        Position.X = 12.000000000000000000
+        Position.Y = 42.000000000000000000
+        Size.Width = 100.000000000000000000
+        Size.Height = 24.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'File mask'
+      end
+      object PatternEdit: TEdit
+        Position.X = 115.000000000000000000
+        Position.Y = 42.000000000000000000
+        Size.Width = 545.000000000000000000
+        Size.Height = 24.000000000000000000
+        Size.PlatformDefault = False
+        Text = '*.*'
+        Anchors = [akLeft, akTop, akRight]
+      end
+      object ContentLabel: TLabel
+        Position.X = 12.000000000000000000
+        Position.Y = 72.000000000000000000
+        Size.Width = 100.000000000000000000
+        Size.Height = 24.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Find text'
+      end
+      object ContentEdit: TEdit
+        Position.X = 115.000000000000000000
+        Position.Y = 72.000000000000000000
+        Size.Width = 545.000000000000000000
+        Size.Height = 24.000000000000000000
+        Size.PlatformDefault = False
+        Text = ''
+        Anchors = [akLeft, akTop, akRight]
+      end
+      object RecursiveBox: TCheckBox
+        Position.X = 115.000000000000000000
+        Position.Y = 102.000000000000000000
+        Size.Width = 190.000000000000000000
+        Size.Height = 26.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Search subdirectories'
+        IsChecked = True
+      end
+      object CaseBox: TCheckBox
+        Position.X = 312.000000000000000000
+        Position.Y = 102.000000000000000000
+        Size.Width = 150.000000000000000000
+        Size.Height = 26.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Match case'
+      end
+    end
+    object AdvancedTab: TTabItem
+      Text = 'Advanced'
+      object DepthLabel: TLabel
+        Position.X = 12.000000000000000000
+        Position.Y = 10.000000000000000000
+        Size.Width = 158.000000000000000000
+        Size.Height = 23.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Max depth (0 = unlimited)'
+      end
+      object DepthEdit: TEdit
+        Position.X = 175.000000000000000000
+        Position.Y = 10.000000000000000000
+        Size.Width = 130.000000000000000000
+        Size.Height = 23.000000000000000000
+        Size.PlatformDefault = False
+        TextPrompt = '0'
+      end
+      object MinBytesLabel: TLabel
+        Position.X = 12.000000000000000000
+        Position.Y = 41.000000000000000000
+        Size.Width = 158.000000000000000000
+        Size.Height = 23.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Minimum bytes'
+      end
+      object MinBytesEdit: TEdit
+        Position.X = 175.000000000000000000
+        Position.Y = 41.000000000000000000
+        Size.Width = 130.000000000000000000
+        Size.Height = 23.000000000000000000
+        Size.PlatformDefault = False
+        TextPrompt = ''
+      end
+      object MaxBytesLabel: TLabel
+        Position.X = 12.000000000000000000
+        Position.Y = 72.000000000000000000
+        Size.Width = 158.000000000000000000
+        Size.Height = 23.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Maximum bytes'
+      end
+      object MaxBytesEdit: TEdit
+        Position.X = 175.000000000000000000
+        Position.Y = 72.000000000000000000
+        Size.Width = 130.000000000000000000
+        Size.Height = 23.000000000000000000
+        Size.PlatformDefault = False
+        TextPrompt = ''
+      end
+      object FromLabel: TLabel
+        Position.X = 334.000000000000000000
+        Position.Y = 10.000000000000000000
+        Size.Width = 158.000000000000000000
+        Size.Height = 23.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Modified from'
+      end
+      object FromEdit: TEdit
+        Position.X = 497.000000000000000000
+        Position.Y = 10.000000000000000000
+        Size.Width = 130.000000000000000000
+        Size.Height = 23.000000000000000000
+        Size.PlatformDefault = False
+        TextPrompt = 'YYYY-MM-DD'
+      end
+      object UntilLabel: TLabel
+        Position.X = 334.000000000000000000
+        Position.Y = 41.000000000000000000
+        Size.Width = 158.000000000000000000
+        Size.Height = 23.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Modified through'
+      end
+      object UntilEdit: TEdit
+        Position.X = 497.000000000000000000
+        Position.Y = 41.000000000000000000
+        Size.Width = 130.000000000000000000
+        Size.Height = 23.000000000000000000
+        Size.PlatformDefault = False
+        TextPrompt = 'YYYY-MM-DD'
+      end
+      object ReadOnlyBox: TCheckBox
+        Position.X = 12.000000000000000000
+        Position.Y = 106.000000000000000000
+        Size.Width = 104.000000000000000000
+        Size.Height = 22.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Read-only'
+      end
+      object HiddenBox: TCheckBox
+        Position.X = 118.000000000000000000
+        Position.Y = 106.000000000000000000
+        Size.Width = 104.000000000000000000
+        Size.Height = 22.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Hidden'
+      end
+      object SystemBox: TCheckBox
+        Position.X = 224.000000000000000000
+        Position.Y = 106.000000000000000000
+        Size.Width = 104.000000000000000000
+        Size.Height = 22.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'System'
+      end
+      object ArchiveBox: TCheckBox
+        Position.X = 330.000000000000000000
+        Position.Y = 106.000000000000000000
+        Size.Width = 104.000000000000000000
+        Size.Height = 22.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Archive'
+      end
+      object CompressedBox: TCheckBox
+        Position.X = 436.000000000000000000
+        Position.Y = 106.000000000000000000
+        Size.Width = 104.000000000000000000
+        Size.Height = 22.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Compressed'
+      end
+      object EncryptedBox: TCheckBox
+        Position.X = 542.000000000000000000
+        Position.Y = 106.000000000000000000
+        Size.Width = 104.000000000000000000
+        Size.Height = 22.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Encrypted'
+      end
+    end
+    object TemplatesTab: TTabItem
+      Text = 'Templates'
+      object TemplatesBox: TComboBox
+        Position.X = 12.000000000000000000
+        Position.Y = 12.000000000000000000
+        Size.Width = 610.000000000000000000
+        Size.Height = 26.000000000000000000
+        Size.PlatformDefault = False
+        Anchors = [akLeft, akTop, akRight]
+      end
+      object TemplateNameEdit: TEdit
+        Position.X = 12.000000000000000000
+        Position.Y = 47.000000000000000000
+        Size.Width = 610.000000000000000000
+        Size.Height = 26.000000000000000000
+        Size.PlatformDefault = False
+        TextPrompt = 'Template name'
+        Anchors = [akLeft, akTop, akRight]
+      end
+      object TemplateLoadButton: TButton
+        Position.X = 12.000000000000000000
+        Position.Y = 87.000000000000000000
+        Size.Width = 104.000000000000000000
+        Size.Height = 26.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Load'
+        OnClick = LoadTemplateClick
+      end
+      object TemplateSaveButton: TButton
+        Position.X = 124.000000000000000000
+        Position.Y = 87.000000000000000000
+        Size.Width = 104.000000000000000000
+        Size.Height = 26.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Save'
+        OnClick = SaveTemplateClick
+      end
+      object TemplateDeleteButton: TButton
+        Position.X = 236.000000000000000000
+        Position.Y = 87.000000000000000000
+        Size.Width = 104.000000000000000000
+        Size.Height = 26.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Delete'
+        OnClick = DeleteTemplateClick
+      end
+    end
   end
   object ResultsGrid: TStringGrid
     Position.X = 12.000000000000000000
-    Position.Y = 137.000000000000000000
+    Position.Y = 182.000000000000000000
     Size.Width = 648.000000000000000000
     Size.Height = 267.000000000000000000
     Size.PlatformDefault = False
@@ -88,7 +278,7 @@ object SearchForm: TSearchForm
   end
   object StatusText: TLabel
     Position.X = 12.000000000000000000
-    Position.Y = 409.000000000000000000
+    Position.Y = 454.000000000000000000
     Size.Width = 648.000000000000000000
     Size.Height = 24.000000000000000000
     Size.PlatformDefault = False
@@ -96,7 +286,7 @@ object SearchForm: TSearchForm
   end
   object FindButton: TButton
     Position.X = 12.000000000000000000
-    Position.Y = 444.000000000000000000
+    Position.Y = 489.000000000000000000
     Size.Width = 95.000000000000000000
     Size.Height = 30.000000000000000000
     Size.PlatformDefault = False
@@ -107,7 +297,7 @@ object SearchForm: TSearchForm
   end
   object StopButton: TButton
     Position.X = 114.000000000000000000
-    Position.Y = 444.000000000000000000
+    Position.Y = 489.000000000000000000
     Size.Width = 90.000000000000000000
     Size.Height = 30.000000000000000000
     Size.PlatformDefault = False
@@ -118,7 +308,7 @@ object SearchForm: TSearchForm
   end
   object PublishButton: TButton
     Position.X = 404.000000000000000000
-    Position.Y = 444.000000000000000000
+    Position.Y = 489.000000000000000000
     Size.Width = 155.000000000000000000
     Size.Height = 30.000000000000000000
     Size.PlatformDefault = False
@@ -129,7 +319,7 @@ object SearchForm: TSearchForm
   end
   object CloseButton: TButton
     Position.X = 570.000000000000000000
-    Position.Y = 444.000000000000000000
+    Position.Y = 489.000000000000000000
     Size.Width = 90.000000000000000000
     Size.Height = 30.000000000000000000
     Size.PlatformDefault = False
