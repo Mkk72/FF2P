@@ -58,7 +58,7 @@ var
 begin
   APanel := Default(TCopyPanelSnapshot);
   Panel := FHost.FindFilePanel(APanelId);
-  Result := Assigned(Panel);
+  Result := Assigned(Panel) and not Panel.SearchActive;
   if Result then
   begin
     APanel.Directory := Panel.CurrentLocation;

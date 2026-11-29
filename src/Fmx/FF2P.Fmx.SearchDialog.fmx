@@ -1,0 +1,141 @@
+object SearchForm: TSearchForm
+  Caption = 'Find files'
+  ClientWidth = 675
+  ClientHeight = 490
+  Position = ScreenCenter
+  object PathLabel: TLabel
+    Position.X = 12.000000000000000000
+    Position.Y = 12.000000000000000000
+    Size.Width = 100.000000000000000000
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Look in'
+  end
+  object PathEdit: TEdit
+    Position.X = 115.000000000000000000
+    Position.Y = 12.000000000000000000
+    Size.Width = 545.000000000000000000
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    Text = ''
+    Anchors = [akLeft, akTop, akRight]
+  end
+  object PatternLabel: TLabel
+    Position.X = 12.000000000000000000
+    Position.Y = 42.000000000000000000
+    Size.Width = 100.000000000000000000
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'File mask'
+  end
+  object PatternEdit: TEdit
+    Position.X = 115.000000000000000000
+    Position.Y = 42.000000000000000000
+    Size.Width = 545.000000000000000000
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    Text = '*.*'
+    Anchors = [akLeft, akTop, akRight]
+  end
+  object ContentLabel: TLabel
+    Position.X = 12.000000000000000000
+    Position.Y = 72.000000000000000000
+    Size.Width = 100.000000000000000000
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Find text'
+  end
+  object ContentEdit: TEdit
+    Position.X = 115.000000000000000000
+    Position.Y = 72.000000000000000000
+    Size.Width = 545.000000000000000000
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    Text = ''
+    Anchors = [akLeft, akTop, akRight]
+  end
+  object RecursiveBox: TCheckBox
+    Position.X = 115.000000000000000000
+    Position.Y = 102.000000000000000000
+    Size.Width = 190.000000000000000000
+    Size.Height = 26.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Search subdirectories'
+    IsChecked = True
+  end
+  object CaseBox: TCheckBox
+    Position.X = 312.000000000000000000
+    Position.Y = 102.000000000000000000
+    Size.Width = 150.000000000000000000
+    Size.Height = 26.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Match case'
+  end
+  object ResultsGrid: TStringGrid
+    Position.X = 12.000000000000000000
+    Position.Y = 137.000000000000000000
+    Size.Width = 648.000000000000000000
+    Size.Height = 267.000000000000000000
+    Size.PlatformDefault = False
+    Anchors = [akLeft, akTop, akRight, akBottom]
+    ReadOnly = True
+    RowCount = 0
+    Options = [AlternatingRowBackground, ColumnResize, ColLines, RowSelect, Header]
+    object PathColumn: TStringColumn
+      Header = 'Full path'
+      Width = 620.000000000000000000
+    end
+  end
+  object StatusText: TLabel
+    Position.X = 12.000000000000000000
+    Position.Y = 409.000000000000000000
+    Size.Width = 648.000000000000000000
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    Anchors = [akLeft, akRight, akBottom]
+  end
+  object FindButton: TButton
+    Position.X = 12.000000000000000000
+    Position.Y = 444.000000000000000000
+    Size.Width = 95.000000000000000000
+    Size.Height = 30.000000000000000000
+    Size.PlatformDefault = False
+    Anchors = [akLeft, akBottom]
+    Text = 'Search'
+    OnClick = FindClick
+    Default = True
+  end
+  object StopButton: TButton
+    Position.X = 114.000000000000000000
+    Position.Y = 444.000000000000000000
+    Size.Width = 90.000000000000000000
+    Size.Height = 30.000000000000000000
+    Size.PlatformDefault = False
+    Anchors = [akLeft, akBottom]
+    Text = 'Stop'
+    Enabled = False
+    OnClick = StopClick
+  end
+  object PublishButton: TButton
+    Position.X = 404.000000000000000000
+    Position.Y = 444.000000000000000000
+    Size.Width = 155.000000000000000000
+    Size.Height = 30.000000000000000000
+    Size.PlatformDefault = False
+    Anchors = [akRight, akBottom]
+    Text = 'Show in file panel'
+    Enabled = False
+    ModalResult = 1
+  end
+  object CloseButton: TButton
+    Position.X = 570.000000000000000000
+    Position.Y = 444.000000000000000000
+    Size.Width = 90.000000000000000000
+    Size.Height = 30.000000000000000000
+    Size.PlatformDefault = False
+    Anchors = [akRight, akBottom]
+    Text = 'Cancel'
+    Cancel = True
+    ModalResult = 2
+  end
+end

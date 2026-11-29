@@ -14,6 +14,11 @@ type
   TSelectionScope = (ssAllItems, ssFiles, ssFolders);
   TEntryCriterion = (ecBaseName, ecExtension, ecFullName, ecFolder);
 
+  TFileSelectionSnapshot = record
+    Marked: TArray<TFileLocation>;
+    Cursor: TFileLocation;
+  end;
+
   TFileSelection = class
   private
     FEntries: TArray<TFileEntry>;
@@ -40,6 +45,8 @@ type
     procedure MarkMatching(ACriterion: TEntryCriterion; AValue: Boolean; AScope: TSelectionScope);
     procedure Save;
     procedure Restore;
+    function CaptureSnapshot: TFileSelectionSnapshot;
+    procedure RestoreSnapshot(const ASnapshot: TFileSelectionSnapshot);
     function Locations: TArray<TFileLocation>;
     function Marks: TArray<Boolean>;
     property Cursor: Integer read FCursor;
@@ -289,6 +296,30 @@ end;
 procedure TFileSelection.Restore;
 begin
   MarkLocations(FSaved);
+end;
+
+function TFileSelection.CaptureSnapshot: TFileSelectionSnapshot;
+begin
+  Result := Default(TFileSelectionSnapshot);
+  Result.Marked := MarkedLocations;
+  if ContainsIndex(FCursor) then
+    Result.Cursor := FEntries[FCursor].Location;
+end;
+
+procedure TFileSelection.RestoreSnapshot(const ASnapshot: TFileSelectionSnapshot);
+var
+  Key: string;
+  Index: Integer;
+begin
+  MarkLocations(ASnapshot.Marked);
+  Key := LocationKey(ASnapshot.Cursor);
+  for Index := 0 to High(FEntries) do
+    if LocationKey(FEntries[Index].Location) = Key then
+    begin
+      SetCursor(Index);
+      Exit;
+    end;
+  EndRange;
 end;
 
 function TFileSelection.Locations: TArray<TFileLocation>;

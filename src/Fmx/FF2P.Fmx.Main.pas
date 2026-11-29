@@ -14,6 +14,8 @@ uses
   FMX.Layouts,
   FF2P.Presentation.Workspace,
   FF2P.Presentation.Copy,
+  FF2P.Presentation.Search,
+  FF2P.Presentation.Actions,
   FF2P.Presentation.Language,
   FF2P.Presentation.Skin,
   FF2P.Fmx.FrameHost;
@@ -36,6 +38,8 @@ type
     FPresenter: TWorkspacePresenter;
     FCopy: TWorkspaceCopyPresenter;
     FResetBookmarks: TProc;
+    FStartSearch: TBindingCallback;
+    function InvokeSearchKey(const AShortcut: string): Boolean;
   public
     destructor Destroy; override;
     procedure KeyDown(var Key: Word; var KeyChar: WideChar; Shift: TShiftState); override;
@@ -46,6 +50,7 @@ type
     procedure MountSkin(ASkin: TSkinDefinition);
     procedure ShowSkinError(const AMessage: string);
     procedure ApplyLanguage(const ALanguage: IUiLanguage);
+    procedure ConfigureSearch(const AStartSearch: TBindingCallback);
     procedure ConfigureCopy(APresenter: TWorkspaceCopyPresenter);
     procedure ShowCopyStatus(const AText: string);
     procedure ShowFileProgress(const AProgress: TFileProgressDisplay);
@@ -126,6 +131,25 @@ begin
   CancelOperationButton.Text := UiText(ALanguage, 'common.cancel', 'Cancel');
 end;
 
+procedure TWorkspaceForm.ConfigureSearch(const AStartSearch: TBindingCallback);
+begin
+  FStartSearch := AStartSearch;
+end;
+
+function TWorkspaceForm.InvokeSearchKey(const AShortcut: string): Boolean;
+var
+  Binding: TSkinBinding;
+begin
+  if Assigned(FStartSearch) then
+    for Binding in FHost.Bindings do
+      if (Binding.CommandId = SearchFilesCommandId) and SameText(Binding.Key, AShortcut) then
+      begin
+        FStartSearch(Binding);
+        Exit(True);
+      end;
+  Result := False;
+end;
+
 procedure TWorkspaceForm.ConfigureCopy(APresenter: TWorkspaceCopyPresenter);
 begin
   FCopy := APresenter;
@@ -163,7 +187,7 @@ procedure TWorkspaceForm.WorkspaceKeyDown(Sender: TObject; var Key: Word; var Ke
   Shift: TShiftState);
 begin
   if not BookmarkEditorArea.Visible and Assigned(FCopy) and (Key <> 0) and
-    FCopy.InvokeKey(ShortcutName(Key, Shift)) then
+    (FCopy.InvokeKey(ShortcutName(Key, Shift)) or InvokeSearchKey(ShortcutName(Key, Shift))) then
   begin
     Key := 0;
     KeyChar := #0;

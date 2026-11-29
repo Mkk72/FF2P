@@ -51,6 +51,8 @@ uses
   FF2P.Fmx.FrameHost in 'src\Fmx\FF2P.Fmx.FrameHost.pas',
   FF2P.Fmx.Factories in 'src\Fmx\FF2P.Fmx.Factories.pas',
   FF2P.Fmx.FileOperationDialog in 'src\Fmx\FF2P.Fmx.FileOperationDialog.pas' {FileOperationForm},
+  FF2P.Fmx.SearchDialog in 'src\Fmx\FF2P.Fmx.SearchDialog.pas' {SearchForm},
+  FF2P.Presentation.Search in 'src\Presentation\FF2P.Presentation.Search.pas',
   FF2P.Fmx.Main in 'src\Fmx\FF2P.Fmx.Main.pas' {WorkspaceForm},
   FF2P.Fmx.Smoke in 'src\Fmx\FF2P.Fmx.Smoke.pas',
   FF2P.Core.CommandRegistry in 'src\Core\FF2P.Core.CommandRegistry.pas',

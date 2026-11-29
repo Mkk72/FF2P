@@ -4,6 +4,7 @@ interface
 
 uses
   System.SysUtils,
+  System.UITypes,
   System.IOUtils,
   FMX.Forms,
   FMX.Platform.Win,
@@ -11,6 +12,7 @@ uses
   FF2P.Core.CommandRegistry,
   FF2P.Core.FileCommandContext,
   FF2P.Core.FilePorts,
+  FF2P.Core.FileSearch,
   FF2P.Core.Bookmarks,
   FF2P.Core.FileCommands,
   FF2P.Storage.SkinJson,
@@ -23,6 +25,7 @@ uses
   FF2P.Presentation.FileView,
   FF2P.Presentation.Bookmarks,
   FF2P.Presentation.Copy,
+  FF2P.Presentation.Search,
   FF2P.Presentation.CopyJobs,
   FF2P.Presentation.FilePanel,
   FF2P.Presentation.Workspace,
@@ -42,6 +45,7 @@ uses
   FF2P.Fmx.QuickFolders,
   FF2P.Fmx.CopyPanels,
   FF2P.Fmx.FileOperationDialog,
+  FF2P.Fmx.SearchDialog,
   FF2P.Fmx.Main,
   FF2P.Fmx.Smoke,
   FF2P.Smoke.Temp;
@@ -55,7 +59,8 @@ procedure RegisterFactories(AHost: TFrameHost; const AActivity: IPanelActivity;
   const AViewStore: IFileViewStore; const AActions: IActionDispatcher;
   const AAliases: IAliasTargets; const AQuickStore: TQuickBookmarkStoreFactory;
   const AToggleBookmarkEditor: TProc; const AMenuSettings: TBookmarkMenuSettings;
-  const AAppearance: TFilePanelAppearance; ADriveTop, ADriveBottom: Integer);
+  const AAppearance: TFilePanelAppearance; ADriveTop, ADriveBottom: Integer;
+  const ALanguage: IUiLanguage);
 var
   Settings: TShellSettings;
   Navigate: IOperation<TFileLocation, TDirectoryContents>;
@@ -67,7 +72,7 @@ begin
   Navigate := TOpenLocation.Create(Reader);
   AHost.RegisterFrameType('files', TFilePanelFactory.Create(TDirectoryJobs.Create(Navigate),
     TWindowsLocationNavigator.Create(AAliases), TShellFileOpener.Create(Settings), AActivity, TPath.GetHomePath, AViewStore,
-    TFolderSizeJobs.Create(TMeasureFolder.Create(Reader)), AAppearance));
+    TFolderSizeJobs.Create(TMeasureFolder.Create(Reader)), AAppearance, ALanguage));
   AHost.RegisterFrameType('bookmarks.tree', TBookmarkTreeFactory.Create(ABookmarks, ANavigate));
   AHost.RegisterFrameType('bookmarks.bar', TBookmarkBarFactory.Create(ABookmarks, ANavigate, AToggleBookmarkEditor, AMenuSettings));
   AHost.RegisterFrameType('quickfolders.bar', TQuickFoldersFactory.Create(AQuickStore, ANavigate));
@@ -171,6 +176,49 @@ begin
     end));
 end;
 
+procedure ConfigureSearch(AForm: TWorkspaceForm; AHost: TFrameHost; AActivity: TWorkspaceActivity;
+  const AAliases: IAliasTargets; const ALanguage: IUiLanguage);
+var
+  Navigator: ILocationNavigator;
+  Jobs: ISearchJobs;
+  Language: IUiLanguage;
+begin
+  Navigator := TWindowsLocationNavigator.Create(AAliases);
+  Jobs := TThreadSearchJobs.Create(TFileSearch.Create(TWindowsDirectoryReader.Create, TWindowsSearchText.Create));
+  Language := ALanguage;
+  AForm.ConfigureSearch(
+    procedure(const ABinding: TSkinBinding)
+    var
+      Active, SourceId, TargetId: string;
+      Panels: TArray<string>;
+      Source, Target: TFilePanelPresenter;
+      Dialog: TSearchForm;
+    begin
+      Active := AActivity.ActiveId;
+      Panels := AHost.FilePanelIds;
+      SourceId := ResolvePanelRole(ABinding.Source, Active, Panels);
+      TargetId := ResolvePanelRole(ABinding.ResultTarget, Active, Panels);
+      Source := AHost.FindFilePanel(SourceId);
+      Target := AHost.FindFilePanel(TargetId);
+      if not Assigned(Source) or not Assigned(Target) then
+      begin
+        AForm.ShowSkinError(UiText(Language, 'search.panels_required', 'Search requires a source and a result panel'));
+        Exit;
+      end;
+      Dialog := TSearchForm.Create(AForm);
+      try
+        Dialog.Attach(Source.CurrentLocation.Path, Navigator, Jobs, Language);
+        if Dialog.ShowModal = mrOk then
+        begin
+          Target.ShowSearchResults(Dialog.Results);
+          Target.Activate;
+        end;
+      finally
+        Dialog.Free;
+      end;
+    end);
+end;
+
 procedure Start(ASmoke: Boolean; const ASmokeRoot: string = '');
 var
   ActivityObject: TWorkspaceActivity;
@@ -262,7 +310,8 @@ begin
       Editor.Reset;
     end);
   RegisterFactories(Host, Activity, Bookmarks, Navigate, ViewStore, ActionDispatcher, Aliases,
-    QuickStore, ToggleEditor, MenuSettings, Appearance, DriveTop, DriveBottom);
+    QuickStore, ToggleEditor, MenuSettings, Appearance, DriveTop, DriveBottom, Language);
+  ConfigureSearch(WorkspaceForm, Host, ActivityObject, Aliases, Language);
   SkinDirectory := TPath.Combine(ExtractFilePath(ParamStr(0)), 'skins');
 
   if ASmoke then

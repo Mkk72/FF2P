@@ -13,6 +13,7 @@ uses
   System.Rtti,
   FF2P.Fmx.Files,
   FF2P.Fmx.FileOperationDialog,
+  FF2P.Fmx.SearchDialog,
   FF2P.Fmx.DriveBar,
   FF2P.Fmx.DriveButton,
   FF2P.Fmx.QuickFolders,
@@ -33,6 +34,10 @@ uses
   FF2P.Presentation.Workspace,
   FF2P.Core.Bookmarks,
   FF2P.Core.FilePorts,
+  FF2P.Core.FileSearch,
+  FF2P.Presentation.Search,
+  FF2P.Windows.FileSources,
+  FF2P.Windows.Navigation,
   FF2P.Core.FileSelection,
   FF2P.Presentation.FileView,
   FF2P.Fmx.Shortcuts,
@@ -1015,6 +1020,67 @@ begin
     'clicking the same header reverses its sort');
 end;
 
+procedure CheckSearchPanel(AForm: TWorkspaceForm; AHost: TFrameHost; const ARoot: string);
+var
+  Dialog: TSearchForm;
+  Source, RightPanel: TFilePanelPresenter;
+  RightPath, SourcePath: string;
+  Before, Found: TArray<TFileEntry>;
+  Key: Word;
+  KeyChar: WideChar;
+  Watch: TStopwatch;
+begin
+  Source := AHost.FindFilePanel('files.left');
+  RightPanel := AHost.FindFilePanel('files.right');
+  RightPath := RightPanel.CurrentLocation.Path;
+  SourcePath := TPath.Combine(ARoot, 'source');
+  Dialog := TSearchForm.Create(nil);
+  try
+    Dialog.Attach(SourcePath, TWindowsLocationNavigator.Create,
+      TThreadSearchJobs.Create(TFileSearch.Create(TWindowsDirectoryReader.Create, TWindowsSearchText.Create)), nil);
+    Dialog.PatternEdit.Text := 'data.bin';
+    Dialog.FindClick(Dialog.FindButton);
+    Watch := TStopwatch.StartNew;
+    while not Dialog.FindButton.Enabled and (Watch.ElapsedMilliseconds < 5000) do
+      CheckSynchronize(15);
+    Found := Dialog.Results;
+    Check(Dialog.PublishButton.Enabled and (Length(Found) = 1) and
+      Found[0].Location.Path.EndsWith('folder.txt\nested\data.bin'),
+      'search form finds a nested match and enables publishing');
+    Dialog.PatternEdit.Text := '*.ff2p-no-match';
+    Dialog.FindClick(Dialog.FindButton);
+    Watch := TStopwatch.StartNew;
+    while not Dialog.FindButton.Enabled and (Watch.ElapsedMilliseconds < 5000) do
+      CheckSynchronize(15);
+    Check(Dialog.FindButton.Enabled and not Dialog.PublishButton.Enabled and
+      (Length(Dialog.Results) = 0), 'empty search clears previously published candidates');
+  finally
+    Dialog.Free;
+  end;
+
+  RightPanel.Select(1);
+  RightPanel.SelectionPresenter.HandleKey('Insert');
+  Before := RightPanel.SelectedEntries;
+  AForm.ConfigureSearch(
+    procedure(const ABinding: TSkinBinding)
+    begin
+      if (ABinding.Source = 'active') and (ABinding.ResultTarget = 'files.right') then
+        RightPanel.ShowSearchResults(Found);
+    end);
+  Key := vkF7;
+  KeyChar := #0;
+  AForm.KeyDown(Key, KeyChar, [ssAlt]);
+  Check((Key = 0) and RightPanel.SearchActive and not Source.SearchActive and
+    (RightPanel.SelectedLocations[0].Path = Found[0].Location.Path),
+    'Alt+F7 routes the result list to the right panel only');
+  RightPanel.ReturnToFiles;
+  Check(not RightPanel.SearchActive and SameText(RightPanel.CurrentLocation.Path, RightPath) and
+    (Length(Before) = 1) and (Length(RightPanel.SelectedEntries) = 1) and
+    SameText(RightPanel.SelectedEntries[0].Location.Path, Before[0].Location.Path),
+    'return to files restores the right directory and selected entry');
+  AForm.ConfigureSearch(nil);
+end;
+
 procedure RunSelectionFmxSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
   AActivity: TWorkspaceActivity; const ASkinDirectory, ASmokeRoot: string);
 var
@@ -1029,6 +1095,8 @@ begin
     CheckFileConfirmationDialog;
     WriteSmokeLine('B1/B2 FMX Tests Found: 34; Passed: 34');
     WriteSmokeLine('Quick Folders FMX Tests Found: 5; Passed: 5');
+    CheckSearchPanel(AForm, AHost, Root);
+    WriteSmokeLine('Search FMX Tests Found: 4; Passed: 4');
 
 end;
 

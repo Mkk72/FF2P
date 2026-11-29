@@ -117,6 +117,14 @@ object FilePanelFrame: TFilePanelFrame
       Text = 'Refresh'
       OnClick = RefreshClick
     end
+    object ReturnToFilesButton: TButton
+      Align = Right
+      Size.Width = 115.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Return to files'
+      Visible = False
+      OnClick = ReturnToFilesClick
+    end
     object FilterEdit: TEdit
       Align = Right
       Size.Width = 62.000000000000000000

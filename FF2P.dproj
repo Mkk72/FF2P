@@ -123,6 +123,11 @@
       <Form>FileOperationForm</Form>
       <FormType>fmx</FormType>
     </DCCReference>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.Search.pas"/>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.SearchDialog.pas">
+      <Form>SearchForm</Form>
+      <FormType>fmx</FormType>
+    </DCCReference>
     <DCCReference Include="src\Fmx\FF2P.Fmx.Main.pas">
       <Form>WorkspaceForm</Form>
       <FormType>fmx</FormType>

@@ -6,6 +6,7 @@ uses
   FF2P.Core.FilePorts,
   FF2P.Presentation.FilePanel,
   FF2P.Presentation.FileView,
+  FF2P.Presentation.Language,
   FF2P.Presentation.Skin,
   FF2P.Presentation.Workspace,
   FF2P.Fmx.FrameHost,
@@ -19,6 +20,7 @@ type
     FJobs: IDirectoryJobs;
     FSizeJobs: IFolderSizeJobs;
     FAppearance: TFilePanelAppearance;
+    FLanguage: IUiLanguage;
     FNavigator: ILocationNavigator;
     FOpener: IFileOpen;
     FActivity: IPanelActivity;
@@ -27,7 +29,8 @@ type
   public
     constructor Create(const AJobs: IDirectoryJobs; const ANavigator: ILocationNavigator;
       const AOpener: IFileOpen; const AActivity: IPanelActivity; const ADefaultDirectory: string;
-      const AViewStore: IFileViewStore; const ASizeJobs: IFolderSizeJobs; const AAppearance: TFilePanelAppearance);
+      const AViewStore: IFileViewStore; const ASizeJobs: IFolderSizeJobs; const AAppearance: TFilePanelAppearance;
+      const ALanguage: IUiLanguage);
     function MakeFrame(const ASpec: TFrameSpec): TFrameInstance;
   end;
 
@@ -38,12 +41,14 @@ implementation
 
 constructor TFilePanelFactory.Create(const AJobs: IDirectoryJobs; const ANavigator: ILocationNavigator;
   const AOpener: IFileOpen; const AActivity: IPanelActivity; const ADefaultDirectory: string;
-      const AViewStore: IFileViewStore; const ASizeJobs: IFolderSizeJobs; const AAppearance: TFilePanelAppearance);
+      const AViewStore: IFileViewStore; const ASizeJobs: IFolderSizeJobs; const AAppearance: TFilePanelAppearance;
+      const ALanguage: IUiLanguage);
 begin
   inherited Create;
   FJobs := AJobs;
   FSizeJobs := ASizeJobs;
   FAppearance := AAppearance;
+  FLanguage := ALanguage;
   FNavigator := ANavigator;
   FOpener := AOpener;
   FActivity := AActivity;
@@ -60,12 +65,14 @@ begin
   try
     Result.View := Frame;
     Frame.ApplyAppearance(FAppearance);
+    Frame.ReturnToFilesButton.Text := UiText(FLanguage, 'search.return_to_files', 'Return to files');
     Result.FilePresenter := TFilePanelPresenter.Create(ASpec.Id, Frame,
       FJobs, FNavigator, FOpener, FActivity, FSizeJobs);
     Frame.Attach(Result.FilePresenter);
     Result.FocusFileList := Frame.FocusFileList;
     Result.FilePresenter.ConfigureSelection(Frame);
     Result.FilePresenter.ConfigureDetails(Frame);
+    Result.FilePresenter.ConfigureSearchResults(Frame);
     Result.FilePresenter.ConfigureViewProfile(ASpec.SkinId + '--' + ASpec.Id, FViewStore);
     Directory := ASpec.InitialDirectory;
     if Directory = '' then

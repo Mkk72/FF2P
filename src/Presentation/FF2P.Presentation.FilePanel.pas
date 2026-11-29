@@ -22,6 +22,10 @@ type
     procedure ShowStatus(const AMessage: string);
   end;
 
+  ISearchResultsView = interface
+    procedure ShowSearchMode(AActive: Boolean);
+  end;
+
   ILocationNavigator = interface
     function FromText(const AText: string): TFileLocation;
     function TryParent(const ALocation: TFileLocation; out AParent: TFileLocation): Boolean;
@@ -53,6 +57,10 @@ type
     FRequest: ICancellationSource;
     FRequestedPath: string;
     FDirectory: TDirectoryContents;
+    FSearchView: ISearchResultsView;
+    FSearchActive: Boolean;
+    FSearchEntries: TArray<TFileEntry>;
+    FDirectorySelection: TFileSelectionSnapshot;
     FSizeJobs: IFolderSizeJobs;
     FSizeRequest: ICancellationSource;
     FFolderSizes: TDictionary<string, Int64>;
@@ -71,6 +79,8 @@ type
     procedure UpdateSummary;
     procedure RenderDirectory(const AEntries: TArray<TFileEntry>; APreserve: Boolean);
     procedure RenderTabs;
+    procedure ClearSearchMode;
+    function DisplayEntries: TArray<TFileEntry>;
     procedure LoadActiveTab;
     function TryResolve(const APath: string; out ALocation: TFileLocation): Boolean;
     procedure ReadDirectory(const APath: string);
@@ -83,6 +93,10 @@ type
       const ASizeJobs: IFolderSizeJobs = nil);
     destructor Destroy; override;
     procedure ConfigureDetails(const AView: IFileDetailsView);
+    procedure ConfigureSearchResults(const AView: ISearchResultsView);
+    procedure ShowSearchResults(const AEntries: TArray<TFileEntry>);
+    procedure ReturnToFiles;
+    property SearchActive: Boolean read FSearchActive;
     procedure ConfigureSummary(const AView: IFileSummaryView);
     procedure ConfigureViewProfile(const AId: string; const AStore: IFileViewStore);
     procedure SortBy(AColumn: TFileSort; AAdditive: Boolean);
@@ -202,7 +216,7 @@ begin
   ACaption := Entry.Name;
   if AGroup then
     ACaption := Format('%d selected items', [Length(FSelection.Locations)]);
-  APath := FDirectory.Location.Path;
+  APath := ExtractFilePath(Entry.Location.Path);
   if Entry.IsDirectory then
     APath := Entry.Location.Path;
   APath := IncludeTrailingPathDelimiter(APath);
@@ -224,6 +238,7 @@ end;
 
 procedure TFilePanelPresenter.LoadActiveTab;
 begin
+  ClearSearchMode;
   ResetFolderSizes;
   FDirectory := Default(TDirectoryContents);
   RenderDirectory(nil, False);
@@ -261,6 +276,7 @@ begin
     FRequestedPath := '';
     Exit;
   end;
+  ReturnToFiles;
   if not FTabs.Allows(Location.Path) then
   begin
     FTabs.Add(Location.Path, False);
@@ -329,7 +345,57 @@ begin
   FDirectory := AContents;
   FTabs.SetLocation(AContents.Location.Path);
   RenderTabs;
-  RenderDirectory(VisibleEntries(FDirectory.Entries, FDisplay), Preserve);
+  if not FSearchActive then
+    RenderDirectory(VisibleEntries(FDirectory.Entries, FDisplay), Preserve);
+end;
+
+procedure TFilePanelPresenter.ConfigureSearchResults(const AView: ISearchResultsView);
+begin
+  FSearchView := AView;
+end;
+
+function TFilePanelPresenter.DisplayEntries: TArray<TFileEntry>;
+begin
+  if FSearchActive then
+    Exit(FSearchEntries);
+  Result := FDirectory.Entries;
+end;
+
+procedure TFilePanelPresenter.ShowSearchResults(const AEntries: TArray<TFileEntry>);
+var
+  View: TFileViewSettings;
+begin
+  if not FSearchActive then
+    FDirectorySelection := FSelection.CaptureSnapshot;
+  FSearchEntries := Copy(AEntries);
+  FSearchActive := True;
+  if Assigned(FSearchView) then
+    FSearchView.ShowSearchMode(True);
+  View := FDisplay;
+  View.Pattern := '';
+  RenderDirectory(VisibleEntries(FSearchEntries, View), False);
+end;
+
+procedure TFilePanelPresenter.ClearSearchMode;
+begin
+  if not FSearchActive then
+    Exit;
+  FSearchActive := False;
+  FSearchEntries := nil;
+  if Assigned(FSearchView) then
+    FSearchView.ShowSearchMode(False);
+end;
+
+procedure TFilePanelPresenter.ReturnToFiles;
+begin
+  if not FSearchActive then
+    Exit;
+  ClearSearchMode;
+  RenderDirectory(VisibleEntries(FDirectory.Entries, FDisplay), False);
+  FSelection.RestoreSnapshot(FDirectorySelection);
+  FDirectorySelection := Default(TFileSelectionSnapshot);
+  if Assigned(FSelectionPresenter) then
+    FSelectionPresenter.Refresh;
 end;
 
 procedure TFilePanelPresenter.ConfigureSummary(const AView: IFileSummaryView);
@@ -377,9 +443,13 @@ end;
 procedure TFilePanelPresenter.ChangeView(const ASettings: TFileViewSettings);
 var
   Items: TArray<TFileEntry>;
+  DisplaySettings: TFileViewSettings;
 begin
   try
-    Items := VisibleEntries(FDirectory.Entries, ASettings);
+    DisplaySettings := ASettings;
+    if FSearchActive then
+      DisplaySettings.Pattern := '';
+    Items := VisibleEntries(DisplayEntries, DisplaySettings);
     ValidateRowColors(ASettings.RowColors);
     if Assigned(FViewStore) then
       FViewStore.Save(FViewProfile, ASettings);
@@ -447,7 +517,7 @@ var
 begin
   FVisible := AEntries;
   Parent := Default(TFileEntry);
-  if FNavigator.TryParent(FDirectory.Location, Parent.Location) then
+  if not FSearchActive and FNavigator.TryParent(FDirectory.Location, Parent.Location) then
   begin
     Parent.Name := '..';
     Parent.IsDirectory := True;
@@ -465,6 +535,11 @@ begin
     if FVisible[Index].IsDirectory and FFolderSizes.TryGetValue(FVisible[Index].Location.Path, FolderSize) then
       Details[Index].SizeText := FileSizeText(FolderSize);
     Rows[Index] := FileDisplayName(FVisible[Index]);
+    if FSearchActive then
+    begin
+      Rows[Index] := FVisible[Index].Location.Path;
+      Details[Index].Name := Rows[Index];
+    end;
   end;
   FView.ShowDirectory(FDirectory.Location.Path, Rows);
   if Assigned(FDetails) then
@@ -478,6 +553,11 @@ procedure TFilePanelPresenter.NavigateUp;
 var
   Parent: TFileLocation;
 begin
+  if FSearchActive then
+  begin
+    ReturnToFiles;
+    Exit;
+  end;
   if FNavigator.TryParent(FDirectory.Location, Parent) then
     Navigate(Parent.Path);
 end;

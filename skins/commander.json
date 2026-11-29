@@ -332,6 +332,14 @@
         "key": "Ctrl+T"
       },
       "command": "tabs.pin-current"
+    },
+    {
+      "trigger": {
+        "key": "Alt+F7"
+      },
+      "command": "files.search",
+      "source": "active",
+      "resultTarget": "files.right"
     }
   ]
 }

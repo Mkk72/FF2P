@@ -28,10 +28,11 @@ uses
   FF2P.Presentation.Bookmarks;
 
 type
-  TFilePanelFrame = class(TFrame, IFilePanelView, ISelectionView, IFileDetailsView)
+  TFilePanelFrame = class(TFrame, IFilePanelView, ISelectionView, IFileDetailsView, ISearchResultsView)
     AddressBar: TLayout;
     AddressBackground: TRectangle;
     RefreshButton: TButton;
+    ReturnToFilesButton: TButton;
     AddressEdit: TEdit;
     StatusSlot: TLayout;
     FilterEdit: TEdit;
@@ -76,6 +77,7 @@ type
     procedure PanelEntered(Sender: TObject);
     procedure ListOpened(Sender: TObject);
     procedure RefreshClick(Sender: TObject);
+    procedure ReturnToFilesClick(Sender: TObject);
   private
     FPresenter: TFilePanelPresenter;
     FStatus: TFileStatusFrame;
@@ -101,6 +103,7 @@ type
     procedure ShowDetails(const ARows: TArray<TFileDetailRow>);
     procedure ShowViewSettings(const ASettings: TFileViewSettings);
     procedure ShowStatus(const AMessage: string);
+    procedure ShowSearchMode(AActive: Boolean);
     procedure ShowMarks(const AMarks: TArray<Boolean>; ACursor: Integer);
     procedure ShowMaskPrompt(AVisible: Boolean);
     procedure ShowSelectionError(const AMessage: string);
@@ -542,6 +545,20 @@ procedure TFilePanelFrame.ListOpened(Sender: TObject);
 begin
   if Assigned(FPresenter) then
     FPresenter.OpenSelected;
+end;
+
+procedure TFilePanelFrame.ShowSearchMode(AActive: Boolean);
+begin
+  ReturnToFilesButton.Visible := AActive;
+  RefreshButton.Visible := not AActive;
+  AddressEdit.ReadOnly := AActive;
+  FilterEdit.Enabled := not AActive;
+end;
+
+procedure TFilePanelFrame.ReturnToFilesClick(Sender: TObject);
+begin
+  FPresenter.ReturnToFiles;
+  FocusFileList;
 end;
 
 procedure TFilePanelFrame.RefreshClick(Sender: TObject);
