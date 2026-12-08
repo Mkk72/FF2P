@@ -23,6 +23,7 @@ uses
   FF2P.Presentation.Skin in '..\..\src\Presentation\FF2P.Presentation.Skin.pas',
   FF2P.Presentation.Actions in '..\..\src\Presentation\FF2P.Presentation.Actions.pas',
   FF2P.Presentation.ExternalPrograms in '..\..\src\Presentation\FF2P.Presentation.ExternalPrograms.pas',
+  FF2P.Presentation.CommandLine in '..\..\src\Presentation\FF2P.Presentation.CommandLine.pas',
   FF2P.Presentation.SplitRatio in '..\..\src\Presentation\FF2P.Presentation.SplitRatio.pas',
   FF2P.Presentation.Workspace in '..\..\src\Presentation\FF2P.Presentation.Workspace.pas',
   FF2P.Presentation.Cancellation in '..\..\src\Presentation\FF2P.Presentation.Cancellation.pas',
@@ -35,6 +36,7 @@ uses
   FF2P.Windows.Aliases in '..\..\src\Platform\Windows\FF2P.Windows.Aliases.pas',
   FF2P.Storage.AliasesJson in '..\..\src\Storage\FF2P.Storage.AliasesJson.pas',
   FF2P.Windows.Navigation in '..\..\src\Platform\Windows\FF2P.Windows.Navigation.pas',
+  FF2P.Windows.ExternalPrograms in '..\..\src\Platform\Windows\FF2P.Windows.ExternalPrograms.pas',
   FF2P.Smoke.WindowsCases in 'FF2P.Smoke.WindowsCases.pas',
   FF2P.Core.Bookmarks in '..\..\src\Core\FF2P.Core.Bookmarks.pas',
   FF2P.Storage.SettingsIni in '..\..\src\Storage\FF2P.Storage.SettingsIni.pas',
@@ -54,6 +56,11 @@ uses
 
 begin
   try
+    if ParamCount > 0 then
+    begin
+      RunExternalLaunchProbe;
+      Exit;
+    end;
     RunSmoke;
     RunCommandSmoke;
     RunWindowsSmoke;

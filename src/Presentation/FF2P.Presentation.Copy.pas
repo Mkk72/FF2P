@@ -108,8 +108,11 @@ type
     FRequest, FLifetime: ICancellationSource;
     FProgress: IFileJobProgress;
     FProgressView: IFileOperationProgressView;
-    FLastBatchStatus: string;
+    FLastBatchStatus, FFirstBatchIssue: string;
+    FBatchTotal: Integer;
+    FBatchOutcomes: array[TOperationStatus] of Integer;
     FQueue: TQueue<TFileJob>;
+    function BatchSummary: string;
     procedure Start(const AJob: TFileJob);
     procedure Complete(const AOutcome: TOperationOutcome; const AJob: TFileJob);
   public
@@ -372,10 +375,14 @@ begin
   if Assigned(FRequest) then
   begin
     FQueue.Enqueue(Job);
+    Inc(FBatchTotal);
     PollProgress;
     Exit;
   end;
   FLastBatchStatus := '';
+  FFirstBatchIssue := '';
+  FBatchTotal := 1;
+  FillChar(FBatchOutcomes, SizeOf(FBatchOutcomes), 0);
   Start(Job);
 end;
 
@@ -403,6 +410,22 @@ begin
   end;
 end;
 
+function TWorkspaceCopyPresenter.BatchSummary: string;
+const
+  Labels: array[TOperationStatus] of string =
+    ('completed', 'cancelled', 'partial', 'failed', 'unavailable');
+var
+  Status: TOperationStatus;
+  Counts: TArray<string>;
+begin
+  for Status := Low(TOperationStatus) to High(TOperationStatus) do
+    if FBatchOutcomes[Status] > 0 then
+      Counts := Counts + [Format('%d %s', [FBatchOutcomes[Status], Labels[Status]])];
+  Result := 'Queue: ' + string.Join(', ', Counts);
+  if FFirstBatchIssue <> '' then
+    Result := Result + '  ' + FFirstBatchIssue;
+end;
+
 procedure TWorkspaceCopyPresenter.Complete(const AOutcome: TOperationOutcome; const AJob: TFileJob);
 var
   MessageText: string;
@@ -411,6 +434,11 @@ begin
   MessageText := AJob.Spec.Caption + OutcomeText[AOutcome.Status];
   if AOutcome.MessageText <> '' then
     MessageText := MessageText + '  ' + AOutcome.MessageText;
+  Inc(FBatchOutcomes[AOutcome.Status]);
+  if (AOutcome.Status <> osSucceeded) and (AOutcome.Status <> osCancelled) and (FFirstBatchIssue = '') then
+    FFirstBatchIssue := AOutcome.MessageText;
+  if (FQueue.Count = 0) and (FBatchTotal > 1) then
+    MessageText := BatchSummary;
   FView.ShowCopyStatus(MessageText);
   PollProgress;
   FProgress := nil;

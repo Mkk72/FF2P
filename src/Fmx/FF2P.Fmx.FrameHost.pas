@@ -6,12 +6,14 @@ uses
   System.SysUtils,
   System.Generics.Collections,
   FMX.Types,
+  FMX.Controls,
   FMX.Forms,
   FF2P.Core.FilePorts,
   FF2P.Presentation.Skin,
   FF2P.Presentation.SplitRatio,
   FF2P.Presentation.FilePanel,
-  FF2P.Presentation.Workspace;
+  FF2P.Presentation.Workspace,
+  FF2P.Fmx.Files;
 
 type
   TVisibilityBinder = reference to procedure(const AChanged: TProc<Boolean>);
@@ -26,6 +28,8 @@ type
     View: TFrame;
     FilePresenter: TFilePanelPresenter;
     FocusFileList: TProc;
+    FileList: TControl;
+    FileFrame: TFilePanelFrame;
     PinFolder: TProc<string>;
     BindVisibility: TVisibilityBinder;
     BindStripHeight: TStripHeightBinder;
@@ -49,6 +53,8 @@ type
   TFilePanelSlot = record
     Id: string;
     Focus: TProc;
+    FileList: TControl;
+    FileFrame: TFilePanelFrame;
   end;
 
   TQuickPinSlot = record
@@ -71,6 +77,7 @@ type
     FBuildingSkinId: string;
     FBuildingPins, FPins: TArray<TQuickPinSlot>;
     FBuildingLayout: TDictionary<TFrame, TFrameLayoutBindings>;
+    function PanelForSource(const ASource: string): TFilePanelPresenter;
     function BuildNode(ANode: TSkinNode; APanels: TDictionary<string, TFilePanelPresenter>;
       var AOrder: TArray<TFilePanelSlot>): TFrame;
     function BuildSplit(ANode: TSkinNode; AIndex: Integer;
@@ -84,8 +91,13 @@ type
     procedure Mount(ASkin: TSkinDefinition);
     function FindFilePanel(const AId: string): TFilePanelPresenter;
     function TryCursorEntry(const ASource: string; out AEntry: TFileEntry): Boolean;
+    function SelectedEntries(const ASource: string): TArray<TFileEntry>;
+    function DirectoryPath(const ASource: string): string;
     function FilePanelCount: Integer;
     function FilePanelIds: TArray<string>;
+    function FocusFilePanel(const AId: string): Boolean;
+    function FilePanelForList(AControl: TControl): TFilePanelPresenter;
+    function ActiveFileFrame: TFilePanelFrame;
     function FocusForKey(const AKey: string): Boolean;
     function OpenTabForKey(const AKey: string): Boolean;
     function PinForKey(const AKey: string): Boolean;
@@ -161,6 +173,8 @@ begin
       APanels.Add(Spec.Id, Instance.FilePresenter);
       Slot.Id := Spec.Id;
       Slot.Focus := Instance.FocusFileList;
+      Slot.FileList := Instance.FileList;
+      Slot.FileFrame := Instance.FileFrame;
       AOrder := AOrder + [Slot];
     end;
     if Assigned(Instance.PinFolder) then
@@ -254,15 +268,41 @@ begin
   end;
 end;
 
-function TFrameHost.TryCursorEntry(const ASource: string; out AEntry: TFileEntry): Boolean;
+function TFrameHost.PanelForSource(const ASource: string): TFilePanelPresenter;
+begin
+  if ASource = '' then
+    Result := FindFilePanel(FActiveId())
+  else
+    Result := FindFilePanel(ResolvePanelRole(ASource, FActiveId(), FilePanelIds));
+end;
+
+function TFrameHost.DirectoryPath(const ASource: string): string;
 var
-  Id: string;
   Panel: TFilePanelPresenter;
 begin
-  Id := ResolvePanelRole(ASource, FActiveId(), FilePanelIds);
-  if ASource = '' then
-    Id := FActiveId();
-  Panel := FindFilePanel(Id);
+  Panel := PanelForSource(ASource);
+  if Assigned(Panel) then
+    Result := Panel.CurrentLocation.Path
+  else
+    Result := '';
+end;
+
+function TFrameHost.SelectedEntries(const ASource: string): TArray<TFileEntry>;
+var
+  Panel: TFilePanelPresenter;
+begin
+  Panel := PanelForSource(ASource);
+  if Assigned(Panel) then
+    Result := Panel.SelectedEntries
+  else
+    Result := nil;
+end;
+
+function TFrameHost.TryCursorEntry(const ASource: string; out AEntry: TFileEntry): Boolean;
+var
+  Panel: TFilePanelPresenter;
+begin
+  Panel := PanelForSource(ASource);
   AEntry := Default(TFileEntry);
   Result := Assigned(Panel) and Panel.TryCursorEntry(AEntry);
 end;
@@ -287,17 +327,43 @@ begin
     Result[Index] := FFileOrder[Index].Id;
 end;
 
-function TFrameHost.FocusForKey(const AKey: string): Boolean;
+function TFrameHost.ActiveFileFrame: TFilePanelFrame;
 var
-  Destination: string;
+  Slot: TFilePanelSlot;
+  Active: string;
+begin
+  Active := FActiveId();
+  for Slot in FFileOrder do
+    if Slot.Id = Active then
+      Exit(Slot.FileFrame);
+  Result := nil;
+end;
+
+function TFrameHost.FilePanelForList(AControl: TControl): TFilePanelPresenter;
+var
+  Slot: TFilePanelSlot;
+begin
+  if Assigned(AControl) then
+    for Slot in FFileOrder do
+      if Slot.FileList = AControl then
+        Exit(FindFilePanel(Slot.Id));
+  Result := nil;
+end;
+
+function TFrameHost.FocusForKey(const AKey: string): Boolean;
+begin
+  Result := FocusFilePanel(PanelSwitchDestination(FBindings, AKey, FActiveId(), FilePanelIds));
+end;
+
+function TFrameHost.FocusFilePanel(const AId: string): Boolean;
+var
   Slot: TFilePanelSlot;
 begin
   Result := False;
-  Destination := PanelSwitchDestination(FBindings, AKey, FActiveId(), FilePanelIds);
-  if Destination = '' then
+  if AId = '' then
     Exit;
   for Slot in FFileOrder do
-    if (Slot.Id = Destination) and Assigned(Slot.Focus) then
+    if (Slot.Id = AId) and Assigned(Slot.Focus) then
     begin
       Slot.Focus();
       Exit(True);

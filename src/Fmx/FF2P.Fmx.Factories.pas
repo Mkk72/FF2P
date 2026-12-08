@@ -87,6 +87,8 @@ begin
       FJobs, FNavigator, FOpener, FActivity, FSizeJobs);
     Frame.Attach(Result.FilePresenter);
     Result.FocusFileList := Frame.FocusFileList;
+    Result.FileList := Frame.DetailGrid;
+    Result.FileFrame := Frame;
     Result.FilePresenter.ConfigureSelection(Frame);
     Result.FilePresenter.ConfigureDetails(Frame);
     Result.FilePresenter.ConfigureSearchResults(Frame);

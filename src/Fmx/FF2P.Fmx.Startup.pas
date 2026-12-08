@@ -7,7 +7,9 @@ uses
   System.StrUtils,
   System.UITypes,
   System.IOUtils,
+  System.Rtti,
   FMX.Forms,
+  FMX.Platform,
   FMX.Platform.Win,
   FF2P.Core.Operations,
   FF2P.Core.CommandRegistry,
@@ -43,6 +45,8 @@ uses
   FF2P.Windows.ShellFiles,
   FF2P.Windows.ExternalPrograms,
   FF2P.Presentation.ExternalPrograms,
+  FF2P.Presentation.FileTextCopy,
+  FF2P.Presentation.CommandLine,
   FF2P.Windows.ShellSession,
   FF2P.Fmx.FrameHost,
   FF2P.Fmx.Factories,
@@ -177,7 +181,8 @@ end;
 
 procedure ConfigureCopy(AForm: TWorkspaceForm; AHost: TFrameHost; AActivity: TWorkspaceActivity;
   ASmoke: Boolean; const ASmokeRoot: string; const ALanguage: IUiLanguage;
-  AActions: TCommandRegistry<TSkinBinding, TNoOutput>);
+  AActions: TCommandRegistry<TSkinBinding, TNoOutput>;
+  ASmokeDriver: TFileOperationModalDriver);
 var
   Settings: TShellSettings;
   Registry: TCommandRegistry<TFileCommandContext, TNoOutput>;
@@ -201,8 +206,12 @@ begin
   Registry.RegisterCommand(DeleteFilesCommandId, TDeleteFiles.Create(TShellFileOperations.Create(Settings)));
   Registry.RegisterCommand(RenameFileCommandId, TRenameFile.Create(TShellFileOperations.Create(Settings)));
   Registry.RegisterCommand(CreateDirectoryCommandId, TCreateDirectory.Create(TShellFileOperations.Create(Settings)));
-  if ASmoke then
-    Prompt := CreateSmokeFileCommandPrompt
+  if Assigned(ASmokeDriver) then
+    Prompt := TFileCommandPrompt.Create(AForm, ALanguage,
+      function(ADialog: TFileOperationForm): TModalResult
+      begin
+        Result := ASmokeDriver.ShowDialog(ADialog);
+      end)
   else
     Prompt := TFileCommandPrompt.Create(AForm, ALanguage);
   Copy := TWorkspaceCopyPresenter.Create(AForm, TWorkspaceCopyPanels.Create(AHost, AActivity),
@@ -214,6 +223,31 @@ begin
     begin
       Copy.Invoke(ABinding);
     end));
+end;
+
+procedure WriteClipboardText(const AText: string);
+var
+  Clipboard: IFMXClipboardService;
+begin
+  if not TPlatformServices.Current.SupportsPlatformService(IFMXClipboardService, Clipboard) then
+    raise Exception.Create('Clipboard is unavailable');
+  Clipboard.SetClipboard(TValue.From<string>(AText));
+end;
+
+procedure ConfigureFileTextCopy(AHost: TFrameHost; AActions: TCommandRegistry<TSkinBinding, TNoOutput>;
+  const ALanguage: IUiLanguage; const AWrite: TProc<string>);
+var
+  EmptyMessage, SuccessMessage: string;
+begin
+  EmptyMessage := UiText(ALanguage, 'clipboard.no_entries', 'Select a file or folder');
+  SuccessMessage := UiText(ALanguage, 'clipboard.copied', 'Copied to clipboard: %d');
+  AActions.RegisterCommand(CopyNamesCommandId,
+    TFileTextAction.Create(FileTextLines(AHost.SelectedEntries, False), AWrite, EmptyMessage, SuccessMessage));
+  AActions.RegisterCommand(CopyPathsCommandId,
+    TFileTextAction.Create(FileTextLines(AHost.SelectedEntries, True), AWrite, EmptyMessage, SuccessMessage));
+  AActions.RegisterCommand(CopyDirectoryPathCommandId,
+    TFileTextAction.Create(DirectoryTextLines(AHost.DirectoryPath), AWrite,
+      UiText(ALanguage, 'clipboard.no_directory', 'No folder is open in the requested panel'), SuccessMessage));
 end;
 
 procedure ConfigureExternalPrograms(AForm: TWorkspaceForm; AHost: TFrameHost;
@@ -234,18 +268,28 @@ begin
 end;
 
 procedure ConfigureSearch(AForm: TWorkspaceForm; AHost: TFrameHost; AActivity: TWorkspaceActivity;
-  const AAliases: IAliasTargets; const ALanguage: IUiLanguage; const AProfileDirectory: string);
+  const AAliases: IAliasTargets; const ALanguage: IUiLanguage; const AProfileDirectory,
+  ASettingsName: string);
 var
   Navigator: ILocationNavigator;
   Jobs: ISearchJobs;
+  ProgramLauncher: IExternalProgramLauncher;
+  Viewer, Editor, NoFile: string;
   Templates: ISearchTemplateStore;
+  History: ISearchHistoryStore;
   Language: IUiLanguage;
 begin
   Navigator := TWindowsLocationNavigator.Create(AAliases);
   Jobs := TThreadSearchJobs.Create(TFileSearch.Create(TWindowsDirectoryReader.Create, TWindowsSearchText.Create));
   Language := ALanguage;
+  ProgramLauncher := TWindowsExternalProgramLauncher.Create(ExtractFileDir(ParamStr(0)));
+  LoadExternalProgramPaths(ASettingsName, Viewer, Editor);
+  NoFile := UiText(Language, 'external.file_required', 'Place the cursor on a file');
   if AProfileDirectory <> '' then
+  begin
     Templates := TSearchTemplateIni.Create(TPath.Combine(AProfileDirectory, 'search-templates.ini'));
+    History := TSearchHistoryIni.Create(TPath.Combine(AProfileDirectory, 'ff2p.ini'));
+  end;
   AForm.ConfigureSearch(
     procedure(const ABinding: TSkinBinding)
     var
@@ -253,6 +297,9 @@ begin
       Panels: TArray<string>;
       Source, Target: TFilePanelPresenter;
       Dialog: TSearchForm;
+      Cursor: TFileCursorSource;
+      Selected: TFileEntry;
+      Action: TModalResult;
     begin
       Active := AActivity.ActiveId;
       Panels := AHost.FilePanelIds;
@@ -267,11 +314,24 @@ begin
       end;
       Dialog := TSearchForm.Create(AForm);
       try
-        Dialog.Attach(Source.CurrentLocation.Path, Navigator, Jobs, Language, Templates);
-        if Dialog.ShowModal = mrOk then
+        Dialog.Attach(Source.CurrentLocation.Path, Navigator, Jobs, Language, Templates, History);
+        Cursor :=
+          function(const ASource: string; out AEntry: TFileEntry): Boolean
+          begin
+            Result := Dialog.TrySelectedResult(AEntry);
+          end;
+        Dialog.ConfigureResultActions(TExternalProgramAction.Create(Cursor, ProgramLauncher, Viewer, NoFile),
+          TExternalProgramAction.Create(Cursor, ProgramLauncher, Editor, NoFile));
+        Action := Dialog.ShowModal;
+        if Action = mrOk then
         begin
           Target.ShowSearchResults(Dialog.Results);
-          Target.Activate;
+          AHost.FocusFilePanel(TargetId);
+        end
+        else if (Action = mrRetry) and Dialog.TrySelectedResult(Selected) then
+        begin
+          Target.GoToFile(Selected.Location);
+          AHost.FocusFilePanel(TargetId);
         end;
       finally
         Dialog.Free;
@@ -301,6 +361,11 @@ var
   Language: IUiLanguage;
   Appearance: TFilePanelAppearance;
   DriveTop, DriveBottom: Integer;
+  SmokeDriver: TFileOperationModalDriver;
+  ClipboardWriter: TProc<string>;
+  SmokeClipboard: string;
+  CommandLauncher: TCommandLauncher;
+  CommandShell, SmokeCommand, SmokeCommandDirectory: string;
 begin
   Application.Initialize;
   Application.CreateForm(TWorkspaceForm, WorkspaceForm);
@@ -331,8 +396,8 @@ begin
     Bookmarks := TBookmarkManager.Create(TBookmarkJsonStore.Create(BookmarkFileName));
     BookmarkInitError := InitializeWindowsBookmarks(Bookmarks, ProfileDirectory);
     ViewStore := TFileViewJsonStore.Create(TPath.Combine(ProfileDirectory, 'views'));
-    NavigationStore := TPanelNavigationIni.Create(TPath.Combine(ProfileDirectory, 'panel-navigation.ini'));
   end;
+  NavigationStore := TPanelNavigationIni.Create(TPath.Combine(ExtractFileDir(SettingsName), 'panel-navigation.ini'));
   Actions := TCommandRegistry<TSkinBinding, TNoOutput>.Create;
   ActionDispatcher := Actions;
   if ASmoke then
@@ -366,7 +431,10 @@ begin
     end;
   end;
   WorkspaceForm.ApplyLanguage(Language);
-  ConfigureCopy(WorkspaceForm, Host, ActivityObject, ASmoke, ASmokeRoot, Language, Actions);
+  SmokeDriver := nil;
+  if ASmoke then
+    SmokeDriver := TFileOperationModalDriver.Create(WorkspaceForm);
+  ConfigureCopy(WorkspaceForm, Host, ActivityObject, ASmoke, ASmokeRoot, Language, Actions, SmokeDriver);
   ToggleEditor :=
     procedure
     begin
@@ -385,9 +453,41 @@ begin
     TFilterPresetsJson.Create(TPath.Combine(ExtractFileDir(SettingsName), 'filter-presets.json'),
       TPath.Combine(ExtractFilePath(ParamStr(0)), 'presets\file-filters.json'),
       TPath.Combine(ExtractFilePath(ParamStr(0)), 'presets\total-commander\file-filters')));
-  ConfigureSearch(WorkspaceForm, Host, ActivityObject, Aliases, Language, ProfileDirectory);
+  ConfigureSearch(WorkspaceForm, Host, ActivityObject, Aliases, Language, ProfileDirectory, SettingsName);
   ConfigureExternalPrograms(WorkspaceForm, Host, Actions, SettingsName, Language);
+  if ASmoke then
+    ClipboardWriter :=
+      procedure(AText: string)
+      begin
+        SmokeClipboard := AText;
+      end
+  else
+    ClipboardWriter :=
+      procedure(AText: string)
+      begin
+        WriteClipboardText(AText);
+      end;
+  ConfigureFileTextCopy(Host, Actions, Language, ClipboardWriter);
+  if ASmoke then
+    CommandLauncher :=
+      function(const ACommand, ADirectory: string): TOperationOutcome
+      begin
+        SmokeCommand := ACommand;
+        SmokeCommandDirectory := ADirectory;
+        Result := TOperationOutcome.Create(osSucceeded);
+      end
+  else
+  begin
+    CommandShell := LoadCommandShell(SettingsName);
+    CommandLauncher :=
+      function(const ACommand, ADirectory: string): TOperationOutcome
+      begin
+        Result := LaunchPowerShellCommand(CommandShell, ACommand, ADirectory);
+      end;
+  end;
+  WorkspaceForm.ConfigureCommandLine(TCommandLineHistoryIni.Create(SettingsName), CommandLauncher);
   SkinDirectory := TPath.Combine(ExtractFilePath(ParamStr(0)), 'skins');
+  WorkspaceForm.ConfigureMenuPaths(SkinDirectory, ExtractFileDir(SettingsName));
 
   if ASmoke then
   begin
@@ -395,8 +495,22 @@ begin
       RunFmxSmoke(WorkspaceForm, Host, ActivityObject, SkinDirectory);
       RunBookmarkEditorSmoke(WorkspaceForm, Host, Bookmarks);
       RunBookmarkFmxSmoke(WorkspaceForm, Host, ActivityObject, Bookmarks, Navigate);
-      RunCopyFmxSmoke(WorkspaceForm, Host, SkinDirectory, ASmokeRoot, Bookmarks, Navigate);
+      RunCopyFmxSmoke(WorkspaceForm, Host, SkinDirectory, ASmokeRoot, Bookmarks, Navigate, SmokeDriver);
       RunSelectionFmxSmoke(WorkspaceForm, Host, ActivityObject, SkinDirectory, ASmokeRoot);
+      RunFileTextCopySmoke(WorkspaceForm, Host, SkinDirectory, ASmokeRoot,
+        function: string
+        begin
+          Result := SmokeClipboard;
+        end);
+      RunCommandLineSmoke(WorkspaceForm, Host, SkinDirectory, ASmokeRoot,
+        function: string
+        begin
+          Result := SmokeCommand;
+        end,
+        function: string
+        begin
+          Result := SmokeCommandDirectory;
+        end);
     finally
       FreeAndNil(WorkspaceForm);
     end;

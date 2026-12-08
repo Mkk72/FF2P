@@ -20,7 +20,8 @@ type
     IFileRename, IFileDelete, IDirectoryCreate)
   private
     FSettings: TShellSettings;
-    function TransferFlags: DWORD;
+    function RunTransfer(const AContext: TOperationContext; const AQueue: TShellQueue;
+      const ASources: TArray<TFileLocation>): TOperationOutcome;
     procedure CheckNameAvailable(const APath: string);
     procedure RequireRecycleVolume(const ASource: TFileLocation);
     function MutationItem(const ALocation: TFileLocation; AAllowRoot: Boolean = False): IShellItem;
@@ -70,11 +71,19 @@ begin
   Result := ShellItem(LocalLocation(Path));
 end;
 
-function TShellFileOperations.TransferFlags: DWORD;
+function TShellFileOperations.RunTransfer(const AContext: TOperationContext;
+  const AQueue: TShellQueue; const ASources: TArray<TFileLocation>): TOperationOutcome;
+var
+  Settings: TShellSettings;
+  Flags: DWORD;
 begin
-  Result := FOF_NOCONFIRMMKDIR;
-  if FSettings.UiMode = suHeadless then
-    Result := Result or FOF_RENAMEONCOLLISION or ShellPreserveFileExtensions;
+  Settings := FSettings;
+  if AContext.Unattended then
+    Settings.UiMode := suHeadless;
+  Flags := FOF_NOCONFIRMMKDIR;
+  if Settings.UiMode = suHeadless then
+    Flags := Flags or FOF_RENAMEONCOLLISION or ShellPreserveFileExtensions;
+  Result := RunShellBatch(Settings, Flags, AContext, AQueue, ASources);
 end;
 
 procedure TShellFileOperations.CheckNameAvailable(const APath: string);
@@ -105,7 +114,7 @@ begin
     Exit(TOperationOutcome.Create(osFailed, 'No files were selected'));
 
   Request := ARequest;
-  Result := RunShellBatch(FSettings, TransferFlags, AContext,
+  Result := RunTransfer(AContext,
     procedure(const Operation: IFileOperation)
     var
       Source: TFileLocation;
@@ -128,7 +137,7 @@ begin
 
   Sources := ASources;
   Target := ADestination;
-  Result := RunShellBatch(FSettings, TransferFlags, AContext,
+  Result := RunTransfer(AContext,
     procedure(const Operation: IFileOperation)
     var
       Source: TFileLocation;

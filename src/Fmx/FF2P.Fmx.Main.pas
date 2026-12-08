@@ -11,46 +11,83 @@ uses
   FMX.Controls.Presentation,
   FMX.Forms,
   FMX.StdCtrls,
+  FMX.ComboEdit,
+  FMX.Menus,
   FMX.Layouts,
   FF2P.Presentation.Workspace,
+  FF2P.Presentation.CommandLine,
   FF2P.Presentation.Copy,
   FF2P.Presentation.Search,
   FF2P.Presentation.Actions,
   FF2P.Presentation.Language,
   FF2P.Presentation.Skin,
+  FF2P.Fmx.CommandBar,
   FF2P.Fmx.FrameHost;
 
 type
-  TWorkspaceForm = class(TForm, IWorkspaceView, IWorkspaceCopyView, IFileOperationProgressView)
+  TWorkspaceForm = class(TForm, IWorkspaceView, IWorkspaceCopyView, IFileOperationProgressView,
+    ICommandLineView)
     WorkspaceArea: TLayout;
+    WorkspaceMenu: TMenuBar;
     BookmarkEditorArea: TLayout;
+    BottomCommandArea: TLayout;
+    CommandBarArea: TLayout;
+    CommandLineArea: TLayout;
+    CommandLineEdit: TComboEdit;
+    CommandLineLabel: TLabel;
+    CommandHistoryButton: TSpeedButton;
     StatusLabel: TLabel;
     ProgressRow: TLayout;
     FileProgressBar: TProgressBar;
     FileProgressLabel: TLabel;
     CancelOperationButton: TButton;
     FileProgressTimer: TTimer;
+    procedure CommandHistoryClick(Sender: TObject);
+    procedure WorkspaceMenuClick(Sender: TObject);
     procedure FileProgressTick(Sender: TObject);
     procedure CancelOperationClick(Sender: TObject);
     procedure WorkspaceKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar; Shift: TShiftState);
   private
+    FCommandBar: TCommandBarFrame;
+    FCommandLine: TCommandLinePresenter;
     FHost: TFrameHost;
     FPresenter: TWorkspacePresenter;
     FCopy: TWorkspaceCopyPresenter;
     FResetBookmarks: TProc;
     FStartSearch: TBindingCallback;
     FActions: IActionDispatcher;
+    FMenuLanguage: IUiLanguage;
+    FSkinDirectory, FSettingsDirectory: string;
+    FAltSearchWindow: NativeUInt;
+    FAltSearchList: TControl;
+    FAltSearchPrefix: string;
+    FAltSearchDirectories: Boolean;
+    function HandleCommandLineKey(AKey: Word; AShift: TShiftState): Boolean;
+    procedure RunMenuAction(AAction: NativeInt);
+    procedure RunMenuShortcut(const AShortcut: string);
+    function SearchWithAlt(AKey: Word; AKeyData: NativeInt): Boolean;
+    procedure ResetAltSearch;
+    function ReadCommandBarShift: TShiftState;
+    procedure InvokeCommandBarKey(AKey: Word; AShift: TShiftState);
     function InvokeActionKey(const AShortcut: string): Boolean;
     function InvokeSearchKey(const AShortcut: string): Boolean;
+  protected
+    procedure CreateHandle; override;
   public
     destructor Destroy; override;
     procedure KeyDown(var Key: Word; var KeyChar: WideChar; Shift: TShiftState); override;
     procedure Configure(AHost: TFrameHost; const ASource: ISkinSource);
+    procedure ConfigureCommandLine(const AHistory: ICommandLineHistory; const ALauncher: TCommandLauncher);
+    procedure ConfigureMenuPaths(const ASkinDirectory, ASettingsDirectory: string);
+    procedure ShowCommandDraft(const AText: string);
+    procedure ShowCommandHistory(const AValues: TArray<string>);
+    procedure ShowCommandStatus(const AText: string);
     function LoadSkin(const AFileName: string): Boolean;
     procedure ConfigureBookmarkEditor(AFrame: TFrame; const AReset: TProc);
     procedure ToggleBookmarkEditor;
     procedure MountSkin(ASkin: TSkinDefinition);
     procedure ShowSkinError(const AMessage: string);
+    property CommandBar: TCommandBarFrame read FCommandBar;
     procedure ApplyLanguage(const ALanguage: IUiLanguage);
     procedure ConfigureSearch(const AStartSearch: TBindingCallback);
     procedure ConfigureActions(const AActions: IActionDispatcher);
@@ -64,11 +101,77 @@ var
 
 implementation
 
+uses
+  System.UITypes,
+  System.IOUtils,
+  FMX.Platform.Win,
+  Winapi.Windows,
+  Winapi.Messages,
+  Winapi.CommCtrl,
+  FF2P.Presentation.FilePanel,
+  FF2P.Presentation.FileView,
+  FF2P.Fmx.Files,
+  FF2P.Fmx.FileOperationDialog,
+  FF2P.Core.FilePorts;
+
 {$R *.fmx}
+
+function WorkspaceAltSearch(AWindow: HWND; AMessage: UINT; AKey: WPARAM;
+  AKeyData: LPARAM; AId: UINT_PTR; AReference: DWORD_PTR): LRESULT; stdcall;
+var
+  Form: TWorkspaceForm;
+begin
+  Form := TWorkspaceForm(AReference);
+  case AMessage of
+    WM_SYSKEYDOWN:
+      if Form.SearchWithAlt(Word(AKey), AKeyData) then
+        Exit(0);
+    WM_SYSKEYUP, WM_KEYUP:
+      if AKey = VK_MENU then
+      begin
+        // An Alt search has already consumed the letter. Keep menu focus unchanged.
+        if Form.FAltSearchPrefix <> '' then
+        begin
+          Form.ResetAltSearch;
+          Exit(0);
+        end;
+        Form.ResetAltSearch;
+      end;
+    WM_ACTIVATE:
+      if LoWord(AKey) = WA_INACTIVE then
+        Form.ResetAltSearch;
+    WM_NCDESTROY:
+      begin
+        RemoveWindowSubclass(AWindow, WorkspaceAltSearch, AId);
+        Form.FAltSearchWindow := 0;
+      end;
+  end;
+  Result := DefSubclassProc(AWindow, AMessage, AKey, AKeyData);
+end;
+
+procedure TWorkspaceForm.CreateHandle;
+var
+  Window: HWND;
+  CommonControls: TInitCommonControlsEx;
+begin
+  inherited;
+  CommonControls.dwSize := SizeOf(CommonControls);
+  CommonControls.dwICC := ICC_STANDARD_CLASSES;
+  InitCommonControlsEx(CommonControls);
+  Window := WindowHandleToPlatform(Handle).Wnd;
+  if SetWindowSubclass(Window, WorkspaceAltSearch, UINT_PTR(Self), DWORD_PTR(Self)) then
+    FAltSearchWindow := Window;
+end;
 
 destructor TWorkspaceForm.Destroy;
 begin
+  if Assigned(CommandLineEdit) and CommandLineEdit.DroppedDown then
+    CommandLineEdit.CloseDropDown;
+  if FAltSearchWindow <> 0 then
+    RemoveWindowSubclass(FAltSearchWindow, WorkspaceAltSearch, UINT_PTR(Self));
   FileProgressTimer.Enabled := False;
+  FCommandBar.Free;
+  FreeAndNil(FCommandLine);
   FCopy.Free;
   FPresenter.Free;
   FHost.Free;
@@ -79,6 +182,21 @@ procedure TWorkspaceForm.Configure(AHost: TFrameHost; const ASource: ISkinSource
 begin
   FHost := AHost;
   FPresenter := TWorkspacePresenter.Create(Self, ASource);
+  FCommandBar := TCommandBarFrame.Create(Self);
+  FCommandBar.Parent := CommandBarArea;
+  FCommandBar.Attach(ReadCommandBarShift, InvokeCommandBarKey,
+    procedure
+    begin
+      Close;
+    end);
+  FCommandBar.BindHeight(
+    procedure(AHeight: Single)
+    begin
+      if CommandBarArea.Height <> AHeight then
+        CommandBarArea.Height := AHeight;
+      if BottomCommandArea.Height <> AHeight + CommandLineArea.Height then
+        BottomCommandArea.Height := AHeight + CommandLineArea.Height;
+    end);
 end;
 
 procedure TWorkspaceForm.ConfigureBookmarkEditor(AFrame: TFrame; const AReset: TProc);
@@ -92,7 +210,8 @@ var
   Editing: Boolean;
 begin
   Editing := not BookmarkEditorArea.Visible;
-  StatusLabel.Visible := not Editing;
+  BottomCommandArea.Visible := not Editing;
+  StatusLabel.Visible := not Editing and (StatusLabel.Text <> '');
   ProgressRow.Visible := not Editing and (FileProgressTimer.Enabled or (FileProgressLabel.Text <> ''));
   WorkspaceArea.Visible := not Editing;
   BookmarkEditorArea.Visible := Editing;
@@ -107,31 +226,336 @@ end;
 
 procedure TWorkspaceForm.MountSkin(ASkin: TSkinDefinition);
 begin
+  ResetAltSearch;
   FHost.Mount(ASkin);
-  StatusLabel.Text := 'Skin: ' + ASkin.Id;
+  FCommandBar.ApplySkin(FHost.Bindings);
+  ShowCopyStatus('');
 end;
 
 procedure TWorkspaceForm.ShowSkinError(const AMessage: string);
 begin
-  StatusLabel.Text := AMessage;
+  ShowCopyStatus(AMessage);
+end;
+
+procedure TWorkspaceForm.ResetAltSearch;
+begin
+  FAltSearchList := nil;
+  FAltSearchPrefix := '';
+end;
+
+function TWorkspaceForm.SearchWithAlt(AKey: Word; AKeyData: NativeInt): Boolean;
+const
+  AltKeyContext = $20000000;
+var
+  Panel: TFilePanelPresenter;
+  List: TControl;
+  Character: WideChar;
+  Shift: TShiftState;
+  Shortcut: string;
+  Binding: TSkinBinding;
+begin
+  Result := False;
+  if not Assigned(FHost) then
+    Exit;
+  List := ActiveControl;
+  if FAltSearchList <> List then
+    ResetAltSearch;
+  Panel := FHost.FilePanelForList(List);
+  if not Assigned(Panel) or BookmarkEditorArea.Visible or ((AKeyData and AltKeyContext) = 0) then
+    Exit;
+  Character := AltSearchCharacter(AKey, (Cardinal(AKeyData) shr 16) and $FF);
+  if Character = #0 then
+  begin
+    if AKey <> VK_SHIFT then
+      ResetAltSearch;
+    Exit;
+  end;
+  Shift := [ssAlt];
+  if GetKeyState(VK_SHIFT) < 0 then
+    Include(Shift, ssShift);
+  Shortcut := ShortcutName(AKey, Shift);
+  for Binding in FHost.Bindings do
+    if SameText(Binding.Key, Shortcut) then
+    begin
+      ResetAltSearch;
+      Exit;
+    end;
+  if FAltSearchDirectories <> (ssShift in Shift) then
+    ResetAltSearch;
+  FAltSearchList := List;
+  FAltSearchDirectories := ssShift in Shift;
+  FAltSearchPrefix := FAltSearchPrefix + Character;
+  Panel.FocusNamePrefix(FAltSearchPrefix, FAltSearchDirectories);
+  Result := True;
+end;
+
+function TWorkspaceForm.ReadCommandBarShift: TShiftState;
+begin
+  Result := [];
+  if GetForegroundWindow <> WindowHandleToPlatform(Handle).Wnd then
+    Exit;
+  if GetAsyncKeyState(VK_CONTROL) < 0 then
+    Include(Result, ssCtrl);
+  if GetAsyncKeyState(VK_MENU) < 0 then
+    Include(Result, ssAlt);
+  if GetAsyncKeyState(VK_SHIFT) < 0 then
+    Include(Result, ssShift);
+end;
+
+procedure TWorkspaceForm.InvokeCommandBarKey(AKey: Word; AShift: TShiftState);
+var
+  Key: Word;
+  KeyChar: WideChar;
+begin
+  Key := AKey;
+  KeyChar := #0;
+  KeyDown(Key, KeyChar, AShift);
+end;
+
+procedure TWorkspaceForm.ConfigureCommandLine(const AHistory: ICommandLineHistory;
+  const ALauncher: TCommandLauncher);
+begin
+  FreeAndNil(FCommandLine);
+  FCommandLine := TCommandLinePresenter.Create(Self, AHistory, ALauncher);
+  FCommandLine.LoadHistory;
+end;
+
+procedure TWorkspaceForm.ShowCommandDraft(const AText: string);
+begin
+  CommandLineEdit.Text := AText;
+  CommandLineEdit.SetFocus;
+  CommandLineEdit.SelStart := Length(AText);
+end;
+
+procedure TWorkspaceForm.ShowCommandHistory(const AValues: TArray<string>);
+var
+  Draft, Value: string;
+begin
+  Draft := CommandLineEdit.Text;
+  CommandLineEdit.Items.BeginUpdate;
+  try
+    CommandLineEdit.Items.Clear;
+    for Value in AValues do
+      CommandLineEdit.Items.Add(Value);
+  finally
+    CommandLineEdit.Items.EndUpdate;
+  end;
+  CommandLineEdit.Text := Draft;
+  CommandHistoryButton.Enabled := Length(AValues) > 0;
+end;
+
+procedure TWorkspaceForm.ShowCommandStatus(const AText: string);
+begin
+  ShowCopyStatus(AText);
+end;
+
+procedure TWorkspaceForm.CommandHistoryClick(Sender: TObject);
+begin
+  if CommandLineEdit.DroppedDown then
+    CommandLineEdit.CloseDropDown
+  else
+  begin
+    CommandLineEdit.SetFocus;
+    CommandLineEdit.DropDown;
+  end;
+end;
+
+function TWorkspaceForm.HandleCommandLineKey(AKey: Word; AShift: TShiftState): Boolean;
+var
+  Directory: string;
+  Entry: TFileEntry;
+begin
+  Result := False;
+  if not Assigned(FCommandLine) then
+    Exit;
+  if (AShift = []) and (AKey = vkReturn) and (ActiveControl = CommandLineEdit) and
+    not CommandLineEdit.DroppedDown then
+  begin
+    FCommandLine.Submit(CommandLineEdit.Text, FHost.DirectoryPath('active'));
+    Exit(True);
+  end;
+  if (AShift <> [ssCtrl]) or ((AKey <> Ord('P')) and (AKey <> vkReturn)) then
+    Exit;
+  if (ActiveControl <> nil) and (ActiveControl <> CommandLineEdit) and
+    not Assigned(FHost.FilePanelForList(ActiveControl)) then
+    Exit;
+  Directory := FHost.DirectoryPath('active');
+  if AKey = Ord('P') then
+    FCommandLine.InsertDirectory(CommandLineEdit.Text, Directory)
+  else if FHost.TryCursorEntry('active', Entry) then
+    FCommandLine.InsertEntry(CommandLineEdit.Text, Directory, Entry.Name, Entry.Location.Path);
+  Result := True;
 end;
 
 procedure TWorkspaceForm.KeyDown(var Key: Word; var KeyChar: WideChar; Shift: TShiftState);
+var
+  Shortcut: string;
 begin
-  if not BookmarkEditorArea.Visible and Assigned(FHost) and (Key <> 0) and
-    (FHost.FocusForKey(ShortcutName(Key, Shift)) or FHost.OpenTabForKey(ShortcutName(Key, Shift)) or
-      FHost.PinForKey(ShortcutName(Key, Shift))) then
+  if not BookmarkEditorArea.Visible and Assigned(FHost) and (Key <> 0) then
   begin
-    Key := 0;
-    KeyChar := #0;
-    Exit;
+    Shortcut := ShortcutName(Key, Shift);
+    // FMX grids consume F2 for in-place editing even when read-only.
+    if HandleCommandLineKey(Key, Shift) or FHost.FocusForKey(Shortcut) or
+      FHost.OpenTabForKey(Shortcut) or FHost.PinForKey(Shortcut) or
+      ((Key = vkF2) and Assigned(FCopy) and Assigned(FHost.FilePanelForList(ActiveControl)) and
+        FCopy.InvokeKey(Shortcut)) then
+    begin
+      Key := 0;
+      KeyChar := #0;
+      Exit;
+    end;
   end;
   inherited;
 end;
 
+procedure TWorkspaceForm.ConfigureMenuPaths(const ASkinDirectory, ASettingsDirectory: string);
+begin
+  FSkinDirectory := ASkinDirectory;
+  FSettingsDirectory := ASettingsDirectory;
+end;
+
+const
+  FirstMenuShortcut = 101;
+  MenuShortcuts: array[FirstMenuShortcut..128] of string = (
+    'F3', 'F4', 'F5', 'F6', 'F2', 'F7', 'F8', 'Ctrl+Shift+N', 'Ctrl+Shift+C', 'Ctrl+Shift+P', 'Ctrl+Shift+D', 'Ctrl+A', 'Ctrl+Num-', 'Num*', 'Insert', 'Num+', 'Num-', 'Alt+Num+', 'Alt+Num-', 'Ctrl+Num/', 'Num/', 'Tab', 'Shift+Tab', 'Ctrl+T', 'Ctrl+Up', 'Ctrl+Shift+Up', 'Alt+F7', 'Space'
+  );
+
+procedure TWorkspaceForm.WorkspaceMenuClick(Sender: TObject);
+var
+  Item: TMenuItem;
+begin
+  Item := TMenuItem(Sender);
+  if (Item.Tag >= Low(MenuShortcuts)) and (Item.Tag <= High(MenuShortcuts)) then
+  begin
+    if not BookmarkEditorArea.Visible then
+      RunMenuShortcut(MenuShortcuts[Item.Tag]);
+  end
+  else
+    RunMenuAction(Item.Tag);
+end;
+
+procedure TWorkspaceForm.RunMenuShortcut(const AShortcut: string);
+var
+  Frame: TFilePanelFrame;
+  Panel: TFilePanelPresenter;
+begin
+  if FHost.FocusForKey(AShortcut) or FHost.OpenTabForKey(AShortcut) or FHost.PinForKey(AShortcut) or
+    FCopy.InvokeKey(AShortcut) or InvokeSearchKey(AShortcut) or InvokeActionKey(AShortcut) then
+    Exit;
+  Frame := FHost.ActiveFileFrame;
+  if not Assigned(Frame) then
+    Exit;
+  Panel := FHost.FilePanelForList(Frame.DetailGrid);
+  if Assigned(Panel) then
+    Panel.SelectionPresenter.HandleKey(AShortcut);
+end;
+
+procedure TWorkspaceForm.RunMenuAction(AAction: NativeInt);
+var
+  Frame: TFilePanelFrame;
+  Panel: TFilePanelPresenter;
+  Input: IFileNamePrompt;
+  Prefix: string;
+begin
+  case AAction of
+    2: begin Close; Exit; end;
+    6: begin ToggleBookmarkEditor; Exit; end;
+  end;
+  if BookmarkEditorArea.Visible then
+    Exit;
+  case AAction of
+    21: begin LoadSkin(TPath.Combine(FSkinDirectory, 'commander.json')); Exit; end;
+    22: begin LoadSkin(TPath.Combine(FSkinDirectory, 'three-files.json')); Exit; end;
+    26: begin CommandLineEdit.SetFocus; Exit; end;
+    27: begin CommandHistoryClick(CommandHistoryButton); Exit; end;
+    28, 29, 30:
+      begin
+        CommandLineEdit.SetFocus;
+        case AAction of
+          28: HandleCommandLineKey(Ord('P'), [ssCtrl]);
+          29: HandleCommandLineKey(vkReturn, [ssCtrl]);
+          30: HandleCommandLineKey(vkReturn, []);
+        end;
+        Exit;
+      end;
+  end;
+
+  Frame := FHost.ActiveFileFrame;
+  if not Assigned(Frame) then
+    Exit;
+  Panel := FHost.FilePanelForList(Frame.DetailGrid);
+  if not Assigned(Panel) then
+    Exit;
+
+  case AAction of
+    1: Panel.OpenSelected;
+    3: Panel.NavigateUp;
+    4:
+      begin
+        Panel.ReturnToFiles;
+        Frame.AddressEdit.SetFocus;
+        Frame.AddressEdit.SelectAll;
+      end;
+    5: Frame.RefreshClick(Frame.RefreshButton);
+    7: Frame.ModeClick(Frame.ModeButton);
+    8: Panel.ToggleDetailColumn(dcExtension);
+    9: Panel.ToggleDetailColumn(dcSize);
+    10: Panel.ToggleDetailColumn(dcModified);
+    11: Panel.ToggleFileIcons;
+    12: Panel.ToggleFolderIcons;
+    31: Panel.SortBy(fsName, False);
+    32: Panel.SortBy(fsExtension, False);
+    33: Panel.SortBy(fsSize, False);
+    34: Panel.SortBy(fsModified, False);
+    13:
+      begin
+        Panel.ReturnToFiles;
+        Frame.FilterEdit.SetFocus;
+      end;
+    14: Frame.ClearFilterClick(Frame.ClearFilterButton);
+    15: Frame.FilterPresetClick(Frame.FilterPresetButton);
+    16: Frame.ReturnToFilesClick(Frame.ReturnToFilesButton);
+    17, 18: Panel.NewTab(AAction = 18);
+    19: Panel.CloseTab;
+    20: Panel.CycleTabLock;
+    23:
+      begin
+        TDirectory.CreateDirectory(FSettingsDirectory);
+        Panel.Navigate(FSettingsDirectory);
+      end;
+    24, 25:
+      begin
+        Input := TFileCommandPrompt.Create(Self, FMenuLanguage);
+        if Input.AskName(UiText(FMenuLanguage, 'menu.quickprefix', 'Find by name prefix'), '', Prefix) then
+        begin
+          Panel.FocusNamePrefix(Prefix, AAction = 25);
+          Frame.FocusFileList;
+        end;
+      end;
+  end;
+end;
+
+procedure LocalizeMenu(AParent: TFmxObject; const ALanguage: IUiLanguage);
+var
+  Child: TFmxObject;
+  Item: TMenuItem;
+begin
+  for Child in AParent.Children do
+    if Child is TMenuItem then
+    begin
+      Item := TMenuItem(Child);
+      Item.Text := UiText(ALanguage, 'menu.' + LowerCase(Copy(Item.Name, 5, MaxInt)), Item.Text);
+      LocalizeMenu(Item, ALanguage);
+    end;
+end;
+
 procedure TWorkspaceForm.ApplyLanguage(const ALanguage: IUiLanguage);
 begin
+  FMenuLanguage := ALanguage;
+  LocalizeMenu(WorkspaceMenu, ALanguage);
   CancelOperationButton.Text := UiText(ALanguage, 'common.cancel', 'Cancel');
+  FCommandBar.ApplyLanguage(ALanguage);
+  CommandHistoryButton.Hint := UiText(ALanguage, 'command_line.history', 'Command history');
 end;
 
 procedure TWorkspaceForm.ConfigureActions(const AActions: IActionDispatcher);
@@ -176,6 +600,7 @@ end;
 procedure TWorkspaceForm.ShowCopyStatus(const AText: string);
 begin
   StatusLabel.Text := AText;
+  StatusLabel.Visible := not BookmarkEditorArea.Visible and (AText <> '');
 end;
 
 procedure TWorkspaceForm.ShowFileProgress(const AProgress: TFileProgressDisplay);

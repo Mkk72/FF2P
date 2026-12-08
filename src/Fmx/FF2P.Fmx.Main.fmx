@@ -6,11 +6,398 @@ object WorkspaceForm: TWorkspaceForm
   ClientHeight = 690
   Position = ScreenCenter
   OnKeyDown = WorkspaceKeyDown
+  object WorkspaceMenu: TMenuBar
+    Align = Top
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    object MenuFiles: TMenuItem
+      Text = 'Files'
+      object MenuOpen: TMenuItem
+        Text = 'Open'
+        Tag = 1
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuViewFile: TMenuItem
+        Text = 'View (F3)'
+        Tag = 101
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuEditFile: TMenuItem
+        Text = 'Edit (F4)'
+        Tag = 102
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuCopy: TMenuItem
+        Text = 'Copy (F5)'
+        Tag = 103
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuMove: TMenuItem
+        Text = 'Move (F6)'
+        Tag = 104
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuRename: TMenuItem
+        Text = 'Rename (F2)'
+        Tag = 105
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuDirectory: TMenuItem
+        Text = 'New folder (F7)'
+        Tag = 106
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuRecycle: TMenuItem
+        Text = 'Move to Recycle Bin (F8)'
+        Tag = 107
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuCopyNames: TMenuItem
+        Text = 'Copy names (Ctrl+Shift+N)'
+        Tag = 108
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuCopyPaths: TMenuItem
+        Text = 'Copy full paths (Ctrl+Shift+C)'
+        Tag = 109
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuCopySource: TMenuItem
+        Text = 'Copy current folder path (Ctrl+Shift+P)'
+        Tag = 110
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuCopyDestination: TMenuItem
+        Text = 'Copy destination path (Ctrl+Shift+D)'
+        Tag = 111
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuExit: TMenuItem
+        Text = 'Exit (Alt+F4)'
+        Tag = 2
+        OnClick = WorkspaceMenuClick
+      end
+    end
+    object MenuMark: TMenuItem
+      Text = 'Mark'
+      object MenuMarkAll: TMenuItem
+        Text = 'Select all'
+        Tag = 112
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuClearAll: TMenuItem
+        Text = 'Clear selection'
+        Tag = 113
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuInvert: TMenuItem
+        Text = 'Invert selection'
+        Tag = 114
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuToggleMark: TMenuItem
+        Text = 'Toggle cursor mark'
+        Tag = 115
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuMarkMask: TMenuItem
+        Text = 'Select by mask'
+        Tag = 116
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuClearMask: TMenuItem
+        Text = 'Clear by mask'
+        Tag = 117
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuMarkExtension: TMenuItem
+        Text = 'Select by extension'
+        Tag = 118
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuClearExtension: TMenuItem
+        Text = 'Clear by extension'
+        Tag = 119
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuSaveMarks: TMenuItem
+        Text = 'Save selection'
+        Tag = 120
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuRestoreMarks: TMenuItem
+        Text = 'Restore selection'
+        Tag = 121
+        OnClick = WorkspaceMenuClick
+      end
+    end
+    object MenuNavigation: TMenuItem
+      Text = 'Navigation'
+      object MenuParent: TMenuItem
+        Text = 'Up one level (Backspace)'
+        Tag = 3
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuAddress: TMenuItem
+        Text = 'Enter folder path'
+        Tag = 4
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuRefresh: TMenuItem
+        Text = 'Refresh'
+        Tag = 5
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuNextPane: TMenuItem
+        Text = 'Next panel'
+        Tag = 122
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuPrevPane: TMenuItem
+        Text = 'Previous panel'
+        Tag = 123
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuPin: TMenuItem
+        Text = 'Pin current folder (Ctrl+T)'
+        Tag = 124
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuBookmarks: TMenuItem
+        Text = 'Edit bookmarks'
+        Tag = 6
+        OnClick = WorkspaceMenuClick
+      end
+    end
+    object MenuNetwork: TMenuItem
+      Text = 'Network'
+      object MenuUNC: TMenuItem
+        Text = 'Open a UNC path'
+        Tag = 4
+        OnClick = WorkspaceMenuClick
+      end
+    end
+    object MenuAppearance: TMenuItem
+      Text = 'View'
+      object MenuDisplay: TMenuItem
+        Text = 'Switch brief and detailed view'
+        Tag = 7
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuExtension: TMenuItem
+        Text = 'Toggle extension column'
+        Tag = 8
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuSize: TMenuItem
+        Text = 'Toggle size column'
+        Tag = 9
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuDate: TMenuItem
+        Text = 'Toggle date column'
+        Tag = 10
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuFileIcons: TMenuItem
+        Text = 'Toggle file icons'
+        Tag = 11
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuFolderIcons: TMenuItem
+        Text = 'Toggle folder icons'
+        Tag = 12
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuSortName: TMenuItem
+        Text = 'Sort by name'
+        Tag = 31
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuSortExtension: TMenuItem
+        Text = 'Sort by extension'
+        Tag = 32
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuSortSize: TMenuItem
+        Text = 'Sort by size'
+        Tag = 33
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuSortDate: TMenuItem
+        Text = 'Sort by date'
+        Tag = 34
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuFilter: TMenuItem
+        Text = 'Enter file mask'
+        Tag = 13
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuClearFilter: TMenuItem
+        Text = 'Clear file mask'
+        Tag = 14
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuFilterPresets: TMenuItem
+        Text = 'Filter presets'
+        Tag = 15
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuReturnFiles: TMenuItem
+        Text = 'Return from search results'
+        Tag = 16
+        OnClick = WorkspaceMenuClick
+      end
+    end
+    object MenuTabs: TMenuItem
+      Text = 'Tabs'
+      object MenuNewTab: TMenuItem
+        Text = 'New tab'
+        Tag = 17
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuBackgroundTab: TMenuItem
+        Text = 'New background tab'
+        Tag = 18
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuCloseTab: TMenuItem
+        Text = 'Close current tab'
+        Tag = 19
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuLockTab: TMenuItem
+        Text = 'Change tab lock'
+        Tag = 20
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuOpenOtherTab: TMenuItem
+        Text = 'Open folder in another panel tab'
+        Tag = 125
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuOpenOtherBackgroundTab: TMenuItem
+        Text = 'Open folder in another background tab'
+        Tag = 126
+        OnClick = WorkspaceMenuClick
+      end
+    end
+    object MenuConfiguration: TMenuItem
+      Text = 'Configuration'
+      object MenuTwoPanels: TMenuItem
+        Text = 'Two-panel skin'
+        Tag = 21
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuThreePanels: TMenuItem
+        Text = 'Three-panel skin'
+        Tag = 22
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuProfile: TMenuItem
+        Text = 'Open settings folder'
+        Tag = 23
+        OnClick = WorkspaceMenuClick
+      end
+    end
+    object MenuTools: TMenuItem
+      Text = 'Tools'
+      object MenuSearch: TMenuItem
+        Text = 'Find files and text (Alt+F7)'
+        Tag = 127
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuQuickFile: TMenuItem
+        Text = 'Quick find files (Alt+letters)'
+        Tag = 24
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuQuickFolder: TMenuItem
+        Text = 'Quick find folders (Alt+Shift+letters)'
+        Tag = 25
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuMeasure: TMenuItem
+        Text = 'Folder size or mark file (Space)'
+        Tag = 128
+        OnClick = WorkspaceMenuClick
+      end
+    end
+    object MenuStart: TMenuItem
+      Text = 'Start'
+      object MenuCommandEdit: TMenuItem
+        Text = 'PowerShell command line'
+        Tag = 26
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuCommandHistory: TMenuItem
+        Text = 'Command history'
+        Tag = 27
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuCommandDirectory: TMenuItem
+        Text = 'Insert current path (Ctrl+P)'
+        Tag = 28
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuCommandName: TMenuItem
+        Text = 'Insert cursor name (Ctrl+Enter)'
+        Tag = 29
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuCommandRun: TMenuItem
+        Text = 'Run typed command'
+        Tag = 30
+        OnClick = WorkspaceMenuClick
+      end
+    end
+  end
+  object BottomCommandArea: TLayout
+    Align = Bottom
+    Size.Height = 62.000000000000000000
+    Size.PlatformDefault = False
+    object CommandLineArea: TLayout
+      Align = Top
+      Size.Height = 30.000000000000000000
+      Size.PlatformDefault = False
+      Padding.Left = 8.000000000000000000
+      Padding.Right = 8.000000000000000000
+      Padding.Top = 2.000000000000000000
+      Padding.Bottom = 2.000000000000000000
+      object CommandLineLabel: TLabel
+        Align = Left
+        Size.Width = 76.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'PowerShell'
+      end
+      object CommandHistoryButton: TSpeedButton
+        Align = Right
+        Size.Width = 28.000000000000000000
+        Size.PlatformDefault = False
+        Margins.Left = 4.000000000000000000
+        Text = #9662
+        ShowHint = True
+        Enabled = False
+        OnClick = CommandHistoryClick
+      end
+      object CommandLineEdit: TComboEdit
+        Align = Client
+        DropDownKind = Custom
+      end
+    end
+    object CommandBarArea: TLayout
+      Align = Bottom
+      Size.Height = 32.000000000000000000
+      Size.PlatformDefault = False
+    end
+  end
   object StatusLabel: TLabel
     Align = Bottom
     Margins.Left = 10.000000000000000000
     Size.Height = 24.000000000000000000
     Size.PlatformDefault = False
+    Visible = False
     TextSettings.WordWrap = False
   end
   object ProgressRow: TLayout

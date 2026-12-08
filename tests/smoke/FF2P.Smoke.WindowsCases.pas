@@ -16,18 +16,87 @@ uses
   FF2P.Core.FileCommands,
   FF2P.Core.FileSearch,
   FF2P.Presentation.Search,
+  FF2P.Presentation.CommandLine,
   FF2P.Storage.SearchTemplates,
+  FF2P.Storage.SettingsIni,
   FF2P.Windows.Paths,
   FF2P.Windows.FileSources,
   FF2P.Windows.ShellFiles,
   FF2P.Windows.ShellProgress,
-  FF2P.Windows.ShellSession;
+  FF2P.Windows.ShellSession,
+  FF2P.Presentation.ExternalPrograms,
+  FF2P.Windows.ExternalPrograms;
 
 procedure RunWindowsSmoke;
+procedure RunExternalLaunchProbe;
 
 implementation
 
+uses
+  System.Diagnostics;
+
+const
+  LaunchProbeName = 'launch probe ' + #$042F + '.txt';
+  LaunchMarkerSuffix = '.launched';
+
+procedure RunExternalLaunchProbe;
+var
+  FileName, Root, Pending: string;
+begin
+  FileName := ParamStr(1);
+  Root := ExtractFileDir(FileName);
+  if (ParamCount <> 1) or (ExtractFileName(FileName) <> LaunchProbeName) or
+    not SameText(ExtractFileDir(Root), ExcludeTrailingPathDelimiter(TPath.GetTempPath)) or
+    not ExtractFileName(Root).StartsWith('FF2P-Shell-') or not TFile.Exists(FileName) then
+    raise EArgumentException.Create('Invalid external launch probe input');
+
+  Pending := FileName + LaunchMarkerSuffix + '.pending';
+  TFile.WriteAllLines(Pending, [FileName, GetCurrentDir], TEncoding.UTF8);
+  TFile.Move(Pending, FileName + LaunchMarkerSuffix);
+end;
+
 type
+  TSearchJobFixture = record
+    Cancellation: IOperationCancellation;
+    Complete: TSearchCompletion;
+    Progress: ISearchProgress;
+  end;
+
+  TRecordedSearchProgress = class(TInterfacedObject, ISearchProgress)
+  public
+    SeenPath, MatchedPath: string;
+    Matches: Integer;
+    procedure Visit(const APath: string);
+    procedure Match(const AEntry: TFileEntry);
+  end;
+
+  TDeferredSearchJobs = class(TInterfacedObject, ISearchJobs)
+  public
+    Jobs: TArray<TSearchJobFixture>;
+    procedure Submit(const AQuery: TFileSearchRequest; const ACancellation: IOperationCancellation;
+      const ACompleted: TSearchCompletion);
+  end;
+
+  TSearchViewFixture = class(TInterfacedObject, ISearchView)
+  public
+    Started, Finished, Updates, MatchCount: Integer;
+    LatestPath: string;
+    VisitThread, MatchThread: Cardinal;
+    Status: TOperationStatus;
+    procedure SearchStarted;
+    procedure SearchVisiting(const APath: string);
+    procedure SearchMatched(const AEntry: TFileEntry);
+    procedure SearchFinished(const AOutcome: TOperationOutcome; const AEntries: TArray<TFileEntry>);
+  end;
+
+  TThreadedSearchFixture = class(TInterfacedObject,
+    IOperation<TFileSearchRequest, TArray<TFileEntry>>)
+  public
+    WorkerThread: Cardinal;
+    function Execute(const ARequest: TFileSearchRequest; const AContext: TOperationContext;
+      out AResults: TArray<TFileEntry>): TOperationOutcome;
+  end;
+
   TCancelled = class(TInterfacedObject, IOperationCancellation)
     function IsCancellationRequested: Boolean;
   end;
@@ -39,6 +108,55 @@ type
     procedure ReportItems(AProcessed, ATotal, ASucceeded, ASkipped, AFailed: Integer);
     procedure Report(ACompleted, ATotal: Int64);
   end;
+
+procedure TRecordedSearchProgress.Visit(const APath: string);
+begin
+  SeenPath := APath;
+end;
+
+procedure TRecordedSearchProgress.Match(const AEntry: TFileEntry);
+begin
+  if SameText(SeenPath, AEntry.Location.Path) then
+    MatchedPath := AEntry.Location.Path;
+  Inc(Matches);
+end;
+
+procedure TDeferredSearchJobs.Submit(const AQuery: TFileSearchRequest;
+  const ACancellation: IOperationCancellation; const ACompleted: TSearchCompletion);
+var
+  Index: Integer;
+begin
+  Index := Length(Jobs);
+  SetLength(Jobs, Index + 1);
+  Jobs[Index].Cancellation := ACancellation;
+  Jobs[Index].Complete := ACompleted;
+  Jobs[Index].Progress := AQuery.Progress;
+end;
+
+procedure TSearchViewFixture.SearchStarted;
+begin
+  Inc(Started);
+end;
+
+procedure TSearchViewFixture.SearchVisiting(const APath: string);
+begin
+  Inc(Updates);
+  LatestPath := APath;
+  VisitThread := GetCurrentThreadId;
+end;
+
+procedure TSearchViewFixture.SearchMatched(const AEntry: TFileEntry);
+begin
+  Inc(MatchCount);
+  MatchThread := GetCurrentThreadId;
+end;
+
+procedure TSearchViewFixture.SearchFinished(const AOutcome: TOperationOutcome;
+  const AEntries: TArray<TFileEntry>);
+begin
+  Inc(Finished);
+  Status := AOutcome.Status;
+end;
 
 procedure TProgressRecorder.Report(ACompleted, ATotal: Int64);
 begin
@@ -234,6 +352,66 @@ begin
     'shell open returns failure for missing file');
 end;
 
+procedure CheckBackgroundCollisions(const ATempRoot: string);
+var
+  Settings: TShellSettings;
+  Context: TOperationContext;
+  Operations: TShellFileOperations;
+  Copier: IFileCopy;
+  Mover: IFileMove;
+  SourceRoot, CopyRoot, MoveRoot, Source: string;
+  Request: TCopyRequest;
+
+  function PreservesBoth(const AFolder: string): Boolean;
+  var
+    Files: TArray<string>;
+    Target, Path, Alternate: string;
+  begin
+    Target := TPath.Combine(AFolder, 'report.txt');
+    Files := TDirectory.GetFiles(AFolder);
+    if (Length(Files) <> 2) or not TFile.Exists(Target) then
+      Exit(False);
+    Alternate := '';
+    for Path in Files do
+      if not SameText(Path, Target) then
+        Alternate := Path;
+    Result := (Alternate <> '') and SameText(ExtractFileExt(Alternate), '.txt') and
+      (TFile.ReadAllText(Target, TEncoding.ASCII) = 'original') and
+      (TFile.ReadAllText(Alternate, TEncoding.ASCII) = 'incoming');
+  end;
+
+begin
+  Settings := Default(TShellSettings);
+  Settings.UiMode := suInteractive;
+  Settings.MutationRoot := ATempRoot;
+  Operations := TShellFileOperations.Create(Settings);
+  Copier := Operations;
+  Mover := Operations;
+  Context := Default(TOperationContext);
+  Context.Unattended := True;
+  SourceRoot := TPath.Combine(ATempRoot, 'background source');
+  CopyRoot := TPath.Combine(ATempRoot, 'background copy');
+  MoveRoot := TPath.Combine(ATempRoot, 'background move');
+  TDirectory.CreateDirectory(SourceRoot);
+  TDirectory.CreateDirectory(CopyRoot);
+  TDirectory.CreateDirectory(MoveRoot);
+  Source := TPath.Combine(SourceRoot, 'report.txt');
+  TFile.WriteAllText(Source, 'incoming', TEncoding.ASCII);
+  TFile.WriteAllText(TPath.Combine(CopyRoot, 'report.txt'), 'original', TEncoding.ASCII);
+  TFile.WriteAllText(TPath.Combine(MoveRoot, 'report.txt'), 'original', TEncoding.ASCII);
+
+  Request.Sources := [LocalLocation(Source)];
+  Request.Destination := LocalLocation(CopyRoot);
+  CheckStatus(Copier.Copy(Request, Context), osSucceeded, 'background copy resolves a name collision');
+  Check(TFile.Exists(Source) and PreservesBoth(CopyRoot),
+    'background copy preserves the source, the existing target and the renamed copy');
+  CheckStatus(Mover.Move(Request.Sources, LocalLocation(MoveRoot), Context),
+    osSucceeded, 'background move resolves a name collision');
+  Check(not TFile.Exists(Source) and PreservesBoth(MoveRoot),
+    'background move preserves the existing target and removes the source after the renamed move');
+  Writeln('Background Collision Tests Found: 4; Passed: 4');
+end;
+
 procedure CheckGroupFileCommands(const ATempRoot: string);
 var
   Settings: TShellSettings;
@@ -322,6 +500,7 @@ var
   Root, Nested, Deep, Expected: string;
   Filter: TSearchCriteriaInput;
   Criteria: TFileSearchCriteria;
+  Progress: TRecordedSearchProgress;
 begin
   Root := TPath.Combine(ASmokeRoot, 'search');
   Nested := TPath.Combine(Root, 'nested');
@@ -342,10 +521,15 @@ begin
   Query.Content := 'needle';
   Query.Recursive := True;
   Query.Criteria.MaxDepth := 1;
+  Progress := TRecordedSearchProgress.Create;
+  Query.Progress := Progress;
   Context := Default(TOperationContext);
   CheckStatus(Search.Execute(Query, Context, Found), osSucceeded, 'recursive content search');
   Check((Length(Found) = 1) and SameText(Found[0].Location.Path, Expected),
     'search combines name, content and recursion depth');
+  Check((Progress.Matches = 1) and SameText(Progress.MatchedPath, Expected),
+    'real content search reports the full file path before delivering its match');
+  Query.Progress := nil;
   Query.Criteria.RequiredAttributes := [fatHidden];
   Query.Criteria.HasMaxBytes := True;
   Query.Criteria.MaxBytes := TFile.GetSize(Expected);
@@ -444,6 +628,218 @@ begin
     'access denied is failure even if PerformOperations reports success');
 end;
 
+procedure CheckSearchCancellation;
+var
+  Jobs: TDeferredSearchJobs;
+  View: TSearchViewFixture;
+  JobsPort: ISearchJobs;
+  ViewPort: ISearchView;
+  Presenter: TSearchPresenter;
+  Request: TFileSearchRequest;
+  Entry: TFileEntry;
+  Success: TOperationOutcome;
+  Results: TArray<TFileEntry>;
+begin
+  Jobs := TDeferredSearchJobs.Create;
+  JobsPort := Jobs;
+  View := TSearchViewFixture.Create;
+  ViewPort := View;
+  Request := Default(TFileSearchRequest);
+  Entry := Default(TFileEntry);
+  Entry.Name := 'match.txt';
+  Success := TOperationOutcome.Create(osSucceeded);
+  Presenter := TSearchPresenter.Create(ViewPort, JobsPort);
+  try
+    Presenter.Run(Request);
+    Jobs.Jobs[0].Progress.Visit('C:\fixture\first.txt');
+    Check((View.Updates = 1) and (View.LatestPath = 'C:\fixture\first.txt'),
+      'each visited path reaches the view immediately');
+    Jobs.Jobs[0].Progress.Visit('C:\fixture\match.txt');
+    Jobs.Jobs[0].Progress.Match(Entry);
+    Check((View.Updates = 2) and (View.Finished = 0) and (View.MatchCount = 1) and
+      (View.LatestPath = 'C:\fixture\match.txt'), 'each match reaches the view before completion');
+    Presenter.Cancel;
+    Jobs.Jobs[0].Progress.Visit('C:\fixture\cancelled.txt');
+    Jobs.Jobs[0].Progress.Match(Entry);
+    Check((View.Updates = 2) and (View.MatchCount = 1), 'Stop suppresses subsequent paths and matches');
+    Check(Jobs.Jobs[0].Cancellation.IsCancellationRequested, 'Stop signals the running search job');
+    Jobs.Jobs[0].Complete(Success, [Entry, Entry]);
+    Results := Presenter.Results;
+    Check((View.Finished = 1) and (View.Status = osCancelled) and (Length(Results) = 1) and
+      (Results[0].Name = Entry.Name), 'Stop retains the shown match without applying the late completion');
+
+    Presenter.Run(Request);
+    Presenter.Run(Request);
+    Jobs.Jobs[1].Complete(Success, [Entry]);
+    Check(Jobs.Jobs[1].Cancellation.IsCancellationRequested and (View.Finished = 1) and
+      (Length(Presenter.Results) = 0), 'a superseded search cannot overwrite a new request');
+    Jobs.Jobs[2].Complete(Success, [Entry]);
+    Results := Presenter.Results;
+    Check((View.Started = 3) and (View.Finished = 2) and (View.Status = osSucceeded) and
+      (Length(Results) = 1) and (Results[0].Name = Entry.Name),
+      'a fresh search publishes its match after cancellation');
+
+    Presenter.Run(Request);
+  finally
+    Presenter.Free;
+  end;
+  Jobs.Jobs[3].Complete(Success, [Entry]);
+  Check(Jobs.Jobs[3].Cancellation.IsCancellationRequested and (View.Finished = 2),
+    'closing a pending search cancels it and suppresses late notification');
+  Writeln('Search Cancellation and Progress Tests Found: 8; Passed: 8');
+end;
+
+function TThreadedSearchFixture.Execute(const ARequest: TFileSearchRequest;
+  const AContext: TOperationContext; out AResults: TArray<TFileEntry>): TOperationOutcome;
+var
+  Entry: TFileEntry;
+begin
+  WorkerThread := GetCurrentThreadId;
+  Entry := Default(TFileEntry);
+  Entry.Location := LocalLocation('C:\fixture\match.txt');
+  ARequest.Progress.Visit(Entry.Location.Path);
+  ARequest.Progress.Match(Entry);
+  AResults := [Entry];
+  Result := TOperationOutcome.Create(osSucceeded);
+end;
+
+procedure CheckThreadedSearchDelivery;
+var
+  Operation: TThreadedSearchFixture;
+  OperationPort: IOperation<TFileSearchRequest, TArray<TFileEntry>>;
+  View: TSearchViewFixture;
+  ViewPort: ISearchView;
+  Presenter: TSearchPresenter;
+  Watch: TStopwatch;
+  MainThread: Cardinal;
+begin
+  MainThread := GetCurrentThreadId;
+  View := TSearchViewFixture.Create;
+  ViewPort := View;
+  Operation := TThreadedSearchFixture.Create;
+  OperationPort := Operation;
+  Presenter := TSearchPresenter.Create(ViewPort, TThreadSearchJobs.Create(OperationPort));
+  try
+    Presenter.Run(Default(TFileSearchRequest));
+    Watch := TStopwatch.StartNew;
+    while (View.Finished = 0) and (Watch.ElapsedMilliseconds < 5000) do
+      CheckSynchronize(10);
+    Check((View.Finished = 1) and (View.Status = osSucceeded) and
+      (Operation.WorkerThread <> MainThread) and (View.VisitThread = MainThread) and
+      (View.MatchThread = MainThread) and (View.Updates = 1) and (View.MatchCount = 1),
+      'the worker scans off the UI thread and hands each search event to the main thread');
+  finally
+    Presenter.Free;
+  end;
+  Writeln('Threaded Search Delivery Tests Found: 1; Passed: 1');
+end;
+
+procedure CheckSearchHistory(const ARoot: string);
+var
+  Store: ISearchHistoryStore;
+  Inputs: TSearchHistoryValues;
+  Settings: string;
+  History: TArray<string>;
+  Index: Integer;
+begin
+  Settings := TPath.Combine(ARoot, 'search-history.ini');
+  Store := TSearchHistoryIni.Create(Settings);
+  Inputs[shRoot] := 'C:\look here\' + StringOfChar('x', 150);
+  Inputs[shText] := StringOfChar('t', 150) + sLineBreak + 'second line';
+  for Index := 1 to 26 do
+  begin
+    Inputs[shMask] := Format('*.x%d', [Index]);
+    Store.Remember(Inputs);
+  end;
+  History := Store.Values(shMask);
+  Check((Length(History) = 25) and (History[0] = '*.x26') and (History[24] = '*.x2'),
+    'search history defaults to 25 newest distinct values');
+  History := Store.Values(shRoot);
+  Check((Length(History) = 1) and (History[0] = Inputs[shRoot]),
+    'the Look in history keeps the whole long path and deduplicates repetitions');
+  History := Store.Values(shText);
+  Check((Length(History) = 1) and (History[0] = Inputs[shText]),
+    'the Find text history round-trips long multiline text');
+
+  TFile.WriteAllText(Settings, '[Search]' + sLineBreak + 'HistoryLimit=2', TEncoding.UTF8);
+  Inputs[shMask] := '*.txt';
+  Inputs[shText] := ' Match ';
+  Store.Remember(Inputs);
+  Inputs[shText] := ' match ';
+  Store.Remember(Inputs);
+  Inputs[shText] := ' Match ';
+  Store.Remember(Inputs);
+  Store := TSearchHistoryIni.Create(Settings);
+  History := Store.Values(shText);
+  Check((Length(History) = 2) and (History[0] = ' Match ') and (History[1] = ' match '),
+    'configured limit survives reopening and text preserves case and spaces');
+
+  TFile.WriteAllText(Settings, '[Search]' + sLineBreak + 'HistoryLimit=0', TEncoding.UTF8);
+  Store.Remember(Inputs);
+  Check((Length(Store.Values(shMask)) = 0) and (Length(Store.Values(shRoot)) = 0) and
+    (Length(Store.Values(shText)) = 0), 'setting history length to zero disables all three histories');
+  Writeln('Search History Tests Found: 5; Passed: 5');
+end;
+
+procedure CheckCommandLineHistory(const ARoot: string);
+var
+  Store: ICommandLineHistory;
+  Settings, LongCommand: string;
+  Values: TArray<string>;
+begin
+  Settings := TPath.Combine(ARoot, 'command-line-history.ini');
+  LongCommand := 'Write-Output ' + QuotedStr(StringOfChar('x', 150));
+  TFile.WriteAllText(Settings, '[CommandLine]' + sLineBreak + 'HistoryLimit=2', TEncoding.UTF8);
+  Store := TCommandLineHistoryIni.Create(Settings);
+  Store.Remember('Get-Item A');
+  Store.Remember('Get-Item a');
+  Values := Store.Values;
+  Check((Length(Values) = 2) and (Values[0] = 'Get-Item a') and (Values[1] = 'Get-Item A'),
+    'command history preserves case-distinct commands');
+  Store.Remember(LongCommand);
+  Store.Remember('Get-Item a');
+  Store := TCommandLineHistoryIni.Create(Settings);
+  Values := Store.Values;
+  Check((Length(Values) = 2) and (Values[0] = 'Get-Item a') and (Values[1] = LongCommand),
+    'command history keeps the configured count and restores complete long commands');
+  Writeln('Command Line History Tests Found: 2; Passed: 2');
+end;
+
+procedure CheckExternalProgramLaunch(const ARoot: string);
+var
+  Launcher: IExternalProgramLauncher;
+  ProgramPath, ProgramDirectory, FileName, Marker: string;
+  Outcome: TOperationOutcome;
+  Watch: TStopwatch;
+  Captured: TArray<string>;
+begin
+  ProgramPath := ParamStr(0);
+  ProgramDirectory := ExtractFileDir(ProgramPath);
+  Launcher := TWindowsExternalProgramLauncher.Create(ProgramDirectory);
+  FileName := TPath.Combine(ARoot, LaunchProbeName);
+  Marker := FileName + LaunchMarkerSuffix;
+  TFile.WriteAllText(FileName, 'FF2P launch fixture', TEncoding.ASCII);
+  Outcome := Launcher.Launch(ExtractFileName(ProgramPath), LocalLocation(FileName));
+  CheckStatus(Outcome, osSucceeded, 'launch the probe using a relative executable path');
+
+  Watch := TStopwatch.StartNew;
+  while not TFile.Exists(Marker) and (Watch.ElapsedMilliseconds < 6000) do
+    Sleep(15);
+  Check(TFile.Exists(Marker), 'a real child process receives the selected file');
+  Captured := TFile.ReadAllLines(Marker, TEncoding.UTF8);
+  Check((Length(Captured) = 2) and (Captured[0] = FileName),
+    'Windows preserves spaces and Cyrillic in the single file argument');
+  Check(SameText(Captured[1], ProgramDirectory), 'the child starts in the executable directory');
+
+  Outcome := Launcher.Launch(TPath.Combine(ARoot, 'missing viewer.exe'), LocalLocation(FileName));
+  Check((Outcome.Status = osFailed) and Outcome.MessageText.Contains('External program not found'),
+    'a missing viewer returns a visible diagnostic');
+  Outcome := Launcher.Launch(ProgramPath, LocalLocation(TPath.Combine(ARoot, 'missing file.txt')));
+  Check((Outcome.Status = osFailed) and Outcome.MessageText.Contains('File not found'),
+    'a missing file is rejected before launching the editor');
+  Writeln('External Launch Tests Found: 5; Passed: 5');
+end;
+
 procedure RunWindowsSmoke;
 var
   Root: string;
@@ -452,12 +848,18 @@ begin
   try
     CheckDirectoryAndVolumes(Root);
     CheckShellOperations(Root);
+    CheckBackgroundCollisions(Root);
     CheckGroupFileCommands(Root);
     CheckMutationScope(Root);
     CheckFileSearch(Root);
     CheckSearchTemplates(Root);
     CheckShellResultMapping;
-    Writeln('A2 Tests Found: 38; Passed: 38');
+    Writeln('A2 Tests Found: 39; Passed: 39');
+    CheckExternalProgramLaunch(Root);
+    CheckSearchCancellation;
+    CheckThreadedSearchDelivery;
+    CheckSearchHistory(Root);
+    CheckCommandLineHistory(Root);
   finally
     RemoveSmokeRoot(Root);
   end;

@@ -7,6 +7,7 @@ uses
   FF2P.Core.FileSearch,
   FF2P.Core.Operations,
   System.SysUtils,
+  System.Generics.Collections,
   FF2P.Presentation.TemplatePicker,
   FF2P.Presentation.Cancellation;
 
@@ -39,6 +40,14 @@ type
     procedure Remove(const AName: string);
   end;
 
+  TSearchHistoryField = (shMask, shRoot, shText);
+  TSearchHistoryValues = array[TSearchHistoryField] of string;
+
+  ISearchHistoryStore = interface
+    function Values(AField: TSearchHistoryField): TArray<string>;
+    procedure Remember(const AValues: TSearchHistoryValues);
+  end;
+
   TSearchCompletion = reference to procedure(const AOutcome: TOperationOutcome;
     const AEntries: TArray<TFileEntry>);
 
@@ -49,6 +58,8 @@ type
 
   ISearchView = interface
     procedure SearchStarted;
+    procedure SearchVisiting(const APath: string);
+    procedure SearchMatched(const AEntry: TFileEntry);
     procedure SearchFinished(const AOutcome: TOperationOutcome; const AEntries: TArray<TFileEntry>);
   end;
 
@@ -66,15 +77,20 @@ type
     FView: ISearchView;
     FJobs: ISearchJobs;
     FTemplates: ISearchTemplateStore;
+    FHistory: ISearchHistoryStore;
     FLifetime, FPending: ICancellationSource;
     FResults: TArray<TFileEntry>;
+    FShownMatches: TList<TFileEntry>;
   public
     constructor Create(const AView: ISearchView; const AJobs: ISearchJobs;
-      const ATemplates: ISearchTemplateStore = nil);
+      const ATemplates: ISearchTemplateStore = nil; const AHistory: ISearchHistoryStore = nil);
     destructor Destroy; override;
     procedure Run(const AQuery: TFileSearchRequest);
     procedure Cancel;
+    function History(AField: TSearchHistoryField): TArray<string>;
+    procedure Remember(const AValues: TSearchHistoryValues);
     function Results: TArray<TFileEntry>;
+    function TryResult(AIndex: Integer; out AEntry: TFileEntry): Boolean;
     function TemplatePicker(const ACapture: TFunc<TSearchTemplate>;
       const AApply: TProc<TSearchTemplate>): TTemplatePickerActions;
     function TemplateNames: TArray<string>;
@@ -85,6 +101,9 @@ type
 
 function TrySearchCriteria(const AInput: TSearchCriteriaInput; out ACriteria: TFileSearchCriteria): Boolean;
 
+function RememberSearchValue(const AHistory: TArray<string>; const AValue: string;
+  ALimit: Integer; ACaseSensitive: Boolean): TArray<string>;
+
 function FileFilterTemplatePicker(const AStore: IFileFilterPresetStore; const AMask: string;
   const AApply: TProc<string>): TTemplatePickerActions;
 
@@ -93,6 +112,67 @@ implementation
 uses
   System.Classes, System.DateUtils,
   FF2P.Presentation.FileView;
+
+type
+  TSearchProgressEvents = class(TInterfacedObject, ISearchProgress)
+  private
+    FVisit: TProc<string>;
+    FMatch: TProc<TFileEntry>;
+  public
+    constructor Create(const AVisit: TProc<string>; const AMatch: TProc<TFileEntry>);
+    procedure Visit(const APath: string);
+    procedure Match(const AEntry: TFileEntry);
+  end;
+
+  TMainThreadSearchProgress = class(TInterfacedObject, ISearchProgress)
+  private
+    FProgress: ISearchProgress;
+  public
+    constructor Create(const AProgress: ISearchProgress);
+    procedure Visit(const APath: string);
+    procedure Match(const AEntry: TFileEntry);
+  end;
+
+constructor TSearchProgressEvents.Create(const AVisit: TProc<string>; const AMatch: TProc<TFileEntry>);
+begin
+  inherited Create;
+  FVisit := AVisit;
+  FMatch := AMatch;
+end;
+
+procedure TSearchProgressEvents.Visit(const APath: string);
+begin
+  FVisit(APath);
+end;
+
+procedure TSearchProgressEvents.Match(const AEntry: TFileEntry);
+begin
+  FMatch(AEntry);
+end;
+
+constructor TMainThreadSearchProgress.Create(const AProgress: ISearchProgress);
+begin
+  inherited Create;
+  FProgress := AProgress;
+end;
+
+procedure TMainThreadSearchProgress.Visit(const APath: string);
+begin
+  TThread.Synchronize(nil,
+    procedure
+    begin
+      FProgress.Visit(APath);
+    end);
+end;
+
+procedure TMainThreadSearchProgress.Match(const AEntry: TFileEntry);
+begin
+  TThread.Synchronize(nil,
+    procedure
+    begin
+      FProgress.Match(AEntry);
+    end);
+end;
 
 function ParseOptionalSize(const AText: string; out AValue: Int64; out APresent: Boolean): Boolean;
 begin
@@ -156,6 +236,8 @@ begin
   Context := Default(TOperationContext);
   Context.Cancellation := ACancellation;
   Query := AQuery;
+  if Assigned(Query.Progress) then
+    Query.Progress := TMainThreadSearchProgress.Create(Query.Progress);
   Completed := ACompleted;
   Operation := FOperation;
   TThread.CreateAnonymousThread(
@@ -176,47 +258,73 @@ begin
 end;
 
 constructor TSearchPresenter.Create(const AView: ISearchView; const AJobs: ISearchJobs;
-  const ATemplates: ISearchTemplateStore);
+  const ATemplates: ISearchTemplateStore; const AHistory: ISearchHistoryStore);
 begin
   inherited Create;
   FView := AView;
   FJobs := AJobs;
   FTemplates := ATemplates;
+  FHistory := AHistory;
   FLifetime := TCancellationSource.Create;
+  FShownMatches := TList<TFileEntry>.Create;
 end;
 
 destructor TSearchPresenter.Destroy;
 begin
   FLifetime.Cancel;
   Cancel;
+  FShownMatches.Free;
   inherited;
 end;
 
 procedure TSearchPresenter.Run(const AQuery: TFileSearchRequest);
 var
   Token, Lifetime: ICancellationSource;
+  Query: TFileSearchRequest;
 begin
   Cancel;
   Token := TCancellationSource.Create;
   Lifetime := FLifetime;
   FPending := Token;
   FResults := nil;
+  FShownMatches.Clear;
+  Query := AQuery;
+  Query.Progress := TSearchProgressEvents.Create(
+    procedure(APath: string)
+    begin
+      if Lifetime.IsCancellationRequested or Token.IsCancellationRequested then
+        Exit;
+      if FPending = Token then
+        FView.SearchVisiting(APath);
+    end,
+    procedure(AEntry: TFileEntry)
+    begin
+      if Lifetime.IsCancellationRequested or Token.IsCancellationRequested then
+        Exit;
+      if FPending = Token then
+      begin
+        FShownMatches.Add(AEntry);
+        FView.SearchMatched(AEntry);
+      end;
+    end);
   FView.SearchStarted;
-  FJobs.Submit(AQuery, Token,
+  FJobs.Submit(Query, Token,
     procedure(const Outcome: TOperationOutcome; const Entries: TArray<TFileEntry>)
+    var
+      FinalOutcome: TOperationOutcome;
     begin
       if Lifetime.IsCancellationRequested or (FPending <> Token) then
         Exit;
       FPending := nil;
-      if not Token.IsCancellationRequested and (Outcome.Status in [osSucceeded, osPartial]) then
-      begin
+      FinalOutcome := Outcome;
+      if Token.IsCancellationRequested then
+        FinalOutcome := TOperationOutcome.Create(osCancelled);
+      if FinalOutcome.Status = osCancelled then
+        FResults := FShownMatches.ToArray
+      else if FinalOutcome.Status in [osSucceeded, osPartial] then
         FResults := Entries;
-        FView.SearchFinished(Outcome, Entries);
-      end
-      else if Token.IsCancellationRequested then
-        FView.SearchFinished(TOperationOutcome.Create(osCancelled), nil)
-      else
-        FView.SearchFinished(Outcome, nil);
+      FShownMatches.Clear;
+      FView.SearchFinished(FinalOutcome, FResults);
     end);
 end;
 
@@ -226,9 +334,29 @@ begin
     FPending.Cancel;
 end;
 
+function TSearchPresenter.History(AField: TSearchHistoryField): TArray<string>;
+begin
+  Result := nil;
+  if Assigned(FHistory) then
+    Result := FHistory.Values(AField);
+end;
+
+procedure TSearchPresenter.Remember(const AValues: TSearchHistoryValues);
+begin
+  if Assigned(FHistory) then
+    FHistory.Remember(AValues);
+end;
+
 function TSearchPresenter.Results: TArray<TFileEntry>;
 begin
   Result := Copy(FResults);
+end;
+
+function TSearchPresenter.TryResult(AIndex: Integer; out AEntry: TFileEntry): Boolean;
+begin
+  Result := (AIndex >= 0) and (AIndex < Length(FResults));
+  if Result then
+    AEntry := FResults[AIndex];
 end;
 
 function TSearchPresenter.TemplatePicker(const ACapture: TFunc<TSearchTemplate>;
@@ -266,6 +394,29 @@ begin
     begin
       RemoveTemplate(AName);
     end;
+end;
+
+function RememberSearchValue(const AHistory: TArray<string>; const AValue: string;
+  ALimit: Integer; ACaseSensitive: Boolean): TArray<string>;
+var
+  Value, Previous: string;
+begin
+  Result := nil;
+  if ALimit <= 0 then
+    Exit;
+  Value := AValue;
+  if not ACaseSensitive then
+    Value := Value.Trim;
+  if Value <> '' then
+    Result := [Value];
+  for Previous in AHistory do
+  begin
+    if Length(Result) >= ALimit then
+      Break;
+    if (ACaseSensitive and (Previous <> Value)) or
+      (not ACaseSensitive and not SameText(Previous, Value)) then
+      Result := Result + [Previous];
+  end;
 end;
 
 function FileFilterTemplatePicker(const AStore: IFileFilterPresetStore; const AMask: string;

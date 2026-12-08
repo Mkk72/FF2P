@@ -59,6 +59,7 @@ type
     procedure TopClick(Sender: TObject);
     procedure ToggleEditing(Sender: TObject);
     procedure TopScrollResized(Sender: TObject);
+    procedure VerticalScrollResized(Sender: TObject);
   private
     FPresenter: TBookmarkPresenter;
     FStripScroll: THorizontalStripScroll;
@@ -78,6 +79,7 @@ type
       var Operation: TDragOperation);
     procedure OpenBookmarkContext(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Single);
     procedure FillButtons(AHost: TFlowLayout; const AGroup: string; ALevel: Integer);
+    procedure FitButtonRows(AHost: TFlowLayout);
     procedure HoverButton(Sender: TObject);
     procedure LeaveButton(Sender: TObject);
     procedure OpenMenu(AButton: TRectangle; ALevel: Integer);
@@ -134,7 +136,7 @@ begin
   if AOrientation = aoVertical then
   begin
     TopButtons.Parent := VerticalScroll;
-    TopButtons.Align := TAlignLayout.Top;
+    TopButtons.Align := TAlignLayout.None;
     EditButton.Align := TAlignLayout.Top;
     EditButton.Height := 30;
   end;
@@ -302,12 +304,37 @@ begin
   FItems := AItems;
   FillButtons(TopButtons, '', -1);
   TopScrollResized(TopScroll);
+  VerticalScrollResized(VerticalScroll);
 end;
 
 procedure TBookmarkBarFrame.TopScrollResized(Sender: TObject);
 begin
   if Assigned(FStripScroll) and TopScroll.Visible then
     FStripScroll.Refresh;
+end;
+
+procedure TBookmarkBarFrame.VerticalScrollResized(Sender: TObject);
+begin
+  if FOrientation <> aoVertical then
+    Exit;
+  TopButtons.Width := BookmarkVerticalStripWidth(VerticalScroll.Width, VerticalScroll.Height,
+    TopButtons.Height, VerticalScroll.Tag);
+  FitButtonRows(TopButtons);
+end;
+
+procedure TBookmarkBarFrame.FitButtonRows(AHost: TFlowLayout);
+var
+  Index: Integer;
+  Width: Single;
+begin
+  Width := BookmarkRowWidth(AHost.Width, AHost.Padding.Left, AHost.Padding.Right);
+  AHost.BeginUpdate;
+  try
+    for Index := 0 to AHost.ChildrenCount - 1 do
+      TBookmarkButtonFrame(AHost.Children[Index]).Width := Width;
+  finally
+    AHost.EndUpdate;
+  end;
 end;
 
 procedure TBookmarkBarFrame.BindStripHeight(const AChanged: TProc<Single>);
@@ -392,9 +419,7 @@ begin
     if ALevel >= 0 then
       AHost.Width := BookmarkMenuWidth(Width, 144, FSettings.MaxWidth) -
         FSettings.PaddingLeft - FSettings.PaddingRight;
-    for Index := 0 to AHost.ChildrenCount - 1 do
-      TBookmarkButtonFrame(AHost.Children[Index]).Width := AHost.Width -
-        AHost.Padding.Left - AHost.Padding.Right;
+    FitButtonRows(AHost);
     AHost.Height := BookmarkRectSpan(RowHeight, AHost.ChildrenCount, FSettings.ButtonGap) +
       AHost.Padding.Top + AHost.Padding.Bottom;
   finally

@@ -25,7 +25,8 @@ uses
   FF2P.Core.Operations,
   FF2P.Presentation.Workspace,
   FF2P.Presentation.FilePanel,
-  FF2P.Windows.Navigation;
+  FF2P.Windows.Navigation,
+  FF2P.Windows.Paths;
 
 procedure RunPanelSmoke;
 procedure RunViewSmoke;
@@ -459,6 +460,114 @@ begin
   end;
 end;
 
+procedure CheckGoToSearchFile;
+var
+  Jobs: TTestJobs;
+  JobsPort: IDirectoryJobs;
+  View: TTestView;
+  ViewPort: IFilePanelView;
+  Panel: TFilePanelPresenter;
+  FileLocation: TFileLocation;
+  Cursor: TFileEntry;
+begin
+  Jobs := TTestJobs.Create;
+  JobsPort := Jobs;
+  View := TTestView.Create;
+  ViewPort := View;
+  Panel := TFilePanelPresenter.Create('files.test', ViewPort, JobsPort,
+    TWindowsLocationNavigator.Create, TTestOpener.Create, TWorkspaceActivity.Create);
+  try
+    Panel.Navigate('C:\locked');
+    Jobs.Complete(0, osSucceeded);
+    Panel.CycleTabLock;
+    Panel.SetFilter('*.txt');
+    FileLocation := LocalLocation('C:\matches\result.log');
+    Panel.GoToFile(FileLocation);
+    Jobs.Complete(1, osSucceeded, 'result.log');
+    Check((View.Path = 'C:\matches') and (Panel.ViewSettings.Pattern = '*.txt') and
+      (Length(View.Rows) = 2) and Panel.TryCursorEntry(Cursor) and
+      (Cursor.Location.Path = FileLocation.Path),
+      'go to file reveals the result through the current mask and places the cursor');
+
+    Panel.Refresh;
+    Jobs.Complete(2, osSucceeded, 'result.log');
+    Check(Panel.TryCursorEntry(Cursor) and (Cursor.Location.Path = FileLocation.Path),
+      'refresh preserves the revealed file and its cursor');
+    Panel.SetFilter('*.ini');
+    Check(Length(View.Rows) = 1, 'changing the mask clears the temporary reveal');
+    Panel.SwitchTab(0);
+    Jobs.Complete(3, osSucceeded);
+    Check(View.Path = 'C:\locked', 'the locked tab keeps its directory after jumping to a result');
+
+    Panel.GoToFile(FileLocation);
+    Jobs.Complete(4, osSucceeded, 'other.ini');
+    Check((View.Path = 'C:\matches') and not Panel.TryCursorEntry(Cursor) and
+      View.Status.Contains(FileLocation.Path), 'a vanished result reports its path and clears the file cursor');
+
+    Panel.GoToFile(FileLocation);
+    Panel.Navigate('C:\elsewhere');
+    Jobs.Complete(6, osSucceeded, 'elsewhere.ini');
+    Jobs.Complete(5, osSucceeded, 'result.log');
+    Check(Jobs.Cancelled(5) and (View.Path = 'C:\elsewhere') and (View.Rows[1] = 'elsewhere.ini'),
+      'a newer navigation cancels a delayed go to file request');
+
+    Panel.GoToFile(FileLocation);
+    Jobs.Complete(7, osFailed);
+    Check((View.Path = 'C:\elsewhere') and (View.Status = 'Read failed'),
+      'an unreadable result folder reports the read error');
+
+    FileLocation := LocalLocation('C:\elsewhere\hidden.log');
+    Panel.GoToFile(FileLocation);
+    Panel.Refresh;
+    Jobs.Complete(8, osSucceeded, 'hidden.log');
+    Jobs.Complete(9, osSucceeded, 'hidden.log');
+    Check(Panel.TryCursorEntry(Cursor) and (Cursor.Location.Path = FileLocation.Path) and
+      (Panel.ViewSettings.Pattern = '*.ini'), 'refresh during a same-folder jump keeps its pending reveal');
+  finally
+    Panel.Free;
+  end;
+  Writeln('Go To Search File Tests Found: 8; Passed: 8');
+end;
+
+procedure CheckNamePrefixSearch;
+const
+  Name = #$0422#$0435#$0441#$0442 + '.txt';
+  Prefix = #$0442#$0435;
+var
+  Jobs: TTestJobs;
+  JobsPort: IDirectoryJobs;
+  Panel: TFilePanelPresenter;
+  Entry: TFileEntry;
+begin
+  Jobs := TTestJobs.Create;
+  JobsPort := Jobs;
+  Panel := TFilePanelPresenter.Create('files.test', TTestView.Create, JobsPort,
+    TWindowsLocationNavigator.Create, TTestOpener.Create, TWorkspaceActivity.Create);
+  try
+    Panel.Navigate('C:\quick-search');
+    Jobs.Complete(0, osSucceeded, Name);
+    Panel.FocusNamePrefix(Prefix, False);
+    Check(Panel.TryCursorEntry(Entry) and (Entry.Name = Name),
+      'file-name prefix matching is case insensitive for Cyrillic');
+    Panel.FocusNamePrefix('missing', False);
+    Check(Panel.TryCursorEntry(Entry) and (Entry.Name = Name),
+      'an unmatched file-name prefix does not change the cursor');
+    Panel.FocusNamePrefix('ch', False);
+    Check(Panel.TryCursorEntry(Entry) and (Entry.Name = Name), 'the file search skips matching directory names');
+    Panel.FocusNamePrefix('CH', True);
+    Check(Panel.TryCursorEntry(Entry) and Entry.IsDirectory and (Entry.Name = 'child'),
+      'the directory search selects a matching directory');
+    Panel.FocusNamePrefix(Prefix, True);
+    Check(Panel.TryCursorEntry(Entry) and Entry.IsDirectory, 'the directory search skips matching file names');
+    Panel.SetFilter('*.log');
+    Panel.FocusNamePrefix(Prefix, False);
+    Check(not Panel.TryCursorEntry(Entry), 'file-name prefix matching respects the current panel mask');
+  finally
+    Panel.Free;
+  end;
+  Writeln('File Name Prefix Tests Found: 6; Passed: 6');
+end;
+
 procedure CheckPanelNavigation;
 const
   LeftProfile = 'commander--files.left';
@@ -871,6 +980,8 @@ begin
   CheckExternalPrograms;
   CheckFilterHistoryAndPresets;
   CheckFilterAndRefresh;
+  CheckGoToSearchFile;
+  CheckNamePrefixSearch;
   Writeln('Panel Navigation Tests Found: 7; Passed: 7');
   CheckRowColors;
   CheckFileIcons;

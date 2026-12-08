@@ -15,3 +15,6 @@
 __history/
 __recovery/
 *.res
+
+# Local backup scripts (may contain archive passwords)
+/*.bat

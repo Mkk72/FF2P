@@ -6,7 +6,11 @@ uses
   System.Classes,
   System.Types,
   FMX.Types,
+  FMX.Forms,
+  FMX.Platform.Win,
   FMX.Controls,
+  FMX.ComboEdit,
+  FMX.Menus,
   FMX.Graphics,
   FMX.Objects,
   FMX.Grid,
@@ -17,12 +21,14 @@ uses
   FF2P.Fmx.FilterPresets,
   FF2P.Fmx.TemplatePicker,
   FF2P.Storage.SearchTemplates,
+  FF2P.Storage.SettingsIni,
   FF2P.Storage.FilterPresetsJson,
   FF2P.Fmx.DriveBar,
   FF2P.Fmx.DriveButton,
   FF2P.Fmx.QuickFolders,
   FMX.StdCtrls,
   FF2P.Fmx.ActionBar,
+  FF2P.Fmx.CommandBar,
   FMX.ListBox,
   FF2P.Fmx.BookmarkDrag,
   System.Diagnostics,
@@ -30,17 +36,22 @@ uses
   System.IOUtils,
   System.UITypes,
   Winapi.Windows,
+  Winapi.Messages,
   FF2P.Storage.SkinJson,
   FF2P.Storage.LanguageIni,
   FF2P.Presentation.Skin,
+  FF2P.Presentation.ExternalPrograms,
+  FF2P.Presentation.CommandLine,
   FF2P.Presentation.Copy,
   FF2P.Presentation.FilePanel,
   FF2P.Presentation.Workspace,
   FF2P.Core.Bookmarks,
   FF2P.Core.FilePorts,
+  FF2P.Core.Operations,
   FF2P.Core.FileSearch,
   FF2P.Presentation.Search,
   FF2P.Windows.FileSources,
+  FF2P.Windows.Paths,
   FF2P.Windows.Navigation,
   FF2P.Core.FileSelection,
   FF2P.Presentation.FileView,
@@ -56,19 +67,40 @@ uses
   FF2P.Fmx.FrameHost,
   FF2P.Fmx.Main;
 
+type
+  TFileModalResponse = (fmRun, fmCancel, fmDecline, fmQueueKey, fmBackground);
+
+  TFileOperationModalDriver = class(TComponent)
+  private
+    FDialog: TFileOperationForm;
+    FResponse: TFileModalResponse;
+    FDestination: string;
+    procedure Respond(Sender: TObject);
+  public
+    InitialValue, SelectedName: string;
+    NameFocused: Boolean;
+    procedure Next(AResponse: TFileModalResponse; const ADestination: string = '');
+    function ShowDialog(ADialog: TFileOperationForm): TModalResult;
+  end;
+
 procedure WriteSmokeLine(const AText: string);
 procedure RunFmxSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
   AActivity: TWorkspaceActivity; const ASkinDirectory: string);
 
 procedure RunBookmarkEditorSmoke(AForm: TWorkspaceForm; AHost: TFrameHost; const AModel: IBookmarks);
-function CreateSmokeFileCommandPrompt: IFileCommandPrompt;
 function CreateSmokeBookmarkStore: IBookmarkStore;
 function CreateSmokeAliasTargets: IAliasTargets;
 procedure RunBookmarkFmxSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
   AActivity: TWorkspaceActivity; const ABookmarks: IBookmarks; const ANavigate: TBookmarkNavigation);
 
 procedure RunCopyFmxSmoke(AForm: TWorkspaceForm; AHost: TFrameHost; const ASkinDirectory, ASmokeRoot: string;
-  const ABookmarks: IBookmarks; const ANavigate: TBookmarkNavigation);
+  const ABookmarks: IBookmarks; const ANavigate: TBookmarkNavigation;
+  ADriver: TFileOperationModalDriver);
+
+procedure RunFileTextCopySmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
+  const ASkinDirectory, ASmokeRoot: string; const ARead: TFunc<string>);
+procedure RunCommandLineSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
+  const ASkinDirectory, ASmokeRoot: string; const AReadCommand, AReadDirectory: TFunc<string>);
 
 procedure RunSelectionFmxSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
   AActivity: TWorkspaceActivity; const ASkinDirectory, ASmokeRoot: string);
@@ -76,19 +108,106 @@ procedure RunSelectionFmxSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
 implementation
 
 type
-  TSmokeFileCommandPrompt = class(TInterfacedObject, IFileCommandPrompt)
-    function Confirm(const ARequest: TFileConfirmation): TFileDecision;
+  TClickableButton = class(TButton);
+
+  TCloseQueryProbe = class
+  public
+    Requests: Integer;
+    procedure Reject(Sender: TObject; var ACanClose: Boolean);
   end;
 
-function TSmokeFileCommandPrompt.Confirm(const ARequest: TFileConfirmation): TFileDecision;
+  TSearchResultLauncherFixture = class(TInterfacedObject, IExternalProgramLauncher)
+  public
+    ProgramPath, FilePath: string;
+    function Launch(const AExecutable: string; const AFile: TFileLocation): TOperationOutcome;
+  end;
+
+  TSearchDialogJobsFixture = class(TInterfacedObject, ISearchJobs)
+  public
+    Request: TFileSearchRequest;
+    Token: IOperationCancellation;
+    Complete: TSearchCompletion;
+    procedure Submit(const AQuery: TFileSearchRequest; const ACancellation: IOperationCancellation;
+      const ACompleted: TSearchCompletion);
+  end;
+
+  TSearchModalDriver = class
+  private
+    FOwner: TWorkspaceForm;
+    FRoot: string;
+    FAction: TProc<TSearchForm>;
+    FStarted: Boolean;
+    FWatch: TStopwatch;
+  public
+    constructor Create(AOwner: TWorkspaceForm; const ARoot: string; const AAction: TProc<TSearchForm>);
+    procedure Tick(Sender: TObject);
+  end;
+
+function TSearchResultLauncherFixture.Launch(const AExecutable: string;
+  const AFile: TFileLocation): TOperationOutcome;
 begin
-  Result.Mode := tmForeground;
-  Result.Value := ARequest.InitialValue;
+  ProgramPath := AExecutable;
+  FilePath := AFile.Path;
+  Result := TOperationOutcome.Create(osSucceeded);
 end;
 
-function CreateSmokeFileCommandPrompt: IFileCommandPrompt;
+procedure TSearchDialogJobsFixture.Submit(const AQuery: TFileSearchRequest;
+  const ACancellation: IOperationCancellation; const ACompleted: TSearchCompletion);
 begin
-  Result := TSmokeFileCommandPrompt.Create;
+  Request := AQuery;
+  Token := ACancellation;
+  Complete := ACompleted;
+end;
+
+procedure TFileOperationModalDriver.Next(AResponse: TFileModalResponse; const ADestination: string);
+begin
+  FResponse := AResponse;
+  FDestination := ADestination;
+end;
+
+procedure TFileOperationModalDriver.Respond(Sender: TObject);
+var
+  Key: Word;
+  KeyChar: WideChar;
+begin
+  TTimer(Sender).Enabled := False;
+  NameFocused := FDialog.ActiveControl = FDialog.NameEdit;
+  SelectedName := FDialog.NameEdit.SelText;
+  if FDestination <> '' then
+    FDialog.NameEdit.Text := FDestination;
+  case FResponse of
+    fmRun: TClickableButton(FDialog.RunButton).Click;
+    fmCancel: TClickableButton(FDialog.CancelButton).Click;
+    fmDecline: TClickableButton(FDialog.DeclineButton).Click;
+    fmBackground: TClickableButton(FDialog.BackgroundButton).Click;
+    fmQueueKey:
+      begin
+        Key := vkF2;
+        KeyChar := #0;
+        FDialog.OnKeyDown(FDialog, Key, KeyChar, []);
+        if Key <> 0 then
+          FDialog.ModalResult := mrCancel;
+      end;
+  end;
+end;
+
+function TFileOperationModalDriver.ShowDialog(ADialog: TFileOperationForm): TModalResult;
+var
+  Timer: TTimer;
+begin
+  FDialog := ADialog;
+  InitialValue := ADialog.NameEdit.Text;
+  Timer := TTimer.Create(nil);
+  try
+    Timer.Interval := 20;
+    Timer.OnTimer := Respond;
+    Timer.Enabled := True;
+    Result := ADialog.ShowModal;
+  finally
+    Timer.Free;
+    FDialog := nil;
+    Next(fmRun);
+  end;
 end;
 
 procedure WriteSmokeLine(const AText: string);
@@ -189,20 +308,26 @@ procedure CheckDriveBars(AForm: TWorkspaceForm; ALeft, ARight: TFilePanelPresent
   const ARightPath: string);
 var
   LeftBar, RightBar: TDriveBarFrame;
-  DriveRoot: string;
+  DriveRoot, LeftPath: string;
 begin
   LeftBar := FindDriveBar(AForm.WorkspaceArea, 'drives.left');
   RightBar := FindDriveBar(AForm.WorkspaceArea, 'drives.right');
   Check(Assigned(LeftBar) and Assigned(RightBar) and (LeftBar <> RightBar) and
     (LeftBar.DriveButtons.ChildrenCount > 0) and (RightBar.DriveButtons.ChildrenCount > 0),
     'commander mounts a row of system drive buttons for each file panel');
-  DriveRoot := IncludeTrailingPathDelimiter(ExtractFileDrive(ParamStr(0)));
+  LeftPath := ALeft.CurrentLocation.Path;
+  DriveRoot := IncludeTrailingPathDelimiter(ExtractFileDrive(ARightPath));
   PressDriveButton(LeftBar, DriveRoot);
-  Check(WaitForDirectory(ALeft, DriveRoot) and WaitForDirectory(ARight, ARightPath),
+  Check(WaitForDirectory(ALeft, ARightPath) and WaitForDirectory(ARight, ARightPath),
     'left drive buttons navigate the left panel while the right panel is active');
+
+  ALeft.Navigate(LeftPath);
+  Check(WaitForDirectory(ALeft, LeftPath), 'left panel restores its distinct test directory');
+  ALeft.Activate;
+  DriveRoot := IncludeTrailingPathDelimiter(ExtractFileDrive(LeftPath));
   PressDriveButton(RightBar, DriveRoot);
-  Check(WaitForDirectory(ARight, DriveRoot) and WaitForDirectory(ALeft, DriveRoot),
-    'right drive buttons navigate the right panel');
+  Check(WaitForDirectory(ARight, LeftPath) and WaitForDirectory(ALeft, LeftPath),
+    'right drive buttons use the adjacent directory while the left panel is active');
 end;
 
 procedure CheckDriveStripOverflow(AForm: TWorkspaceForm);
@@ -447,7 +572,7 @@ begin
   Check(AForm.LoadSkin(TPath.Combine(ASkinDirectory, 'commander.json')) and
     (AHost.FilePanelCount = 2), 'skin reload releases the previous tree');
   WriteSmokeLine('A3 Tests Found: 15; Passed: 15');
-  WriteSmokeLine('B3 FMX Tests Found: 3; Passed: 3');
+  WriteSmokeLine('B3 FMX Tests Found: 4; Passed: 4');
 end;
 
 procedure RunBookmarkEditorSmoke(AForm: TWorkspaceForm; AHost: TFrameHost; const AModel: IBookmarks);
@@ -748,27 +873,27 @@ begin
     raise Exception.Create(AForm.StatusLabel.Text);
 end;
 
-procedure PressF5(AForm: TWorkspaceForm);
+procedure PressFileOperationKey(AForm: TWorkspaceForm; AKey: Word);
 var
   Key: Word;
   KeyChar: WideChar;
 begin
-  Key := vkF5;
+  Key := AKey;
   KeyChar := #0;
   AForm.KeyDown(Key, KeyChar, []);
   if Key <> 0 then
-    raise Exception.Create('FAIL: F5 was not consumed by the skin binding');
+    raise Exception.CreateFmt('FAIL: %s was not consumed by the skin binding', [ShortcutName(AKey, [])]);
 end;
 
-function WaitForCopiedEntry(AForm: TWorkspaceForm; APanel: TFilePanelPresenter;
-  const AFileName: string): Boolean;
+function WaitForFileOperationEntry(AForm: TWorkspaceForm; APanel: TFilePanelPresenter;
+  const AStatus, AFileName: string): Boolean;
 var
   Watch: TStopwatch;
   Selected: TArray<TFileLocation>;
 begin
   Watch := TStopwatch.StartNew;
   repeat
-    if (AForm.StatusLabel.Text = 'Copy complete') and TFile.Exists(AFileName) then
+    if (AForm.StatusLabel.Text = AStatus) and TFile.Exists(AFileName) then
     begin
       APanel.Select(1);
       Selected := APanel.SelectedLocations;
@@ -815,13 +940,13 @@ begin
     'mounted folder button opens source and preserves the other panel');
 
   SourcePanel.Select(1);
-  PressF5(AForm);
+  PressFileOperationKey(AForm, vkF5);
   Actions := TActionBarFrame(FindFrameOfType(AForm.WorkspaceArea, TActionBarFrame));
   Check(Assigned(Actions) and (Actions.ActionsList.ListStyle = TListStyle.Horizontal) and
     (Actions.ActionsList.Items.Count = 1) and (Actions.ActionsList.Items[0] = #$2398' Copy'),
     'top action bar renders the configured command label and icon');
   CopiedFile := TPath.Combine(Target, FileName);
-  Check(WaitForCopiedEntry(AForm, TargetPanel, CopiedFile),
+  Check(WaitForFileOperationEntry(AForm, TargetPanel, 'Copy complete', CopiedFile),
     'F5 copies through Windows Shell and refreshes peer panel: ' + AForm.StatusLabel.Text);
   Check(TFile.Exists(SourceFile) and (TFile.ReadAllText(CopiedFile, TEncoding.ASCII) = ExpectedText),
     'peer copy has the exact source contents');
@@ -849,14 +974,411 @@ begin
     (Actions.ActionsList.Items.Count = 1), 'side skin mounts a vertical action bar');
   Actions.ActionsList.OnItemClick(Actions.ActionsList, Actions.ActionsList.ListItems[0]);
   CopiedFile := TPath.Combine(Alternate, FileName);
-  Check(WaitForCopiedEntry(AForm, ThirdPanel, CopiedFile),
+  Check(WaitForFileOperationEntry(AForm, ThirdPanel, 'Copy complete', CopiedFile),
     'copy action uses explicit third panel instead of former peer: ' + AForm.StatusLabel.Text);
   Check((TFile.ReadAllText(CopiedFile, TEncoding.ASCII) = ExpectedText) and
     (Length(TDirectory.GetFiles(Target)) = 1), 'third-panel copy leaves former peer intact');
 end;
 
-procedure RunCopyFmxSmoke(AForm: TWorkspaceForm; AHost: TFrameHost; const ASkinDirectory, ASmokeRoot: string;
+function WaitForEmptyFilePanel(APanel: TFilePanelPresenter): Boolean;
+var
+  Watch: TStopwatch;
+begin
+  Watch := TStopwatch.StartNew;
+  repeat
+    APanel.Select(1);
+    if Length(APanel.SelectedLocations) = 0 then
+      Exit(True);
+    CheckSynchronize(15);
+  until Watch.ElapsedMilliseconds > 8000;
+  Result := False;
+end;
+
+function WaitForOperationStatus(AForm: TWorkspaceForm; const AStatus: string): Boolean;
+var
+  Watch: TStopwatch;
+begin
+  Watch := TStopwatch.StartNew;
+  while (AForm.StatusLabel.Text <> AStatus) and (Watch.ElapsedMilliseconds <= 8000) do
+    CheckSynchronize(15);
+  Result := AForm.StatusLabel.Text = AStatus;
+end;
+
+procedure CheckMoveAndDeleteKeys(AForm: TWorkspaceForm; AHost: TFrameHost;
+  const ASkinDirectory, ARoot: string; ADriver: TFileOperationModalDriver);
+const
+  FileName = 'keyboard-check.txt';
+  ExpectedText = 'ff2p keyboard move and delete';
+var
+  Source, Target, SourceFile, TargetFile: string;
+  CopyDestination, MoveDestination, CopyPath, MovePath: string;
+  SourcePanel, TargetPanel: TFilePanelPresenter;
+begin
+  Source := TPath.Combine(ARoot, 'keyboard-right');
+  Target := TPath.Combine(ARoot, 'keyboard-left');
+  TDirectory.CreateDirectory(Source);
+  TDirectory.CreateDirectory(Target);
+  SourceFile := TPath.Combine(Source, FileName);
+  TargetFile := TPath.Combine(Target, FileName);
+  TFile.WriteAllText(SourceFile, ExpectedText, TEncoding.ASCII);
+
+  RequireSkin(AForm, TPath.Combine(ASkinDirectory, 'commander.json'));
+  SourcePanel := AHost.FindFilePanel('files.right');
+  TargetPanel := AHost.FindFilePanel('files.left');
+  SourcePanel.Navigate(Source);
+  TargetPanel.Navigate(Target);
+  Check(WaitForDirectory(SourcePanel, Source) and WaitForDirectory(TargetPanel, Target),
+    'keyboard operation fixtures open in their assigned panels');
+
+  SourcePanel.Activate;
+  SourcePanel.Select(1);
+  PressFileOperationKey(AForm, vkF6);
+  Check(WaitForFileOperationEntry(AForm, TargetPanel, 'Move complete', TargetFile) and
+    not TFile.Exists(SourceFile) and (TFile.ReadAllText(TargetFile, TEncoding.ASCII) = ExpectedText),
+    'F6 moves the exact file from the right panel to the left: ' + AForm.StatusLabel.Text);
+  Check(WaitForEmptyFilePanel(SourcePanel), 'F6 refreshes the source panel after the move');
+
+  TargetPanel.Activate;
+  TargetPanel.Select(1);
+  ADriver.Next(fmCancel);
+  PressFileOperationKey(AForm, vkF5);
+  Check(SameText(ADriver.InitialValue, Source) and TFile.Exists(TargetFile) and
+    not TFile.Exists(SourceFile), 'Cancel in F5 leaves the source and destination untouched');
+
+  AForm.CommandBar.CopyButton.OnClick(AForm.CommandBar.CopyButton);
+  Check(WaitForFileOperationEntry(AForm, SourcePanel, 'Copy complete', SourceFile) and
+    (TFile.ReadAllText(SourceFile, TEncoding.ASCII) = ExpectedText),
+    'lower F5 button copies back from the active left panel through the skin binding');
+
+  ADriver.Next(fmDecline);
+  PressFileOperationKey(AForm, vkF8);
+  Check(TFile.Exists(TargetFile), 'No in the delete dialog preserves the selected file');
+
+  PressFileOperationKey(AForm, vkF8);
+  Check(WaitForOperationStatus(AForm, 'Delete complete') and not TFile.Exists(TargetFile) and
+    WaitForEmptyFilePanel(TargetPanel),
+    'F8 removes the temporary file through Windows Shell and refreshes the panel: ' +
+    AForm.StatusLabel.Text);
+
+  CopyDestination := TPath.Combine(ARoot, 'edited copy destination');
+  MoveDestination := TPath.Combine(ARoot, 'edited move destination');
+  TDirectory.CreateDirectory(CopyDestination);
+  TDirectory.CreateDirectory(MoveDestination);
+  CopyPath := TPath.Combine(CopyDestination, FileName);
+  MovePath := TPath.Combine(MoveDestination, FileName);
+
+  SourcePanel.Activate;
+  SourcePanel.Select(1);
+  ADriver.Next(fmQueueKey, CopyDestination);
+  PressFileOperationKey(AForm, vkF5);
+  Check(WaitForOperationStatus(AForm, 'Copy complete') and SameText(ADriver.InitialValue, Target) and
+    not TFile.Exists(TargetFile) and TFile.Exists(SourceFile) and TFile.Exists(CopyPath) and
+    (TFile.ReadAllText(CopyPath, TEncoding.ASCII) = ExpectedText),
+    'F2 launches the copy to the edited path from the modal F5 dialog');
+
+  ADriver.Next(fmBackground, MoveDestination);
+  PressFileOperationKey(AForm, vkF6);
+  Check(WaitForOperationStatus(AForm, 'Move complete') and SameText(ADriver.InitialValue, Target) and
+    not TFile.Exists(SourceFile) and not TFile.Exists(TargetFile) and TFile.Exists(MovePath) and
+    (TFile.ReadAllText(MovePath, TEncoding.ASCII) = ExpectedText) and WaitForEmptyFilePanel(SourcePanel),
+    'Background in the modal F6 dialog moves to the edited path and refreshes the source');
+end;
+
+function WaitForNamedRow(APanel: TFilePanelPresenter; ARow: Integer; const APath: string;
+  ADirectory: Boolean): Boolean;
+var
+  Watch: TStopwatch;
+  Entry: TFileEntry;
+begin
+  Watch := TStopwatch.StartNew;
+  repeat
+    APanel.Select(ARow);
+    if APanel.TryCursorEntry(Entry) and (Entry.IsDirectory = ADirectory) and
+      SameText(Entry.Location.Path, APath) then
+      Exit(True);
+    CheckSynchronize(15);
+  until Watch.ElapsedMilliseconds > 8000;
+  Result := False;
+end;
+
+procedure CheckNamedFileOperations(AForm: TWorkspaceForm; AHost: TFrameHost;
+  const ARoot, APanelId: string; ADriver: TFileOperationModalDriver);
+const
+  FolderName = 'new folder';
+  MarkedName = 'a marked.txt';
+  OriginalName = 'b cursor.txt';
+  RenamedName = 'c renamed.txt';
+var
+  Panel: TFilePanelPresenter;
+  Root, Folder, Marked, Original, Renamed: string;
+  MarkedEntries: TArray<TFileEntry>;
+begin
+  Root := TPath.Combine(ARoot, 'file names ' + APanelId);
+  TDirectory.CreateDirectory(Root);
+  Folder := TPath.Combine(Root, FolderName);
+  Marked := TPath.Combine(Root, MarkedName);
+  Original := TPath.Combine(Root, OriginalName);
+  Renamed := TPath.Combine(Root, RenamedName);
+  TFile.WriteAllText(Marked, 'marked', TEncoding.ASCII);
+  TFile.WriteAllText(Original, 'cursor', TEncoding.ASCII);
+
+  Panel := AHost.FindFilePanel(APanelId);
+  Panel.Navigate(Root);
+  Check(WaitForDirectory(Panel, Root) and WaitForNamedRow(Panel, 2, Original, False) and
+    AHost.FocusFilePanel(APanelId), 'the name operation fixtures are ready in ' + APanelId);
+
+  ADriver.Next(fmCancel, FolderName);
+  PressFileOperationKey(AForm, vkF7);
+  Check(ADriver.NameFocused and (ADriver.InitialValue = '') and not TDirectory.Exists(Folder),
+    'F7 focuses an empty name edit and Cancel creates no directory');
+
+  ADriver.Next(fmRun, FolderName);
+  PressFileOperationKey(AForm, vkF7);
+  Check(WaitForOperationStatus(AForm, 'Create folder complete') and TDirectory.Exists(Folder) and
+    WaitForNamedRow(Panel, 1, Folder, True), 'F7 creates the requested folder and refreshes the active panel');
+
+  Panel.Select(2);
+  Panel.SelectionPresenter.HandleKey('Insert');
+  Panel.Select(3);
+  ADriver.Next(fmCancel, RenamedName);
+  PressFileOperationKey(AForm, vkF2);
+  Check(ADriver.NameFocused and (ADriver.InitialValue = OriginalName) and
+    (ADriver.SelectedName = OriginalName) and TFile.Exists(Original) and not TFile.Exists(Renamed),
+    Format('F2 focuses and selects the cursor file name, and Cancel preserves it (focused %s, initial "%s", selected "%s", status "%s")',
+      [BoolToStr(ADriver.NameFocused, True), ADriver.InitialValue, ADriver.SelectedName, AForm.StatusLabel.Text]));
+
+  ADriver.Next(fmRun, MarkedName);
+  PressFileOperationKey(AForm, vkF2);
+  Check(WaitForOperationStatus(AForm, 'Rename failed  Destination already exists: ' + Marked) and
+    TFile.Exists(Original) and (TFile.ReadAllText(Marked, TEncoding.ASCII) = 'marked'),
+    'F2 reports an occupied name without replacing either file');
+
+  ADriver.Next(fmRun, RenamedName);
+  PressFileOperationKey(AForm, vkF2);
+  Check(WaitForOperationStatus(AForm, 'Rename complete') and not TFile.Exists(Original) and
+    TFile.Exists(Renamed) and (TFile.ReadAllText(Renamed, TEncoding.ASCII) = 'cursor') and
+    WaitForNamedRow(Panel, 3, Renamed, False), 'F2 renames the cursor file and refreshes the list');
+  MarkedEntries := Panel.SelectedEntries;
+  Check((Length(MarkedEntries) = 1) and SameText(MarkedEntries[0].Location.Path, Marked),
+    'F2 leaves the separately marked file selected');
+  WriteSmokeLine('File Naming Dialog (' + APanelId + ') Tests Found: 7; Passed: 7');
+end;
+
+procedure CheckCommandBarModifiers;
+var
+  Bar: TCommandBarFrame;
+  Bindings: TArray<TSkinBinding>;
+  Shift, InvokedShift: TShiftState;
+  InvokedKey: Word;
+  ExitRequested: Boolean;
+begin
+  SetLength(Bindings, 4);
+  Bindings[0].Key := 'F5';
+  Bindings[0].CommandId := 'files.copy';
+  Bindings[1].Key := 'Ctrl+F5';
+  Bindings[1].CommandId := 'files.move';
+  Bindings[2].Key := 'Alt+F7';
+  Bindings[2].CommandId := 'files.search';
+  Bindings[3].Key := 'Ctrl+Alt+F3';
+  Bindings[3].CommandId := 'files.view';
+  Shift := [];
+  InvokedKey := 0;
+  InvokedShift := [];
+  ExitRequested := False;
+  Bar := TCommandBarFrame.Create(nil);
+  try
+    Bar.Attach(
+      function: TShiftState
+      begin
+        Result := Shift;
+      end,
+      procedure(AKey: Word; AShift: TShiftState)
+      begin
+        InvokedKey := AKey;
+        InvokedShift := AShift;
+      end,
+      procedure
+      begin
+        ExitRequested := True;
+      end);
+    Bar.ApplySkin(Bindings);
+    Check(Bar.CopyButton.Enabled and (Bar.CopyButton.Text = 'F5 Copy') and not Bar.CopyButton.CanFocus,
+      'command bar shows the base binding and leaves panel focus alone');
+
+    Shift := [ssCtrl];
+    Bar.ModifierTick(nil);
+    Bar.CopyButton.OnClick(Bar.CopyButton);
+    Check((Bar.CopyButton.Text = 'Ctrl+F5 Move') and (InvokedKey = vkF5) and (InvokedShift = Shift),
+      'Ctrl updates the caption and forwards the same shortcut');
+
+    Shift := [ssAlt];
+    Bar.ModifierTick(nil);
+    Bar.DirectoryButton.OnClick(Bar.DirectoryButton);
+    Check((Bar.DirectoryButton.Text = 'Alt+F7 Find files') and (InvokedKey = vkF7) and
+      (InvokedShift = Shift) and not Bar.CopyButton.Enabled,
+      'Alt exposes search and disables shortcuts missing from the skin');
+
+    Shift := [ssCtrl, ssAlt];
+    Bar.ModifierTick(nil);
+    Bar.ViewButton.OnClick(Bar.ViewButton);
+    Check((Bar.ViewButton.Text = 'Ctrl+Alt+F3 View') and (InvokedKey = vkF3) and (InvokedShift = Shift),
+      'Ctrl and Alt together resolve the combined skin binding');
+
+    Shift := [];
+    Bar.ModifierTick(nil);
+    Check(Bar.CopyButton.Enabled and (Bar.CopyButton.Text = 'F5 Copy') and not Bar.ViewButton.Enabled,
+      'releasing both modifiers restores the base bindings');
+
+    InvokedKey := 0;
+    Bar.ExitButton.OnClick(Bar.ExitButton);
+    Check(ExitRequested and (InvokedKey = 0) and Bar.ExitButton.Text.StartsWith('Alt+F4 '),
+      'the default Exit button uses the close path and advertises its shortcut');
+  finally
+    Bar.Free;
+  end;
+  WriteSmokeLine('Command Bar Modifier Tests Found: 6; Passed: 6');
+end;
+
+procedure CheckWorkspaceStripOverflow(AForm: TWorkspaceForm; const ASkinDirectory: string);
+var
+  Quick: TQuickFoldersFrame;
+  Bookmarks: TBookmarkBarFrame;
+  Actions: TActionBarFrame;
+  Links: TArray<TBookmark>;
+  Buttons: TArray<TActionButton>;
+  OriginalWidth: Integer;
+  Index: Integer;
+  QuickHeight, BookmarkHeight, ActionHeight, CommandHeight: Single;
+begin
+  RequireSkin(AForm, TPath.Combine(ASkinDirectory, 'commander.json'));
+  Quick := TQuickFoldersFrame(FindFrameOfType(
+    FindDriveBar(AForm.WorkspaceArea, 'drives.left').Parent.Parent, TQuickFoldersFrame));
+  Bookmarks := TBookmarkBarFrame(FindFrameOfType(AForm.WorkspaceArea, TBookmarkBarFrame));
+  Actions := TActionBarFrame(FindFrameOfType(AForm.WorkspaceArea, TActionBarFrame));
+
+  SetLength(Links, 4);
+  for Index := 0 to High(Links) do
+  begin
+    Links[Index].Id := 'overflow-' + IntToStr(Index);
+    Links[Index].Title := 'Bookmark with a long caption ' + IntToStr(Index);
+    Links[Index].Kind := bkLink;
+  end;
+  SetLength(Buttons, 8);
+  for Index := 0 to High(Buttons) do
+    Buttons[Index].Caption := 'Action ' + IntToStr(Index);
+
+  OriginalWidth := AForm.Width;
+  try
+    AForm.Width := 1240;
+    Quick.ShowBookmarks(Links);
+    Bookmarks.ShowBookmarks(Links);
+    Actions.ShowActions(Buttons, aoHorizontal);
+    QuickHeight := TControl(Quick.Parent).Height;
+    BookmarkHeight := TControl(Bookmarks.Parent).Height;
+    ActionHeight := TControl(Actions.Parent).Height;
+    CommandHeight := AForm.CommandBarArea.Height;
+    Check(not Quick.FolderScroll.ShowScrollBars and not Bookmarks.TopScroll.ShowScrollBars and
+      not Actions.ActionsList.ShowScrollBars and not AForm.CommandBar.ButtonScroll.ShowScrollBars,
+      'quick folders, bookmarks, actions and command bar fit at full width');
+
+    AForm.Width := 540;
+    Check(Quick.FolderScroll.ShowScrollBars and
+      (TControl(Quick.Parent).Height = QuickHeight + Quick.FolderScroll.Tag),
+      'narrow quick folders reserve room for horizontal scrolling');
+    Check(Bookmarks.TopScroll.ShowScrollBars and
+      (TControl(Bookmarks.Parent).Height = BookmarkHeight + Bookmarks.TopScroll.Tag),
+      'narrow bookmarks reserve room for horizontal scrolling');
+    Check(Actions.ActionsList.ShowScrollBars and
+      (TControl(Actions.Parent).Height = ActionHeight + Actions.ActionsList.Tag),
+      'narrow actions reserve room for horizontal scrolling');
+    Check(AForm.CommandBar.ButtonScroll.ShowScrollBars and
+      (AForm.CommandBarArea.Height = CommandHeight + AForm.CommandBar.ButtonScroll.Tag) and
+      (AForm.CommandBar.ExitButton.Height = AForm.CommandBar.ButtonRow.Height),
+      Format('narrow command bar adds scrollbar height without shrinking buttons (bar %g, base %g, button %g, row %g)',
+        [AForm.CommandBarArea.Height, CommandHeight, AForm.CommandBar.ExitButton.Height, AForm.CommandBar.ButtonRow.Height]));
+
+    AForm.CommandBar.ButtonScroll.ViewportPosition :=
+      PointF(AForm.CommandBar.ButtonRow.Width - AForm.CommandBar.ButtonScroll.Width, 0);
+    Check((AForm.CommandBar.ButtonScroll.ViewportPosition.X > 0) and
+      (AForm.CommandBar.ExitButton.Position.X + AForm.CommandBar.ExitButton.Width <=
+        AForm.CommandBar.ButtonScroll.ViewportPosition.X + AForm.CommandBar.ButtonScroll.Width + 1),
+      'horizontal scroll can reach the far edge of the command bar');
+
+    AForm.Width := 1240;
+    Check(not Quick.FolderScroll.ShowScrollBars and (TControl(Quick.Parent).Height = QuickHeight) and
+      not Bookmarks.TopScroll.ShowScrollBars and (TControl(Bookmarks.Parent).Height = BookmarkHeight) and
+      not Actions.ActionsList.ShowScrollBars and (TControl(Actions.Parent).Height = ActionHeight) and
+      not AForm.CommandBar.ButtonScroll.ShowScrollBars and (AForm.CommandBarArea.Height = CommandHeight),
+      'widening restores each strip to its original height');
+    Check((Abs(AForm.CommandBar.ButtonScroll.ViewportPosition.X) < 0.5) and
+      (AForm.CommandBar.ViewButton.AbsoluteRect.Left >= AForm.CommandBar.ButtonScroll.AbsoluteRect.Left),
+      'widening after scrolling makes the first commands visible again');
+
+    RequireSkin(AForm, TPath.Combine(ASkinDirectory, 'three-files.json'));
+    Actions := TActionBarFrame(FindFrameOfType(AForm.WorkspaceArea, TActionBarFrame));
+    SetLength(Buttons, 60);
+    for Index := 0 to High(Buttons) do
+      Buttons[Index].Caption := 'Action ' + IntToStr(Index);
+    Actions.ShowActions(Buttons, aoVertical);
+    Actions.ActionsList.ViewportPosition := PointF(0, 500);
+    Check((Actions.ActionsList.ListStyle = TListStyle.Vertical) and Actions.ActionsList.ShowScrollBars and
+      (Actions.ActionsList.ViewportPosition.Y > 0),
+      'side actions scroll vertically when the list overflows');
+  finally
+    AForm.Width := OriginalWidth;
+  end;
+  WriteSmokeLine('Strip Overflow Tests Found: 9; Passed: 9');
+end;
+
+procedure CheckVerticalBookmarkOverflow(AForm: TWorkspaceForm;
   const ABookmarks: IBookmarks; const ANavigate: TBookmarkNavigation);
+var
+  Bar: TBookmarkBarFrame;
+  Items: TArray<TBookmark>;
+  Index: Integer;
+begin
+  SetLength(Items, 24);
+  for Index := 0 to High(Items) do
+  begin
+    Items[Index].Id := 'vertical-overflow-' + IntToStr(Index);
+    Items[Index].Title := 'Bookmark ' + IntToStr(Index);
+    Items[Index].Kind := bkLink;
+  end;
+  Bar := TBookmarkBarFrame.Create(nil);
+  try
+    Bar.Align := TAlignLayout.None;
+    Bar.Parent := AForm.WorkspaceArea;
+    Bar.Width := 320;
+    Bar.Height := 160;
+    Bar.ConfigureMenus(DefaultBookmarkMenuSettings, aoVertical);
+    Bar.Attach(TBookmarkPresenter.Create('vertical-test', Bar, ABookmarks, ANavigate));
+    Bar.ShowBookmarks(Items);
+    Bar.VerticalScroll.ViewportPosition := PointF(0, 400);
+    Check(Bar.VerticalScroll.Visible and not Bar.TopScroll.Visible and
+      (Bar.VerticalScroll.ViewportPosition.Y > 0),
+      'side bookmarks scroll vertically when the list overflows');
+
+    Bar.Width := 200;
+    Check((Bar.TopButtons.Width > 0) and
+      (Bar.TopButtons.Width <= Bar.VerticalScroll.Width) and
+      (Abs(Bar.TopButton(0).Width - BookmarkRowWidth(Bar.TopButtons.Width,
+        Bar.TopButtons.Padding.Left, Bar.TopButtons.Padding.Right)) < 1),
+      Format('side bookmark buttons fit the reduced viewport width (frame=%g, view=%g, rows=%g, button=%g)',
+        [Bar.Width, Bar.VerticalScroll.Width, Bar.TopButtons.Width, Bar.TopButton(0).Width]));
+    Bar.Width := 320;
+    Check((Bar.TopButtons.Width > 200) and
+      (Abs(Bar.TopButton(0).Width - BookmarkRowWidth(Bar.TopButtons.Width,
+        Bar.TopButtons.Padding.Left, Bar.TopButtons.Padding.Right)) < 1),
+      'side bookmark buttons expand when the viewport widens again');
+  finally
+    Bar.Free;
+  end;
+  WriteSmokeLine('Vertical Bookmark Overflow Tests Found: 3; Passed: 3');
+end;
+
+procedure RunCopyFmxSmoke(AForm: TWorkspaceForm; AHost: TFrameHost; const ASkinDirectory, ASmokeRoot: string;
+  const ABookmarks: IBookmarks; const ANavigate: TBookmarkNavigation;
+  ADriver: TFileOperationModalDriver);
 var
   Root: string;
 begin
@@ -865,6 +1387,14 @@ begin
   CheckCopySkins(AForm, AHost, ASkinDirectory, Root, ABookmarks, ANavigate);
     WriteSmokeLine('A5 FMX Tests Found: 7; Passed: 7');
     WriteSmokeLine('B3 Action Bar Tests Found: 2; Passed: 2');
+  CheckMoveAndDeleteKeys(AForm, AHost, ASkinDirectory, Root, ADriver);
+  WriteSmokeLine('File Operation Keyboard Tests Found: 9; Passed: 9');
+  CheckNamedFileOperations(AForm, AHost, Root, 'files.left', ADriver);
+  RequireSkin(AForm, TPath.Combine(ASkinDirectory, 'three-files.json'));
+  CheckNamedFileOperations(AForm, AHost, Root, 'files.third', ADriver);
+  CheckCommandBarModifiers;
+  CheckWorkspaceStripOverflow(AForm, ASkinDirectory);
+  CheckVerticalBookmarkOverflow(AForm, ABookmarks, ANavigate);
 
 end;
 
@@ -1022,6 +1552,71 @@ begin
   end;
 end;
 
+procedure CheckConfiguredFileConfirmation;
+var
+  Prompt: IFileCommandPrompt;
+  Request: TFileConfirmation;
+  Decision: TFileDecision;
+  Response: TModalResult;
+  Transfer, DefaultDecline: Boolean;
+begin
+  Request := Default(TFileConfirmation);
+  Request.Kind := fpTransfer;
+  Request.CommandId := 'files.copy';
+  Request.Caption := 'Copy';
+  Request.InitialValue := 'D:\original';
+  Request.Files := 1;
+  Request.KnownBytes := 32;
+  Response := mrOk;
+  Prompt := TFileCommandPrompt.Create(nil, nil,
+    function(Dialog: TFileOperationForm): TModalResult
+    var
+      Key: Word;
+      KeyChar: WideChar;
+    begin
+      Transfer := Dialog.NameEdit.Visible and (Dialog.NameEdit.Text = 'D:\original') and
+        Dialog.BackgroundButton.Visible and Dialog.QueueButton.Visible;
+      DefaultDecline := Dialog.DeclineButton.Visible and Dialog.DeclineButton.Default and
+        not Dialog.RunButton.Default and not Dialog.NameEdit.Visible and
+        not Dialog.QueueButton.Visible and not Dialog.BackgroundButton.Visible;
+      if Dialog.NameEdit.Visible then
+        Dialog.NameEdit.Text := 'D:\edited path';
+      if Response = mrRetry then
+      begin
+        Key := vkF2;
+        KeyChar := #0;
+        Dialog.DialogKeyDown(Dialog, Key, KeyChar, []);
+        Exit(Dialog.ModalResult);
+      end;
+      Result := Response;
+    end);
+
+  Decision := Prompt.Confirm(Request);
+  Check(Transfer and (Decision.Mode = tmForeground) and (Decision.Value = 'D:\edited path'),
+    'copy confirmation starts with the peer path and returns the edited destination');
+  Response := mrYes;
+  Decision := Prompt.Confirm(Request);
+  Check((Decision.Mode = tmBackground) and (Decision.Value = 'D:\edited path'),
+    'copy confirmation accepts background mode with the edited destination');
+  Response := mrRetry;
+  Decision := Prompt.Confirm(Request);
+  Check((Decision.Mode = tmQueue) and (Decision.Value = 'D:\edited path'),
+    'F2 queues the transfer with the edited destination');
+  Response := mrCancel;
+  Decision := Prompt.Confirm(Request);
+  Check(Decision.Mode = tmCancel, 'the cancel result leaves the transfer cancelled');
+
+  Request.Kind := fpDelete;
+  Request.CommandId := 'files.delete';
+  Request.Caption := 'Delete';
+  Request.ItemName := 'fixture.txt';
+  Response := mrNo;
+  Decision := Prompt.Confirm(Request);
+  Check(DefaultDecline and (Decision.Mode = tmCancel),
+    'delete defaults to No and offers no background or queue actions');
+  Writeln('Configured File Confirmation Tests Found: 5; Passed: 5');
+end;
+
 procedure CheckFileDragGesture;
 var
   Frame: TFilePanelFrame;
@@ -1069,6 +1664,7 @@ procedure CheckSelectionSkin(AForm: TWorkspaceForm; AHost: TFrameHost; AActivity
 var
   Source, Destination: TFilePanelPresenter;
   SourcePath, DestinationPath, DragPath, DragCaption: string;
+  Cursor: TFileEntry;
   DragGroup: Boolean;
   Settings: TFileViewSettings;
   TestKey: Word;
@@ -1112,13 +1708,18 @@ begin
   TestKey := vkReturn;
   EmptyChar := #0;
   Frame.ListKeyDown(Frame.DetailGrid, TestKey, EmptyChar, []);
-  Check((TestKey = 0) and WaitForDirectory(Source, ARoot), 'Enter on two dots opens the parent');
+  Check((TestKey = 0) and WaitForDirectory(Source, ARoot) and Source.TryCursorEntry(Cursor) and
+    SameText(Cursor.Location.Path, SourcePath), 'Enter on two dots opens the parent and focuses the previous folder');
   Source.Navigate(SourcePath);
   if not WaitForDirectory(Source, SourcePath) then
     raise Exception.Create('FAIL: cannot reopen source directory');
+  Source.SetFilter('*.md');
   TestKey := vkBack;
   Frame.ListKeyDown(Frame.DetailGrid, TestKey, EmptyChar, []);
-  Check((TestKey = 0) and WaitForDirectory(Source, ARoot), 'Backspace opens the parent from the file list');
+  Check((TestKey = 0) and WaitForDirectory(Source, ARoot) and Source.TryCursorEntry(Cursor) and
+    SameText(Cursor.Location.Path, SourcePath) and (Source.ViewSettings.Pattern = '*.md'),
+    'Backspace focuses the previous folder even when it is hidden by the retained mask');
+  Source.SetFilter('');
   Source.Navigate(SourcePath);
   if not WaitForDirectory(Source, SourcePath) then
     raise Exception.Create('FAIL: cannot reopen source directory after Backspace');
@@ -1201,7 +1802,7 @@ begin
   Source.ChangeView(Settings);
   Check(Source.ViewSettings.Detailed and (Source.ViewSettings.Hidden = Settings.Hidden) and
     (Length(Source.SelectedLocations) = 2), 'detailed view and column visibility preserve the marked files');
-  PressF5(AForm);
+  PressFileOperationKey(AForm, vkF5);
 
   Watch := TStopwatch.StartNew;
   repeat
@@ -1223,16 +1824,287 @@ begin
     'clicking the same header reverses its sort');
 end;
 
+procedure CheckLiveSearchDialog(const ARoot: string);
+var
+  Dialog: TSearchForm;
+  Jobs: TSearchDialogJobsFixture;
+  JobsPort: ISearchJobs;
+  Launcher: TSearchResultLauncherFixture;
+  LaunchPort: IExternalProgramLauncher;
+  Cursor: TFileCursorSource;
+  First, Second, Selected: TFileEntry;
+  Success: TOperationOutcome;
+  Key: Word;
+  KeyChar: WideChar;
+begin
+  First := Default(TFileEntry);
+  Second := Default(TFileEntry);
+  First.Location := LocalLocation(TPath.Combine(ARoot, 'first match.txt'));
+  Second.Location := LocalLocation(TPath.Combine(ARoot, 'second match.txt'));
+  Success := TOperationOutcome.Create(osSucceeded);
+  Jobs := TSearchDialogJobsFixture.Create;
+  JobsPort := Jobs;
+  Dialog := TSearchForm.Create(nil);
+  try
+    Dialog.Attach(ARoot, TWindowsLocationNavigator.Create, JobsPort, nil);
+    Launcher := TSearchResultLauncherFixture.Create;
+    LaunchPort := Launcher;
+    Cursor :=
+      function(const ASource: string; out AEntry: TFileEntry): Boolean
+      begin
+        Result := Dialog.TrySelectedResult(AEntry);
+      end;
+    Dialog.ConfigureResultActions(TExternalProgramAction.Create(Cursor, LaunchPort, 'viewer', 'Select a file'),
+      TExternalProgramAction.Create(Cursor, LaunchPort, 'editor', 'Select a file'));
+    Dialog.FindClick(Dialog.FindButton);
+    Jobs.Request.Progress.Visit(First.Location.Path);
+    Jobs.Request.Progress.Match(First);
+    Check(Dialog.StopButton.Enabled and not Dialog.FindButton.Enabled and
+      not Dialog.GoToFileButton.Enabled and (Dialog.CurrentPathEdit.Text = First.Location.Path) and (Dialog.ResultsGrid.RowCount = 1) and
+      (Dialog.ResultsGrid.Cells[0, 0] = First.Location.Path) and not Dialog.PublishButton.Enabled,
+      'live search shows the full path and the first result while the job is still running');
+
+    Jobs.Complete(Success, [First, Second]);
+    Check(not Dialog.StopButton.Enabled and Dialog.PublishButton.Enabled and
+      (Dialog.ResultsGrid.RowCount = 2) and (Dialog.ResultsGrid.Cells[0, 1] = Second.Location.Path),
+      'the final list adds the last match without duplicating the live result');
+
+    Dialog.ResultsGrid.Row := 1;
+    Key := vkF3;
+    KeyChar := #0;
+    Dialog.OnKeyDown(Dialog, Key, KeyChar, []);
+    Check((Key = 0) and (Launcher.ProgramPath = 'viewer') and (Launcher.FilePath = Second.Location.Path),
+      'F3 previews the selected search result');
+    Dialog.ResultsGrid.Row := 0;
+    Dialog.EditResultButton.OnClick(Dialog.EditResultButton);
+    Check((Launcher.ProgramPath = 'editor') and (Launcher.FilePath = First.Location.Path),
+      'the F4 button edits the selected search result');
+
+    Dialog.FindClick(Dialog.FindButton);
+    Jobs.Request.Progress.Match(First);
+    Dialog.StopClick(Dialog.StopButton);
+    Check(Jobs.Token.IsCancellationRequested, 'the search Stop button signals the running job');
+    Jobs.Request.Progress.Match(Second);
+    Jobs.Complete(Success, [First, Second]);
+    Check(Dialog.FindButton.Enabled and Dialog.PublishButton.Enabled and
+      Dialog.GoToFileButton.Enabled and (Dialog.ResultsGrid.RowCount = 1) and (Length(Dialog.Results) = 1) and
+      (Dialog.ResultsGrid.Cells[0, 0] = First.Location.Path),
+      'Stop keeps the visible result for the grid and the publish action');
+    Dialog.ResultsGrid.Row := 0;
+    Dialog.GoToFileButton.OnClick(Dialog.GoToFileButton);
+    Check((Dialog.ModalResult = mrRetry) and Dialog.TrySelectedResult(Selected) and
+      (Selected.Location.Path = First.Location.Path), 'go to file returns the result retained after Stop');
+  finally
+    Dialog.Free;
+  end;
+  WriteSmokeLine('Live Search Dialog Tests Found: 7; Passed: 7');
+end;
+
+function SearchHistoryRowFits(ATabs, ALabel, AEdit, AButton: TControl): Boolean;
+var
+  RightEdge: TPointF;
+begin
+  RightEdge := ATabs.AbsoluteToLocal(AButton.LocalToAbsolute(PointF(AButton.Width, 0)));
+  Result := (AEdit.Width > 80) and (AButton.Width >= 24) and
+    (ALabel.Position.X + ALabel.Width <= AEdit.Position.X + 1) and
+    (AEdit.Position.X + AEdit.Width <= AButton.Position.X + 1) and
+    (RightEdge.X <= ATabs.Width - 4);
+end;
+
+function SearchControlsFit(AContainer: TControl; const AControls: array of TControl): Boolean;
+var
+  Bounds: TArray<TRectF>;
+  Index, Previous: Integer;
+  Origin, Edge: TPointF;
+begin
+  SetLength(Bounds, Length(AControls));
+  for Index := 0 to High(AControls) do
+  begin
+    Origin := AContainer.AbsoluteToLocal(AControls[Index].LocalToAbsolute(PointF(0, 0)));
+    Edge := AContainer.AbsoluteToLocal(AControls[Index].LocalToAbsolute(
+      PointF(AControls[Index].Width, AControls[Index].Height)));
+    if (Origin.X < -1) or (Origin.Y < -1) or
+      (Edge.X > AContainer.Width + 1) or (Edge.Y > AContainer.Height + 1) then
+      Exit(False);
+    Bounds[Index] := RectF(Origin.X, Origin.Y, Edge.X, Edge.Y);
+    for Previous := 0 to Index - 1 do
+      if Bounds[Index].IntersectsWith(Bounds[Previous]) then
+        Exit(False);
+  end;
+  Result := True;
+end;
+
+procedure CheckSearchFieldAlignment(ADialog: TSearchForm);
+var
+  OriginalWidth: Integer;
+  EditWidth: Single;
+
+  function AllRowsFit: Boolean;
+  begin
+    Result :=
+      SearchHistoryRowFits(ADialog.SearchTabs, ADialog.PatternLabel, ADialog.PatternEdit,
+        ADialog.PatternHistoryButton) and
+      SearchHistoryRowFits(ADialog.SearchTabs, ADialog.PathLabel, ADialog.PathEdit,
+        ADialog.PathHistoryButton) and
+      SearchHistoryRowFits(ADialog.SearchTabs, ADialog.ContentLabel, ADialog.ContentEdit,
+        ADialog.ContentHistoryButton) and
+      (Abs(ADialog.PatternEdit.Width - ADialog.PathEdit.Width) < 1) and
+      (Abs(ADialog.PatternEdit.Width - ADialog.ContentEdit.Width) < 1) and
+      (Abs(ADialog.PatternHistoryButton.Position.X - ADialog.PathHistoryButton.Position.X) < 1) and
+      (Abs(ADialog.PatternHistoryButton.Position.X - ADialog.ContentHistoryButton.Position.X) < 1);
+  end;
+
+  function AllControlsFit: Boolean;
+  begin
+    Result := AllRowsFit() and SearchControlsFit(ADialog.SearchOptionsRow,
+      [ADialog.ContentBox, ADialog.CaseBox, ADialog.RecursiveBox]) and
+      SearchControlsFit(ADialog.ActionButtons, [ADialog.FindButton, ADialog.StopButton,
+        ADialog.PreviewButton, ADialog.EditResultButton, ADialog.GoToFileButton,
+        ADialog.PublishButton, ADialog.CloseButton]) and
+      SearchControlsFit(ADialog.DialogLayout, [ADialog.SearchTabs, ADialog.ResultsGrid,
+        ADialog.CurrentPathEdit, ADialog.StatusText, ADialog.ActionButtons]);
+    ADialog.SearchTabs.ActiveTab := ADialog.AdvancedTab;
+    try
+      Result := Result and SearchControlsFit(ADialog.AdvancedFields, [ADialog.DepthRow, ADialog.FromRow,
+        ADialog.MinBytesRow, ADialog.UntilRow, ADialog.MaxBytesRow]) and
+        SearchControlsFit(ADialog.AdvancedAttributes, [ADialog.ReadOnlyBox, ADialog.HiddenBox,
+          ADialog.SystemBox, ADialog.ArchiveBox, ADialog.CompressedBox, ADialog.EncryptedBox]);
+    finally
+      ADialog.SearchTabs.ActiveTab := ADialog.GeneralTab;
+    end;
+  end;
+
+begin
+  OriginalWidth := ADialog.ClientWidth;
+  EditWidth := ADialog.PatternEdit.Width;
+  Check(AllControlsFit(), 'search, criteria and result actions fit inside the dialog at normal width');
+  try
+    ADialog.ClientWidth := OriginalWidth - 120;
+    Check(AllControlsFit() and (ADialog.PatternEdit.Width < EditWidth),
+      Format('narrow search dialog fits all controls (client %d, tab %.0f, field %.0f / %.0f)',
+        [ADialog.ClientWidth, ADialog.SearchTabs.Width, ADialog.PatternEdit.Width, EditWidth]));
+  finally
+    ADialog.ClientWidth := OriginalWidth;
+  end;
+end;
+
+procedure CheckHistoryDropDown(AEdit: TComboEdit; AButton: TSpeedButton; const ADescription: string);
+begin
+  AButton.OnClick(AButton);
+  Check(AButton.Visible and AEdit.DroppedDown, ADescription);
+  AEdit.DropDown;
+end;
+
+constructor TSearchModalDriver.Create(AOwner: TWorkspaceForm; const ARoot: string;
+  const AAction: TProc<TSearchForm>);
+begin
+  inherited Create;
+  FOwner := AOwner;
+  FRoot := ARoot;
+  FAction := AAction;
+  FWatch := TStopwatch.StartNew;
+end;
+
+procedure TSearchModalDriver.Tick(Sender: TObject);
+var
+  Index: Integer;
+  Dialog: TSearchForm;
+begin
+  for Index := 0 to FOwner.ComponentCount - 1 do
+    if FOwner.Components[Index] is TSearchForm then
+    begin
+      Dialog := TSearchForm(FOwner.Components[Index]);
+      if FWatch.ElapsedMilliseconds > 5000 then
+        Dialog.ModalResult := mrCancel
+      else if not FStarted then
+      begin
+        FStarted := True;
+        Dialog.PathEdit.Text := FRoot;
+        Dialog.PatternEdit.Text := 'data.bin';
+        Dialog.FindButton.OnClick(Dialog.FindButton);
+      end
+      else if Dialog.PublishButton.Enabled then
+        FAction(Dialog);
+      Exit;
+    end;
+end;
+
+procedure RunSearchFromShortcut(AForm: TWorkspaceForm; const ARoot: string;
+  const AAction: TProc<TSearchForm>);
+var
+  Driver: TSearchModalDriver;
+  Timer: TTimer;
+  Key: Word;
+  KeyChar: WideChar;
+begin
+  Driver := TSearchModalDriver.Create(AForm, TPath.Combine(ARoot, 'source'), AAction);
+  try
+    Timer := TTimer.Create(nil);
+    try
+      Timer.Interval := 20;
+      Timer.OnTimer := Driver.Tick;
+      Timer.Enabled := True;
+      Key := vkF7;
+      KeyChar := #0;
+      AForm.KeyDown(Key, KeyChar, [ssAlt]);
+      if Key <> 0 then
+        raise Exception.Create('FAIL: the search shortcut was not consumed');
+    finally
+      Timer.Free;
+    end;
+  finally
+    Driver.Free;
+  end;
+end;
+
+procedure CheckSearchShortcutGoToFile(AForm: TWorkspaceForm; AHost: TFrameHost;
+  AActivity: TWorkspaceActivity; const ARoot: string);
+var
+  Source, Target: TFilePanelPresenter;
+  TargetPath, TargetMask, ExpectedPath: string;
+  Cursor: TFileEntry;
+  Watch: TStopwatch;
+begin
+  Source := AHost.FindFilePanel('files.left');
+  Target := AHost.FindFilePanel('files.right');
+  TargetPath := Target.CurrentLocation.Path;
+  TargetMask := Target.ViewSettings.Pattern;
+  Target.SetFilter('*.txt');
+  Source.Activate;
+  ExpectedPath := TPath.Combine(ARoot, 'source\folder.txt\nested\data.bin');
+  RunSearchFromShortcut(AForm, ARoot,
+    procedure(ADialog: TSearchForm)
+    begin
+      ADialog.ResultsGrid.Row := 0;
+      ADialog.GoToFileButton.OnClick(ADialog.GoToFileButton);
+    end);
+  Watch := TStopwatch.StartNew;
+  repeat
+    if Target.TryCursorEntry(Cursor) and (Cursor.Location.Path = ExpectedPath) then
+      Break;
+    CheckSynchronize(15);
+  until Watch.ElapsedMilliseconds >= 5000;
+  Check((AActivity.ActiveId = 'files.right') and
+    (Target.ViewSettings.Pattern = '*.txt') and (Cursor.Location.Path = ExpectedPath),
+    'Alt+F7 opens the real search dialog and jumps from its button to the masked result');
+  Target.SetFilter(TargetMask);
+  Target.Navigate(TargetPath);
+  Watch := TStopwatch.StartNew;
+  while (Target.CurrentLocation.Path <> TargetPath) and (Watch.ElapsedMilliseconds < 5000) do
+    CheckSynchronize(15);
+end;
+
 procedure CheckSearchPanel(AForm: TWorkspaceForm; AHost: TFrameHost; const ARoot: string);
 var
   Dialog: TSearchForm;
   FilterDialog: TFilterPresetsForm;
   Picker: TTemplatePickerFrame;
   Source, RightPanel: TFilePanelPresenter;
+  LeftFrame, RightFrame: TFilePanelFrame;
+  Split: TSplitHorizontalFrame;
   RightPath, SourcePath: string;
   Before, Found: TArray<TFileEntry>;
-  Key: Word;
-  KeyChar: WideChar;
+  Cursor: TFileEntry;
   Watch: TStopwatch;
 begin
   Source := AHost.FindFilePanel('files.left');
@@ -1243,7 +2115,12 @@ begin
   try
     Dialog.Attach(SourcePath, TWindowsLocationNavigator.Create,
       TThreadSearchJobs.Create(TFileSearch.Create(TWindowsDirectoryReader.Create, TWindowsSearchText.Create)),
-      nil, TSearchTemplateIni.Create(TPath.Combine(ARoot, 'test-search-templates.ini')));
+      nil, TSearchTemplateIni.Create(TPath.Combine(ARoot, 'test-search-templates.ini')),
+      TSearchHistoryIni.Create(TPath.Combine(ARoot, 'test-search-history.ini')));
+    CheckSearchFieldAlignment(Dialog);
+    Dialog.ContentEdit.Text := 'text not in the binary fixture';
+    Check(Dialog.ContentEdit.Enabled and not Dialog.ContentBox.IsChecked and not Dialog.CaseBox.Enabled,
+      'text history is accessible before switching on search inside files');
     Picker := TTemplatePickerFrame(FindFrameOfType(Dialog.TemplateSlot, TTemplatePickerFrame));
     Check(Assigned(Picker), 'search mounts the reusable template picker');
     Dialog.PatternEdit.Text := 'data.bin';
@@ -1261,6 +2138,24 @@ begin
     Check(Dialog.PublishButton.Enabled and (Length(Found) = 1) and
       Found[0].Location.Path.EndsWith('folder.txt\nested\data.bin'),
       'search form finds a nested match and enables publishing');
+    Dialog.ContentBox.IsChecked := True;
+    Dialog.ContentModeChanged(Dialog.ContentBox);
+    Dialog.ContentEdit.Text := 'text not in the binary fixture';
+    Dialog.FindClick(Dialog.FindButton);
+    Watch := TStopwatch.StartNew;
+    while not Dialog.FindButton.Enabled and (Watch.ElapsedMilliseconds < 5000) do
+      CheckSynchronize(15);
+    Check(Dialog.FindButton.Enabled and (Length(Dialog.Results) = 0) and
+      not Dialog.PublishButton.Enabled, 'enabled text mode filters file contents');
+    Check((Dialog.PatternEdit.Items.IndexOf('data.bin') >= 0) and
+      (Dialog.PathEdit.Items.IndexOf(SourcePath) >= 0) and
+      (Dialog.ContentEdit.Items.IndexOf(Dialog.ContentEdit.Text) >= 0),
+      'all three editable search controls show their saved history');
+    Dialog.ContentBox.IsChecked := False;
+    Dialog.ContentModeChanged(Dialog.ContentBox);
+    CheckHistoryDropDown(Dialog.PatternEdit, Dialog.PatternHistoryButton, 'mask arrow opens its history');
+    CheckHistoryDropDown(Dialog.PathEdit, Dialog.PathHistoryButton, 'location arrow opens its history');
+    CheckHistoryDropDown(Dialog.ContentEdit, Dialog.ContentHistoryButton, 'text arrow opens its history with text mode off');
     Dialog.PatternEdit.Text := '*.ff2p-no-match';
     Dialog.FindClick(Dialog.FindButton);
     Watch := TStopwatch.StartNew;
@@ -1293,27 +2188,433 @@ begin
     FilterDialog.Free;
   end;
 
+  Split := TSplitHorizontalFrame(FindFrameOfType(AForm.WorkspaceArea, TSplitHorizontalFrame));
+  LeftFrame := TFilePanelFrame(FindFrameOfType(Split.FirstSlot, TFilePanelFrame));
+  RightFrame := TFilePanelFrame(FindFrameOfType(Split.SecondSlot, TFilePanelFrame));
   RightPanel.Select(1);
   RightPanel.SelectionPresenter.HandleKey('Insert');
   Before := RightPanel.SelectedEntries;
+  LeftFrame.FocusFileList;
+  RunSearchFromShortcut(AForm, ARoot,
+    procedure(ADialog: TSearchForm)
+    begin
+      TClickableButton(ADialog.PublishButton).Click;
+    end);
+  Check(RightPanel.SearchActive and not Source.SearchActive and
+    RightPanel.TryCursorEntry(Cursor) and (Cursor.Location.Path = Found[0].Location.Path) and
+    RightFrame.ReturnToFilesButton.Visible, 'publishing from Alt+F7 transfers the result list to the right panel');
+  Check(AForm.ActiveControl = RightFrame.DetailGrid,
+    'publishing from Alt+F7 transfers keyboard focus to the right results grid');
+  RightFrame.ReturnToFilesButton.OnClick(RightFrame.ReturnToFilesButton);
+  Check(not RightPanel.SearchActive and SameText(RightPanel.CurrentLocation.Path, RightPath) and
+    not RightFrame.ReturnToFilesButton.Visible and RightFrame.RefreshButton.Visible and
+    (Length(Before) = 1) and (Length(RightPanel.SelectedEntries) = 1) and
+    SameText(RightPanel.SelectedEntries[0].Location.Path, Before[0].Location.Path),
+    'return to files restores the right directory, controls and selected entry');
+end;
+
+procedure CheckRestoredPanelDirectories(AForm: TWorkspaceForm; AHost: TFrameHost;
+  const ASkinDirectory, ARoot: string);
+var
+  TwoPanels, ThreePanels, Left, Right, Other, Moved: string;
+begin
+  TwoPanels := TPath.Combine(ASkinDirectory, 'commander.json');
+  ThreePanels := TPath.Combine(ASkinDirectory, 'three-files.json');
+  Left := TPath.Combine(ARoot, 'saved left');
+  Right := TPath.Combine(ARoot, 'saved right');
+  Other := TPath.Combine(ARoot, 'saved in three panels');
+  Moved := TPath.Combine(ARoot, 'previous left moved');
+  TDirectory.CreateDirectory(Left);
+  TDirectory.CreateDirectory(Right);
+  TDirectory.CreateDirectory(Other);
+  RequireSkin(AForm, TwoPanels);
+  AHost.FindFilePanel('files.left').Navigate(Left);
+  AHost.FindFilePanel('files.right').Navigate(Right);
+  Check(WaitForDirectory(AHost.FindFilePanel('files.left'), Left) and
+    WaitForDirectory(AHost.FindFilePanel('files.right'), Right),
+    'both real panel reads complete before switching skins');
+
+  RequireSkin(AForm, ThreePanels);
+  AHost.FindFilePanel('files.left').Navigate(Other);
+  Check(WaitForDirectory(AHost.FindFilePanel('files.left'), Other),
+    'the three-panel skin stores its own left path');
+  RequireSkin(AForm, TwoPanels);
+  Check(WaitForDirectory(AHost.FindFilePanel('files.left'), Left) and
+    WaitForDirectory(AHost.FindFilePanel('files.right'), Right),
+    'remounting the two-panel skin restores each of its paths');
+  RequireSkin(AForm, ThreePanels);
+  Check(WaitForDirectory(AHost.FindFilePanel('files.left'), Other),
+    'the same panel identifier in the other skin restores its independent path');
+
+  TDirectory.Move(Left, Moved);
+  RequireSkin(AForm, TwoPanels);
+  Check(WaitForDirectory(AHost.FindFilePanel('files.left'), TPath.GetHomePath) and
+    WaitForDirectory(AHost.FindFilePanel('files.right'), Right),
+    'the missing saved directory falls back only in the affected panel');
+  WriteSmokeLine('Panel Directory Restore FMX Tests Found: 5; Passed: 5');
+end;
+
+procedure CheckRefreshWithFilter(AForm: TWorkspaceForm; AHost: TFrameHost; const ARoot: string);
+var
+  Root, MarkedPath, CursorPath: string;
+  Panel: TFilePanelPresenter;
+  Frame: TFilePanelFrame;
+  Cursor: TFileEntry;
+  Marks: TArray<TFileEntry>;
+  Watch: TStopwatch;
+begin
+  Root := TPath.Combine(ARoot, 'refresh with mask');
+  MarkedPath := TPath.Combine(Root, 'a marked.txt');
+  CursorPath := TPath.Combine(Root, 'c cursor.txt');
+  TDirectory.CreateDirectory(Root);
+  TFile.WriteAllText(MarkedPath, 'marked', TEncoding.ASCII);
+  TFile.WriteAllText(CursorPath, 'cursor', TEncoding.ASCII);
+  TFile.WriteAllText(TPath.Combine(Root, 'a hidden.log'), 'hidden', TEncoding.ASCII);
+
+  Panel := AHost.FindFilePanel('files.left');
+  Frame := TFilePanelFrame(FindFrameOfType(AForm.WorkspaceArea, TFilePanelFrame));
+  Panel.Navigate(Root);
+  Check(WaitForDirectory(Panel, Root), 'the Refresh fixture opens in the file panel');
+  Frame.FilterEdit.SetFocus;
+  Frame.FilterEdit.Text := '*.txt';
+  PressFileOperationKey(AForm, vkReturn);
+  Check((Panel.ViewSettings.Pattern = '*.txt') and (Frame.DetailGrid.RowCount = 3),
+    'Enter applies a folder mask before refreshing');
+  Panel.Select(1);
+  Panel.SelectionPresenter.HandleKey('Insert');
+
+  Frame.FilterEdit.Text := '*.log';
+  TFile.WriteAllText(TPath.Combine(Root, 'b fresh.txt'), 'new match', TEncoding.ASCII);
+  TFile.WriteAllText(TPath.Combine(Root, 'd hidden.log'), 'new non-match', TEncoding.ASCII);
+  Frame.RefreshButton.OnClick(Frame.RefreshButton);
+  Watch := TStopwatch.StartNew;
+  while (Frame.DetailGrid.RowCount <> 4) and (Watch.ElapsedMilliseconds < 6000) do
+    CheckSynchronize(15);
+  Check((Frame.DetailGrid.RowCount = 4) and Frame.DetailGrid.Cells[0, 2].Contains('b fresh') and
+    (Panel.ViewSettings.Pattern = '*.txt') and (Frame.FilterEdit.Text = '*.log'),
+    'Refresh adds new matches using the applied mask and preserves the unsubmitted draft');
+  Marks := Panel.SelectedEntries;
+  Check(Panel.TryCursorEntry(Cursor) and SameText(Cursor.Location.Path, CursorPath) and
+    (Length(Marks) = 1) and SameText(Marks[0].Location.Path, MarkedPath),
+    'Refresh keeps the cursor and the mark when new entries change row indexes');
+
+  Frame.ClearFilterButton.OnClick(Frame.ClearFilterButton);
+  Check((Panel.ViewSettings.Pattern = '') and (Frame.FilterEdit.Text = '') and
+    (Frame.DetailGrid.RowCount = 6), 'Clear shows previously hidden entries without reading the folder again');
+  WriteSmokeLine('Refresh and Filter FMX Tests Found: 5; Passed: 5');
+end;
+
+function SmokeAltCharacter(AKey: Word): WideChar;
+begin
+  Result := AltSearchCharacter(AKey, MapVirtualKey(AKey, MAPVK_VK_TO_VSC));
+  if Result = #0 then
+    raise Exception.CreateFmt('FAIL: the test keyboard layout has no letter for VK %d', [AKey]);
+end;
+
+procedure PressAltLetter(AForm: TWorkspaceForm; AKey: Word; AShift: Boolean = False);
+var
+  PriorState, State: TKeyboardState;
+begin
+  Win32Check(GetKeyboardState(PriorState));
+  State := PriorState;
+  if AShift then
+  begin
+    State[VK_SHIFT] := $80;
+    State[VK_LSHIFT] := $80;
+  end
+  else
+  begin
+    State[VK_SHIFT] := 0;
+    State[VK_LSHIFT] := 0;
+    State[VK_RSHIFT] := 0;
+  end;
+  Win32Check(SetKeyboardState(State));
+  try
+    SendMessage(WindowHandleToPlatform(AForm.Handle).Wnd, WM_SYSKEYDOWN, AKey,
+      LPARAM($20000001 or (MapVirtualKey(AKey, MAPVK_VK_TO_VSC) shl 16)));
+  finally
+    Win32Check(SetKeyboardState(PriorState));
+  end;
+end;
+
+procedure ReleaseAlt(AForm: TWorkspaceForm);
+begin
+  SendMessage(WindowHandleToPlatform(AForm.Handle).Wnd, WM_SYSKEYUP, VK_MENU, LPARAM($E0380001));
+end;
+
+procedure CheckAltNameSearch(AForm: TWorkspaceForm; AHost: TFrameHost; const ARoot: string);
+var
+  Root, FullPrefix, First, Second, Separate, Folder: string;
+  Panel: TFilePanelPresenter;
+  Frame: TFilePanelFrame;
+  Cursor: TFileEntry;
+  Marked: TArray<TFileEntry>;
+begin
+  Root := TPath.Combine(ARoot, 'alt name search');
+  TDirectory.CreateDirectory(Root);
+  FullPrefix := string(SmokeAltCharacter(Ord('A'))) + SmokeAltCharacter(Ord('L'));
+  First := TPath.Combine(Root, FullPrefix + SmokeAltCharacter(Ord('P')) + '.txt');
+  Second := TPath.Combine(Root, FullPrefix + SmokeAltCharacter(Ord('I')) + '.txt');
+  Separate := TPath.Combine(Root, string(SmokeAltCharacter(Ord('B'))) + '.txt');
+  Folder := TPath.Combine(Root, string(SmokeAltCharacter(Ord('B'))) + ' folder');
+  TDirectory.CreateDirectory(Folder);
+  TFile.WriteAllText(First, 'first', TEncoding.ASCII);
+  TFile.WriteAllText(Second, 'second', TEncoding.ASCII);
+  TFile.WriteAllText(Separate, 'marked', TEncoding.ASCII);
+  Panel := AHost.FindFilePanel('files.left');
+  Panel.Navigate(Root);
+  Check(WaitForDirectory(Panel, Root) and AHost.FocusFilePanel('files.left'),
+    'the Alt search fixture has focus in the file grid');
+
+  PressAltLetter(AForm, Ord('B'));
+  Check(Panel.TryCursorEntry(Cursor) and SameText(Cursor.Location.Path, Separate),
+    'Alt-letter chooses the file when a directory shares its prefix');
+  ReleaseAlt(AForm);
+  Panel.SelectionPresenter.HandleKey('Insert');
+  PressAltLetter(AForm, Ord('A'));
+  PressAltLetter(AForm, Ord('L'));
+  PressAltLetter(AForm, Ord('I'));
+  Check(Panel.TryCursorEntry(Cursor) and SameText(Cursor.Location.Path, Second),
+    'letters accumulate as a prefix for the duration of Alt');
+
+  PressAltLetter(AForm, Ord('B'));
+  Check(Panel.TryCursorEntry(Cursor) and SameText(Cursor.Location.Path, Second),
+    'an unmatched prefix leaves the cursor in place');
+  ReleaseAlt(AForm);
+  PressAltLetter(AForm, Ord('B'));
+  Check(Panel.TryCursorEntry(Cursor) and SameText(Cursor.Location.Path, Separate),
+    'releasing Alt starts a fresh prefix');
+  PressAltLetter(AForm, Ord('B'), True);
+  Check(Panel.TryCursorEntry(Cursor) and Cursor.IsDirectory and SameText(Cursor.Location.Path, Folder),
+    'Alt+Shift selects the directory and starts a new prefix without releasing Alt');
+  PressAltLetter(AForm, Ord('B'));
+  Check(Panel.TryCursorEntry(Cursor) and not Cursor.IsDirectory and SameText(Cursor.Location.Path, Separate),
+    'releasing Shift while holding Alt returns to the file search with a fresh prefix');
+  ReleaseAlt(AForm);
+  Marked := Panel.SelectedEntries;
+  Check((Length(Marked) = 1) and SameText(Marked[0].Location.Path, Separate),
+    'the Alt search preserves marked files');
+
+  Frame := TFilePanelFrame(FindFrameOfType(AForm.WorkspaceArea, TFilePanelFrame));
+  Frame.AddressEdit.SetFocus;
+  PressAltLetter(AForm, Ord('A'));
+  Check((AForm.ActiveControl = Frame.AddressEdit) and Panel.TryCursorEntry(Cursor) and
+    SameText(Cursor.Location.Path, Separate), 'Alt letters leave the file cursor and the focused address edit alone');
+  // This probe did not start a quick search. Avoid synthesizing bare system Alt.
+  SendMessage(WindowHandleToPlatform(AForm.Handle).Wnd, WM_KEYUP, VK_MENU, LPARAM($C0380001));
+  WriteSmokeLine('Alt Name Search FMX Tests Found: 9; Passed: 9');
+end;
+
+procedure TCloseQueryProbe.Reject(Sender: TObject; var ACanClose: Boolean);
+begin
+  Inc(Requests);
+  ACanClose := False;
+end;
+
+procedure CheckCommandBarExit(AForm: TWorkspaceForm; const ASkinDirectory, ARoot: string);
+var
+  SkinFile, SkinText: string;
+  Probe: TCloseQueryProbe;
+  SearchCalls: Integer;
+  Key: Word;
+  KeyChar: WideChar;
+begin
+  SkinFile := TPath.Combine(ARoot, 'exit-shortcut.json');
+  SkinText := TFile.ReadAllText(TPath.Combine(ASkinDirectory, 'commander.json'), TEncoding.UTF8);
+  TFile.WriteAllText(SkinFile, SkinText.Replace('"Alt+F7"', '"Alt+F4"'), TEncoding.UTF8);
+  RequireSkin(AForm, SkinFile);
+  SearchCalls := 0;
   AForm.ConfigureSearch(
     procedure(const ABinding: TSkinBinding)
     begin
-      if (ABinding.Source = 'active') and (ABinding.ResultTarget = 'files.right') then
-        RightPanel.ShowSearchResults(Found);
+      Inc(SearchCalls);
     end);
-  Key := vkF7;
-  KeyChar := #0;
-  AForm.KeyDown(Key, KeyChar, [ssAlt]);
-  Check((Key = 0) and RightPanel.SearchActive and not Source.SearchActive and
-    (RightPanel.SelectedLocations[0].Path = Found[0].Location.Path),
-    'Alt+F7 routes the result list to the right panel only');
-  RightPanel.ReturnToFiles;
-  Check(not RightPanel.SearchActive and SameText(RightPanel.CurrentLocation.Path, RightPath) and
-    (Length(Before) = 1) and (Length(RightPanel.SelectedEntries) = 1) and
-    SameText(RightPanel.SelectedEntries[0].Location.Path, Before[0].Location.Path),
-    'return to files restores the right directory and selected entry');
-  AForm.ConfigureSearch(nil);
+  Probe := TCloseQueryProbe.Create;
+  try
+    AForm.OnCloseQuery := Probe.Reject;
+    Key := vkF4;
+    KeyChar := #0;
+    AForm.KeyDown(Key, KeyChar, [ssAlt]);
+    Check((Key = 0) and (SearchCalls = 1) and (Probe.Requests = 0),
+      'a custom Alt+F4 binding still reaches its command in the workspace dispatcher');
+    AForm.CommandBar.ExitButton.OnClick(AForm.CommandBar.ExitButton);
+    Check((Probe.Requests = 1) and (SearchCalls = 1) and
+      not AForm.CommandBar.ExitButton.Text.Contains('Alt+F4'),
+      'the Exit button requests normal window close without invoking the skin binding');
+  finally
+    AForm.OnCloseQuery := nil;
+    AForm.ConfigureSearch(nil);
+    Probe.Free;
+  end;
+  WriteSmokeLine('Workspace Exit Tests Found: 2; Passed: 2');
+end;
+
+procedure ClickWorkspaceMenu(AForm: TWorkspaceForm; const AName: string);
+var
+  Item: TMenuItem;
+begin
+  Item := TMenuItem(AForm.FindComponent(AName));
+  if not Assigned(Item) or not Assigned(Item.OnClick) then
+    raise Exception.Create('FAIL: workspace menu item is unavailable: ' + AName);
+  Item.OnClick(Item);
+end;
+
+procedure RunFileTextCopySmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
+  const ASkinDirectory, ASmokeRoot: string; const ARead: TFunc<string>);
+const
+  FolderName = 'folder with spaces';
+  FileName = #$0424#$0430#$0439#$043B + '.txt';
+var
+  Root, Folder, FilePath: string;
+
+  procedure PressClipboardShortcut(AKey: Word);
+  var
+    Key: Word;
+    KeyChar: WideChar;
+  begin
+    Key := AKey;
+    KeyChar := #0;
+    AForm.KeyDown(Key, KeyChar, [ssCtrl, ssShift]);
+    if Key <> 0 then
+      raise Exception.Create('FAIL: clipboard shortcut did not reach its command');
+  end;
+
+  procedure CheckPanel(const ASkin, APanelId, ATargetId: string);
+  var
+    Panel, Target: TFilePanelPresenter;
+    Previous, SourceId: string;
+  begin
+    RequireSkin(AForm, TPath.Combine(ASkinDirectory, ASkin));
+    Panel := AHost.FindFilePanel(APanelId);
+    Panel.Navigate(Root);
+    Check(WaitForDirectory(Panel, Root) and AHost.FocusFilePanel(APanelId),
+      'clipboard fixtures open in ' + APanelId);
+    Panel.Select(2);
+    PressClipboardShortcut(Ord('N'));
+    Check(ARead() = FileName, 'with no marks, the name command copies the cursor file');
+
+    Panel.Select(1);
+    Panel.SelectionPresenter.HandleKey('Insert');
+    Panel.Select(2);
+    Panel.SelectionPresenter.HandleKey('Insert');
+    PressClipboardShortcut(Ord('N'));
+    Check(ARead() = FolderName + sLineBreak + FileName, 'the name command copies marked files and folders');
+    PressClipboardShortcut(Ord('C'));
+    Check(ARead() = Folder + sLineBreak + FilePath, 'the path command copies complete paths in display order');
+    ClickWorkspaceMenu(AForm, 'MenuCopyNames');
+    Check(ARead() = FolderName + sLineBreak + FileName, 'the Files menu copies the same marked names');
+
+    Panel.SelectionPresenter.HandleKey('Ctrl+Num-');
+    Panel.Select(0);
+    Previous := ARead();
+    PressClipboardShortcut(Ord('C'));
+    Check((ARead() = Previous) and (AForm.StatusLabel.Text = 'Select a file or folder'),
+      'the parent navigation row does not replace clipboard text');
+    PressClipboardShortcut(Ord('P'));
+    Check(ARead() = Root, 'copying the open folder works on the parent navigation row');
+
+    SourceId := APanelId;
+    if SourceId = ATargetId then
+      SourceId := 'files.left';
+    Panel := AHost.FindFilePanel(SourceId);
+    Target := AHost.FindFilePanel(ATargetId);
+    Panel.Navigate(Root);
+    Target.Navigate(Folder);
+    Check(WaitForDirectory(Panel, Root) and WaitForDirectory(Target, Folder) and
+      AHost.FocusFilePanel(SourceId), 'clipboard source and destination have distinct open paths');
+    PressClipboardShortcut(Ord('D'));
+    Check(ARead() = Folder, 'the destination shortcut reads the configured target panel');
+    ClickWorkspaceMenu(AForm, 'MenuCopyDestination');
+    Check(ARead() = Folder, 'the Files menu reads the configured target in this skin');
+  end;
+
+begin
+  Root := TPath.Combine(ASmokeRoot, 'file text copy');
+  Folder := TPath.Combine(Root, FolderName);
+  FilePath := TPath.Combine(Root, FileName);
+  TDirectory.CreateDirectory(Folder);
+  TFile.WriteAllText(FilePath, 'test', TEncoding.ASCII);
+  CheckPanel('commander.json', 'files.left', 'files.right');
+  CheckPanel('three-files.json', 'files.third', 'files.third');
+  WriteSmokeLine('File Text Copy FMX Tests Found: 20; Passed: 20');
+end;
+
+procedure RunCommandLineSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
+  const ASkinDirectory, ASmokeRoot: string; const AReadCommand, AReadDirectory: TFunc<string>);
+const
+  FileName = 'my file.txt';
+var
+  Root, Path, Expected: string;
+  Panel: TFilePanelPresenter;
+  History: ICommandLineHistory;
+  Values: TArray<string>;
+
+  procedure Press(AKey: Word; AShift: TShiftState);
+  var
+    Key: Word;
+    KeyChar: WideChar;
+  begin
+    Key := AKey;
+    KeyChar := #0;
+    AForm.KeyDown(Key, KeyChar, AShift);
+    if Key <> 0 then
+      raise Exception.Create('FAIL: the command line did not handle its shortcut');
+  end;
+
+begin
+  Root := TPath.Combine(ASmokeRoot, 'command''s folder');
+  Path := TPath.Combine(Root, FileName);
+  TDirectory.CreateDirectory(Root);
+  TFile.WriteAllText(Path, 'test', TEncoding.ASCII);
+  RequireSkin(AForm, TPath.Combine(ASkinDirectory, 'commander.json'));
+  Panel := AHost.FindFilePanel('files.left');
+  Panel.Navigate(Root);
+  Check(WaitForDirectory(Panel, Root) and AHost.FocusFilePanel('files.left'),
+    'command line fixtures open in the active panel');
+  Check(AForm.CommandLineArea.Visible and
+    (AForm.CommandLineArea.AbsoluteRect.Top >= AForm.WorkspaceArea.AbsoluteRect.Bottom - 1) and
+    (AForm.CommandLineArea.AbsoluteRect.Bottom <= AForm.CommandBarArea.AbsoluteRect.Top + 1),
+    Format('the command line is below the panels and above the bottom command bar (panels %g, line %g..%g, bar %g)',
+      [AForm.WorkspaceArea.AbsoluteRect.Bottom, AForm.CommandLineArea.AbsoluteRect.Top,
+       AForm.CommandLineArea.AbsoluteRect.Bottom, AForm.CommandBarArea.AbsoluteRect.Top]));
+  Panel.Select(1);
+  AForm.CommandLineEdit.Text := '';
+  Press(vkReturn, [ssCtrl]);
+  Check((AForm.CommandLineEdit.Text = QuotedStr(FileName)) and (AReadCommand() = ''),
+    'Ctrl+Enter copies the cursor name into the draft without launching it');
+
+  AForm.CommandLineEdit.Text := 'Get-Item';
+  Press(Ord('P'), [ssCtrl]);
+  Check(AForm.CommandLineEdit.Text = 'Get-Item ' + QuotedStr(IncludeTrailingPathDelimiter(Root)),
+    'Ctrl+P appends the quoted current directory to the typed command');
+  Press(vkReturn, [ssCtrl]);
+  Expected := 'Get-Item ' + QuotedStr(Path);
+  Check(AForm.CommandLineEdit.Text = Expected,
+    'Ctrl+P followed by Ctrl+Enter composes a single full path with spaces and apostrophes');
+  Press(vkReturn, []);
+  Check((AReadCommand() = Expected) and (AReadDirectory() = Root) and (AForm.CommandLineEdit.Text = ''),
+    'Enter submits typed text in the active panel directory and clears the draft');
+
+  History := TCommandLineHistoryIni.Create(TPath.Combine(ASmokeRoot, 'ff2p.ini'));
+  Values := History.Values;
+  Check((Length(Values) = 1) and (Values[0] = Expected) and
+    (AForm.CommandLineEdit.Items.IndexOf(Expected) >= 0), 'the command appears in the combo and survives reopening the INI');
+  AForm.CommandHistoryButton.OnClick(AForm.CommandHistoryButton);
+  Check(AForm.CommandLineEdit.DroppedDown, 'the command history arrow opens the combo');
+  Application.ProcessMessages;
+  AForm.CommandLineEdit.CloseDropDown;
+  Application.ProcessMessages;
+  ClickWorkspaceMenu(AForm, 'MenuCommandDirectory');
+  Check(AForm.CommandLineEdit.Text = QuotedStr(IncludeTrailingPathDelimiter(Root)),
+    'the Start menu inserts the active folder into PowerShell');
+  AForm.CommandLineEdit.Text := 'Get-Location';
+  ClickWorkspaceMenu(AForm, 'MenuCommandRun');
+  Check((AReadCommand() = 'Get-Location') and (AReadDirectory() = Root),
+    'the Start menu runs the command in the active folder');
+  AHost.FocusFilePanel('files.left');
+  Application.ProcessMessages;
+  Check(not AForm.CommandLineEdit.DroppedDown, 'the command history closes before leaving the command line');
+  WriteSmokeLine('Command Line FMX Tests Found: 11; Passed: 11');
 end;
 
 procedure RunSelectionFmxSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
@@ -1328,10 +2629,17 @@ begin
     CheckFileRowIcons;
     CheckFileDragGesture;
     CheckFileConfirmationDialog;
+    CheckConfiguredFileConfirmation;
     WriteSmokeLine('B1/B2 FMX Tests Found: 34; Passed: 34');
     WriteSmokeLine('Quick Folders FMX Tests Found: 5; Passed: 5');
+    CheckSearchShortcutGoToFile(AForm, AHost, AActivity, Root);
     CheckSearchPanel(AForm, AHost, Root);
-    WriteSmokeLine('Search FMX Tests Found: 4; Passed: 4');
+    CheckLiveSearchDialog(Root);
+    WriteSmokeLine('Search FMX Tests Found: 14; Passed: 14');
+    CheckRestoredPanelDirectories(AForm, AHost, ASkinDirectory, Root);
+    CheckRefreshWithFilter(AForm, AHost, Root);
+    CheckAltNameSearch(AForm, AHost, Root);
+    CheckCommandBarExit(AForm, ASkinDirectory, Root);
 
 end;
 

@@ -179,6 +179,8 @@ begin
     Prompt.Destination := '';
     Panels.Left.Selected := [Location('C:\source\d.txt')];
     Presenter.Invoke(Binding);
+    Panels.Left.Selected := [Location('C:\source\last.txt')];
+    Presenter.Invoke(Binding);
     Check(Jobs.Submissions = 1, 'more transfers join a running queue');
     Panels.Left.Selected := [Location('C:\source\e.txt')];
     Panels.Right.Directory := Location('D:\elsewhere');
@@ -187,15 +189,19 @@ begin
     Check((Jobs.CommandId = MoveFilesCommandId) and (Jobs.Submissions = 2) and Jobs.Request.Background and
       (Jobs.Request.CopyRequest.Sources[0].Path = 'C:\source\a.txt') and
       (Jobs.Request.DestinationDirectory.Path = 'D:\edited'), 'queued move uses its captured sources and edited target');
+    Finish := Jobs.Completion;
+    Finish(TOperationOutcome.Create(osFailed, 'Access denied'));
+    Check((Jobs.Submissions = 3) and (Jobs.Request.CopyRequest.Sources[0].Path = 'C:\source\d.txt'),
+      'a failed transfer leaves the remaining queue runnable');
     Presenter.CancelCurrent;
     Check(Jobs.Cancellation.IsCancellationRequested, 'cancel marks the active transfer without dropping the queue');
     Finish := Jobs.Completion;
     Finish(TOperationOutcome.Create(osCancelled));
-    Check((Jobs.Submissions = 3) and (Jobs.Request.CopyRequest.Sources[0].Path = 'C:\source\d.txt'),
+    Check((Jobs.Submissions = 4) and (Jobs.Request.CopyRequest.Sources[0].Path = 'C:\source\last.txt'),
       'the next queued transfer starts after cancellation');
     Jobs.Completion(TOperationOutcome.Create(osSucceeded));
-    Check((View.Status = 'Move complete') and (Panels.RefreshedId = 'files.left'),
-      'move refreshes the source after completion');
+    Check((View.Status = 'Queue: 2 completed, 1 cancelled, 1 failed  Access denied') and
+      (Panels.RefreshedId = 'files.left'), 'the successful last move refreshes the source and shows the full queue outcome');
 
     Prompt.Mode := tmForeground;
     Binding.CommandId := RenameFileCommandId;
@@ -204,6 +210,7 @@ begin
       (Jobs.Request.Name = 'new-name') and (Jobs.Request.CopyRequest.Sources[0].Path = 'C:\source\c.txt'),
       'rename uses the cursor entry independently of selected files');
     Jobs.Completion(TOperationOutcome.Create(osSucceeded));
+    Check(View.Status = 'Rename complete', 'a new single operation starts without the previous queue outcome');
     Binding.CommandId := CreateDirectoryCommandId;
     Presenter.Invoke(Binding);
     Check((Jobs.CommandId = CreateDirectoryCommandId) and (Prompt.Last.InitialValue = '') and
@@ -317,7 +324,7 @@ begin
     JobLifetime := nil;
   end;
   CheckQueueAndShortcuts;
-  Writeln('A5 Headless Tests Found: 25; Passed: 25');
+  Writeln('A5 Headless Tests Found: 27; Passed: 27');
 end;
 
 end.

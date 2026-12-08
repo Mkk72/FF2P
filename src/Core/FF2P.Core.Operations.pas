@@ -31,6 +31,7 @@ type
     Progress: IOperationProgress;
     ItemProgress: IOperationItemProgress;
     SuppressProgressUi: Boolean;
+    Unattended: Boolean;
     function IsCancelled: Boolean;
   end;
 

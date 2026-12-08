@@ -11,10 +11,16 @@ uses
   FMX.Menus,
   FMX.Platform;
 
+function ModifierPrefix(AShift: TShiftState): string;
 function ShortcutName(AKey: Word; AShift: TShiftState): string;
 function MouseGesture(AButton: TMouseButton; AShift: TShiftState): string;
+function AltSearchCharacter(AKey: Word; AScanCode: Cardinal): WideChar;
 
 implementation
+
+uses
+  System.Character,
+  Winapi.Windows;
 
 type
   TNamedKey = record
@@ -69,6 +75,25 @@ begin
 
   Code := TShortCut(AKey);
   Result := ModifierPrefix(AShift) + Service.ShortCutToText(Code);
+end;
+
+function AltSearchCharacter(AKey: Word; AScanCode: Cardinal): WideChar;
+const
+  PreserveDeadKeyState = 4;
+var
+  State: TKeyboardState;
+  Characters: array[0..3] of WideChar;
+begin
+  Result := #0;
+  if (AKey in [VK_NUMPAD0..VK_NUMPAD9]) or not GetKeyboardState(State) or
+    ((State[VK_CONTROL] and $80) <> 0) then
+    Exit;
+  State[VK_MENU] := 0;
+  State[VK_LMENU] := 0;
+  State[VK_RMENU] := 0;
+  if (ToUnicodeEx(AKey, AScanCode, State, @Characters[0], Length(Characters),
+    PreserveDeadKeyState, GetKeyboardLayout(0)) = 1) and TCharacter.IsLetterOrDigit(Characters[0]) then
+    Result := Characters[0];
 end;
 
 end.

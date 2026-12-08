@@ -61,6 +61,7 @@ type
     FActivity: IPanelActivity;
     FRequest: ICancellationSource;
     FRequestedPath: string;
+    FRequestedRevealPath: string;
     FDirectory: TDirectoryContents;
     FSearchView: ISearchResultsView;
     FSearchActive: Boolean;
@@ -70,6 +71,7 @@ type
     FSizeRequest: ICancellationSource;
     FFolderSizes: TDictionary<string, Int64>;
     FVisible: TArray<TFileEntry>;
+    FRevealedPath: string;
     FDisplay: TFileViewSettings;
     FDetails: IFileDetailsView;
     FSummary: IFileSummaryView;
@@ -89,14 +91,18 @@ type
     procedure RenderTabs;
     procedure ClearSearchMode;
     function DisplayEntries: TArray<TFileEntry>;
-    procedure LoadActiveTab(const AFallbacks: TArray<string> = nil);
-    procedure NavigateCandidate(const APath: string; const AFallbacks: TArray<string>);
+    procedure LoadActiveTab(const AFallbacks: TArray<string> = nil; const ARevealPath: string = '');
+    procedure NavigateCandidate(const APath: string; const AFallbacks: TArray<string>;
+      const ARevealPath: string = '');
     procedure TryFallback(const AFallbacks: TArray<string>);
     function LastDirectory(const AVolume: string): string;
     function TryResolve(const APath: string; out ALocation: TFileLocation): Boolean;
-    procedure ReadDirectory(const APath: string; const AFallbacks: TArray<string> = nil);
-    procedure ReadLocation(const ALocation: TFileLocation; const AFallbacks: TArray<string> = nil);
+    procedure ReadDirectory(const APath: string; const AFallbacks: TArray<string> = nil;
+      const ARevealPath: string = '');
+    procedure ReadLocation(const ALocation: TFileLocation; const AFallbacks: TArray<string>;
+      const ARevealPath: string);
     procedure Accept(const AOutcome: TOperationOutcome; const AContents: TDirectoryContents);
+    procedure FocusEntry(const APath: string);
   public
     constructor Create(const AId: string; const AView: IFilePanelView;
       const AJobs: IDirectoryJobs; const ANavigator: ILocationNavigator;
@@ -106,12 +112,17 @@ type
     procedure ConfigureDetails(const AView: IFileDetailsView);
     procedure ConfigureSearchResults(const AView: ISearchResultsView);
     procedure ShowSearchResults(const AEntries: TArray<TFileEntry>);
+    procedure GoToFile(const AFile: TFileLocation);
+    procedure FocusNamePrefix(const APrefix: string; ADirectories: Boolean);
     procedure ReturnToFiles;
     property SearchActive: Boolean read FSearchActive;
     procedure ConfigureSummary(const AView: IFileSummaryView);
     procedure ConfigureViewProfile(const AId: string; const AStore: IFileViewStore);
     procedure SortBy(AColumn: TFileSort; AAdditive: Boolean);
     procedure ChangeView(const ASettings: TFileViewSettings);
+    procedure ToggleDetailColumn(AColumn: TDetailColumn);
+    procedure ToggleFileIcons;
+    procedure ToggleFolderIcons;
     procedure SetFilter(const APattern: string);
     procedure ConfigureFilterHistory(const AHistory: IFileMaskHistory);
     function FilterHistory: TArray<string>;
@@ -258,15 +269,17 @@ begin
     LoadActiveTab;
 end;
 
-procedure TFilePanelPresenter.LoadActiveTab(const AFallbacks: TArray<string>);
+procedure TFilePanelPresenter.LoadActiveTab(const AFallbacks: TArray<string>;
+  const ARevealPath: string);
 begin
   ClearSearchMode;
+  FRevealedPath := '';
   ResetFolderSizes;
   FDirectory := Default(TDirectoryContents);
   RenderDirectory(nil, False);
   FView.ShowDirectory(FTabs.Current.Path, nil);
   RenderTabs;
-  ReadDirectory(FTabs.Current.Path, AFallbacks);
+  ReadDirectory(FTabs.Current.Path, AFallbacks, ARevealPath);
 end;
 
 procedure TFilePanelPresenter.SwitchTab(AIndex: Integer);
@@ -353,7 +366,35 @@ begin
   NavigateCandidate(APath, nil);
 end;
 
-procedure TFilePanelPresenter.NavigateCandidate(const APath: string; const AFallbacks: TArray<string>);
+procedure TFilePanelPresenter.FocusNamePrefix(const APrefix: string; ADirectories: Boolean);
+var
+  Index: Integer;
+begin
+  if APrefix = '' then
+    Exit;
+  for Index := 0 to High(FVisible) do
+    if (FVisible[Index].IsDirectory = ADirectories) and (FVisible[Index].Name <> '..') and
+      FVisible[Index].Name.StartsWith(APrefix, True) then
+    begin
+      FSelection.SetCursor(Index);
+      if Assigned(FSelectionPresenter) then
+        FSelectionPresenter.Refresh;
+      Exit;
+    end;
+end;
+
+procedure TFilePanelPresenter.GoToFile(const AFile: TFileLocation);
+var
+  Parent: TFileLocation;
+begin
+  if FNavigator.TryParent(AFile, Parent) then
+    NavigateCandidate(Parent.Path, nil, AFile.Path)
+  else
+    FView.ShowStatus('Cannot locate the folder for ' + AFile.Path);
+end;
+
+procedure TFilePanelPresenter.NavigateCandidate(const APath: string;
+  const AFallbacks: TArray<string>; const ARevealPath: string);
 var
   Location: TFileLocation;
 begin
@@ -362,6 +403,7 @@ begin
     if Assigned(FRequest) then
       FRequest.Cancel;
     FRequestedPath := '';
+    FRequestedRevealPath := '';
     TryFallback(AFallbacks);
     Exit;
   end;
@@ -369,10 +411,10 @@ begin
   if not FTabs.Allows(Location.Path) then
   begin
     FTabs.Add(Location.Path, False);
-    LoadActiveTab(AFallbacks);
+    LoadActiveTab(AFallbacks, ARevealPath);
     Exit;
   end;
-  ReadLocation(Location, AFallbacks);
+  ReadLocation(Location, AFallbacks, ARevealPath);
 end;
 
 function TFilePanelPresenter.TryResolve(const APath: string; out ALocation: TFileLocation): Boolean;
@@ -390,17 +432,19 @@ begin
   end;
 end;
 
-procedure TFilePanelPresenter.ReadDirectory(const APath: string; const AFallbacks: TArray<string>);
+procedure TFilePanelPresenter.ReadDirectory(const APath: string;
+  const AFallbacks: TArray<string>; const ARevealPath: string);
 var
   Location: TFileLocation;
 begin
   if TryResolve(APath, Location) then
-    ReadLocation(Location, AFallbacks)
+    ReadLocation(Location, AFallbacks, ARevealPath)
   else
     TryFallback(AFallbacks);
 end;
 
-procedure TFilePanelPresenter.ReadLocation(const ALocation: TFileLocation; const AFallbacks: TArray<string>);
+procedure TFilePanelPresenter.ReadLocation(const ALocation: TFileLocation;
+  const AFallbacks: TArray<string>; const ARevealPath: string);
 var
   Request: ICancellationSource;
 begin
@@ -409,6 +453,7 @@ begin
   Request := TCancellationSource.Create;
   FRequest := Request;
   FRequestedPath := ALocation.Path;
+  FRequestedRevealPath := ARevealPath;
   FView.ShowStatus('Loading...');
   FJobs.Read(ALocation, Request,
     procedure(const Outcome: TOperationOutcome; const Contents: TDirectoryContents)
@@ -426,8 +471,11 @@ procedure TFilePanelPresenter.Accept(const AOutcome: TOperationOutcome;
   const AContents: TDirectoryContents);
 var
   Preserve: Boolean;
+  RevealPath: string;
 begin
   FRequestedPath := '';
+  RevealPath := FRequestedRevealPath;
+  FRequestedRevealPath := '';
   if AOutcome.Status <> osSucceeded then
   begin
     FView.ShowStatus(AOutcome.MessageText);
@@ -437,11 +485,13 @@ begin
     and (FDirectory.Location.Path = AContents.Location.Path);
   if not Preserve then
     ResetFolderSizes;
+  if not Preserve or (RevealPath <> '') then
+    FRevealedPath := RevealPath;
   FDirectory := AContents;
   FTabs.SetLocation(AContents.Location.Path);
   RenderTabs;
   if not FSearchActive then
-    RenderDirectory(VisibleEntries(FDirectory.Entries, FDisplay), Preserve);
+    RenderDirectory(VisibleEntries(FDirectory.Entries, FDisplay, FRevealedPath), Preserve);
   if Assigned(FNavigationStore) and (AContents.Location.Path <> '') then
     try
       FNavigationStore.SaveDirectory(FNavigationProfile, VolumeKey(AContents.Location.Path),
@@ -450,6 +500,8 @@ begin
       on Error: Exception do
         FView.ShowStatus(Error.Message);
     end;
+  if (RevealPath <> '') and not FSearchActive then
+    FocusEntry(RevealPath);
 end;
 
 procedure TFilePanelPresenter.ConfigureSearchResults(const AView: ISearchResultsView);
@@ -489,12 +541,30 @@ begin
     FSearchView.ShowSearchMode(False);
 end;
 
+procedure TFilePanelPresenter.FocusEntry(const APath: string);
+var
+  Index: Integer;
+begin
+  for Index := 0 to High(FVisible) do
+    if (FVisible[Index].Name <> '..') and (FVisible[Index].Location.Path = APath) then
+    begin
+      FSelection.SetCursor(Index);
+      if Assigned(FSelectionPresenter) then
+        FSelectionPresenter.Refresh;
+      Exit;
+    end;
+  FSelection.SetCursor(-1);
+  if Assigned(FSelectionPresenter) then
+    FSelectionPresenter.Refresh;
+  FView.ShowStatus('Entry is no longer in the folder: ' + APath);
+end;
+
 procedure TFilePanelPresenter.ReturnToFiles;
 begin
   if not FSearchActive then
     Exit;
   ClearSearchMode;
-  RenderDirectory(VisibleEntries(FDirectory.Entries, FDisplay), False);
+  RenderDirectory(VisibleEntries(FDirectory.Entries, FDisplay, FRevealedPath), False);
   FSelection.RestoreSnapshot(FDirectorySelection);
   FDirectorySelection := Default(TFileSelectionSnapshot);
   if Assigned(FSelectionPresenter) then
@@ -543,6 +613,37 @@ begin
   ChangeView(ChangeFileSort(FDisplay, AColumn, AAdditive));
 end;
 
+procedure TFilePanelPresenter.ToggleDetailColumn(AColumn: TDetailColumn);
+var
+  Settings: TFileViewSettings;
+begin
+  Settings := FDisplay;
+  if AColumn in Settings.Hidden then
+    Exclude(Settings.Hidden, AColumn)
+  else
+    Include(Settings.Hidden, AColumn);
+  Settings.Detailed := True;
+  ChangeView(Settings);
+end;
+
+procedure TFilePanelPresenter.ToggleFileIcons;
+var
+  Settings: TFileViewSettings;
+begin
+  Settings := FDisplay;
+  Settings.HideFileIcons := not Settings.HideFileIcons;
+  ChangeView(Settings);
+end;
+
+procedure TFilePanelPresenter.ToggleFolderIcons;
+var
+  Settings: TFileViewSettings;
+begin
+  Settings := FDisplay;
+  Settings.HideFolderIcons := not Settings.HideFolderIcons;
+  ChangeView(Settings);
+end;
+
 procedure TFilePanelPresenter.SetFilter(const APattern: string);
 var
   Settings: TFileViewSettings;
@@ -585,16 +686,20 @@ procedure TFilePanelPresenter.ChangeView(const ASettings: TFileViewSettings);
 var
   Items: TArray<TFileEntry>;
   DisplaySettings: TFileViewSettings;
+  RevealPath: string;
 begin
   try
+    if ASettings.Pattern = FDisplay.Pattern then
+      RevealPath := FRevealedPath;
     DisplaySettings := ASettings;
     if FSearchActive then
       DisplaySettings.Pattern := '';
-    Items := VisibleEntries(DisplayEntries, DisplaySettings);
+    Items := VisibleEntries(DisplayEntries, DisplaySettings, RevealPath);
     ValidateRowColors(ASettings.RowColors);
     if Assigned(FViewStore) then
       FViewStore.Save(FViewProfile, ASettings);
     FDisplay := ASettings;
+    FRevealedPath := RevealPath;
     RenderDirectory(Items, True);
   except
     on Error: Exception do
@@ -641,7 +746,7 @@ begin
       if AOutcome.Status = osSucceeded then
       begin
         FFolderSizes.AddOrSetValue(Location.Path, ASize);
-        RenderDirectory(VisibleEntries(FDirectory.Entries, FDisplay), True);
+        RenderDirectory(VisibleEntries(FDirectory.Entries, FDisplay, FRevealedPath), True);
       end
       else
         FView.ShowStatus(AOutcome.MessageText);
@@ -700,14 +805,14 @@ begin
     Exit;
   end;
   if FNavigator.TryParent(FDirectory.Location, Parent) then
-    Navigate(Parent.Path);
+    NavigateCandidate(Parent.Path, nil, ExcludeTrailingPathDelimiter(FDirectory.Location.Path));
 end;
 
 procedure TFilePanelPresenter.Refresh;
 begin
   if (FDirectory.Location.Path <> '') and
     ((FRequestedPath = '') or (FRequestedPath = FDirectory.Location.Path)) then
-    ReadDirectory(FDirectory.Location.Path);
+    ReadDirectory(FDirectory.Location.Path, nil, FRequestedRevealPath);
 end;
 
 procedure TFilePanelPresenter.RefreshIfCurrent(const ALocation: TFileLocation);
@@ -760,7 +865,9 @@ begin
     Exit;
 
   Entry := FVisible[FSelection.Cursor];
-  if Entry.IsDirectory then
+  if Entry.Name = '..' then
+    NavigateUp
+  else if Entry.IsDirectory then
     Navigate(Entry.Location.Path)
   else
   begin

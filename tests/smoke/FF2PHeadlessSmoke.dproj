@@ -8,8 +8,8 @@
     <ProjectVersion>20.3</ProjectVersion>
     <Config Condition="'$(Config)'==''">Debug</Config>
     <Platform Condition="'$(Platform)'==''">Win64</Platform>
-    <DCC_ExeOutput>..\..\bin\$(Platform)\$(Config)</DCC_ExeOutput>
-    <DCC_DcuOutput>..\..\build\$(Platform)\$(Config)\smoke</DCC_DcuOutput>
+    <DCC_ExeOutput>.</DCC_ExeOutput>
+    <DCC_DcuOutput>$(TEMP)\FF2P\$(Platform)\$(Config)\smoke</DCC_DcuOutput>
   </PropertyGroup>
   <ItemGroup>
     <DelphiCompile Include="$(MainSource)">
@@ -31,10 +31,12 @@
     <DCCReference Include="..\..\src\Core\FF2P.Core.FileCommandContext.pas"/>
     <DCCReference Include="..\..\src\Core\FF2P.Core.FileCommands.pas"/>
     <DCCReference Include="FF2P.Smoke.CommandCases.pas"/>
+    <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.ExternalPrograms.pas"/>
     <DCCReference Include="FF2P.Smoke.WindowsCases.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Skin.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Actions.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.ExternalPrograms.pas"/>
+    <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.CommandLine.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.SplitRatio.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Workspace.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Cancellation.pas"/>

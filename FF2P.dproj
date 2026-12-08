@@ -8,8 +8,8 @@
     <ProjectVersion>20.3</ProjectVersion>
     <Config Condition="'$(Config)'==''">Debug</Config>
     <Platform Condition="'$(Platform)'==''">Win64</Platform>
-    <DCC_ExeOutput>bin\$(Platform)\$(Config)</DCC_ExeOutput>
-    <DCC_DcuOutput>build\$(Platform)\$(Config)\app</DCC_DcuOutput>
+    <DCC_ExeOutput>.</DCC_ExeOutput>
+    <DCC_DcuOutput>$(TEMP)\FF2P\$(Platform)\$(Config)\app</DCC_DcuOutput>
   </PropertyGroup>
   <ItemGroup>
     <DelphiCompile Include="$(MainSource)">
@@ -29,6 +29,8 @@
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.ShellFiles.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.Skin.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.ExternalPrograms.pas"/>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.CommandLine.pas"/>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.FileTextCopy.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.SplitRatio.pas"/>
     <DCCReference Include="src\Storage\FF2P.Storage.SkinJson.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.Workspace.pas"/>
@@ -144,6 +146,12 @@
       <Form>SearchForm</Form>
       <FormType>fmx</FormType>
     </DCCReference>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.CommandBar.pas"/>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.CommandBar.pas">
+      <Form>CommandBarFrame</Form>
+      <FormType>fmx</FormType>
+      <DesignClass>TFrame</DesignClass>
+    </DCCReference>
     <DCCReference Include="src\Fmx\FF2P.Fmx.Main.pas">
       <Form>WorkspaceForm</Form>
       <FormType>fmx</FormType>
@@ -163,28 +171,6 @@
     <BuildConfiguration Include="Debug">
       <Key>Cfg_Debug</Key>
     </BuildConfiguration>
-    <FilterPresetFile Include="presets\file-filters.json"/>
-    <SkinFile Include="skins\commander.json;skins\three-files.json;skins\schema-v1.json"/>
-    <LanguageFile Include="languages\*.ini"/>
   </ItemGroup>
   <Import Project="$(BDS)\Bin\CodeGear.Delphi.Targets"/>
-  <Target Name="CopySkins" AfterTargets="Build;Make">
-    <Copy SourceFiles="@(FilterPresetFile)" DestinationFolder="$(DCC_ExeOutput)\presets" SkipUnchangedFiles="true"/>
-    <Copy SourceFiles="@(SkinFile)" DestinationFolder="$(DCC_ExeOutput)\skins" SkipUnchangedFiles="true"/>
-    <Copy SourceFiles="@(LanguageFile)" DestinationFolder="$(DCC_ExeOutput)\languages" SkipUnchangedFiles="true"/>
-    <ItemGroup>
-      <ImportedFilterPreset Include="presets\total-commander\file-filters\*.json"/>
-      <ViewerModuleFile Include="Modules\Viewer\**\*"/>
-      <EditorModuleFile Include="Modules\Editor\**\*"/>
-    </ItemGroup>
-    <Copy SourceFiles="@(ImportedFilterPreset)"
-      DestinationFolder="$(DCC_ExeOutput)\presets\total-commander\file-filters"
-      SkipUnchangedFiles="true" Condition="'@(ImportedFilterPreset)' != ''"/>
-    <Copy SourceFiles="@(ViewerModuleFile)"
-      DestinationFiles="@(ViewerModuleFile->'$(DCC_ExeOutput)\external\Viewer\%(RecursiveDir)%(Filename)%(Extension)')"
-      SkipUnchangedFiles="true" Condition="'@(ViewerModuleFile)' != ''"/>
-    <Copy SourceFiles="@(EditorModuleFile)"
-      DestinationFiles="@(EditorModuleFile->'$(DCC_ExeOutput)\external\Editor\%(RecursiveDir)%(Filename)%(Extension)')"
-      SkipUnchangedFiles="true" Condition="'@(EditorModuleFile)' != ''"/>
-  </Target>
 </Project>

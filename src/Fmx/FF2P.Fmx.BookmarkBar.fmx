@@ -39,6 +39,8 @@ object BookmarkBarFrame: TBookmarkBarFrame
   end
   object VerticalScroll: TVertScrollBox
     Align = Client
+    Tag = 15
+    OnResize = VerticalScrollResized
     HitTest = True
     Visible = False
   end

@@ -46,6 +46,7 @@ begin
   Context := Default(TOperationContext);
   Context.Cancellation := ACancellation;
   Context.SuppressProgressUi := ARequest.Background;
+  Context.Unattended := ARequest.Background;
   if Assigned(AProgress) then
   begin
     Context.Progress := AProgress.WorkSink;

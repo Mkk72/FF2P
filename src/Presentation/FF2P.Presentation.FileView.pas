@@ -105,7 +105,7 @@ function ChangeFileSort(const ASettings: TFileViewSettings; AColumn: TFileSort;
   AAdditive: Boolean): TFileViewSettings;
 function DefaultFileViewSettings: TFileViewSettings;
 function VisibleEntries(const AEntries: TArray<TFileEntry>;
-  const ASettings: TFileViewSettings): TArray<TFileEntry>;
+  const ASettings: TFileViewSettings; const ARevealPath: string = ''): TArray<TFileEntry>;
 function FileSizeText(ASize: Int64): string;
 function FileSummaryText(const AEntries: TArray<TFileEntry>; const AMarks: TArray<Boolean>): string;
 function FileDisplayName(const AEntry: TFileEntry): string;
@@ -328,7 +328,7 @@ end;
 
 
 function VisibleEntries(const AEntries: TArray<TFileEntry>;
-  const ASettings: TFileViewSettings): TArray<TFileEntry>;
+  const ASettings: TFileViewSettings; const ARevealPath: string): TArray<TFileEntry>;
 const
   Comparators: array[TFileSort] of TEntryComparator =
     (CompareName, CompareExtension, CompareSize, CompareModified, nil);
@@ -348,7 +348,8 @@ begin
       for Pattern in MaskPatterns(ASettings.Pattern) do
         Masks.Add(TMask.Create(Pattern));
       for Item in AEntries do
-        if MatchesFileMasks(Masks, Item.Name) then
+        if ((ARevealPath <> '') and (Item.Location.Path = ARevealPath)) or
+          MatchesFileMasks(Masks, Item.Name) then
           Entries.Add(Item);
     finally
       Masks.Free;

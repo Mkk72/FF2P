@@ -8,9 +8,29 @@ uses
   FF2P.Presentation.Bookmarks,
   FF2P.Presentation.FileView,
   FF2P.Presentation.SplitRatio,
-  FF2P.Presentation.ExternalPrograms;
+  FF2P.Presentation.ExternalPrograms,
+  FF2P.Presentation.Search,
+  FF2P.Presentation.CommandLine;
 
 type
+  TSearchHistoryIni = class(TInterfacedObject, ISearchHistoryStore)
+  private
+    FFileName: string;
+  public
+    constructor Create(const AFileName: string);
+    function Values(AField: TSearchHistoryField): TArray<string>;
+    procedure Remember(const AValues: TSearchHistoryValues);
+  end;
+
+  TCommandLineHistoryIni = class(TInterfacedObject, ICommandLineHistory)
+  private
+    FFileName: string;
+  public
+    constructor Create(const AFileName: string);
+    function Values: TArray<string>;
+    procedure Remember(const ACommand: string);
+  end;
+
   TFileMaskHistoryIni = class(TInterfacedObject, IFileMaskHistory)
   private
     FFileName: string;
@@ -49,6 +69,7 @@ type
 
 procedure SaveIniAtomically(AIni: TMemIniFile; const AFileName: string);
 procedure LoadExternalProgramPaths(const AFileName: string; out AViewer, AEditor: string);
+function LoadCommandShell(const AFileName: string): string;
 function LoadUiLanguageCode(const AFileName: string): string;
 function LoadBookmarkMenuSettings(const AFileName: string): TBookmarkMenuSettings;
 function LoadFilePanelAppearance(const AFileName: string): TFilePanelAppearance;
@@ -60,6 +81,7 @@ implementation
 uses
   System.SysUtils,
   System.Math,
+  System.NetEncoding,
   System.IOUtils
   {$IFDEF MSWINDOWS}
   , Winapi.Windows
@@ -98,6 +120,136 @@ end;
 const
   MaskHistorySection = 'FileFilterHistory';
   FileColumnKeys: array[TFileColumn] of string = ('Name', 'Extension', 'Size', 'Modified');
+
+const
+  SearchHistorySections: array[TSearchHistoryField] of string =
+    ('SearchHistory.Mask', 'SearchHistory.LookIn', 'SearchHistory.FindText');
+
+function SearchHistoryLimit(AIni: TMemIniFile): Integer;
+begin
+  Result := Max(0, AIni.ReadInteger('Search', 'HistoryLimit', 25));
+end;
+
+function ReadEncodedHistory(AIni: TMemIniFile; const ASection: string;
+  ALimit: Integer): TArray<string>;
+var
+  Index, Count: Integer;
+  Encoded: string;
+begin
+  Result := nil;
+  Count := EnsureRange(AIni.ReadInteger(ASection, 'Count', 0), 0, ALimit);
+  for Index := 0 to Count - 1 do
+  begin
+    Encoded := AIni.ReadString(ASection, 'Value' + IntToStr(Index), '');
+    if Encoded <> '' then
+      Result := Result + [TNetEncoding.Base64.Decode(Encoded)];
+  end;
+end;
+
+procedure WriteEncodedHistory(AIni: TMemIniFile; const ASection: string;
+  const AHistory: TArray<string>);
+var
+  Index: Integer;
+  Encoded: string;
+begin
+  AIni.EraseSection(ASection);
+  if Length(AHistory) = 0 then
+    Exit;
+  AIni.WriteInteger(ASection, 'Count', Length(AHistory));
+  for Index := 0 to High(AHistory) do
+  begin
+    Encoded := TNetEncoding.Base64.Encode(AHistory[Index]);
+    AIni.WriteString(ASection, 'Value' + IntToStr(Index), Encoded.Replace(#13, '').Replace(#10, ''));
+  end;
+end;
+
+constructor TSearchHistoryIni.Create(const AFileName: string);
+begin
+  inherited Create;
+  FFileName := AFileName;
+end;
+
+function TSearchHistoryIni.Values(AField: TSearchHistoryField): TArray<string>;
+var
+  Ini: TMemIniFile;
+begin
+  Ini := TMemIniFile.Create(FFileName, TEncoding.UTF8);
+  try
+    Result := ReadEncodedHistory(Ini, SearchHistorySections[AField], SearchHistoryLimit(Ini));
+  finally
+    Ini.Free;
+  end;
+end;
+
+procedure TSearchHistoryIni.Remember(const AValues: TSearchHistoryValues);
+var
+  Ini: TMemIniFile;
+  Field: TSearchHistoryField;
+  Limit: Integer;
+  History: TArray<string>;
+  HistorySection: string;
+begin
+  Ini := TMemIniFile.Create(FFileName, TEncoding.UTF8);
+  try
+    Ini.AutoSave := False;
+    Limit := SearchHistoryLimit(Ini);
+    if not Ini.ValueExists('Search', 'HistoryLimit') then
+      Ini.WriteInteger('Search', 'HistoryLimit', Limit);
+    for Field := Low(Field) to High(Field) do
+    begin
+      HistorySection := SearchHistorySections[Field];
+      History := RememberSearchValue(ReadEncodedHistory(Ini, HistorySection, Limit), AValues[Field],
+        Limit, Field = shText);
+      WriteEncodedHistory(Ini, HistorySection, History);
+    end;
+    if Ini.Modified then
+      SaveIniAtomically(Ini, FFileName);
+  finally
+    Ini.Free;
+  end;
+end;
+
+const
+  CommandHistorySection = 'CommandLine.History';
+
+constructor TCommandLineHistoryIni.Create(const AFileName: string);
+begin
+  inherited Create;
+  FFileName := AFileName;
+end;
+
+function TCommandLineHistoryIni.Values: TArray<string>;
+var
+  Ini: TMemIniFile;
+begin
+  Ini := TMemIniFile.Create(FFileName, TEncoding.UTF8);
+  try
+    Result := ReadEncodedHistory(Ini, CommandHistorySection,
+      Max(0, Ini.ReadInteger('CommandLine', 'HistoryLimit', 25)));
+  finally
+    Ini.Free;
+  end;
+end;
+
+procedure TCommandLineHistoryIni.Remember(const ACommand: string);
+var
+  Ini: TMemIniFile;
+  Limit: Integer;
+begin
+  Ini := TMemIniFile.Create(FFileName, TEncoding.UTF8);
+  try
+    Ini.AutoSave := False;
+    Limit := Max(0, Ini.ReadInteger('CommandLine', 'HistoryLimit', 25));
+    if not Ini.ValueExists('CommandLine', 'HistoryLimit') then
+      Ini.WriteInteger('CommandLine', 'HistoryLimit', Limit);
+    WriteEncodedHistory(Ini, CommandHistorySection,
+      RememberSearchValue(ReadEncodedHistory(Ini, CommandHistorySection, Limit), ACommand, Limit, True));
+    if Ini.Modified then
+      SaveIniAtomically(Ini, FFileName);
+  finally
+    Ini.Free;
+  end;
+end;
 
 function ReadMaskHistory(AIni: TMemIniFile): TArray<string>;
 var
@@ -432,6 +584,19 @@ begin
   try
     AViewer := Ini.ReadString('ExternalPrograms', 'Viewer', DefaultViewerProgram).Trim;
     AEditor := Ini.ReadString('ExternalPrograms', 'Editor', DefaultEditorProgram).Trim;
+  finally
+    Ini.Free;
+  end;
+end;
+
+function LoadCommandShell(const AFileName: string): string;
+var
+  Ini: TMemIniFile;
+begin
+  Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
+  try
+    Result := Ini.ReadString('CommandLine', 'Executable',
+      TPath.Combine(GetEnvironmentVariable('ProgramFiles'), 'PowerShell\7\pwsh.exe'));
   finally
     Ini.Free;
   end;

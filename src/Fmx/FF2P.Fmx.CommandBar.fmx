@@ -1,0 +1,86 @@
+object CommandBarFrame: TCommandBarFrame
+  Align = Client
+  Size.Width = 952.000000000000000000
+  Size.Height = 32.000000000000000000
+  Size.PlatformDefault = False
+  object ButtonScroll: THorzScrollBox
+    Align = Client
+    Tag = 15
+    AutoHide = False
+    ShowScrollBars = False
+    OnResize = ScrollResized
+    object ButtonRow: TLayout
+      Size.Width = 952.000000000000000000
+      Size.Height = 32.000000000000000000
+      Size.PlatformDefault = False
+      object ViewButton: TButton
+        Align = Left
+        CanFocus = False
+        Position.X = 0.0
+        Size.Width = 136.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'F3 View'
+        OnClick = CommandClick
+      end
+      object EditButton: TButton
+        Align = Left
+        CanFocus = False
+        Position.X = 136.0
+        Size.Width = 136.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'F4 Edit'
+        OnClick = CommandClick
+      end
+      object CopyButton: TButton
+        Align = Left
+        CanFocus = False
+        Position.X = 272.0
+        Size.Width = 136.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'F5 Copy'
+        OnClick = CommandClick
+      end
+      object MoveButton: TButton
+        Align = Left
+        CanFocus = False
+        Position.X = 408.0
+        Size.Width = 136.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'F6 Move'
+        OnClick = CommandClick
+      end
+      object DirectoryButton: TButton
+        Align = Left
+        CanFocus = False
+        Position.X = 544.0
+        Size.Width = 136.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'F7 Directory'
+        OnClick = CommandClick
+      end
+      object DeleteButton: TButton
+        Align = Left
+        CanFocus = False
+        Position.X = 680.0
+        Size.Width = 136.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'F8 Delete'
+        OnClick = CommandClick
+      end
+      object ExitButton: TButton
+        Align = Left
+        CanFocus = False
+        Position.X = 816.0
+        Size.Width = 136.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Alt+F4 Exit'
+        OnClick = ExitClick
+      end
+    end
+  end
+  object ModifierTimer: TTimer
+    Enabled = False
+    Interval = 40
+    OnTimer = ModifierTick
+  end
+end

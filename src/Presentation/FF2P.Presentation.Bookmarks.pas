@@ -73,6 +73,9 @@ function DefaultBookmarkMenuSettings: TBookmarkMenuSettings;
 function BookmarkTopButtonWidth(ATextWidth, ALeftMargin, ARightMargin, AMaximum: Single): Single;
 function BookmarkTopButtonsSpan(const AWidths: TArray<Single>; const ASettings: TBookmarkMenuSettings): Single;
 function BookmarkMenuWidth(ATextWidth, AMinimum, AMaximum: Single): Single;
+function BookmarkRowWidth(AContainerWidth, ALeftPadding, ARightPadding: Single): Single;
+function BookmarkVerticalStripWidth(AViewportWidth, AViewportHeight, AContentHeight,
+  AScrollbarWidth: Single): Single;
 function BookmarkMenuHeight(ARowHeight: Single; ACount, AMaxRows: Integer;
   AGap: Single = 0; APadding: Single = 12): Single;
 function BookmarkRectSpan(AItemSize: Single; ACount: Integer; AGap: Single): Single;
@@ -124,6 +127,19 @@ end;
 function BookmarkMenuWidth(ATextWidth, AMinimum, AMaximum: Single): Single;
 begin
   Result := EnsureRange(ATextWidth + 36, AMinimum, AMaximum);
+end;
+
+function BookmarkRowWidth(AContainerWidth, ALeftPadding, ARightPadding: Single): Single;
+begin
+  Result := Max(0, AContainerWidth - ALeftPadding - ARightPadding);
+end;
+
+function BookmarkVerticalStripWidth(AViewportWidth, AViewportHeight, AContentHeight,
+  AScrollbarWidth: Single): Single;
+begin
+  Result := AViewportWidth;
+  if AContentHeight > AViewportHeight then
+    Result := Max(0, Result - AScrollbarWidth);
 end;
 
 function BookmarkRectSpan(AItemSize: Single; ACount: Integer; AGap: Single): Single;

@@ -335,6 +335,34 @@
     },
     {
       "trigger": {
+        "key": "Ctrl+Shift+N"
+      },
+      "command": "files.copy-names",
+      "source": "active"
+    },
+    {
+      "trigger": {
+        "key": "Ctrl+Shift+C"
+      },
+      "command": "files.copy-paths",
+      "source": "active"
+    },
+    {
+      "trigger": {
+        "key": "Ctrl+Shift+P"
+      },
+      "command": "files.copy-directory-path",
+      "source": "active"
+    },
+    {
+      "trigger": {
+        "key": "Ctrl+Shift+D"
+      },
+      "command": "files.copy-directory-path",
+      "source": "peer"
+    },
+    {
+      "trigger": {
         "key": "Alt+F7"
       },
       "command": "files.search",

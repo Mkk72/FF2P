@@ -15,7 +15,13 @@ type
     RequiredAttributes: TFileAttributes;
   end;
 
+  ISearchProgress = interface
+    procedure Visit(const APath: string);
+    procedure Match(const AEntry: TFileEntry);
+  end;
+
   TFileSearchRequest = record
+    Progress: ISearchProgress;
     Root: TFileLocation;
     NameMask, Content: string;
     Recursive, MatchCase: Boolean;
@@ -99,6 +105,8 @@ begin
         if AContext.IsCancelled then
           Break;
         Directory := Pending.Pop;
+        if Assigned(AInput.Progress) then
+          AInput.Progress.Visit(Directory.Location.Path);
         Result := FDirectories.List(Directory.Location, AContext, Entries);
         if Result.Status = osCancelled then
           Exit;
@@ -113,6 +121,8 @@ begin
         begin
           if AContext.IsCancelled then
             Break;
+          if Assigned(AInput.Progress) then
+            AInput.Progress.Visit(Entry.Location.Path);
           if Entry.IsDirectory then
           begin
             if AInput.Recursive and not Entry.IsReparsePoint and
@@ -129,7 +139,11 @@ begin
           try
             if (AInput.Content = '') or FText.Contains(Entry.Location, AInput.Content,
               AInput.MatchCase, AContext) then
+            begin
               Found.Add(Entry);
+              if Assigned(AInput.Progress) then
+                AInput.Progress.Match(Entry);
+            end;
           except
             on EInOutError do
               Inc(Inaccessible);

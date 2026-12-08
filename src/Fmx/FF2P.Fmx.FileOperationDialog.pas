@@ -33,13 +33,17 @@ type
     FInitialFocusSet: Boolean;
   end;
 
+  TFileDialogModal = reference to function(ADialog: TFileOperationForm): TModalResult;
+
   TFileCommandPrompt = class(TInterfacedObject, IFileCommandPrompt, IFileNamePrompt)
   private
     FOwner: TComponent;
     FLanguage: IUiLanguage;
+    FShowDialog: TFileDialogModal;
     procedure ApplyLanguage(ADialog: TFileOperationForm);
   public
-    constructor Create(AOwner: TComponent; const ALanguage: IUiLanguage = nil);
+    constructor Create(AOwner: TComponent; const ALanguage: IUiLanguage = nil;
+      const AShowDialog: TFileDialogModal = nil);
     function AskName(const ACaption, AInitial: string; out AName: string): Boolean;
     function Confirm(const ARequest: TFileConfirmation): TFileDecision;
   end;
@@ -77,11 +81,19 @@ begin
   end;
 end;
 
-constructor TFileCommandPrompt.Create(AOwner: TComponent; const ALanguage: IUiLanguage);
+constructor TFileCommandPrompt.Create(AOwner: TComponent; const ALanguage: IUiLanguage;
+  const AShowDialog: TFileDialogModal);
 begin
   inherited Create;
   FOwner := AOwner;
   FLanguage := ALanguage;
+  FShowDialog := AShowDialog;
+  if not Assigned(FShowDialog) then
+    FShowDialog :=
+      function(ADialog: TFileOperationForm): TModalResult
+      begin
+        Result := ADialog.ShowModal;
+      end;
 end;
 
 procedure TFileOperationForm.FocusNameOnActivate(Sender: TObject);
@@ -129,7 +141,7 @@ begin
     Dialog.RunButton.Text := UiText(FLanguage, 'common.ok', 'OK');
     Dialog.BackgroundButton.Visible := False;
     Dialog.QueueButton.Visible := False;
-    if Dialog.ShowModal <> mrOk then
+    if FShowDialog(Dialog) <> mrOk then
       Exit(False);
     AName := Dialog.NameEdit.Text;
     Result := AName <> '';
@@ -186,7 +198,7 @@ begin
           Dialog.Description.Text := Format(UiText(FLanguage, 'operation.rename_item',
             'Rename %s'), [ARequest.ItemName]);
     end;
-    case Dialog.ShowModal of
+    case FShowDialog(Dialog) of
       mrOk: Result.Mode := tmForeground;
       mrYes: Result.Mode := tmBackground;
       mrRetry: Result.Mode := tmQueue;
