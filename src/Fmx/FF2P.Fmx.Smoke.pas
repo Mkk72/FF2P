@@ -22,12 +22,20 @@ uses
   FF2P.Fmx.TemplatePicker,
   FF2P.Storage.SearchTemplates,
   FF2P.Storage.SettingsIni,
+  FF2P.Storage.FileViewJson,
   FF2P.Storage.FilterPresetsJson,
   FF2P.Fmx.DriveBar,
+  FF2P.Presentation.Drives,
   FF2P.Fmx.DriveButton,
   FF2P.Fmx.QuickFolders,
   FMX.StdCtrls,
   FF2P.Fmx.ActionBar,
+  FF2P.Fmx.ToolbarEditor,
+  FF2P.Fmx.ToolbarTile,
+  FF2P.Fmx.ToolbarIcons,
+  FF2P.Presentation.Toolbar,
+  FF2P.Storage.ToolbarJson,
+  FF2P.Storage.ToolbarTcImport,
   FF2P.Fmx.CommandBar,
   FMX.ListBox,
   FF2P.Fmx.BookmarkDrag,
@@ -42,9 +50,11 @@ uses
   FF2P.Presentation.Skin,
   FF2P.Presentation.ExternalPrograms,
   FF2P.Presentation.CommandLine,
+  FF2P.Presentation.ClipboardSave,
   FF2P.Presentation.Copy,
   FF2P.Presentation.FilePanel,
   FF2P.Presentation.Workspace,
+  FF2P.Presentation.FolderTabs,
   FF2P.Core.Bookmarks,
   FF2P.Core.FilePorts,
   FF2P.Core.Operations,
@@ -68,6 +78,12 @@ uses
   FF2P.Fmx.Main;
 
 type
+  TClipboardSmokeReader = class(TInterfacedObject, IClipboardSaveReader)
+  public
+    Data: TClipboardData;
+    function Read: TClipboardData;
+  end;
+
   TFileModalResponse = (fmRun, fmCancel, fmDecline, fmQueueKey, fmBackground);
 
   TFileOperationModalDriver = class(TComponent)
@@ -84,6 +100,9 @@ type
   end;
 
 procedure WriteSmokeLine(const AText: string);
+procedure RunWorkspaceSessionSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
+  const ASkinDirectory, ASmokeRoot: string);
+procedure RunToolbarSmoke(AForm: TWorkspaceForm; const ASkinDirectory, ASmokeRoot: string);
 procedure RunFmxSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
   AActivity: TWorkspaceActivity; const ASkinDirectory: string);
 
@@ -97,6 +116,9 @@ procedure RunCopyFmxSmoke(AForm: TWorkspaceForm; AHost: TFrameHost; const ASkinD
   const ABookmarks: IBookmarks; const ANavigate: TBookmarkNavigation;
   ADriver: TFileOperationModalDriver);
 
+procedure RunClipboardSaveSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
+  const ASmokeRoot: string; AClipboard: TClipboardSmokeReader);
+
 procedure RunFileTextCopySmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
   const ASkinDirectory, ASmokeRoot: string; const ARead: TFunc<string>);
 procedure RunCommandLineSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
@@ -109,6 +131,13 @@ implementation
 
 type
   TClickableButton = class(TButton);
+
+  TToolbarDialogProbe = class
+  public
+    Cancelled: Boolean;
+    ErrorText, RefreshCaption: string;
+    procedure Respond(Sender: TObject);
+  end;
 
   TCloseQueryProbe = class
   public
@@ -295,7 +324,8 @@ begin
     if Child.ClassType = TDriveButtonFrame then
     begin
       Button := TDriveButtonFrame(Child).ChooseDrive;
-      if (Button.Text = ADriveRoot) or (Button.Text = ADriveRoot + ' (net)') then
+      if (TDriveButtonFrame(Child).DriveCaption.Text = DriveTitle(ADriveRoot, False)) or
+        (TDriveButtonFrame(Child).DriveCaption.Text = DriveTitle(ADriveRoot, True)) then
       begin
         Button.OnClick(Button);
         Exit;
@@ -334,17 +364,26 @@ procedure CheckDriveStripOverflow(AForm: TWorkspaceForm);
 var
   Bar: TDriveBarFrame;
   Titles: TArray<string>;
-  BaseHeight: Single;
+  BaseHeight, RefreshHeight, RefreshTop: Single;
   Index: Integer;
 begin
   Bar := FindDriveBar(AForm.WorkspaceArea, 'drives.left');
   Bar.ShowDrives(['Test drive']);
   BaseHeight := TControl(Bar.Parent).Height;
   Check(not Bar.DriveScroll.ShowScrollBars, 'a single drive fits without a scrollbar');
+  RefreshHeight := Bar.RefreshButton.Height;
+  RefreshTop := Bar.RefreshButton.AbsoluteRect.Top;
+  Check((Abs(RefreshHeight - TDriveButtonFrame(Bar.DriveButtons.Children[0]).ChooseDrive.Height) < 0.5) and
+    (Bar.RefreshButton.AbsoluteRect.Bottom <= Bar.AbsoluteRect.Bottom),
+    'drive Refresh aligns with the drive buttons and stays inside the strip');
   SetLength(Titles, 30);
   for Index := 0 to High(Titles) do
     Titles[Index] := 'Test drive ' + IntToStr(Index);
   Bar.ShowDrives(Titles);
+  Check((Abs(Bar.RefreshButton.Height - RefreshHeight) < 0.5) and
+    (Abs(Bar.RefreshButton.AbsoluteRect.Top - RefreshTop) < 0.5) and
+    (Bar.RefreshButton.AbsoluteRect.Bottom <= Bar.AbsoluteRect.Bottom),
+    'drive Refresh keeps its height and position when the scrollbar appears');
   Check(Bar.DriveScroll.ShowScrollBars and (TControl(Bar.Parent).Height = BaseHeight + Bar.DriveScroll.Tag),
     Format('overflowing drive buttons reserve height for the scrollbar (visible=%s; bar=%g; slot=%g; base=%g; view=%g; content=%g)',
       [BoolToStr(Bar.DriveScroll.ShowScrollBars, True), Bar.Height, TControl(Bar.Parent).Height,
@@ -571,7 +610,7 @@ begin
   end;
   Check(AForm.LoadSkin(TPath.Combine(ASkinDirectory, 'commander.json')) and
     (AHost.FilePanelCount = 2), 'skin reload releases the previous tree');
-  WriteSmokeLine('A3 Tests Found: 15; Passed: 15');
+  WriteSmokeLine('A3 Tests Found: 17; Passed: 17');
   WriteSmokeLine('B3 FMX Tests Found: 4; Passed: 4');
 end;
 
@@ -725,7 +764,7 @@ begin
 
       Tree.Tree.Items[0].IsExpanded := True;
       ABookmarks.Rename(GroupId, 'Projects');
-      Check(Tree.Tree.Items[0].IsExpanded and (TBookmarkButtonFrame(Bar.TopButton(0).Owner).Caption.Text = 'Projects >'),
+      Check(Tree.Tree.Items[0].IsExpanded and (TBookmarkButtonFrame(Bar.TopButton(0).Owner).Caption.Text = 'Projects'),
         'tree keeps expansion while both layouts reflect rename');
 
       LeftPanel := AHost.FindFilePanel('files.left');
@@ -739,7 +778,7 @@ begin
       Bar.Parent := AForm.WorkspaceArea;
       Bar.TopButton(0).OnMouseEnter(Bar.TopButton(0));
       Check(Bar.GroupPopup.IsOpen and (Bar.MenuCount = 1) and
-        (TBookmarkButtonFrame(Bar.MenuButton(0, 0).Owner).Caption.Text = 'Nested >'), 'hovering a top button opens its group without a click');
+        (TBookmarkButtonFrame(Bar.MenuButton(0, 0).Owner).Caption.Text = 'Nested'), 'hovering a top button opens its group without a click');
       Bar.MenuButton(0, 0).OnMouseEnter(Bar.MenuButton(0, 0));
       Check(TBookmarkButtonFrame(Bar.MenuButton(0, 0).Owner).Glow.Enabled and
         (Bar.MenuButton(0, 0).Fill.Kind = TBrushKind.Solid) and
@@ -1245,7 +1284,10 @@ var
   Bookmarks: TBookmarkBarFrame;
   Actions: TActionBarFrame;
   Links: TArray<TBookmark>;
-  Buttons: TArray<TActionButton>;
+  QuickLinks: TArray<TBookmark>;
+  Buttons: TArray<TToolbarItem>;
+  Tile: TToolbarTile;
+  LargeIcons: TToolbarAppearance;
   OriginalWidth: Integer;
   Index: Integer;
   QuickHeight, BookmarkHeight, ActionHeight, CommandHeight: Single;
@@ -1263,20 +1305,47 @@ begin
     Links[Index].Title := 'Bookmark with a long caption ' + IntToStr(Index);
     Links[Index].Kind := bkLink;
   end;
+  QuickLinks := Copy(Links, 0, 2);
   SetLength(Buttons, 8);
   for Index := 0 to High(Buttons) do
     Buttons[Index].Caption := 'Action ' + IntToStr(Index);
+  Buttons[0].Caption := 'Place' + sLineBreak + 'object';
+  Buttons[0].Icon := 'A';
+  Buttons[0].ButtonWidth := 112;
 
   OriginalWidth := AForm.Width;
   try
     AForm.Width := 1240;
-    Quick.ShowBookmarks(Links);
+    Quick.ShowBookmarks(QuickLinks);
     Bookmarks.ShowBookmarks(Links);
-    Actions.ShowActions(Buttons, aoHorizontal);
+    Actions.ShowActions(Buttons, aoHorizontal, TToolbarAppearance.Defaults);
     QuickHeight := TControl(Quick.Parent).Height;
     BookmarkHeight := TControl(Bookmarks.Parent).Height;
     ActionHeight := TControl(Actions.Parent).Height;
     CommandHeight := AForm.CommandBarArea.Height;
+    Tile := TToolbarTile(FindFrameOfType(Actions.ActionsList.ListItems[0], TToolbarTile));
+    if not Assigned(Tile) then
+      raise Exception.Create('Toolbar tile missing');
+    LargeIcons := TToolbarAppearance.Defaults;
+    LargeIcons.IconSize := 28;
+    Check((Abs(Actions.ActionsList.ListItems[0].Width - 112) < 0.5) and
+      (Abs(Actions.ActionsList.ListItems[1].Width - ToolbarDefaultButtonWidth) < 0.5) and
+      (Abs(Tile.Height - ToolbarButtonHeight) < 0.5) and
+      (Abs(Actions.Height - ToolbarStripHeight) < 0.5) and
+      (Abs(Tile.GlyphLabel.AbsoluteRect.Top - Tile.AbsoluteRect.Top - 2) < 0.5) and
+      (Abs(Tile.CaptionLabel.AbsoluteRect.Top - Tile.GlyphLabel.AbsoluteRect.Bottom - 2) < 0.5) and
+      Tile.CaptionLabel.TextSettings.WordWrap and
+      (Tile.CaptionLabel.Text.Replace(#13, '') = Buttons[0].Caption.Replace(#13, '')) and
+      (Tile.CaptionLabel.Height >= 30) and
+      (Actions.ActionsList.ListItems[0].Margins.Top = 0) and
+      (Actions.ActionsList.ListItems[0].Margins.Bottom = 0) and
+      (LargeIcons.ButtonHeight - LargeIcons.DisplaySize >= 36) and
+      (TToolbarAppearance.Defaults.ButtonHeight = ToolbarButtonHeight),
+      Format('toolbar uses varied widths and two lines below the icon: widths %g/%g, caption top %g, icon bottom %g, caption height %g, wrap %s, bar %g, item %g, tile %g',
+        [Actions.ActionsList.ListItems[0].Width, Actions.ActionsList.ListItems[1].Width,
+         Tile.CaptionLabel.AbsoluteRect.Top, Tile.GlyphLabel.AbsoluteRect.Bottom,
+         Tile.CaptionLabel.Height, BoolToStr(Tile.CaptionLabel.TextSettings.WordWrap, True),
+         Actions.Height, Actions.ActionsList.ListItems[0].Height, Tile.Height]));
     Check(not Quick.FolderScroll.ShowScrollBars and not Bookmarks.TopScroll.ShowScrollBars and
       not Actions.ActionsList.ShowScrollBars and not AForm.CommandBar.ButtonScroll.ShowScrollBars,
       'quick folders, bookmarks, actions and command bar fit at full width');
@@ -1289,8 +1358,15 @@ begin
       (TControl(Bookmarks.Parent).Height = BookmarkHeight + Bookmarks.TopScroll.Tag),
       'narrow bookmarks reserve room for horizontal scrolling');
     Check(Actions.ActionsList.ShowScrollBars and
+      (Abs(Actions.ToolbarSettings.Height - ToolbarButtonHeight) < 0.5) and
       (TControl(Actions.Parent).Height = ActionHeight + Actions.ActionsList.Tag),
       'narrow actions reserve room for horizontal scrolling');
+    Check(not AForm.CommandBar.ButtonScroll.ShowScrollBars and
+      (Abs(AForm.CommandBar.ButtonRow.Width - AForm.CommandBar.ButtonScroll.Width) < 0.5) and
+      (Abs(AForm.CommandBar.ExitButton.Width - AForm.CommandBar.ViewButton.Width) < 0.5) and
+      (Abs(AForm.CommandBar.ViewButton.Width * 7 - AForm.CommandBar.ButtonRow.Width) < 0.5),
+      'the seven command buttons shrink proportionally to fill the window');
+    AForm.Width := 440;
     Check(AForm.CommandBar.ButtonScroll.ShowScrollBars and
       (AForm.CommandBarArea.Height = CommandHeight + AForm.CommandBar.ButtonScroll.Tag) and
       (AForm.CommandBar.ExitButton.Height = AForm.CommandBar.ButtonRow.Height),
@@ -1319,7 +1395,7 @@ begin
     SetLength(Buttons, 60);
     for Index := 0 to High(Buttons) do
       Buttons[Index].Caption := 'Action ' + IntToStr(Index);
-    Actions.ShowActions(Buttons, aoVertical);
+    Actions.ShowActions(Buttons, aoVertical, TToolbarAppearance.Defaults);
     Actions.ActionsList.ViewportPosition := PointF(0, 500);
     Check((Actions.ActionsList.ListStyle = TListStyle.Vertical) and Actions.ActionsList.ShowScrollBars and
       (Actions.ActionsList.ViewportPosition.Y > 0),
@@ -1327,7 +1403,7 @@ begin
   finally
     AForm.Width := OriginalWidth;
   end;
-  WriteSmokeLine('Strip Overflow Tests Found: 9; Passed: 9');
+  WriteSmokeLine('Strip Overflow Tests Found: 11; Passed: 11');
 end;
 
 procedure CheckVerticalBookmarkOverflow(AForm: TWorkspaceForm;
@@ -2459,6 +2535,288 @@ begin
   Item.OnClick(Item);
 end;
 
+function TClipboardSmokeReader.Read: TClipboardData;
+begin
+  Result := Data;
+end;
+
+procedure RunClipboardSaveSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
+  const ASmokeRoot: string; AClipboard: TClipboardSmokeReader);
+const
+  TextName = '261213-142537-t.md';
+  ImageName = '261213-142537-i.png';
+  TestText = #$0422#$0435#$043A#$0441#$0442;
+var
+  Panel: TFilePanelPresenter;
+  Frame: TFilePanelFrame;
+  Root, Path: string;
+  Bytes: TBytes;
+begin
+  Root := TPath.Combine(ASmokeRoot, 'clipboard save');
+  TDirectory.CreateDirectory(Root);
+  Panel := AHost.FindFilePanel('files.right');
+  Panel.Navigate(Root);
+  Check(WaitForDirectory(Panel, Root) and AHost.FocusFilePanel('files.right'),
+    'the right panel opens the clipboard destination');
+  Frame := AHost.ActiveFileFrame;
+  Check((Frame.DetailGrid.PopupMenu = Frame.FileContextMenu) and
+    Assigned(Frame.SaveClipboardItem.OnClick), 'the file grid has a clipboard context command');
+  Check(AHost.FocusFilePanel('files.left'), 'the left panel starts active before the context click');
+  Frame.DetailGrid.OnMouseDown(Frame.DetailGrid, TMouseButton.mbRight, [], 10,
+    Frame.DetailGrid.Height - 4);
+  AClipboard.Data.Kind := ckText;
+  AClipboard.Data.Bytes := TEncoding.UTF8.GetBytes(TestText);
+  Frame.SaveClipboardItem.OnClick(Frame.SaveClipboardItem);
+  Path := TPath.Combine(Root, TextName);
+  Check(TFile.Exists(Path) and (TFile.ReadAllText(Path, TEncoding.UTF8) = TestText) and
+    (AHost.ActiveFileFrame = Frame),
+    'right click on the inactive panel saves text in its folder and activates it');
+  ClickWorkspaceMenu(AForm, 'MenuSaveClipboard');
+  Check(TFile.Exists(TPath.Combine(Root, '261213-142537-t-2.md')) and
+    (TFile.ReadAllText(Path, TEncoding.UTF8) = TestText),
+    'the top menu saves in the active panel without overwriting');
+  AClipboard.Data.Kind := ckImage;
+  AClipboard.Data.Bytes := [$89, $50, $4E, $47];
+  Frame.SaveClipboardItem.OnClick(Frame.SaveClipboardItem);
+  Bytes := TFile.ReadAllBytes(TPath.Combine(Root, ImageName));
+  Check((Length(Bytes) = 4) and (Bytes[0] = $89), 'the context menu writes image bytes');
+  AClipboard.Data := Default(TClipboardData);
+  Frame.SaveClipboardItem.OnClick(Frame.SaveClipboardItem);
+  Check(Length(TDirectory.GetFiles(Root)) = 3, 'empty clipboard creates no file');
+  WriteSmokeLine('Clipboard Save FMX Tests Found: 7; Passed: 7');
+end;
+
+procedure TToolbarDialogProbe.Respond(Sender: TObject);
+var
+  Index: Integer;
+  Dialog: TToolbarEditorForm;
+begin
+  for Index := 0 to Screen.FormCount - 1 do
+    if Screen.Forms[Index] is TToolbarEditorForm then
+    begin
+      TTimer(Sender).Enabled := False;
+      Dialog := TToolbarEditorForm(Screen.Forms[Index]);
+      try
+        Dialog.NewClick(Dialog.AddButton);
+        Dialog.CaptionEdit.Text := 'Open folder';
+        Dialog.ButtonWidthEdit.Value := 112;
+        Dialog.PathEdit.Text := 'C:\Windows\explorer.exe';
+        Dialog.ArgumentsEdit.Text := '/e';
+        Dialog.DirectoryEdit.Text := 'C:\Windows';
+        Dialog.WindowMode.ItemIndex := Ord(twMinimized);
+        Dialog.HintEdit.Text := 'Toolbar smoke';
+        Dialog.ApplyClick(Dialog.ApplyButton);
+        if Dialog.Status.Text <> '' then
+          raise Exception.Create('Program editor: ' + Dialog.Status.Text);
+        Dialog.NewClick(Dialog.AddButton);
+        Dialog.CaptionEdit.Text := 'Desktop';
+        Dialog.RunWindows.IsChecked := True;
+        Dialog.GroupCombo.ItemIndex := Dialog.GroupCombo.Items.IndexOf('Desktop');
+        Dialog.CommandCombo.ItemIndex := Dialog.CommandCombo.Items.IndexOf('Show desktop (Win+D)');
+        Dialog.ApplyClick(Dialog.ApplyButton);
+        if Dialog.Status.Text <> '' then
+          raise Exception.CreateFmt('Windows editor: %s (group %d, command %d, list %s)',
+            [Dialog.Status.Text, Dialog.GroupCombo.ItemIndex, Dialog.CommandCombo.ItemIndex,
+             Dialog.CommandCombo.Items.CommaText]);
+        Dialog.NewClick(Dialog.AddButton);
+        Dialog.CaptionEdit.Text := 'Refresh files';
+        Dialog.RunFF2P.IsChecked := True;
+        Dialog.CommandCombo.ItemIndex := Dialog.CommandCombo.Items.IndexOf(RefreshCaption);
+        Dialog.PanelCombo.ItemIndex := Ord(tpUser);
+        if Dialog.Catalog.RowCount <> 0 then
+          raise Exception.Create('The User toolbar should start empty in the test profile');
+        Dialog.NewClick(Dialog.AddButton);
+        Dialog.CaptionEdit.Text := 'User app';
+        Dialog.PathEdit.Text := 'C:\Windows\notepad.exe';
+        Dialog.PanelCombo.ItemIndex := Ord(tpMain);
+        Dialog.SmallIcons.IsChecked := True;
+        Dialog.SmallSize.Value := 18;
+        if Cancelled then
+          Dialog.CancelClick(Dialog.CancelButton)
+        else
+          Dialog.AcceptClick(Dialog.OkButton);
+        if Dialog.ModalResult = mrNone then
+          raise Exception.CreateFmt('FF2P editor: %s (%s, %d: %s)', [Dialog.Status.Text,
+            RefreshCaption, Dialog.CommandCombo.ItemIndex, Dialog.CommandCombo.Items.CommaText]);
+      except
+        on Error: Exception do
+        begin
+          ErrorText := Error.Message;
+          Dialog.ModalResult := mrCancel;
+        end;
+      end;
+      Exit;
+    end;
+end;
+
+procedure RunWorkspaceSessionSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
+  const ASkinDirectory, ASmokeRoot: string);
+var
+  Two, Three, LeftPath, RightPath, ThirdPath, OtherPath: string;
+  Panel: TFilePanelPresenter;
+  Settings: TFileViewSettings;
+  Store: IWorkspaceSessionStore;
+  ViewStore: IFileViewStore;
+  Saved: TWorkspaceState;
+  Tabs: TFolderTabState;
+  Action: TCloseAction;
+begin
+  Two := TPath.Combine(ASkinDirectory, 'commander.json');
+  Three := TPath.Combine(ASkinDirectory, 'three-files.json');
+  LeftPath := TPath.Combine(ASmokeRoot, 'session left');
+  RightPath := TPath.Combine(ASmokeRoot, 'session right');
+  ThirdPath := TPath.Combine(ASmokeRoot, 'session third');
+  OtherPath := TPath.Combine(ASmokeRoot, 'session other');
+  TDirectory.CreateDirectory(LeftPath);
+  TDirectory.CreateDirectory(RightPath);
+  TDirectory.CreateDirectory(ThirdPath);
+  TDirectory.CreateDirectory(OtherPath);
+  RequireSkin(AForm, Three);
+  AHost.FindFilePanel('files.left').Navigate(LeftPath);
+  Panel := AHost.FindFilePanel('files.right');
+  Panel.Navigate(RightPath);
+  AHost.FindFilePanel('files.third').Navigate(ThirdPath);
+  Check(WaitForDirectory(AHost.FindFilePanel('files.left'), LeftPath) and
+    WaitForDirectory(Panel, RightPath) and WaitForDirectory(AHost.FindFilePanel('files.third'), ThirdPath),
+    'three session panels open distinct directories');
+  Panel.OpenTabAt(OtherPath, False);
+  Check(WaitForDirectory(Panel, OtherPath), 'a second tab is active before saving');
+  Panel.CycleTabLock;
+  ViewStore := TFileViewJsonStore.Create(TPath.Combine(ASmokeRoot, 'session views'));
+  Panel.ConfigureViewProfile('three-files--files.right', ViewStore);
+  Settings := Panel.ViewSettings;
+  Settings.Detailed := False;
+  Settings.HideFileIcons := True;
+  Panel.ChangeView(Settings);
+  AHost.FocusFilePanel('files.right');
+
+  Action := TCloseAction.caHide;
+  AForm.OnClose(AForm, Action);
+  Store := TWorkspaceSessionIni.Create(TPath.Combine(ASmokeRoot, 'workspace-session.ini'));
+  Saved := Store.Load;
+  Check((Action <> TCloseAction.caNone) and SameText(Saved.SkinPath, Three) and
+    (Saved.ActivePanel = 'files.right') and (Length(Saved.Panels) = 3),
+    'normal close writes skin, active panel and all panel entries to the session file');
+
+  RequireSkin(AForm, Two);
+  AForm.ConfigureSession(Store);
+  Check(AForm.RestoreWorkspace(Two, '') and (AHost.FilePanelCount = 3),
+    'startup selects the saved three-panel skin');
+  Panel := AHost.FindFilePanel('files.right');
+  Panel.ConfigureViewProfile('three-files--files.right', ViewStore);
+  Check(WaitForDirectory(AHost.FindFilePanel('files.left'), LeftPath) and
+    WaitForDirectory(Panel, OtherPath) and WaitForDirectory(AHost.FindFilePanel('files.third'), ThirdPath) and
+    not Panel.ViewSettings.Detailed and Panel.ViewSettings.HideFileIcons,
+    'restoring layers preserves the folders and the saved file view');
+  Tabs := Panel.TabSnapshot;
+  Saved := AHost.CaptureSession(Three);
+  Check((Saved.ActivePanel = 'files.right') and (Length(Tabs.Items) = 2) and (Tabs.Active = 1) and
+    SameText(Tabs.Items[0].Path, RightPath) and (Tabs.Items[1].Lock = tlLocked),
+    'restoring keeps the active panel, tab order, active tab and its lock');
+  Check(AForm.RestoreWorkspace(Two, Two) and (AHost.FilePanelCount = 2),
+    'an explicit skin override takes priority over the saved session');
+  WriteSmokeLine('Workspace Session FMX Tests Found: 7; Passed: 7');
+end;
+
+procedure RunToolbarSmoke(AForm: TWorkspaceForm; const ASkinDirectory, ASmokeRoot: string);
+var
+  Bar: TActionBarFrame;
+  Timer: TTimer;
+  Probe: TToolbarDialogProbe;
+  Store: IToolbarStore;
+  Items: TArray<TToolbarItem>;
+  Skin, Fixture, CommanderPath: string;
+  Appearance: TToolbarAppearance;
+  Icon: FMX.Graphics.TBitmap;
+  IconPath: string;
+  IconData: TBytes;
+  procedure RunEditor(ACancel: Boolean);
+  begin
+    Probe.Cancelled := ACancel;
+    Timer.Enabled := True;
+    Bar.SettingsClick(Bar.ToolbarSettings);
+    Timer.Enabled := False;
+    if Probe.ErrorText <> '' then
+      raise Exception.Create(Probe.ErrorText);
+  end;
+begin
+  Fixture := TPath.Combine(ASmokeRoot, 'Commander button bars');
+  TDirectory.CreateDirectory(Fixture);
+  TFile.WriteAllText(TPath.Combine(Fixture, 'DEFAULT.BAR'), '[Buttonbar]' + sLineBreak +
+    'Buttoncount=3' + sLineBreak + 'cmd1=%COMMANDER_PATH%\System.bar' + sLineBreak +
+    'cmd3=cm_RereadSource', TEncoding.ASCII);
+  TFile.WriteAllText(TPath.Combine(Fixture, 'System.bar'), '[Buttonbar]' + sLineBreak +
+    'Buttoncount=1' + sLineBreak + 'cmd1=control sysdm.cpl,,1', TEncoding.ASCII);
+  TFile.WriteAllText(TPath.Combine(Fixture, 'UserBar.bar'), '[Buttonbar]' + sLineBreak +
+    'Buttoncount=1' + sLineBreak + 'cmd1=cm_PackFiles', TEncoding.ASCII);
+  Items := ReadCommanderToolbars(Fixture);
+  Check((Length(Items) = 4) and (Items[0].Target = 'panel:1') and
+    (Items[1].Target = 'MenuRefresh') and (Items[2].Page = tpSystem) and
+    (Items[2].Target = 'control') and (Items[2].Arguments = 'sysdm.cpl,,1') and
+    (Items[3].Page = tpUser) and (Items[3].Target = 'tc:cm_PackFiles'),
+    'Commander import preserves pages, order, launch arguments and unimplemented commands');
+
+  IconPath := TPath.Combine(ASmokeRoot, 'exported toolbar.ico');
+  Icon := FMX.Graphics.TBitmap.Create;
+  try
+    Check(LoadToolbarIcon(TPath.Combine(GetEnvironmentVariable('WINDIR'), 'System32\shell32.dll,0'), Icon),
+      'toolbar loads an indexed Windows icon');
+    SaveToolbarIcon(IconPath, Icon);
+    IconData := TFile.ReadAllBytes(IconPath);
+    Check((Length(IconData) > 30) and (IconData[2] = 1) and (IconData[4] = 1) and
+      (IconData[22] = $89) and LoadToolbarIcon(IconPath, Icon),
+      'the exported icon has valid ICO and PNG headers and opens in the preview');
+  finally
+    Icon.Free;
+  end;
+
+  CommanderPath := TPath.Combine(GetEnvironmentVariable('ProgramFiles(x86)'), 'Total Commander');
+  if TFile.Exists(TPath.Combine(CommanderPath, 'UserBar.bar')) then
+  begin
+    Items := ReadCommanderToolbars(CommanderPath);
+    WriteSmokeLine(Format('Installed TC bars read: main %d, system %d, user %d',
+      [Length(ToolbarPageItems(Items, tpMain)), Length(ToolbarPageItems(Items, tpSystem)),
+      Length(ToolbarPageItems(Items, tpUser))]));
+  end;
+
+  Skin := TPath.Combine(ASkinDirectory, 'commander.json');
+  RequireSkin(AForm, Skin);
+  Bar := TActionBarFrame(FindFrameOfType(AForm.WorkspaceArea, TActionBarFrame));
+  Check(Assigned(Bar.ToolbarSettings.OnClick) and (Bar.ActionsList.Items.Count = 1),
+    'the settings button is available beside the default skin action');
+  Timer := TTimer.Create(nil);
+  Probe := TToolbarDialogProbe.Create;
+  Probe.RefreshCaption := TMenuItem(AForm.FindComponent('MenuRefresh')).Text;
+  try
+    Timer.OnTimer := Probe.Respond;
+    Timer.Interval := 25;
+    RunEditor(True);
+    Check(Bar.ActionsList.Items.Count = 1, 'cancelling discards toolbar edits');
+    RunEditor(False);
+    Check(Bar.ActionsList.Items.Count = 4, 'accepting refreshes the toolbar with all three command types');
+  finally
+    Timer.Free;
+    Probe.Free;
+  end;
+  Store := TToolbarJson.Create(TPath.Combine(ASmokeRoot, 'toolbars'));
+  Check(Store.TryLoad('commander/actions.main', Items, Appearance) and (Length(Items) = 5) and
+    (ToolbarPageItems(Items, tpMain)[1].Arguments = '/e') and
+    (ToolbarPageItems(Items, tpMain)[1].WindowMode = twMinimized) and
+    (ToolbarPageItems(Items, tpMain)[1].DisplayWidth = 112) and
+    (ToolbarPageItems(Items, tpMain)[2].DisplayWidth = ToolbarDefaultButtonWidth) and
+    (ToolbarPageItems(Items, tpMain)[2].Target = 'desktop') and
+    (ToolbarPageItems(Items, tpMain)[3].Target = 'MenuRefresh') and
+    (ToolbarPageItems(Items, tpUser)[0].Caption = 'User app') and
+    Appearance.Small and (Appearance.DisplaySize = 18),
+    'JSON retains the program options and stable Windows and FF2P command IDs');
+  RequireSkin(AForm, Skin);
+  Bar := TActionBarFrame(FindFrameOfType(AForm.WorkspaceArea, TActionBarFrame));
+  Check((Bar.ActionsList.Items.Count = 4) and (Bar.ActionsList.Items[3] = 'Refresh files'),
+    'remount loads the saved profile instead of the skin defaults');
+  Bar.ActionClick(Bar.ActionsList, Bar.ActionsList.ListItems[3]);
+  WriteSmokeLine('Toolbar Editor FMX Tests Found: 8; Passed: 8');
+end;
+
 procedure RunFileTextCopySmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
   const ASkinDirectory, ASmokeRoot: string; const ARead: TFunc<string>);
 const
@@ -2599,7 +2957,7 @@ begin
   Values := History.Values;
   Check((Length(Values) = 1) and (Values[0] = Expected) and
     (AForm.CommandLineEdit.Items.IndexOf(Expected) >= 0), 'the command appears in the combo and survives reopening the INI');
-  AForm.CommandHistoryButton.OnClick(AForm.CommandHistoryButton);
+  AForm.CommandHistoryClick(nil);
   Check(AForm.CommandLineEdit.DroppedDown, 'the command history arrow opens the combo');
   Application.ProcessMessages;
   AForm.CommandLineEdit.CloseDropDown;

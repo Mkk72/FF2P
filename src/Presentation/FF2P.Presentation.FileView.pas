@@ -93,7 +93,7 @@ type
     procedure ShowDetails(const ARows: TArray<TFileDetailRow>);
   end;
 
-function RememberFileMask(const AHistory: TArray<string>; const AMask: string): TArray<string>;
+function RememberFileMask(const AHistory: TArray<string>; const AMask: string; ALimit: Integer = 25): TArray<string>;
 procedure FileHeaderTextBounds(const ABounds: TRectF; ASorted: Boolean;
   out ACaption, AIndicator: TRectF);
 function DefaultFilePanelAppearance: TFilePanelAppearance;
@@ -155,7 +155,7 @@ begin
   FWidths[AColumn] := Width;
 end;
 
-function RememberFileMask(const AHistory: TArray<string>; const AMask: string): TArray<string>;
+function RememberFileMask(const AHistory: TArray<string>; const AMask: string; ALimit: Integer): TArray<string>;
 var
   Mask, Previous: string;
 begin
@@ -165,7 +165,7 @@ begin
   Result := [Mask];
   for Previous in AHistory do
   begin
-    if Length(Result) >= 25 then
+    if Length(Result) >= ALimit then
       Break;
     if not SameText(Previous, Mask) then
       Result := Result + [Previous];

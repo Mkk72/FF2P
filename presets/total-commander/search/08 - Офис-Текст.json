@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "kind": "total-commander-search",
+  "name": "Офис-Текст",
+  "masks": [
+    "*.doc",
+    "*.dot",
+    "*.docx",
+    "*.docm",
+    "*.dotx",
+    "*.dotm",
+    "*.wps",
+    "*.odt",
+    "*.ott",
+    "*.sxw",
+    "*.fodt",
+    "*.xml",
+    "*.uot",
+    "*.uof",
+    "*.hwp",
+    "*.lwp",
+    "*.wpd"
+  ],
+  "totalCommander": {
+    "searchFor": "*.doc; *.dot; *.docx; *.docm; *.dotx; *.dotm; *.wps; *.odt; *.ott; *.sxw; *.fodt; *.xml; *.uot; *.uof; *.hwp; *.lwp; *.wpd",
+    "searchIn": "",
+    "searchText": "",
+    "searchFlags": "0|00000200||||||||22220|0000"
+  }
+}

@@ -3,12 +3,21 @@ object DriveBarFrame: TDriveBarFrame
   Size.Width = 480.000000000000000000
   Size.Height = 36.000000000000000000
   Size.PlatformDefault = False
-  object RefreshButton: TButton
+  object RefreshSlot: TLayout
     Align = Right
     Size.Width = 70.000000000000000000
     Size.PlatformDefault = False
-    Text = 'Refresh'
-    OnClick = RefreshClick
+    object RefreshRow: TLayout
+      Align = Top
+      Size.Height = 27.000000000000000000
+      Size.PlatformDefault = False
+      object RefreshButton: TButton
+        Align = Client
+        Size.PlatformDefault = False
+        Text = 'Refresh'
+        OnClick = RefreshClick
+      end
+    end
   end
   object StatusText: TLabel
     Align = Left

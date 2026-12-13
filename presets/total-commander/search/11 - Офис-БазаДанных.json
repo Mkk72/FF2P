@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "kind": "total-commander-search",
+  "name": "Офис-БазаДанных",
+  "masks": [
+    "*.odf"
+  ],
+  "totalCommander": {
+    "searchFor": "*.odf",
+    "searchIn": "",
+    "searchText": "",
+    "searchFlags": "0|00000200||||||||22220|0000"
+  }
+}

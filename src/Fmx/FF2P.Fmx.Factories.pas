@@ -5,6 +5,7 @@ interface
 uses
   FF2P.Core.FilePorts,
   FF2P.Presentation.FilePanel,
+  FF2P.Presentation.Actions,
   FF2P.Presentation.FileView,
   FF2P.Presentation.Language,
   FF2P.Presentation.Skin,
@@ -31,13 +32,14 @@ type
     FColumnWidthStore: IFileColumnWidthStore;
     FMaskHistory: IFileMaskHistory;
     FFilterPresets: IFileFilterPresetStore;
+    FActions: IActionDispatcher;
   public
     constructor Create(const AJobs: IDirectoryJobs; const ANavigator: ILocationNavigator;
       const AOpener: IFileOpen; const AActivity: IPanelActivity; const ADefaultDirectory: string;
       const AViewStore: IFileViewStore; const ASizeJobs: IFolderSizeJobs; const AAppearance: TFilePanelAppearance;
       const ALanguage: IUiLanguage; const ANavigationStore: IPanelNavigationStore;
       const AColumnWidthStore: IFileColumnWidthStore; const AMaskHistory: IFileMaskHistory;
-      const AFilterPresets: IFileFilterPresetStore);
+      const AFilterPresets: IFileFilterPresetStore; const AActions: IActionDispatcher);
     function MakeFrame(const ASpec: TFrameSpec): TFrameInstance;
   end;
 
@@ -51,7 +53,7 @@ constructor TFilePanelFactory.Create(const AJobs: IDirectoryJobs; const ANavigat
       const AViewStore: IFileViewStore; const ASizeJobs: IFolderSizeJobs; const AAppearance: TFilePanelAppearance;
       const ALanguage: IUiLanguage; const ANavigationStore: IPanelNavigationStore;
       const AColumnWidthStore: IFileColumnWidthStore; const AMaskHistory: IFileMaskHistory;
-      const AFilterPresets: IFileFilterPresetStore);
+      const AFilterPresets: IFileFilterPresetStore; const AActions: IActionDispatcher);
 begin
   inherited Create;
   FJobs := AJobs;
@@ -62,6 +64,7 @@ begin
   FColumnWidthStore := AColumnWidthStore;
   FMaskHistory := AMaskHistory;
   FFilterPresets := AFilterPresets;
+  FActions := AActions;
   FNavigator := ANavigator;
   FOpener := AOpener;
   FActivity := AActivity;
@@ -86,6 +89,8 @@ begin
     Result.FilePresenter := TFilePanelPresenter.Create(ASpec.Id, Frame,
       FJobs, FNavigator, FOpener, FActivity, FSizeJobs);
     Frame.Attach(Result.FilePresenter);
+    Frame.ConfigureFileActions(FActions, ASpec.Id,
+      UiText(FLanguage, 'menu.saveclipboard', 'Save clipboard to current folder'));
     Result.FocusFileList := Frame.FocusFileList;
     Result.FileList := Frame.DetailGrid;
     Result.FileFrame := Frame;

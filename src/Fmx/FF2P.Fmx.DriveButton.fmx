@@ -9,4 +9,26 @@ object DriveButtonFrame: TDriveButtonFrame
     Margins.Top = 2.000000000000000000
     Margins.Bottom = 2.000000000000000000
   end
+  object DriveContent: TLayout
+    Align = Client
+    HitTest = False
+    Margins.Left = 4.000000000000000000
+    Margins.Right = 4.000000000000000000
+    Margins.Top = 2.000000000000000000
+    Margins.Bottom = 2.000000000000000000
+    object DriveIcon: TImage
+      Align = Left
+      HitTest = False
+      Size.Width = 16.000000000000000000
+      WrapMode = Fit
+      Visible = False
+    end
+    object DriveCaption: TLabel
+      Align = Client
+      HitTest = False
+      Margins.Left = 2.000000000000000000
+      TextSettings.WordWrap = False
+      TextSettings.Trimming = Character
+    end
+  end
 end

@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "kind": "total-commander-columns",
+  "name": "Эксперт",
+  "listed": true,
+  "nameWidth": 200,
+  "extensionWidth": 30,
+  "columns": [
+    {
+      "title": "Размер",
+      "expression": "[=tc.size]",
+      "width": -77
+    },
+    {
+      "title": "Дата создания",
+      "expression": "[=tc.creationdate]",
+      "width": 80
+    },
+    {
+      "title": "Подпись",
+      "expression": "[=bitchaos.Signature]",
+      "width": 60
+    },
+    {
+      "title": "Инфа",
+      "expression": "[=bitchaos.Version info]",
+      "width": 22
+    },
+    {
+      "title": "Антивирус",
+      "expression": "[=bitchaos.AV detect]",
+      "width": 50
+    },
+    {
+      "title": "Битность",
+      "expression": "[=readpe.Bit 32\\64]",
+      "width": 55
+    },
+    {
+      "title": "Система",
+      "expression": "[=readpe.OS V  ##  Image V  ##  Subsystem V]",
+      "width": 60
+    }
+  ],
+  "totalCommander": {
+    "index": 6,
+    "options": "-1|0"
+  }
+}

@@ -30,6 +30,9 @@
     <DCCReference Include="src\Presentation\FF2P.Presentation.Skin.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.ExternalPrograms.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.CommandLine.pas"/>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.ClipboardReader.pas"/>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.ClipboardSave.pas"/>
+    <DCCReference Include="src\Platform\Windows\FF2P.Windows.ClipboardFiles.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.FileTextCopy.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.SplitRatio.pas"/>
     <DCCReference Include="src\Storage\FF2P.Storage.SkinJson.pas"/>
@@ -101,6 +104,20 @@
     </DCCReference>
     <DCCReference Include="src\Presentation\FF2P.Presentation.Drives.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.Actions.pas"/>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.Toolbar.pas"/>
+    <DCCReference Include="src\Storage\FF2P.Storage.ToolbarTcImport.pas"/>
+    <DCCReference Include="src\Storage\FF2P.Storage.ToolbarJson.pas"/>
+    <DCCReference Include="src\Platform\Windows\FF2P.Windows.Toolbar.pas"/>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.ToolbarIcons.pas"/>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.ToolbarTile.pas">
+      <Form>ToolbarTile</Form>
+      <FormType>fmx</FormType>
+      <DesignClass>TFrame</DesignClass>
+    </DCCReference>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.ToolbarEditor.pas">
+      <Form>ToolbarEditorForm</Form>
+      <FormType>fmx</FormType>
+    </DCCReference>
     <DCCReference Include="src\Fmx\FF2P.Fmx.ActionBar.pas">
       <Form>ActionBarFrame</Form>
       <FormType>fmx</FormType>

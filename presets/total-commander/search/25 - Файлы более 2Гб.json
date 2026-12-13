@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "kind": "total-commander-search",
+  "name": "Файлы более 2Гб",
+  "masks": [],
+  "totalCommander": {
+    "searchFor": "",
+    "searchIn": "",
+    "searchText": "",
+    "searchFlags": "0|00000200002|||||1|2048|2|22220|0000"
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "kind": "total-commander-columns",
+  "name": "Набор колонок 7",
+  "listed": false,
+  "nameWidth": 170,
+  "extensionWidth": 30,
+  "columns": [
+    {
+      "title": "Битность",
+      "expression": "[=readpe.Bit 32\\64]",
+      "width": 50
+    },
+    {
+      "title": "Подпись",
+      "expression": "[=signatureinfo.Is Signed]",
+      "width": 33
+    },
+    {
+      "title": "Тип",
+      "expression": "[=signatureinfo.#1 Digest Algorithm]",
+      "width": 33
+    },
+    {
+      "title": "Имя",
+      "expression": "[=signatureinfo.#1 Cert Subject]",
+      "width": 180
+    },
+    {
+      "title": "Подпись ОТ",
+      "expression": "[=signatureinfo.#1 Signing Time]",
+      "width": 70
+    },
+    {
+      "title": "Подпись ДО",
+      "expression": "[=signatureinfo.#1 Cert Valid to]",
+      "width": 70
+    }
+  ],
+  "totalCommander": {
+    "index": 7,
+    "options": "-1|0|96"
+  }
+}

@@ -4,6 +4,7 @@ interface
 
 uses
   System.Classes,
+  System.Math,
   System.SysUtils,
   System.Generics.Collections,
   FMX.Types,
@@ -11,17 +12,20 @@ uses
   FMX.Forms,
   FMX.StdCtrls,
   FMX.Layouts,
+  FMX.TextLayout,
   FF2P.Core.FilePorts,
   FF2P.Presentation.Drives,
   FF2P.Presentation.Skin,
   FF2P.Fmx.FrameHost,
   FF2P.Fmx.DriveButton,
+  FF2P.Fmx.ToolbarIcons,
   FF2P.Fmx.StripScroll;
 
 type
   TDriveBarFrame = class(TFrame, IDriveBarView)
     DriveScroll: THorzScrollBox;
     DriveButtons: TFlowLayout;
+    RefreshSlot, RefreshRow: TLayout;
     RefreshButton: TButton;
     StatusText: TLabel;
     procedure DriveClick(Sender: TObject);
@@ -36,7 +40,8 @@ type
     destructor Destroy; override;
     procedure Attach(APresenter: TDriveBarPresenter; APaddingTop, APaddingBottom: Integer);
     procedure BindStripHeight(const AChanged: TProc<Single>);
-    procedure ShowDrives(const ATitles: TArray<string>);
+    procedure ShowDrives(const AItems: TArray<TDriveItem>); overload;
+    procedure ShowDrives(const ATitles: TArray<string>); overload;
     procedure ShowDriveStatus(const AMessage: string);
   end;
 
@@ -68,38 +73,88 @@ begin
   FPresenter := APresenter;
   FPaddingTop := APaddingTop;
   FPaddingBottom := APaddingBottom;
+  RefreshButton.Margins.Top := APaddingTop;
+  RefreshButton.Margins.Bottom := APaddingBottom;
   FButtons := TObjectList<TDriveButtonFrame>.Create;
   FScroll := THorizontalStripScroll.Create(DriveScroll, DriveButtons);
   FPresenter.Refresh;
 end;
 
-procedure TDriveBarFrame.ShowDrives(const ATitles: TArray<string>);
+procedure TDriveBarFrame.ShowDrives(const AItems: TArray<TDriveItem>);
+const
+  DriveLabelPadding = 4;
+  DriveIconWidth = 16;
+  DriveIconGap = 2;
+  DriveMaxButtonWidth = 140;
 var
   Index: Integer;
   Button: TDriveButtonFrame;
-  ButtonWidth: Single;
+  Metric: TTextLayout;
+  Widths: TArray<Single>;
+  IconSource: string;
+  HasIcon: Boolean;
 begin
+  Widths := nil;
   DriveButtons.BeginUpdate;
   try
     FButtons.Clear;
-    ButtonWidth := 0;
-    for Index := 0 to High(ATitles) do
-    begin
-      Button := TDriveButtonFrame.Create(nil);
-      FButtons.Add(Button);
-      Button.ChooseDrive.Margins.Top := FPaddingTop;
-      Button.ChooseDrive.Margins.Bottom := FPaddingBottom;
-      Button.ChooseDrive.Text := ATitles[Index];
-      Button.ChooseDrive.Tag := Index;
-      Button.ChooseDrive.OnClick := DriveClick;
-      Button.Parent := DriveButtons;
-      ButtonWidth := Button.Width;
+    Metric := TTextLayoutManager.DefaultTextLayout.Create;
+    try
+      Metric.WordWrap := False;
+      for Index := 0 to High(AItems) do
+      begin
+        Button := TDriveButtonFrame.Create(nil);
+        FButtons.Add(Button);
+        Button.ChooseDrive.Margins.Top := FPaddingTop;
+        Button.ChooseDrive.Margins.Bottom := FPaddingBottom;
+        Button.ChooseDrive.Tag := Index;
+        Button.ChooseDrive.OnClick := DriveClick;
+        Button.DriveCaption.Text := AItems[Index].Title;
+        if AItems[Index].IconStock <> 0 then
+          HasIcon := LoadStockIcon(AItems[Index].IconStock, Button.DriveIcon.Bitmap)
+        else
+        begin
+          if AItems[Index].IconPath <> '' then
+            IconSource := AItems[Index].IconPath
+          else
+            IconSource := AItems[Index].Path;
+          HasIcon := (IconSource <> '') and LoadDriveIcon(IconSource, Button.DriveIcon.Bitmap);
+        end;
+        Button.DriveIcon.Visible := HasIcon;
+        Button.Parent := DriveButtons;
+        Metric.Font.Assign(Button.DriveCaption.TextSettings.Font);
+        Metric.Text := AItems[Index].Title;
+        if HasIcon then
+          Button.Width := Min(DriveButtonWidth(Metric.TextWidth, DriveLabelPadding, 0) +
+            DriveIconWidth + DriveIconGap, Single(DriveMaxButtonWidth))
+        else
+          Button.Width := Min(DriveButtonWidth(Metric.TextWidth, DriveLabelPadding, 0),
+            Single(DriveMaxButtonWidth));
+        Widths := Widths + [Button.Width];
+      end;
+    finally
+      Metric.Free;
     end;
-    DriveButtons.Width := DriveButtonsWidth(ButtonWidth, FButtons.Count);
+    DriveButtons.Width := DriveButtonsSpan(Widths);
   finally
     DriveButtons.EndUpdate;
   end;
   FScroll.Refresh;
+end;
+
+procedure TDriveBarFrame.ShowDrives(const ATitles: TArray<string>);
+var
+  Items: TArray<TDriveItem>;
+  Index: Integer;
+begin
+  SetLength(Items, Length(ATitles));
+  for Index := 0 to High(ATitles) do
+  begin
+    Items[Index].Path := '';
+    Items[Index].IconPath := '';
+    Items[Index].Title := ATitles[Index];
+  end;
+  ShowDrives(Items);
 end;
 
 procedure TDriveBarFrame.BindStripHeight(const AChanged: TProc<Single>);

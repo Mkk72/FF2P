@@ -33,10 +33,20 @@ type
     procedure SetModifierPrefix(const APrefix: string);
   end;
 
+function CommandBarButtonWidth(AViewportWidth: Single): Single;
+
 implementation
 
 uses
+  System.Math,
   System.SysUtils;
+
+function CommandBarButtonWidth(AViewportWidth: Single): Single;
+const
+  MinimumButtonWidth = 70;
+begin
+  Result := Max(MinimumButtonWidth, AViewportWidth / (Ord(High(TCommandBarSlot)) + 1));
+end;
 
 type
   TCommandCaption = record

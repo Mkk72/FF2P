@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "kind": "total-commander-search",
+  "name": "Офис-Таблицы",
+  "masks": [
+    "*.xls",
+    "*.xlsx",
+    "*.xlsm",
+    "*.xlsb",
+    "*.xlc",
+    "*.xlm",
+    "*.xlw",
+    "*.xlk",
+    "*.xlt",
+    "*.ods",
+    "*.ots",
+    "*.sxc",
+    "*.stc",
+    "*.fods",
+    "*.uos",
+    "*.uof",
+    "*.fodt",
+    "*.dif",
+    "*.dbf",
+    "*.wk1",
+    "*.wks",
+    "*.123",
+    "*.wb2",
+    "*.slk",
+    "*.sylk"
+  ],
+  "totalCommander": {
+    "searchFor": "*.xls; *.xlsx; *.xlsm; *.xlsb; *.xlc; *.xlm; *.xlw; *.xlk; *.xlt; *.ods; *.ots; *.sxc; *.stc; *.fods; *.uos; *.uof; *.fodt; *.dif; *.dbf; *.wk1; *.wks; *.123; *.wb2; *.slk; *.sylk",
+    "searchIn": "",
+    "searchText": "",
+    "searchFlags": "0|00000200||||||||22220|0000"
+  }
+}

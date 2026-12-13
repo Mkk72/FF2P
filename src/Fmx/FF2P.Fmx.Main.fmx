@@ -3,8 +3,9 @@ object WorkspaceForm: TWorkspaceForm
   Top = 0
   Caption = 'FF2P'
   ClientWidth = 1240
-  ClientHeight = 690
+  ClientHeight = 750
   Position = ScreenCenter
+  OnClose = WorkspaceClosing
   OnKeyDown = WorkspaceKeyDown
   object WorkspaceMenu: TMenuBar
     Align = Top
@@ -71,6 +72,10 @@ object WorkspaceForm: TWorkspaceForm
         Text = 'Copy destination path (Ctrl+Shift+D)'
         Tag = 111
         OnClick = WorkspaceMenuClick
+      end
+      object MenuSaveClipboard: TMenuItem
+        Text = 'Save clipboard to current folder'
+        OnClick = SaveClipboardClick
       end
       object MenuExit: TMenuItem
         Text = 'Exit (Alt+F4)'
@@ -370,16 +375,6 @@ object WorkspaceForm: TWorkspaceForm
         Size.Width = 76.000000000000000000
         Size.PlatformDefault = False
         Text = 'PowerShell'
-      end
-      object CommandHistoryButton: TSpeedButton
-        Align = Right
-        Size.Width = 28.000000000000000000
-        Size.PlatformDefault = False
-        Margins.Left = 4.000000000000000000
-        Text = #9662
-        ShowHint = True
-        Enabled = False
-        OnClick = CommandHistoryClick
       end
       object CommandLineEdit: TComboEdit
         Align = Client

@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "kind": "total-commander-search",
+  "name": "Интернет",
+  "masks": [
+    "*.CSS",
+    "*.HTM",
+    "*.HTML",
+    "*.JHTML",
+    "*.MHT",
+    "*.PHP",
+    "*.PHP3",
+    "*.PHTM",
+    "*.PHTML",
+    "*.SHT",
+    "*.SHTM",
+    "*.SHTML",
+    "*.URL",
+    "*.WIN",
+    "*.XHTM",
+    "*.XHTML",
+    "*.XML"
+  ],
+  "totalCommander": {
+    "searchFor": "*.CSS; *.HTM; *.HTML; *.JHTML; *.MHT; *.PHP; *.PHP3; *.PHTM; *.PHTML; *.SHT; *.SHTM; *.SHTML; *.URL; *.WIN; *.XHTM; *.XHTML; *.XML",
+    "searchIn": "",
+    "searchText": "",
+    "searchFlags": "0|00000200002|||7|1||||22220|0000"
+  }
+}

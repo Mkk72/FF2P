@@ -10,7 +10,9 @@ uses
   FF2P.Presentation.SplitRatio,
   FF2P.Presentation.ExternalPrograms,
   FF2P.Presentation.Search,
-  FF2P.Presentation.CommandLine;
+  FF2P.Presentation.CommandLine,
+  FF2P.Presentation.Workspace,
+  FF2P.Presentation.FolderTabs;
 
 type
   TSearchHistoryIni = class(TInterfacedObject, ISearchHistoryStore)
@@ -56,6 +58,15 @@ type
     constructor Create(const AFileName: string);
     function LoadRatio(const ASkinId, ASplitId: string): Integer;
     procedure SaveRatio(const ASkinId, ASplitId: string; ARatio: Integer);
+  end;
+
+  TWorkspaceSessionIni = class(TInterfacedObject, IWorkspaceSessionStore)
+  private
+    FFileName: string;
+  public
+    constructor Create(const AFileName: string);
+    function Load: TWorkspaceState;
+    procedure Save(const AState: TWorkspaceState);
   end;
 
   TPanelNavigationIni = class(TInterfacedObject, IPanelNavigationStore)
@@ -125,9 +136,24 @@ const
   SearchHistorySections: array[TSearchHistoryField] of string =
     ('SearchHistory.Mask', 'SearchHistory.LookIn', 'SearchHistory.FindText');
 
+const
+  SharedHistorySection = 'History';
+  DefaultHistoryLimit = 25;
+
+function ReadHistoryLimit(AIni: TMemIniFile): Integer;
+begin
+  Result := Max(0, AIni.ReadInteger(SharedHistorySection, 'Limit', DefaultHistoryLimit));
+end;
+
+procedure EnsureHistoryLimit(AIni: TMemIniFile);
+begin
+  if not AIni.ValueExists(SharedHistorySection, 'Limit') then
+    AIni.WriteInteger(SharedHistorySection, 'Limit', DefaultHistoryLimit);
+end;
+
 function SearchHistoryLimit(AIni: TMemIniFile): Integer;
 begin
-  Result := Max(0, AIni.ReadInteger('Search', 'HistoryLimit', 25));
+  Result := ReadHistoryLimit(AIni);
 end;
 
 function ReadEncodedHistory(AIni: TMemIniFile; const ASection: string;
@@ -193,8 +219,7 @@ begin
   try
     Ini.AutoSave := False;
     Limit := SearchHistoryLimit(Ini);
-    if not Ini.ValueExists('Search', 'HistoryLimit') then
-      Ini.WriteInteger('Search', 'HistoryLimit', Limit);
+    EnsureHistoryLimit(Ini);
     for Field := Low(Field) to High(Field) do
     begin
       HistorySection := SearchHistorySections[Field];
@@ -224,8 +249,7 @@ var
 begin
   Ini := TMemIniFile.Create(FFileName, TEncoding.UTF8);
   try
-    Result := ReadEncodedHistory(Ini, CommandHistorySection,
-      Max(0, Ini.ReadInteger('CommandLine', 'HistoryLimit', 25)));
+    Result := ReadEncodedHistory(Ini, CommandHistorySection, ReadHistoryLimit(Ini));
   finally
     Ini.Free;
   end;
@@ -239,9 +263,8 @@ begin
   Ini := TMemIniFile.Create(FFileName, TEncoding.UTF8);
   try
     Ini.AutoSave := False;
-    Limit := Max(0, Ini.ReadInteger('CommandLine', 'HistoryLimit', 25));
-    if not Ini.ValueExists('CommandLine', 'HistoryLimit') then
-      Ini.WriteInteger('CommandLine', 'HistoryLimit', Limit);
+    Limit := ReadHistoryLimit(Ini);
+    EnsureHistoryLimit(Ini);
     WriteEncodedHistory(Ini, CommandHistorySection,
       RememberSearchValue(ReadEncodedHistory(Ini, CommandHistorySection, Limit), ACommand, Limit, True));
     if Ini.Modified then
@@ -256,7 +279,7 @@ var
   Index, Count: Integer;
   Mask: string;
 begin
-  Count := EnsureRange(AIni.ReadInteger(MaskHistorySection, 'Count', 0), 0, 25);
+  Count := EnsureRange(AIni.ReadInteger(MaskHistorySection, 'Count', 0), 0, ReadHistoryLimit(AIni));
   Result := nil;
   for Index := 0 to Count - 1 do
   begin
@@ -295,7 +318,7 @@ begin
   Ini := TMemIniFile.Create(FFileName, TEncoding.UTF8);
   try
     Ini.AutoSave := False;
-    History := RememberFileMask(ReadMaskHistory(Ini), AMask);
+    History := RememberFileMask(ReadMaskHistory(Ini), AMask, ReadHistoryLimit(Ini));
     Ini.WriteInteger(MaskHistorySection, 'Count', Length(History));
     for Index := 0 to High(History) do
       Ini.WriteString(MaskHistorySection, 'Mask' + IntToStr(Index), History[Index]);
@@ -421,6 +444,89 @@ begin
       Ini.WriteString(AProfile, VolumePathKey(AVolume), APath);
     if Ini.Modified then
       SaveIniAtomically(Ini, FFileName);
+  finally
+    Ini.Free;
+  end;
+end;
+
+constructor TWorkspaceSessionIni.Create(const AFileName: string);
+begin
+  inherited Create;
+  FFileName := AFileName;
+end;
+
+function TWorkspaceSessionIni.Load: TWorkspaceState;
+var
+  Ini: TMemIniFile;
+  Index, TabIndex, Lock: Integer;
+  PanelSection, TabSection: string;
+  Panel: TWorkspacePanelState;
+begin
+  Result := Default(TWorkspaceState);
+  Ini := TMemIniFile.Create(FFileName, TEncoding.UTF8);
+  try
+    if Ini.ReadInteger('Session', 'Version', 0) <> 1 then
+      Exit;
+    Result.SkinPath := Ini.ReadString('Session', 'Skin', '');
+    Result.ActivePanel := Ini.ReadString('Session', 'ActivePanel', '');
+    for Index := 0 to EnsureRange(Ini.ReadInteger('Session', 'Panels', 0), 0, 128) - 1 do
+    begin
+      Panel := Default(TWorkspacePanelState);
+      PanelSection := 'Panel.' + IntToStr(Index);
+      Panel.Id := Ini.ReadString(PanelSection, 'Id', '');
+      Panel.Tabs.Active := Ini.ReadInteger(PanelSection, 'ActiveTab', 0);
+      SetLength(Panel.Tabs.Items, EnsureRange(Ini.ReadInteger(PanelSection, 'Tabs', 0), 0, 2048));
+      for TabIndex := 0 to High(Panel.Tabs.Items) do
+      begin
+        TabSection := PanelSection + '.Tab.' + IntToStr(TabIndex);
+        Panel.Tabs.Items[TabIndex].Path := Ini.ReadString(TabSection, 'Path', '');
+        Panel.Tabs.Items[TabIndex].LockRoot := Ini.ReadString(TabSection, 'LockRoot', '');
+        Lock := Ini.ReadInteger(TabSection, 'Lock', 0);
+        if (Lock >= Ord(Low(TFolderTabLock))) and (Lock <= Ord(High(TFolderTabLock))) and
+          (Panel.Tabs.Items[TabIndex].LockRoot <> '') then
+          Panel.Tabs.Items[TabIndex].Lock := TFolderTabLock(Lock);
+      end;
+      if Panel.Id <> '' then
+        Result.Panels := Result.Panels + [Panel];
+    end;
+  finally
+    Ini.Free;
+  end;
+end;
+
+procedure TWorkspaceSessionIni.Save(const AState: TWorkspaceState);
+var
+  Ini: TMemIniFile;
+  Index, TabIndex: Integer;
+  PanelSection, TabSection: string;
+  Panel: TWorkspacePanelState;
+  Tab: TFolderTab;
+begin
+  Ini := TMemIniFile.Create(FFileName, TEncoding.UTF8);
+  try
+    Ini.AutoSave := False;
+    Ini.Clear;
+    Ini.WriteInteger('Session', 'Version', 1);
+    Ini.WriteString('Session', 'Skin', AState.SkinPath);
+    Ini.WriteString('Session', 'ActivePanel', AState.ActivePanel);
+    Ini.WriteInteger('Session', 'Panels', Length(AState.Panels));
+    for Index := 0 to High(AState.Panels) do
+    begin
+      Panel := AState.Panels[Index];
+      PanelSection := 'Panel.' + IntToStr(Index);
+      Ini.WriteString(PanelSection, 'Id', Panel.Id);
+      Ini.WriteInteger(PanelSection, 'ActiveTab', Panel.Tabs.Active);
+      Ini.WriteInteger(PanelSection, 'Tabs', Length(Panel.Tabs.Items));
+      for TabIndex := 0 to High(Panel.Tabs.Items) do
+      begin
+        Tab := Panel.Tabs.Items[TabIndex];
+        TabSection := PanelSection + '.Tab.' + IntToStr(TabIndex);
+        Ini.WriteString(TabSection, 'Path', Tab.Path);
+        Ini.WriteString(TabSection, 'LockRoot', Tab.LockRoot);
+        Ini.WriteInteger(TabSection, 'Lock', Ord(Tab.Lock));
+      end;
+    end;
+    SaveIniAtomically(Ini, FFileName);
   finally
     Ini.Free;
   end;

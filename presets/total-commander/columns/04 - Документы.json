@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "kind": "total-commander-columns",
+  "name": "Документы",
+  "listed": true,
+  "nameWidth": 160,
+  "extensionWidth": 30,
+  "columns": [
+    {
+      "title": "Размер",
+      "expression": "[=tc.size]",
+      "width": 50
+    },
+    {
+      "title": "Автор",
+      "expression": "[=shelldetails.Авторы]",
+      "width": 80
+    },
+    {
+      "title": "Название",
+      "expression": "[=shelldetails.Название]",
+      "width": 130
+    },
+    {
+      "title": "Дата",
+      "expression": "[=tc.creationdate]",
+      "width": -59
+    },
+    {
+      "title": "Битность",
+      "expression": "[=readpe.Bit 32\\64]",
+      "width": -50
+    },
+    {
+      "title": "Система",
+      "expression": "[=readpe.OS V  ##  Image V  ##  Subsystem V]",
+      "width": 60
+    }
+  ],
+  "totalCommander": {
+    "index": 4,
+    "options": ""
+  }
+}

@@ -108,7 +108,11 @@ implementation
 uses
   System.Math,
   FMX.TextLayout,
-  FF2P.Fmx.FileOperationDialog;
+  FF2P.Fmx.FileOperationDialog,
+  FF2P.Fmx.ToolbarIcons;
+
+const
+  BookmarkFolderStockIcon = 3;
 
 {$R *.fmx}
 
@@ -351,6 +355,8 @@ var
   Width, RowHeight: Single;
   ButtonWidths: TArray<Single>;
   FitTopButtons: Boolean;
+  HasIcon: Boolean;
+  LeftMargin: Single;
   Index: Integer;
 begin
   AHost.TagString := AGroup;
@@ -375,6 +381,15 @@ begin
         Frame := TBookmarkButtonFrame.Create(nil);
         Frame.Parent := AHost;
         Frame.Caption.Text := BookmarkCaption(Entry);
+        if Entry.Kind = bkFolder then
+          HasIcon := LoadStockIcon(BookmarkFolderStockIcon, Frame.Icon.Bitmap)
+        else
+          HasIcon := LoadLinkIcon(Entry.Address, Frame.Icon.Bitmap);
+        Frame.Icon.Visible := HasIcon;
+        if HasIcon then
+          Frame.Caption.Margins.Left := 2
+        else
+          Frame.Caption.Margins.Left := 6;
         Frame.ShowOutline(FSettings.ButtonOutline);
         Frame.Button.Hint := Entry.Title;
         Frame.Button.ShowHint := True;
@@ -397,11 +412,15 @@ begin
         RowHeight := Frame.Height;
         Metric.Font.Assign(Frame.Caption.TextSettings.Font);
         Metric.Text := Frame.Caption.Text;
-        Width := Max(Width, Metric.TextWidth);
+        if HasIcon then
+          LeftMargin := 6 + 16 + 2
+        else
+          LeftMargin := Frame.Caption.Margins.Left;
+        Width := Max(Width, Metric.TextWidth + LeftMargin);
         if FitTopButtons then
         begin
           Frame.Width := BookmarkTopButtonWidth(Metric.TextWidth,
-            Frame.Caption.Margins.Left, Frame.Caption.Margins.Right, FSettings.MaxTopButtonWidth);
+            LeftMargin, Frame.Caption.Margins.Right, FSettings.MaxTopButtonWidth);
           ButtonWidths[Index] := Frame.Width;
         end;
       end;

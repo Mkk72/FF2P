@@ -14,6 +14,11 @@ type
     Lock: TFolderTabLock;
   end;
 
+  TFolderTabState = record
+    Items: TArray<TFolderTab>;
+    Active: Integer;
+  end;
+
   IFolderTabsView = interface
     procedure ShowTabs(const ATitles: TArray<string>; AActive: Integer);
   end;
@@ -30,13 +35,33 @@ type
     function CloseActive: Boolean;
     procedure SetLocation(const APath: string);
     procedure CycleLock;
+    procedure Unlock;
     function Allows(const APath: string): Boolean;
     function Current: TFolderTab;
     function Titles: TArray<string>;
+    function Snapshot: TFolderTabState;
+    procedure Restore(const AState: TFolderTabState);
     property Active: Integer read FActive;
   end;
 
 implementation
+
+uses System.Math;
+
+function TFolderTabs.Snapshot: TFolderTabState;
+begin
+  Result.Items := FItems.ToArray;
+  Result.Active := FActive;
+end;
+
+procedure TFolderTabs.Restore(const AState: TFolderTabState);
+begin
+  if Length(AState.Items) = 0 then
+    Exit;
+  FItems.Clear;
+  FItems.AddRange(AState.Items);
+  FActive := EnsureRange(AState.Active, 0, FItems.Count - 1);
+end;
 
 constructor TFolderTabs.Create;
 begin
@@ -102,6 +127,16 @@ begin
   if Tab.Lock = tlUnlocked then
     Tab.LockRoot := Tab.Path;
   Tab.Lock := Next[Tab.Lock];
+  FItems[FActive] := Tab;
+end;
+
+procedure TFolderTabs.Unlock;
+var
+  Tab: TFolderTab;
+begin
+  Tab := Current;
+  Tab.Lock := tlUnlocked;
+  Tab.LockRoot := '';
   FItems[FActive] := Tab;
 end;
 

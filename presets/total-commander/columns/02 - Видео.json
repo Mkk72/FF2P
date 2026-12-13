@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "kind": "total-commander-columns",
+  "name": "Видео",
+  "listed": true,
+  "nameWidth": 205,
+  "extensionWidth": 25,
+  "columns": [
+    {
+      "title": "Размер",
+      "expression": "[=tc.size]",
+      "width": 50
+    },
+    {
+      "title": "Время",
+      "expression": "[=tcmediainfo.duration.h:m:s]",
+      "width": 40
+    },
+    {
+      "title": "Экран",
+      "expression": "[=tcmediainfo.frame size]",
+      "width": 45
+    },
+    {
+      "title": "Кадры",
+      "expression": "[=tcmediainfo.frame rate]",
+      "width": 30
+    },
+    {
+      "title": "Кодек",
+      "expression": "[=tcmediainfo.video codec]",
+      "width": 65
+    },
+    {
+      "title": "Дата",
+      "expression": "[=tc.creationdate]",
+      "width": -59
+    }
+  ],
+  "totalCommander": {
+    "index": 2,
+    "options": ""
+  }
+}

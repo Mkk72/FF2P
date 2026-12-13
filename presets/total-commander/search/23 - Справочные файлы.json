@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "kind": "total-commander-search",
+  "name": "Справочные файлы",
+  "masks": [
+    "*.hlp",
+    "*.chm"
+  ],
+  "totalCommander": {
+    "searchFor": "*.hlp;*.chm",
+    "searchIn": "",
+    "searchText": "",
+    "searchFlags": "0|00000200|||||||||0000"
+  }
+}

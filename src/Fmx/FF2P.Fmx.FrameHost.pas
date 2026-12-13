@@ -94,6 +94,8 @@ type
     function SelectedEntries(const ASource: string): TArray<TFileEntry>;
     function DirectoryPath(const ASource: string): string;
     function FilePanelCount: Integer;
+    function CaptureSession(const ASkinPath: string): TWorkspaceState;
+    procedure RestoreSession(const AState: TWorkspaceState);
     function FilePanelIds: TArray<string>;
     function FocusFilePanel(const AId: string): Boolean;
     function FilePanelForList(AControl: TControl): TFilePanelPresenter;
@@ -311,6 +313,39 @@ function TFrameHost.FindFilePanel(const AId: string): TFilePanelPresenter;
 begin
   if not FPanels.TryGetValue(AId, Result) then
     Result := nil;
+end;
+
+function TFrameHost.CaptureSession(const ASkinPath: string): TWorkspaceState;
+var
+  Index: Integer;
+begin
+  Result.SkinPath := ASkinPath;
+  Result.ActivePanel := FActiveId();
+  SetLength(Result.Panels, Length(FFileOrder));
+  for Index := 0 to High(FFileOrder) do
+  begin
+    Result.Panels[Index].Id := FFileOrder[Index].Id;
+    Result.Panels[Index].Tabs := FindFilePanel(FFileOrder[Index].Id).TabSnapshot;
+  end;
+end;
+
+procedure TFrameHost.RestoreSession(const AState: TWorkspaceState);
+var
+  Saved: TWorkspacePanelState;
+  Panel: TFilePanelPresenter;
+begin
+  for Saved in AState.Panels do
+  begin
+    Panel := FindFilePanel(Saved.Id);
+    if Assigned(Panel) then
+      Panel.RestoreTabs(Saved.Tabs);
+  end;
+  Panel := FindFilePanel(AState.ActivePanel);
+  if Assigned(Panel) then
+  begin
+    Panel.Activate;
+    FocusFilePanel(AState.ActivePanel);
+  end;
 end;
 
 function TFrameHost.FilePanelCount: Integer;

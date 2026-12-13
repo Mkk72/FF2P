@@ -1,8 +1,22 @@
 object ActionBarFrame: TActionBarFrame
   Align = Client
   Size.Width = 320.000000000000000000
-  Size.Height = 36.000000000000000000
+  Size.Height = 62.000000000000000000
   Size.PlatformDefault = False
+  object SettingsSlot: TLayout
+    Align = Left
+    Size.Width = 34.000000000000000000
+    Size.Height = 30.000000000000000000
+    Size.PlatformDefault = False
+    object ToolbarSettings: TButton
+      Align = Top
+      Size.Height = 60.000000000000000000
+      Size.PlatformDefault = False
+      Text = #9881
+      ShowHint = True
+      OnClick = SettingsClick
+    end
+  end
   object ActionsList: TListBox
     Align = Client
     Tag = 15
@@ -10,8 +24,7 @@ object ActionBarFrame: TActionBarFrame
     OnResize = ActionsResized
     StyleLookup = 'scrollboxstyle'
     ListStyle = Horizontal
-    ItemWidth = 92.000000000000000000
-    ItemHeight = 30.000000000000000000
+    ItemHeight = 60.000000000000000000
     OnItemClick = ActionClick
   end
 end

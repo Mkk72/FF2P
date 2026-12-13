@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "kind": "total-commander-columns",
+  "name": "Фотографии",
+  "listed": true,
+  "nameWidth": 210,
+  "extensionWidth": 25,
+  "columns": [
+    {
+      "title": "Размер",
+      "expression": "[=tc.size]",
+      "width": 50
+    },
+    {
+      "title": "Разрешение",
+      "expression": "[=shelldetails.Размеры]",
+      "width": 50
+    },
+    {
+      "title": "Выдержка",
+      "expression": "[=exif.ExposureTimeFraction]",
+      "width": 30
+    },
+    {
+      "title": "Светосила",
+      "expression": "[=exif.FNumber]",
+      "width": 20
+    },
+    {
+      "title": "Фокус",
+      "expression": "[=exif.FocalLength]",
+      "width": 25
+    },
+    {
+      "title": "Камера",
+      "expression": "[=exif.Make]",
+      "width": 40
+    },
+    {
+      "title": "Дата",
+      "expression": "[=tc.creationdate]",
+      "width": 60
+    }
+  ],
+  "totalCommander": {
+    "index": 3,
+    "options": ""
+  }
+}

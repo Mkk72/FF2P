@@ -7,6 +7,7 @@ uses
   System.Types,
   System.Rtti,
   System.UITypes,
+  System.Generics.Collections,
   FMX.Types,
   FMX.Controls,
   FMX.Controls.Presentation,
@@ -18,7 +19,9 @@ uses
   FMX.ListBox,
   FMX.Objects,
   FMX.Grid,
+  FMX.Menus,
   FMX.Graphics,
+  FMX.TextLayout,
   FF2P.Presentation.FileView,
   FF2P.Core.FileSelection,
   FF2P.Presentation.Selection,
@@ -29,7 +32,8 @@ uses
   FF2P.Fmx.BookmarkDrag,
   FF2P.Presentation.Bookmarks,
   FF2P.Presentation.Language,
-  FF2P.Presentation.Search;
+  FF2P.Presentation.Search,
+  FF2P.Presentation.Actions;
 
 type
   TFilePanelFrame = class(TFrame, IFilePanelView, ISelectionView, IFileDetailsView,
@@ -46,6 +50,8 @@ type
     FilterPresetButton: TButton;
     ModeButton: TButton;
     DetailGrid: TStringGrid;
+    FileContextMenu: TPopupMenu;
+    SaveClipboardItem: TMenuItem;
     NameColumn: TStringColumn;
     ExtensionColumn: TStringColumn;
     SizeColumn: TStringColumn;
@@ -63,6 +69,7 @@ type
     MaskScope: TComboBox;
     MaskApply: TButton;
     MaskCancel: TButton;
+    procedure SaveClipboardClick(Sender: TObject);
     procedure AddressStyleApplied(Sender: TObject);
     procedure ScrollRowsResized(Sender: TObject);
     procedure ClearFilterClick(Sender: TObject);
@@ -80,6 +87,9 @@ type
       const Bounds: TRectF);
     procedure GridBackground(Sender: TObject; const Canvas: TCanvas; const Column: TColumn;
       const Bounds: TRectF; const Row: Integer; const Value: TValue; const State: TGridDrawStates);
+    procedure GridCellDraw(Sender: TObject; const Canvas: TCanvas; const Column: TColumn;
+      const Bounds: TRectF; const Row: Integer; const Value: TValue; const State: TGridDrawStates);
+    function RowIcon(const ARow: TFileDetailRow): TBitmap;
     procedure GridMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Single);
     procedure FilterKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar; Shift: TShiftState);
     procedure ApplyMaskClick(Sender: TObject);
@@ -95,6 +105,8 @@ type
     procedure ReturnToFilesClick(Sender: TObject);
   private
     FPresenter: TFilePanelPresenter;
+    FActions: IActionDispatcher;
+    FPanelId: string;
     FAddressScroll, FColumnsScroll, FMaskScroll: THorizontalControlRow;
     FColumnWidths: TFileColumnWidthPresenter;
     FFilterPresets: IFileFilterPresetStore;
@@ -108,6 +120,7 @@ type
     FAppearance: TFilePanelAppearance;
     FCursor: Integer;
     FDetailedNameWidth: Single;
+    FIconCache: TDictionary<string, TBitmap>;
     FFolderDrag: TFileBookmarkDrag;
     procedure ApplyFilter(const AMask: string);
     procedure UpdateFilterHistory;
@@ -120,6 +133,7 @@ type
     destructor Destroy; override;
     procedure ApplyAppearance(const AAppearance: TFilePanelAppearance);
     procedure Attach(APresenter: TFilePanelPresenter);
+    procedure ConfigureFileActions(const AActions: IActionDispatcher; const APanelId, AClipboardCaption: string);
     procedure ConfigureColumnWidths(const AStore: IFileColumnWidthStore; const ASkin, APanel: string);
     procedure ConfigureFilter(const AHistory: IFileMaskHistory; const APresets: IFileFilterPresetStore;
       const ALanguage: IUiLanguage);
@@ -138,7 +152,12 @@ implementation
 
 uses
   System.SysUtils,
+  System.IOUtils,
   FF2P.Fmx.FilterPresets,
+  FF2P.Fmx.ToolbarIcons,
+  FF2P.Core.Operations,
+  FF2P.Presentation.Skin,
+  FF2P.Presentation.ClipboardSave,
   FMX.Grid.Style
   {$IFDEF MSWINDOWS}
   , Winapi.Windows
@@ -158,6 +177,7 @@ end;
 constructor TFilePanelFrame.Create(AOwner: TComponent);
 begin
   inherited;
+  FIconCache := TDictionary<string, FMX.Graphics.TBitmap>.Create;
   FCursor := -1;
   FSettings := DefaultFileViewSettings;
   FDetailedNameWidth := NameColumn.Width;
@@ -181,6 +201,8 @@ begin
 end;
 
 destructor TFilePanelFrame.Destroy;
+var
+  Icon: FMX.Graphics.TBitmap;
 begin
   FreeAndNil(FAddressScroll);
   FreeAndNil(FColumnsScroll);
@@ -189,6 +211,12 @@ begin
   FFolderDrag.Free;
   FPresenter.Free;
   FPresenter := nil;
+  if Assigned(FIconCache) then
+  begin
+    for Icon in FIconCache.Values do
+      Icon.Free;
+    FreeAndNil(FIconCache);
+  end;
   inherited;
 end;
 
@@ -206,6 +234,7 @@ begin
   DetailGrid.OnKeyDown := ListKeyDown;
   DetailGrid.OnDblClick := ListOpened;
   DetailGrid.OnEnter := PanelEntered;
+  DetailGrid.OnDrawColumnCell := GridCellDraw;
 end;
 
 procedure TFilePanelFrame.FocusFileList;
@@ -522,6 +551,63 @@ begin
   end;
 end;
 
+procedure TFilePanelFrame.GridCellDraw(Sender: TObject; const Canvas: TCanvas; const Column: TColumn;
+  const Bounds: TRectF; const Row: Integer; const Value: TValue; const State: TGridDrawStates);
+var
+  Icon: FMX.Graphics.TBitmap;
+  Layout: TTextLayout;
+  Prefix: string;
+  X, Side: Single;
+begin
+  if (Column <> NameColumn) or (Row < 0) or (Row >= Length(FDetails)) then
+    Exit;
+  Icon := RowIcon(FDetails[Row]);
+  if not Assigned(Icon) or Icon.IsEmpty then
+    Exit;
+  if (Row < Length(FMarks)) and FMarks[Row] then
+    Prefix := '+ '
+  else
+    Prefix := '  ';
+  Layout := TTextLayoutManager.DefaultTextLayout.Create;
+  try
+    Layout.Font.Assign(DetailGrid.TextSettings.Font);
+    Layout.WordWrap := False;
+    Layout.Text := Prefix;
+    X := Bounds.Left + Layout.TextWidth;
+  finally
+    Layout.Free;
+  end;
+  Side := 16;
+  Canvas.DrawBitmap(Icon, TRectF.Create(0, 0, Icon.Width, Icon.Height),
+    RectF(X, Bounds.Top + (Bounds.Height - Side) / 2,
+      X + Side, Bounds.Top + (Bounds.Height + Side) / 2), 1);
+end;
+
+function TFilePanelFrame.RowIcon(const ARow: TFileDetailRow): FMX.Graphics.TBitmap;
+var
+  FullName, FullPath: string;
+begin
+  Result := nil;
+  if (ARow.Icon = riNone) or not Assigned(FPresenter) or (ARow.Name = '..') then
+    Exit;
+  if ARow.Icon = riFolder then
+    FullName := ARow.Name
+  else if ARow.Extension <> '' then
+    FullName := ARow.Name + '.' + ARow.Extension
+  else
+    FullName := ARow.Name;
+  FullPath := TPath.Combine(FPresenter.CurrentLocation.Path, FullName);
+  if FIconCache.TryGetValue(FullPath, Result) then
+    Exit;
+  Result := FMX.Graphics.TBitmap.Create(32, 32);
+  if not LoadDriveIcon(FullPath, Result) then
+  begin
+    Result.Free;
+    Result := nil;
+  end;
+  FIconCache.AddOrSetValue(FullPath, Result);
+end;
+
 procedure TFilePanelFrame.FitBriefColumn(Sender: TObject);
 var
   Width: Single;
@@ -537,6 +623,30 @@ procedure TFilePanelFrame.GridChanged(Sender: TObject);
 begin
   if not FUpdating and Assigned(FPresenter) then
     FPresenter.TrackCursor(DetailGrid.Row);
+end;
+
+procedure TFilePanelFrame.ConfigureFileActions(const AActions: IActionDispatcher;
+  const APanelId, AClipboardCaption: string);
+begin
+  FActions := AActions;
+  FPanelId := APanelId;
+  SaveClipboardItem.Text := AClipboardCaption;
+end;
+
+procedure TFilePanelFrame.SaveClipboardClick(Sender: TObject);
+var
+  Binding: TSkinBinding;
+  Output: TNoOutput;
+  Outcome: TOperationOutcome;
+begin
+  if not Assigned(FActions) or not Assigned(FPresenter) then
+    Exit;
+  Binding := Default(TSkinBinding);
+  Binding.Source := FPanelId;
+  Outcome := FActions.Invoke(SaveClipboardCommandId, Binding, Default(TOperationContext), Output);
+  if Outcome.Status = osSucceeded then
+    FPresenter.Refresh;
+  ShowStatus(Outcome.MessageText);
 end;
 
 procedure TFilePanelFrame.GridMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Single);

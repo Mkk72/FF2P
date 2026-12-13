@@ -4,11 +4,13 @@ interface
 
 uses
   System.SysUtils,
+  System.Classes,
   System.StrUtils,
   System.UITypes,
   System.IOUtils,
   System.Rtti,
   FMX.Forms,
+  FMX.DialogService,
   FMX.Platform,
   FMX.Platform.Win,
   FF2P.Core.Operations,
@@ -38,6 +40,10 @@ uses
   FF2P.Presentation.SplitRatio,
   FF2P.Fmx.DriveBar,
   FF2P.Presentation.Actions,
+  FF2P.Presentation.Toolbar,
+  FF2P.Storage.ToolbarJson,
+  FF2P.Storage.ToolbarTcImport,
+  FF2P.Windows.Toolbar,
   FF2P.Fmx.ActionBar,
   FF2P.Presentation.DirectoryJobs,
   FF2P.Windows.FileSources,
@@ -46,6 +52,9 @@ uses
   FF2P.Windows.ExternalPrograms,
   FF2P.Presentation.ExternalPrograms,
   FF2P.Presentation.FileTextCopy,
+  FF2P.Presentation.ClipboardSave,
+  FF2P.Windows.ClipboardFiles,
+  FF2P.Fmx.ClipboardReader,
   FF2P.Presentation.CommandLine,
   FF2P.Windows.ShellSession,
   FF2P.Fmx.FrameHost,
@@ -72,9 +81,11 @@ procedure RegisterFactories(AHost: TFrameHost; const AActivity: IPanelActivity;
   const AAppearance: TFilePanelAppearance; ADriveTop, ADriveBottom: Integer;
   const ALanguage: IUiLanguage; const ANavigationStore: IPanelNavigationStore;
   const AColumnWidthStore: IFileColumnWidthStore; const AMaskHistory: IFileMaskHistory;
-  const AFilterPresets: IFileFilterPresetStore);
+  const AFilterPresets: IFileFilterPresetStore; const AToolbarStore: IToolbarStore;
+  const AToolbarDefaults: TToolbarDefaults);
 var
   Settings: TShellSettings;
+  ToolbarRuns: array[TToolbarKind] of TToolbarRun;
   Navigate: IOperation<TFileLocation, TDirectoryContents>;
   Reader: IDirectoryReader;
 begin
@@ -85,17 +96,47 @@ begin
   AHost.RegisterFrameType('files', TFilePanelFactory.Create(TDirectoryJobs.Create(Navigate),
     TWindowsLocationNavigator.Create(AAliases), TShellFileOpener.Create(Settings), AActivity, TPath.GetHomePath, AViewStore,
     TFolderSizeJobs.Create(TMeasureFolder.Create(Reader)), AAppearance, ALanguage, ANavigationStore,
-    AColumnWidthStore, AMaskHistory, AFilterPresets));
+    AColumnWidthStore, AMaskHistory, AFilterPresets, AActions));
   AHost.RegisterFrameType('bookmarks.tree', TBookmarkTreeFactory.Create(ABookmarks, ANavigate));
   AHost.RegisterFrameType('bookmarks.bar', TBookmarkBarFactory.Create(ABookmarks, ANavigate, AToggleBookmarkEditor, AMenuSettings));
   AHost.RegisterFrameType('quickfolders.bar', TQuickFoldersFactory.Create(AQuickStore, ANavigate));
   AHost.RegisterFrameType('drives.bar', TDriveBarFactory.Create(TWindowsVolumeReader.Create, ANavigateDrive,
     ADriveTop, ADriveBottom));
+  ToolbarRuns[tkProgram] := RunToolbarProgram;
+  ToolbarRuns[tkWindows] := RunToolbarWindows;
+  ToolbarRuns[tkFF2P] :=
+    procedure(const AItem: TToolbarItem)
+    var
+      Command: TToolbarItem;
+    begin
+      Command := AItem;
+      // A command may replace the skin or close the window that owns the toolbar.
+      TThread.ForceQueue(nil,
+        procedure
+        begin
+          if not Assigned(WorkspaceForm) then
+            Exit;
+          try
+            WorkspaceForm.RunToolbarCommand(Command);
+          except
+            on Error: Exception do
+              TDialogService.ShowMessage(Error.Message);
+          end;
+        end);
+    end;
   AHost.RegisterFrameType('actions.bar', TActionBarFactory.Create(AActions,
     function: TArray<TSkinBinding>
     begin
       Result := AHost.Bindings;
-    end));
+    end, AToolbarStore,
+    function: TArray<TToolbarChoice>
+    begin
+      Result := WindowsToolbarChoices + WorkspaceForm.ToolbarChoices;
+    end,
+    procedure(const AItem: TToolbarItem)
+    begin
+      ToolbarRuns[AItem.Kind](AItem);
+    end, ALanguage, AToolbarDefaults));
   AHost.RegisterSplit('horizontal', MakeHorizontalSplit);
   AHost.RegisterSplit('vertical', MakeVerticalSplit);
 end;
@@ -363,6 +404,8 @@ var
   DriveTop, DriveBottom: Integer;
   SmokeDriver: TFileOperationModalDriver;
   ClipboardWriter: TProc<string>;
+  ClipboardReader: IClipboardSaveReader;
+  ClipboardFixture: TClipboardSmokeReader;
   SmokeClipboard: string;
   CommandLauncher: TCommandLauncher;
   CommandShell, SmokeCommand, SmokeCommandDirectory: string;
@@ -387,6 +430,8 @@ begin
       Result := ActivityObject.ActiveId;
     end, SplitRatios);
   WorkspaceForm.Configure(Host, TJsonSkinSource.Create);
+  WorkspaceForm.ConfigureSession(TWorkspaceSessionIni.Create(
+    TPath.Combine(ExtractFileDir(SettingsName), 'workspace-session.ini')));
   Navigate := BindLocation(Host, ActivityObject);
   NavigateDrive := BindDriveLocation(Host, ActivityObject);
   if ASmoke then
@@ -452,7 +497,14 @@ begin
     TFileColumnWidthIni.Create(SettingsName), TFileMaskHistoryIni.Create(SettingsName),
     TFilterPresetsJson.Create(TPath.Combine(ExtractFileDir(SettingsName), 'filter-presets.json'),
       TPath.Combine(ExtractFilePath(ParamStr(0)), 'presets\file-filters.json'),
-      TPath.Combine(ExtractFilePath(ParamStr(0)), 'presets\total-commander\file-filters')));
+      TPath.Combine(ExtractFilePath(ParamStr(0)), 'presets\total-commander\file-filters')),
+    TToolbarJson.Create(TPath.Combine(ExtractFileDir(SettingsName), 'toolbars')),
+    function: TArray<TToolbarItem>
+    begin
+      Result := nil;
+      if not ASmoke then
+        Result := ReadCommanderToolbars(TPath.Combine(GetEnvironmentVariable('ProgramFiles(x86)'), 'Total Commander'));
+    end);
   ConfigureSearch(WorkspaceForm, Host, ActivityObject, Aliases, Language, ProfileDirectory, SettingsName);
   ConfigureExternalPrograms(WorkspaceForm, Host, Actions, SettingsName, Language);
   if ASmoke then
@@ -468,6 +520,26 @@ begin
         WriteClipboardText(AText);
       end;
   ConfigureFileTextCopy(Host, Actions, Language, ClipboardWriter);
+  ClipboardFixture := nil;
+  if ASmoke then
+  begin
+    ClipboardFixture := TClipboardSmokeReader.Create;
+    ClipboardReader := ClipboardFixture;
+  end
+  else
+    ClipboardReader := TFmxClipboardReader.Create;
+  Actions.RegisterCommand(SaveClipboardCommandId, TSaveClipboardAction.Create(Host.DirectoryPath,
+    ClipboardReader, TWindowsClipboardFileWriter.Create,
+    function: TDateTime
+    begin
+      if ASmoke then
+        Result := EncodeDate(2026, 12, 13) + EncodeTime(14, 25, 37, 0)
+      else
+        Result := Now;
+    end,
+    UiText(Language, 'clipboard.no_directory', 'No folder is open in the requested panel'),
+    UiText(Language, 'clipboard.save_empty', 'The clipboard has no text or image to save'),
+    UiText(Language, 'clipboard.saved_file', 'Saved: %s')));
   if ASmoke then
     CommandLauncher :=
       function(const ACommand, ADirectory: string): TOperationOutcome
@@ -502,6 +574,9 @@ begin
         begin
           Result := SmokeClipboard;
         end);
+      RunClipboardSaveSmoke(WorkspaceForm, Host, ASmokeRoot, ClipboardFixture);
+      RunToolbarSmoke(WorkspaceForm, SkinDirectory, ASmokeRoot);
+      RunWorkspaceSessionSmoke(WorkspaceForm, Host, SkinDirectory, ASmokeRoot);
       RunCommandLineSmoke(WorkspaceForm, Host, SkinDirectory, ASmokeRoot,
         function: string
         begin
@@ -518,8 +593,9 @@ begin
   end;
 
   if not FindCmdLineSwitch('skin', InitialSkin, True) then
-    InitialSkin := TPath.Combine(SkinDirectory, 'commander.json');
-  if WorkspaceForm.LoadSkin(InitialSkin) and (BookmarkInitError <> '') then
+    InitialSkin := '';
+  if WorkspaceForm.RestoreWorkspace(TPath.Combine(SkinDirectory, 'commander.json'), InitialSkin) and
+    (BookmarkInitError <> '') then
     WorkspaceForm.ShowSkinError(BookmarkInitError);
   Application.Run;
 end;

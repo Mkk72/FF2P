@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "kind": "total-commander-search",
+  "name": "Исполняемые файлы",
+  "masks": [
+    "*.bat",
+    "*.cmd",
+    "*.com",
+    "*.cpl",
+    "*.exe",
+    "*.js",
+    "*.lnk",
+    "*.msi",
+    "*.pif",
+    "*.scr",
+    "*.vbs",
+    "*.wsf"
+  ],
+  "totalCommander": {
+    "searchFor": "*.bat;*.cmd;*.com;*.cpl;*.exe;*.js;*.lnk;*.msi;*.pif;*.scr;*.vbs;*.wsf",
+    "searchIn": "",
+    "searchText": "",
+    "searchFlags": "0|00000200002||||||||22220|0000"
+  }
+}

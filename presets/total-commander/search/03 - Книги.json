@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "kind": "total-commander-search",
+  "name": "Книги",
+  "masks": [
+    "*.CBR",
+    "*.CBZ",
+    "*.DCX",
+    "*.DJV",
+    "*.DJVU",
+    "*.FB2",
+    "*.FB2.ZIP",
+    "*.JB2",
+    "*.JBIG2",
+    "*.PCX",
+    "*.PDB",
+    "*.PDF",
+    "*.TCR",
+    "*.XPS",
+    "*.WWF"
+  ],
+  "totalCommander": {
+    "searchFor": "*.CBR; *.CBZ; *.DCX; *.DJV; *.DJVU; *.FB2; *.FB2.ZIP; *.JB2; *.JBIG2; *.PCX; *.PDB; *.PDF; *.TCR; *.XPS; *.WWF",
+    "searchIn": "",
+    "searchText": "",
+    "searchFlags": "0|00000200||||||||22220|0000"
+  }
+}

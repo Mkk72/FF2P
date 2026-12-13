@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "kind": "total-commander-search",
+  "name": "Системные файлы",
+  "masks": [
+    "*.386",
+    "*.bin",
+    "*.cpl",
+    "*.dll",
+    "*.drv",
+    "*.ocx",
+    "*.msc",
+    "*.swp",
+    "*.sys",
+    "*.vxd"
+  ],
+  "totalCommander": {
+    "searchFor": "*.386;*.bin;*.cpl;*.dll;*.drv;*.ocx;*.msc;*.swp;*.sys;*.vxd",
+    "searchIn": "",
+    "searchText": "",
+    "searchFlags": "0|00000200||||||||22220|0000"
+  }
+}

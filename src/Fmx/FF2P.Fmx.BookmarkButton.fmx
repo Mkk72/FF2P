@@ -11,6 +11,14 @@ object BookmarkButtonFrame: TBookmarkButtonFrame
     Fill.Kind = None
     Stroke.Color = claSilver
     Stroke.Kind = None
+    object Icon: TImage
+      Align = Left
+      HitTest = False
+      Margins.Left = 6.000000000000000000
+      Size.Width = 16.000000000000000000
+      WrapMode = Fit
+      Visible = False
+    end
     object Caption: TLabel
       Align = Client
       HitTest = False

@@ -5,6 +5,7 @@ interface
 uses
   System.Classes,
   System.SysUtils,
+  System.UITypes,
   FF2P.Fmx.Shortcuts,
   FMX.Types,
   FMX.Controls,
@@ -19,6 +20,7 @@ uses
   FF2P.Presentation.Copy,
   FF2P.Presentation.Search,
   FF2P.Presentation.Actions,
+  FF2P.Presentation.Toolbar,
   FF2P.Presentation.Language,
   FF2P.Presentation.Skin,
   FF2P.Fmx.CommandBar,
@@ -35,7 +37,6 @@ type
     CommandLineArea: TLayout;
     CommandLineEdit: TComboEdit;
     CommandLineLabel: TLabel;
-    CommandHistoryButton: TSpeedButton;
     StatusLabel: TLabel;
     ProgressRow: TLayout;
     FileProgressBar: TProgressBar;
@@ -44,14 +45,18 @@ type
     FileProgressTimer: TTimer;
     procedure CommandHistoryClick(Sender: TObject);
     procedure WorkspaceMenuClick(Sender: TObject);
+    procedure SaveClipboardClick(Sender: TObject);
     procedure FileProgressTick(Sender: TObject);
     procedure CancelOperationClick(Sender: TObject);
+    procedure WorkspaceClosing(Sender: TObject; var Action: TCloseAction);
     procedure WorkspaceKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar; Shift: TShiftState);
   private
     FCommandBar: TCommandBarFrame;
     FCommandLine: TCommandLinePresenter;
     FHost: TFrameHost;
     FPresenter: TWorkspacePresenter;
+    FSessionStore: IWorkspaceSessionStore;
+    FCurrentSkinPath: string;
     FCopy: TWorkspaceCopyPresenter;
     FResetBookmarks: TProc;
     FStartSearch: TBindingCallback;
@@ -83,12 +88,16 @@ type
     procedure ShowCommandHistory(const AValues: TArray<string>);
     procedure ShowCommandStatus(const AText: string);
     function LoadSkin(const AFileName: string): Boolean;
+    procedure ConfigureSession(const AStore: IWorkspaceSessionStore);
+    function RestoreWorkspace(const ADefaultSkin, AOverrideSkin: string): Boolean;
     procedure ConfigureBookmarkEditor(AFrame: TFrame; const AReset: TProc);
     procedure ToggleBookmarkEditor;
     procedure MountSkin(ASkin: TSkinDefinition);
     procedure ShowSkinError(const AMessage: string);
     property CommandBar: TCommandBarFrame read FCommandBar;
     procedure ApplyLanguage(const ALanguage: IUiLanguage);
+    function ToolbarChoices: TArray<TToolbarChoice>;
+    procedure RunToolbarCommand(const AItem: TToolbarItem);
     procedure ConfigureSearch(const AStartSearch: TBindingCallback);
     procedure ConfigureActions(const AActions: IActionDispatcher);
     procedure ConfigureCopy(APresenter: TWorkspaceCopyPresenter);
@@ -102,7 +111,6 @@ var
 implementation
 
 uses
-  System.UITypes,
   System.IOUtils,
   FMX.Platform.Win,
   Winapi.Windows,
@@ -222,6 +230,49 @@ end;
 function TWorkspaceForm.LoadSkin(const AFileName: string): Boolean;
 begin
   Result := FPresenter.LoadSkin(AFileName);
+  if Result then
+    FCurrentSkinPath := ExpandFileName(AFileName);
+end;
+
+procedure TWorkspaceForm.ConfigureSession(const AStore: IWorkspaceSessionStore);
+begin
+  FSessionStore := AStore;
+end;
+
+procedure TWorkspaceForm.WorkspaceClosing(Sender: TObject; var Action: TCloseAction);
+begin
+  if (Action = TCloseAction.caNone) or (FCurrentSkinPath = '') or not Assigned(FSessionStore) then
+    Exit;
+  try
+    FSessionStore.Save(FHost.CaptureSession(FCurrentSkinPath));
+  except
+    // Closing must not be blocked by an unwritable profile directory.
+  end;
+end;
+
+function TWorkspaceForm.RestoreWorkspace(const ADefaultSkin, AOverrideSkin: string): Boolean;
+var
+  Saved: TWorkspaceState;
+  ErrorText: string;
+begin
+  if AOverrideSkin <> '' then
+    Exit(LoadSkin(AOverrideSkin));
+  Saved := Default(TWorkspaceState);
+  try
+    if Assigned(FSessionStore) then
+      Saved := FSessionStore.Load;
+  except
+    on Error: Exception do
+      ErrorText := Error.Message;
+  end;
+  if (Saved.SkinPath <> '') and LoadSkin(Saved.SkinPath) then
+  begin
+    FHost.RestoreSession(Saved);
+    Exit(True);
+  end;
+  Result := LoadSkin(ADefaultSkin);
+  if Result and (ErrorText <> '') then
+    ShowSkinError(ErrorText);
 end;
 
 procedure TWorkspaceForm.MountSkin(ASkin: TSkinDefinition);
@@ -341,7 +392,6 @@ begin
     CommandLineEdit.Items.EndUpdate;
   end;
   CommandLineEdit.Text := Draft;
-  CommandHistoryButton.Enabled := Length(AValues) > 0;
 end;
 
 procedure TWorkspaceForm.ShowCommandStatus(const AText: string);
@@ -420,6 +470,17 @@ const
     'F3', 'F4', 'F5', 'F6', 'F2', 'F7', 'F8', 'Ctrl+Shift+N', 'Ctrl+Shift+C', 'Ctrl+Shift+P', 'Ctrl+Shift+D', 'Ctrl+A', 'Ctrl+Num-', 'Num*', 'Insert', 'Num+', 'Num-', 'Alt+Num+', 'Alt+Num-', 'Ctrl+Num/', 'Num/', 'Tab', 'Shift+Tab', 'Ctrl+T', 'Ctrl+Up', 'Ctrl+Shift+Up', 'Alt+F7', 'Space'
   );
 
+procedure TWorkspaceForm.SaveClipboardClick(Sender: TObject);
+var
+  Frame: TFilePanelFrame;
+begin
+  if BookmarkEditorArea.Visible or not Assigned(FHost) then
+    Exit;
+  Frame := FHost.ActiveFileFrame;
+  if Assigned(Frame) then
+    Frame.SaveClipboardClick(Sender);
+end;
+
 procedure TWorkspaceForm.WorkspaceMenuClick(Sender: TObject);
 var
   Item: TMenuItem;
@@ -467,7 +528,7 @@ begin
     21: begin LoadSkin(TPath.Combine(FSkinDirectory, 'commander.json')); Exit; end;
     22: begin LoadSkin(TPath.Combine(FSkinDirectory, 'three-files.json')); Exit; end;
     26: begin CommandLineEdit.SetFocus; Exit; end;
-    27: begin CommandHistoryClick(CommandHistoryButton); Exit; end;
+    27: begin CommandHistoryClick(nil); Exit; end;
     28, 29, 30:
       begin
         CommandLineEdit.SetFocus;
@@ -555,7 +616,53 @@ begin
   LocalizeMenu(WorkspaceMenu, ALanguage);
   CancelOperationButton.Text := UiText(ALanguage, 'common.cancel', 'Cancel');
   FCommandBar.ApplyLanguage(ALanguage);
-  CommandHistoryButton.Hint := UiText(ALanguage, 'command_line.history', 'Command history');
+end;
+
+function TWorkspaceForm.ToolbarChoices: TArray<TToolbarChoice>;
+var
+  GroupIndex, ItemIndex: Integer;
+  Group, Item: TMenuItem;
+begin
+  Result := nil;
+  for GroupIndex := 0 to WorkspaceMenu.ItemsCount - 1 do
+  begin
+    Group := WorkspaceMenu.Items[GroupIndex];
+    for ItemIndex := 0 to Group.ItemsCount - 1 do
+    begin
+      Item := Group.Items[ItemIndex];
+      if Assigned(Item.OnClick) then
+        Result := Result + [TToolbarChoice.Make(tkFF2P, Group.Text, Item.Text, Item.Name)];
+    end;
+  end;
+end;
+
+procedure TWorkspaceForm.RunToolbarCommand(const AItem: TToolbarItem);
+var
+  Component: TComponent;
+  Item: TMenuItem;
+  Frame: TFilePanelFrame;
+  Panel: TFilePanelPresenter;
+begin
+  if AItem.Target.StartsWith('tc:') then
+    raise EArgumentException.Create(UiText(FMenuLanguage, 'toolbar.tc_unavailable',
+      'No FF2P equivalent is available') + ': ' + AItem.Target.Substring(3));
+  if AItem.Target.StartsWith('folder:') then
+  begin
+    Frame := FHost.ActiveFileFrame;
+    if Assigned(Frame) then
+    begin
+      Panel := FHost.FilePanelForList(Frame.DetailGrid);
+      if Assigned(Panel) then
+        Panel.Navigate(AItem.Target.Substring(7));
+    end;
+    Exit;
+  end;
+  Component := FindComponent(AItem.Target);
+  if not (Component is TMenuItem) then
+    raise EArgumentException.Create('Unknown FF2P command');
+  Item := TMenuItem(Component);
+  if Assigned(Item.OnClick) then
+    Item.OnClick(Item);
 end;
 
 procedure TWorkspaceForm.ConfigureActions(const AActions: IActionDispatcher);

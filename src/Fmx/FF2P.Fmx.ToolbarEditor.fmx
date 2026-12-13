@@ -1,0 +1,431 @@
+object ToolbarEditorForm: TToolbarEditorForm
+  Caption = 'Configure action bar'
+  ClientHeight = 630
+  ClientWidth = 965
+  Position = ScreenCenter
+  object PanelHeader: TLayout
+    Align = Top
+    Size.Height = 40.000000000000000000
+    Size.PlatformDefault = False
+    object PanelLabel: TLabel
+      Position.X = 12.000000000000000000
+      Position.Y = 10.000000000000000000
+      Text = 'Action bar'
+    end
+    object IconSizeLabel: TLabel
+      Position.X = 398
+      Position.Y = 10
+      Text = 'Icon size'
+    end
+    object NormalSize: TNumberBox
+      Position.X = 472
+      Position.Y = 7
+      Size.Width = 47
+      Size.PlatformDefault = False
+      Min = 12
+      Max = 28
+      ValueType = Integer
+    end
+    object SmallSizeLabel: TLabel
+      Position.X = 532
+      Position.Y = 10
+      Text = 'Small size'
+    end
+    object SmallSize: TNumberBox
+      Position.X = 602
+      Position.Y = 7
+      Size.Width = 47
+      Size.PlatformDefault = False
+      Min = 12
+      Max = 28
+      ValueType = Integer
+    end
+    object SystemStyle: TCheckBox
+      Position.X = 659
+      Position.Y = 7
+      Size.Width = 120
+      Size.PlatformDefault = False
+      Text = 'System style'
+    end
+    object FlatStyle: TCheckBox
+      Position.X = 783
+      Position.Y = 7
+      Size.Width = 85
+      Size.PlatformDefault = False
+      Text = 'Flat'
+    end
+    object SmallIcons: TCheckBox
+      Position.X = 870
+      Position.Y = 7
+      Size.Width = 90
+      Size.PlatformDefault = False
+      Text = 'Small icons'
+    end
+    object PanelCombo: TComboBox
+      Position.X = 130.000000000000000000
+      Position.Y = 6.000000000000000000
+      Size.Width = 250.000000000000000000
+      Size.Height = 28.000000000000000000
+      Size.PlatformDefault = False
+      OnChange = PageChanged
+    end
+  end
+  object Footer: TLayout
+    Align = Bottom
+    Size.Height = 42
+    Size.PlatformDefault = False
+    object OkButton: TButton
+      Position.X = 762
+      Position.Y = 7
+      Size.Width = 88
+      Size.Height = 27
+      Size.PlatformDefault = False
+      Text = 'OK'
+      OnClick = AcceptClick
+    end
+    object CancelButton: TButton
+      Position.X = 859
+      Position.Y = 7
+      Size.Width = 88
+      Size.Height = 27
+      Size.PlatformDefault = False
+      Text = 'Cancel'
+      OnClick = CancelClick
+    end
+  end
+  object Editor: TLayout
+    Align = Right
+    Size.Width = 382
+    Size.PlatformDefault = False
+    object AddButton: TButton
+      Position.X = 12
+      Position.Y = 8
+      Size.Width = 66
+      Size.Height = 27
+      Size.PlatformDefault = False
+      Text = 'Add'
+      OnClick = NewClick
+    end
+    object ApplyButton: TButton
+      Position.X = 83
+      Position.Y = 8
+      Size.Width = 111
+      Size.Height = 27
+      Size.PlatformDefault = False
+      Text = 'Apply to list'
+      OnClick = ApplyClick
+    end
+    object RemoveButton: TButton
+      Position.X = 200
+      Position.Y = 8
+      Size.Width = 73
+      Size.Height = 27
+      Size.PlatformDefault = False
+      Text = 'Remove'
+      OnClick = RemoveClick
+    end
+    object UpButton: TButton
+      Position.X = 278
+      Position.Y = 8
+      Size.Width = 42
+      Size.Height = 27
+      Size.PlatformDefault = False
+      Text = 'Up'
+      OnClick = MoveClick
+    end
+    object DownButton: TButton
+      Position.X = 325
+      Position.Y = 8
+      Size.Width = 49
+      Size.Height = 27
+      Size.PlatformDefault = False
+      Text = 'Down'
+      OnClick = MoveClick
+    end
+    object IconLabel: TLabel
+      Position.X = 12
+      Position.Y = 48
+      Size.Width = 270
+      Size.Height = 18
+      Size.PlatformDefault = False
+      Text = 'Icon file or symbol'
+    end
+    object IconEdit: TEdit
+      Position.X = 12
+      Position.Y = 69
+      Size.Width = 235
+      Size.Height = 27
+      Size.PlatformDefault = False
+      OnChange = PreviewChanged
+    end
+    object IconBrowse: TButton
+      Position.X = 251
+      Position.Y = 69
+      Size.Width = 32
+      Size.Height = 27
+      Size.PlatformDefault = False
+      Text = #8230
+      OnClick = BrowseClick
+    end
+    object IconPreview: TImage
+      Position.X = 295
+      Position.Y = 52
+      Size.Width = 48
+      Size.Height = 48
+      Size.PlatformDefault = False
+      WrapMode = Fit
+    end
+    object GlyphPreview: TLabel
+      Position.X = 295
+      Position.Y = 52
+      Size.Width = 83
+      Size.Height = 48
+      Size.PlatformDefault = False
+    end
+    object ExportIconButton: TButton
+      Position.X = 288
+      Position.Y = 102
+      Size.Width = 85
+      Size.Height = 24
+      Size.PlatformDefault = False
+      Text = 'Save .ico'
+      Enabled = False
+      OnClick = ExportIconClick
+    end
+    object CaptionLabel: TLabel
+      Position.X = 12
+      Position.Y = 109
+      Size.Width = 270
+      Size.Height = 18
+      Size.PlatformDefault = False
+      Text = 'Button name'
+    end
+    object CaptionEdit: TMemo
+      Position.X = 12
+      Position.Y = 131
+      Size.Width = 350
+      Size.Height = 46
+      Size.PlatformDefault = False
+    end
+    object ButtonWidthLabel: TLabel
+      Position.X = 174
+      Position.Y = 186
+      Size.Width = 124
+      Size.Height = 20
+      Size.PlatformDefault = False
+      Text = 'Button width'
+    end
+    object ButtonWidthEdit: TNumberBox
+      Position.X = 302
+      Position.Y = 183
+      Size.Width = 60
+      Size.Height = 24
+      Size.PlatformDefault = False
+      ValueType = Integer
+    end
+    object HintLabel: TLabel
+      Position.X = 12
+      Position.Y = 187
+      Size.Width = 152
+      Size.Height = 18
+      Size.PlatformDefault = False
+      Text = 'Tooltip'
+    end
+    object HintEdit: TEdit
+      Position.X = 12
+      Position.Y = 207
+      Size.Width = 350
+      Size.Height = 26
+      Size.PlatformDefault = False
+    end
+    object RunFile: TRadioButton
+      Position.X = 12
+      Position.Y = 240
+      Size.Width = 105
+      Size.Height = 28
+      Size.PlatformDefault = False
+      Text = 'Run file'
+      GroupName = 'ToolbarKind'
+      OnChange = KindChanged
+      IsChecked = True
+    end
+    object RunWindows: TRadioButton
+      Position.X = 121
+      Position.Y = 240
+      Size.Width = 108
+      Size.Height = 28
+      Size.PlatformDefault = False
+      Text = 'Windows'
+      GroupName = 'ToolbarKind'
+      OnChange = KindChanged
+    end
+    object RunFF2P: TRadioButton
+      Position.X = 236
+      Position.Y = 240
+      Size.Width = 111
+      Size.Height = 28
+      Size.PlatformDefault = False
+      Text = 'FF2P'
+      GroupName = 'ToolbarKind'
+      OnChange = KindChanged
+    end
+    object FileOptions: TLayout
+      Position.X = 0
+      Position.Y = 275
+      Size.Width = 380
+      Size.Height = 210
+      Size.PlatformDefault = False
+      object PathLabel: TLabel
+        Position.X = 12
+        Position.Y = 1
+        Size.Width = 290
+        Size.Height = 18
+        Size.PlatformDefault = False
+        Text = 'File to open'
+      end
+      object PathEdit: TEdit
+        Position.X = 12
+        Position.Y = 23
+        Size.Width = 310
+        Size.Height = 26
+        Size.PlatformDefault = False
+      end
+      object FileBrowse: TButton
+        Position.X = 328
+        Position.Y = 23
+        Size.Width = 34
+        Size.Height = 27
+        Size.PlatformDefault = False
+        Text = #8230
+        OnClick = BrowseClick
+      end
+      object ArgumentsLabel: TLabel
+        Position.X = 12
+        Position.Y = 55
+        Size.Width = 290
+        Size.Height = 18
+        Size.PlatformDefault = False
+        Text = 'Arguments'
+      end
+      object ArgumentsEdit: TEdit
+        Position.X = 12
+        Position.Y = 76
+        Size.Width = 350
+        Size.Height = 26
+        Size.PlatformDefault = False
+      end
+      object DirectoryLabel: TLabel
+        Position.X = 12
+        Position.Y = 108
+        Size.Width = 290
+        Size.Height = 18
+        Size.PlatformDefault = False
+        Text = 'Working directory'
+      end
+      object DirectoryEdit: TEdit
+        Position.X = 12
+        Position.Y = 129
+        Size.Width = 310
+        Size.Height = 26
+        Size.PlatformDefault = False
+      end
+      object DirectoryBrowse: TButton
+        Position.X = 328
+        Position.Y = 129
+        Size.Width = 34
+        Size.Height = 27
+        Size.PlatformDefault = False
+        Text = #8230
+        OnClick = BrowseClick
+      end
+      object WindowLabel: TLabel
+        Position.X = 12
+        Position.Y = 165
+        Size.Width = 125
+        Size.Height = 18
+        Size.PlatformDefault = False
+        Text = 'Window'
+      end
+      object WindowMode: TComboBox
+        Position.X = 139
+        Position.Y = 160
+        Size.Width = 223
+        Size.Height = 28
+        Size.PlatformDefault = False
+      end
+    end
+    object CommandOptions: TLayout
+      Position.X = 0
+      Position.Y = 275
+      Size.Width = 380
+      Size.Height = 147
+      Size.PlatformDefault = False
+      Visible = False
+      object GroupLabel: TLabel
+        Position.X = 12
+        Position.Y = 1
+        Size.Width = 290
+        Size.Height = 18
+        Size.PlatformDefault = False
+        Text = 'Command group'
+      end
+      object GroupCombo: TComboBox
+        Position.X = 12
+        Position.Y = 22
+        Size.Width = 350
+        Size.Height = 28
+        Size.PlatformDefault = False
+        OnChange = GroupChanged
+      end
+      object CommandLabel: TLabel
+        Position.X = 12
+        Position.Y = 62
+        Size.Width = 290
+        Size.Height = 18
+        Size.PlatformDefault = False
+        Text = 'Command'
+      end
+      object CommandCombo: TComboBox
+        Position.X = 12
+        Position.Y = 83
+        Size.Width = 350
+        Size.Height = 28
+        Size.PlatformDefault = False
+      end
+    end
+    object Status: TLabel
+      Position.X = 12
+      Position.Y = 483
+      Size.Width = 352
+      Size.Height = 42
+      Size.PlatformDefault = False
+      WordWrap = True
+    end
+  end
+  object Catalog: TStringGrid
+    Align = Client
+    ReadOnly = True
+    RowCount = 0
+    OnSelChanged = RowChanged
+    OnDrawColumnCell = DrawIconCell
+    object IconColumn: TStringColumn
+      Header = 'Icon'
+      Width = 75
+    end
+    object CaptionColumn: TStringColumn
+      Header = 'Name'
+      Width = 200
+    end
+    object TargetColumn: TStringColumn
+      Header = 'File or command'
+      Width = 271
+    end
+  end
+  object FileDialog: TOpenDialog
+  end
+  object SaveIconDialog: TSaveDialog
+    DefaultExt = 'ico'
+    Filter = 'Icon (*.ico)|*.ico'
+    Options = [ofOverwritePrompt, ofPathMustExist]
+  end
+end

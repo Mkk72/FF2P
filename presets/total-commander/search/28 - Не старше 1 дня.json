@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "kind": "total-commander-search",
+  "name": "Не старше 1 дня",
+  "masks": [],
+  "totalCommander": {
+    "searchFor": "",
+    "searchIn": "",
+    "searchText": "",
+    "searchFlags": "0|000002000020|||1|1|||||0000|"
+  }
+}

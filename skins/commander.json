@@ -3,7 +3,7 @@
   "id": "commander",
   "layout": {
     "axis": "vertical",
-    "firstSize": 36,
+    "firstSize": 62,
     "children": [
       {
         "frame": "actions.main",
@@ -41,7 +41,7 @@
                   },
                   {
                     "axis": "vertical",
-                    "firstSize": 32,
+                    "firstSize": 40,
                     "children": [
                       {
                         "frame": "quick.left",
@@ -65,7 +65,7 @@
                   },
                   {
                     "axis": "vertical",
-                    "firstSize": 32,
+                    "firstSize": 40,
                     "children": [
                       {
                         "frame": "quick.right",

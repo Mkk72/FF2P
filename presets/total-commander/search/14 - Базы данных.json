@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "kind": "total-commander-search",
+  "name": "Базы данных",
+  "masks": [
+    "*.db",
+    "*.dbf",
+    "*.mdb"
+  ],
+  "totalCommander": {
+    "searchFor": "*.db;*.dbf;*.mdb;",
+    "searchIn": "",
+    "searchText": "",
+    "searchFlags": "0|00000200||||||||22220|0000"
+  }
+}

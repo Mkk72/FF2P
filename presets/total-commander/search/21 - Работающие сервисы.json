@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "kind": "total-commander-search",
+  "name": "Работающие сервисы",
+  "masks": [
+    "*.Running"
+  ],
+  "totalCommander": {
+    "searchFor": "*.Running",
+    "searchIn": "\\\\\\Services\\",
+    "searchText": "",
+    "searchFlags": "0|00000200002|||||||||0000"
+  }
+}

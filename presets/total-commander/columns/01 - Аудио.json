@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "kind": "total-commander-columns",
+  "name": "Аудио",
+  "listed": true,
+  "nameWidth": 230,
+  "extensionWidth": 25,
+  "columns": [
+    {
+      "title": "Размер",
+      "expression": "[=tc.size]",
+      "width": 55
+    },
+    {
+      "title": "Время",
+      "expression": "[=tcmediainfo.Duration.h:m:s]",
+      "width": 40
+    },
+    {
+      "title": "Битрейт",
+      "expression": "[=tcmediainfo.Audio Bitrate.KBps]",
+      "width": 35
+    },
+    {
+      "title": "Тип",
+      "expression": "[=tcmediainfo.Bitrate mode]",
+      "width": 35
+    },
+    {
+      "title": "Канал",
+      "expression": "[=tcmediainfo.Channels]",
+      "width": 25
+    },
+    {
+      "title": "Дата",
+      "expression": "[=tc.creationdate]",
+      "width": -59
+    }
+  ],
+  "totalCommander": {
+    "index": 1,
+    "options": ""
+  }
+}

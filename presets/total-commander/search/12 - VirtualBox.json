@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "kind": "total-commander-search",
+  "name": "VirtualBox",
+  "masks": [
+    "*.ova",
+    "*.ovf"
+  ],
+  "totalCommander": {
+    "searchFor": "*.ova; *.ovf",
+    "searchIn": "",
+    "searchText": "",
+    "searchFlags": "0|00000200||||||||22220|0000"
+  }
+}

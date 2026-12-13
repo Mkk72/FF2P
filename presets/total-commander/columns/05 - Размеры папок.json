@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "kind": "total-commander-columns",
+  "name": "Размеры папок",
+  "listed": true,
+  "nameWidth": 240,
+  "extensionWidth": 30,
+  "columns": [
+    {
+      "title": "Размер",
+      "expression": "[=dirsizecalc.Size]",
+      "width": 90
+    },
+    {
+      "title": "Папок",
+      "expression": "[=dirsizecalc.Directory Count]",
+      "width": 40
+    },
+    {
+      "title": "Файлов",
+      "expression": "[=dirsizecalc.File Count]",
+      "width": 50
+    },
+    {
+      "title": "Дата",
+      "expression": "[=tc.creationdate]",
+      "width": 59
+    }
+  ],
+  "totalCommander": {
+    "index": 5,
+    "options": ""
+  }
+}

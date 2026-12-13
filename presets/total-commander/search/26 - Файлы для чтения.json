@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "kind": "total-commander-search",
+  "name": "Файлы для чтения",
+  "masks": [],
+  "totalCommander": {
+    "searchFor": "",
+    "searchIn": "",
+    "searchText": "",
+    "searchFlags": "0|00000200002||||||||21220|0000"
+  }
+}

@@ -21,12 +21,14 @@ uses
   FF2P.Smoke.Cases in 'FF2P.Smoke.Cases.pas',
   FF2P.Smoke.CommandCases in 'FF2P.Smoke.CommandCases.pas',
   FF2P.Presentation.Skin in '..\..\src\Presentation\FF2P.Presentation.Skin.pas',
+  FF2P.Presentation.Toolbar in '..\..\src\Presentation\FF2P.Presentation.Toolbar.pas',
   FF2P.Presentation.Actions in '..\..\src\Presentation\FF2P.Presentation.Actions.pas',
   FF2P.Presentation.ExternalPrograms in '..\..\src\Presentation\FF2P.Presentation.ExternalPrograms.pas',
   FF2P.Presentation.CommandLine in '..\..\src\Presentation\FF2P.Presentation.CommandLine.pas',
   FF2P.Presentation.SplitRatio in '..\..\src\Presentation\FF2P.Presentation.SplitRatio.pas',
   FF2P.Presentation.Workspace in '..\..\src\Presentation\FF2P.Presentation.Workspace.pas',
   FF2P.Presentation.Cancellation in '..\..\src\Presentation\FF2P.Presentation.Cancellation.pas',
+  FF2P.Presentation.Drives in '..\..\src\Presentation\FF2P.Presentation.Drives.pas',
   FF2P.Core.FileSelection in '..\..\src\Core\FF2P.Core.FileSelection.pas',
   FF2P.Presentation.Selection in '..\..\src\Presentation\FF2P.Presentation.Selection.pas',
   FF2P.Presentation.FileView in '..\..\src\Presentation\FF2P.Presentation.FileView.pas',
@@ -52,7 +54,8 @@ uses
   FF2P.Storage.FilterPresetsJson in '..\..\src\Storage\FF2P.Storage.FilterPresetsJson.pas',
   FF2P.Smoke.BookmarkCases in 'FF2P.Smoke.BookmarkCases.pas',
   FF2P.Smoke.CopyCases in 'FF2P.Smoke.CopyCases.pas',
-  FF2P.Smoke.SelectionCases in 'FF2P.Smoke.SelectionCases.pas';
+  FF2P.Smoke.SelectionCases in 'FF2P.Smoke.SelectionCases.pas',
+  FF2P.Smoke.DriveCases in 'FF2P.Smoke.DriveCases.pas';
 
 begin
   try
@@ -65,6 +68,7 @@ begin
     RunCommandSmoke;
     RunWindowsSmoke;
     RunPanelSmoke;
+    RunDriveSmoke;
     RunViewSmoke;
     RunBookmarkSmoke;
     RunCopySmoke;

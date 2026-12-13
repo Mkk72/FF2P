@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "kind": "total-commander-search",
+  "name": "Торрент",
+  "masks": [
+    "*.torrent",
+    "*.download"
+  ],
+  "totalCommander": {
+    "searchFor": "*.torrent; *.download",
+    "searchIn": "",
+    "searchText": "",
+    "searchFlags": "0|00000200002|||7|1||||22220|0000"
+  }
+}

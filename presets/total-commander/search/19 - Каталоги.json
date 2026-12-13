@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "kind": "total-commander-search",
+  "name": "Каталоги",
+  "masks": [],
+  "totalCommander": {
+    "searchFor": "",
+    "searchIn": "",
+    "searchText": "",
+    "searchFlags": "0|00000200002||||||||22221|0000"
+  }
+}

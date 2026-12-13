@@ -1,0 +1,52 @@
+object ToolbarTile: TToolbarTile
+  Align = Client
+  HitTest = False
+  Size.Width = 70.000000000000000000
+  Size.Height = 60.000000000000000000
+  Size.PlatformDefault = False
+  object SystemButton: TButton
+    Align = Contents
+    CanFocus = False
+    HitTest = False
+    TabStop = False
+  end
+  object Border: TRectangle
+    Align = Contents
+    HitTest = False
+    Fill.Kind = None
+    Stroke.Color = xFF7C8795
+  end
+  object Icon: TImage
+    Align = Top
+    HitTest = False
+    Margins.Top = 2.000000000000000000
+    Margins.Bottom = 2.000000000000000000
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    WrapMode = Fit
+  end
+  object GlyphLabel: TLabel
+    Align = Top
+    HitTest = False
+    Margins.Top = 2.000000000000000000
+    Margins.Bottom = 2.000000000000000000
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    StyledSettings = [Family, Style, FontColor]
+    TextSettings.HorzAlign = Center
+    TextSettings.VertAlign = Center
+    Visible = False
+  end
+  object CaptionLabel: TLabel
+    Align = Client
+    HitTest = False
+    Margins.Left = 2.000000000000000000
+    Margins.Right = 2.000000000000000000
+    Margins.Bottom = 2.000000000000000000
+    StyledSettings = [Family, Style, FontColor]
+    TextSettings.Font.Size = 11.000000000000000000
+    TextSettings.HorzAlign = Center
+    TextSettings.VertAlign = Leading
+    TextSettings.WordWrap = True
+  end
+end

@@ -5,6 +5,7 @@ interface
 uses
   System.Classes,
   System.SysUtils,
+  System.Math,
   System.Types,
   System.UITypes,
   System.Generics.Collections,
@@ -14,6 +15,7 @@ uses
   FMX.Layouts,
   FMX.StdCtrls,
   FMX.Menus,
+  FMX.TextLayout,
   FF2P.Core.Bookmarks,
   FF2P.Presentation.Bookmarks,
   FF2P.Presentation.Copy,
@@ -104,35 +106,54 @@ begin
 end;
 
 procedure TQuickFoldersFrame.ShowBookmarks(const AItems: TArray<TBookmark>);
+const
+  QuickFolderLabelPadding = 4;
+  QuickFolderButtonMargin = 2;
+  QuickFolderMinWidth = 80;
+  QuickFolderMaxWidth = 200;
+  QuickFolderButtonHeight = 40;
 var
   Item: TBookmark;
   Template: TDriveButtonFrame;
-  ButtonWidth: Single;
+  Metric: TTextLayout;
+  Widths: TArray<Single>;
 begin
   FItems := AItems;
   Visible := Length(AItems) > 0;
   if Assigned(FVisibilityChanged) then
     FVisibilityChanged(Visible);
+  Widths := nil;
   FolderButtons.BeginUpdate;
   try
     FButtons.Clear;
-    ButtonWidth := 0;
-    for Item in AItems do
-    begin
-      Template := TDriveButtonFrame.Create(nil);
-      FButtons.Add(Template);
-      Template.Width := FolderButtons.Tag;
-      Template.ChooseDrive.Text := Item.Title;
-      Template.ChooseDrive.TagString := Item.Id;
-      Template.ChooseDrive.Hint := Item.Address;
-      Template.ChooseDrive.ShowHint := True;
-      Template.ChooseDrive.OnMouseDown := OpenFolderMenu;
-      Template.ChooseDrive.OnClick := Pick;
-      Template.ChooseDrive.OnDblClick := CloseFolder;
-      Template.Parent := FolderButtons;
-      ButtonWidth := Template.Width;
+    Metric := TTextLayoutManager.DefaultTextLayout.Create;
+    try
+      Metric.WordWrap := False;
+      for Item in AItems do
+      begin
+        Template := TDriveButtonFrame.Create(nil);
+        FButtons.Add(Template);
+        Template.DriveCaption.Text := Item.Title;
+        Template.DriveCaption.TextSettings.HorzAlign := TTextAlign.Center;
+        Template.ChooseDrive.TagString := Item.Id;
+        Template.ChooseDrive.Hint := Item.Address;
+        Template.ChooseDrive.ShowHint := True;
+        Template.ChooseDrive.OnMouseDown := OpenFolderMenu;
+        Template.ChooseDrive.OnClick := Pick;
+        Template.ChooseDrive.OnDblClick := CloseFolder;
+        Template.DriveCaption.TextSettings.WordWrap := True;
+        Template.Height := QuickFolderButtonHeight;
+        Template.Parent := FolderButtons;
+        Metric.Font.Assign(Template.DriveCaption.TextSettings.Font);
+        Metric.Text := Item.Title;
+        Template.Width := EnsureRange(DriveButtonWidth(Metric.TextWidth, QuickFolderLabelPadding,
+          0), QuickFolderMinWidth, QuickFolderMaxWidth);
+        Widths := Widths + [Template.Width];
+      end;
+    finally
+      Metric.Free;
     end;
-    FolderButtons.Width := DriveButtonsWidth(ButtonWidth, FButtons.Count);
+    FolderButtons.Width := DriveButtonsSpan(Widths);
   finally
     FolderButtons.EndUpdate;
   end;

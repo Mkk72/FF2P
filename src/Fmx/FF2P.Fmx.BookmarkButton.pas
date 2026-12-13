@@ -15,6 +15,7 @@ uses
 type
   TBookmarkButtonFrame = class(TFrame)
     Button: TRectangle;
+    Icon: TImage;
     Caption: TLabel;
     Glow: TGlowEffect;
   private

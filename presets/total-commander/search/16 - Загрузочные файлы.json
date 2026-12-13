@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "kind": "total-commander-search",
+  "name": "Загрузочные файлы",
+  "masks": [
+    "boot.bak",
+    "boot.ini",
+    "bootfont.bin",
+    "cmldr",
+    "ntdetect.com",
+    "ntldr"
+  ],
+  "totalCommander": {
+    "searchFor": "boot.bak;boot.ini;bootfont.bin;cmldr;ntdetect.com;ntldr",
+    "searchIn": "",
+    "searchText": "",
+    "searchFlags": "0|00000200002||||||||22220|0000"
+  }
+}

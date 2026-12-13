@@ -193,8 +193,15 @@ object FilePanelFrame: TFilePanelFrame
     Size.Height = 20.000000000000000000
     Size.PlatformDefault = False
   end
+  object FileContextMenu: TPopupMenu
+    object SaveClipboardItem: TMenuItem
+      Text = 'Save clipboard to current folder'
+      OnClick = SaveClipboardClick
+    end
+  end
   object DetailGrid: TStringGrid
     Align = Client
+    PopupMenu = FileContextMenu
     ReadOnly = True
     RowCount = 0
     Options = [AlternatingRowBackground, ColumnResize, ColLines, RowSelect, AlwaysShowSelection, Header, HeaderClick]

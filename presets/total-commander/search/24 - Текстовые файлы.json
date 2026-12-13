@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "kind": "total-commander-search",
+  "name": "Текстовые файлы",
+  "masks": [
+    "*.bbs",
+    "*.cfg",
+    "*.dir",
+    "*.diz",
+    "*.htm",
+    "*.html",
+    "*.inf",
+    "*.ini",
+    "*.ion",
+    "*.log",
+    "*.me",
+    "*.nfo",
+    "*.reg",
+    "*.rtf",
+    "*.rus",
+    "*.scp",
+    "*.txt",
+    "*.wri",
+    "*.!!!"
+  ],
+  "totalCommander": {
+    "searchFor": "*.bbs;*.cfg;*.dir;*.diz;*.htm;*.html;*.inf;*.ini;*.ion;*.log;*.me;*.nfo;*.reg;*.rtf;*.rus;*.scp;*.txt;*.wri;*.!!!",
+    "searchIn": "",
+    "searchText": "",
+    "searchFlags": "0|00000200||||||||22220|0000"
+  }
+}

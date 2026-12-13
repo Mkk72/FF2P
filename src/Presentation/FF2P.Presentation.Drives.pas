@@ -3,13 +3,22 @@ unit FF2P.Presentation.Drives;
 interface
 
 uses
+  System.Math,
+  System.SysUtils,
   FF2P.Core.FilePorts,
   FF2P.Core.Operations,
   FF2P.Presentation.Skin;
 
 type
+  TDriveItem = record
+    Path: string;
+    IconPath: string;
+    IconStock: Integer;
+    Title: string;
+  end;
+
   IDriveBarView = interface
-    procedure ShowDrives(const ATitles: TArray<string>);
+    procedure ShowDrives(const AItems: TArray<TDriveItem>);
     procedure ShowDriveStatus(const AMessage: string);
   end;
 
@@ -19,7 +28,7 @@ type
     FReader: IVolumeReader;
     FOpenLocation: TSkinOpenLocation;
     FFrameId: string;
-    FVolumes: TArray<TVolumeInfo>;
+    FItems: TArray<TDriveItem>;
   public
     constructor Create(const AFrameId: string; const AView: IDriveBarView;
       const AReader: IVolumeReader; const AOpenLocation: TSkinOpenLocation);
@@ -27,13 +36,47 @@ type
     procedure OpenDrive(AIndex: Integer);
   end;
 
-function DriveButtonsWidth(AButtonWidth: Single; ACount: Integer): Single;
+function DriveTitle(const ARootPath: string; AIsNetwork: Boolean): string;
+function DriveButtonWidth(ATextWidth, ALabelPadding, AControlMargin: Single): Single;
+function DriveButtonsSpan(const AWidths: TArray<Single>): Single;
+function NetworkDriveItem: TDriveItem;
 
 implementation
 
-function DriveButtonsWidth(AButtonWidth: Single; ACount: Integer): Single;
+const
+  NetworkSuffix = ' (net)';
+  NetworkRoot = '\\';
+  NetworkStockIcon = 9;
+
+function DriveTitle(const ARootPath: string; AIsNetwork: Boolean): string;
 begin
-  Result := AButtonWidth * ACount;
+  Result := ARootPath;
+  if (Length(Result) > 1) and (Result[Length(Result)] = '\') then
+    Delete(Result, Length(Result), 1);
+  if AIsNetwork then
+    Result := Result + NetworkSuffix;
+end;
+
+function DriveButtonWidth(ATextWidth, ALabelPadding, AControlMargin: Single): Single;
+begin
+  Result := Ceil(ATextWidth) + 2 * (ALabelPadding + AControlMargin);
+end;
+
+function DriveButtonsSpan(const AWidths: TArray<Single>): Single;
+var
+  Width: Single;
+begin
+  Result := 0;
+  for Width in AWidths do
+    Result := Result + Width;
+end;
+
+function NetworkDriveItem: TDriveItem;
+begin
+  Result.Path := NetworkRoot;
+  Result.IconPath := '';
+  Result.IconStock := NetworkStockIcon;
+  Result.Title := '\';
 end;
 
 constructor TDriveBarPresenter.Create(const AFrameId: string; const AView: IDriveBarView;
@@ -47,11 +90,9 @@ begin
 end;
 
 procedure TDriveBarPresenter.Refresh;
-const
-  DriveSuffix: array[Boolean] of string = ('', ' (net)');
 var
   Volumes: TArray<TVolumeInfo>;
-  Titles: TArray<string>;
+  Items: TArray<TDriveItem>;
   Outcome: TOperationOutcome;
   Index: Integer;
 begin
@@ -61,19 +102,25 @@ begin
     FView.ShowDriveStatus(Outcome.MessageText);
     Exit;
   end;
-  FVolumes := Volumes;
-  SetLength(Titles, Length(Volumes));
+  SetLength(Items, Length(Volumes) + 1);
   for Index := 0 to High(Volumes) do
-    Titles[Index] := Volumes[Index].Root.Path + DriveSuffix[Volumes[Index].IsNetwork];
-  FView.ShowDrives(Titles);
+  begin
+    Items[Index].Path := Volumes[Index].Root.Path;
+    Items[Index].IconPath := '';
+    Items[Index].IconStock := 0;
+    Items[Index].Title := DriveTitle(Volumes[Index].Root.Path, Volumes[Index].IsNetwork);
+  end;
+  Items[High(Items)] := NetworkDriveItem;
+  FItems := Items;
+  FView.ShowDrives(FItems);
   FView.ShowDriveStatus('');
 end;
 
 procedure TDriveBarPresenter.OpenDrive(AIndex: Integer);
 begin
-  if (AIndex < 0) or (AIndex >= Length(FVolumes)) then
+  if (AIndex < 0) or (AIndex >= Length(FItems)) then
     Exit;
-  if FOpenLocation(FFrameId, FVolumes[AIndex].Root.Path) then
+  if FOpenLocation(FFrameId, FItems[AIndex].Path) then
     FView.ShowDriveStatus('')
   else
     FView.ShowDriveStatus('No file panel is bound to this drive bar');

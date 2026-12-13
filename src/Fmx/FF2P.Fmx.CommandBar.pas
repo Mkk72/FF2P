@@ -41,6 +41,7 @@ type
     FReadShift: TCommandBarShift;
     FInput: TCommandBarInput;
     FExit: TProc;
+    FResizing: Boolean;
     procedure ScrollReserveChanged(AReserve: Single);
     procedure ShowCommands(const AItems: TCommandBarItems);
   public
@@ -89,6 +90,7 @@ begin
   FScroll := THorizontalStripScroll.Create(ButtonScroll, ButtonRow);
   FScroll.BindHeight(ScrollReserveChanged);
   ModifierTimer.Enabled := True;
+  ScrollResized(ButtonScroll);
 end;
 
 procedure TCommandBarFrame.BindHeight(const AChanged: TProc<Single>);
@@ -104,9 +106,27 @@ begin
 end;
 
 procedure TCommandBarFrame.ScrollResized(Sender: TObject);
+var
+  Slot: TCommandBarSlot;
+  ButtonWidth: Single;
 begin
-  if Assigned(FScroll) then
+  if not Assigned(FScroll) or FResizing then
+    Exit;
+  FResizing := True;
+  try
+    ButtonWidth := CommandBarButtonWidth(ButtonScroll.Width);
+    ButtonRow.BeginUpdate;
+    try
+      ButtonRow.Width := ButtonWidth * Length(FButtons);
+      for Slot := Low(Slot) to High(Slot) do
+        FButtons[Slot].Width := ButtonWidth;
+    finally
+      ButtonRow.EndUpdate;
+    end;
     FScroll.Refresh;
+  finally
+    FResizing := False;
+  end;
 end;
 
 procedure TCommandBarFrame.ApplySkin(const ABindings: TArray<TSkinBinding>);

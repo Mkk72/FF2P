@@ -4,6 +4,13 @@ object BookmarkBarFrame: TBookmarkBarFrame
   Size.Width = 560.000000000000000000
   Size.Height = 100.000000000000000000
   Size.PlatformDefault = False
+  object Background: TRectangle
+    Align = Client
+    Fill.Color = xFFE8ECF1
+    Fill.Kind = Solid
+    HitTest = False
+    Stroke.Kind = None
+  end
   object EditButton: TSpeedButton
     Align = Left
     Size.Width = 36.000000000000000000

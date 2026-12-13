@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "kind": "total-commander-search",
+  "name": "Офис-Презентации",
+  "masks": [
+    "*.pptx",
+    "*.pptm",
+    "*.ppsx",
+    "*.potm",
+    "*.potx",
+    "*.ppt",
+    "*.pps",
+    "*.pot",
+    "*.odp",
+    "*.otp",
+    "*.odg",
+    "*.sxi",
+    "*.sti",
+    "*.sxd",
+    "*.fodp",
+    "*.uop",
+    "*.cgm"
+  ],
+  "totalCommander": {
+    "searchFor": "*.pptx; *.pptm; *.ppsx; *.potm; *.potx; *.ppt; *.pps; *.pot; *.odp; *.otp; *.odg; *.sxi; *.sti; *.sxd; *.fodp; *.uop; *.cgm",
+    "searchIn": "",
+    "searchText": "",
+    "searchFlags": "0|00000200||||||||22220|0000"
+  }
+}

@@ -34,6 +34,7 @@
     <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.ExternalPrograms.pas"/>
     <DCCReference Include="FF2P.Smoke.WindowsCases.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Skin.pas"/>
+    <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Toolbar.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Actions.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.ExternalPrograms.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.CommandLine.pas"/>
@@ -64,6 +65,8 @@
     <DCCReference Include="FF2P.Smoke.BookmarkCases.pas"/>
     <DCCReference Include="FF2P.Smoke.CopyCases.pas"/>
     <DCCReference Include="FF2P.Smoke.SelectionCases.pas"/>
+    <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Drives.pas"/>
+    <DCCReference Include="FF2P.Smoke.DriveCases.pas"/>
     <BuildConfiguration Include="Debug">
       <Key>Cfg_Debug</Key>
     </BuildConfiguration>

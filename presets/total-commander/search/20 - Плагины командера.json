@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "kind": "total-commander-search",
+  "name": "Плагины командера",
+  "masks": [
+    "*.wcx",
+    "*.wlx",
+    "*.wfx",
+    "*.wdx"
+  ],
+  "totalCommander": {
+    "searchFor": "*.wcx;*.wlx;*.wfx;*.wdx",
+    "searchIn": "",
+    "searchText": "",
+    "searchFlags": "0|00000200002||||||||22220|0000"
+  }
+}

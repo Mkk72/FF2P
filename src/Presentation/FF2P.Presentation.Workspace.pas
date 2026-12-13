@@ -4,9 +4,25 @@ interface
 
 uses
   System.SysUtils,
-  FF2P.Presentation.Skin;
+  FF2P.Presentation.Skin,
+  FF2P.Presentation.FolderTabs;
 
 type
+  TWorkspacePanelState = record
+    Id: string;
+    Tabs: TFolderTabState;
+  end;
+
+  TWorkspaceState = record
+    SkinPath, ActivePanel: string;
+    Panels: TArray<TWorkspacePanelState>;
+  end;
+
+  IWorkspaceSessionStore = interface
+    function Load: TWorkspaceState;
+    procedure Save(const AState: TWorkspaceState);
+  end;
+
   IWorkspaceView = interface
     procedure MountSkin(ASkin: TSkinDefinition);
     procedure ShowSkinError(const AMessage: string);

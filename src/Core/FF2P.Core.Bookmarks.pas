@@ -127,8 +127,6 @@ end;
 function BookmarkCaption(const AItem: TBookmark): string;
 begin
   Result := AItem.Title;
-  if AItem.Kind = bkFolder then
-    Result := Result + ' >';
 end;
 
 function BookmarkParent(const AItems: TArray<TBookmark>; const AId: string): string;

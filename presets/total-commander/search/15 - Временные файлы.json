@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "kind": "total-commander-search",
+  "name": "Временные файлы",
+  "masks": [
+    "~*.*",
+    "*.~~~",
+    "$*.*",
+    "*.$??",
+    "*.bak",
+    "*.log",
+    "*.old",
+    "*.org",
+    "*.pk",
+    "*.swp",
+    "*.tmp",
+    "*.temp",
+    "*.wbk"
+  ],
+  "totalCommander": {
+    "searchFor": "~*.*;*.~~~;$*.*;*.$??;*.bak;*.log;*.old;*.org;*.pk;*.swp;*.tmp;*.temp;*.wbk",
+    "searchIn": "",
+    "searchText": "",
+    "searchFlags": "0|00000200002|||||||||0000"
+  }
+}
