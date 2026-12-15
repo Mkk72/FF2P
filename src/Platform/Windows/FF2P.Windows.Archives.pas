@@ -238,6 +238,8 @@ begin
       if not TFile.Exists(Tool) then
         Exit(TOperationOutcome.Create(osFailed, 'RAR tool not found: ' + Tool));
       Params := 'x -y ';
+      if ARequest.Password <> '' then
+        Params := Params + '-p' + ARequest.Password + ' ';
       case ARequest.Overwrite of
         aoSkip: Params := Params + '-o- ';
         aoOverwrite, aoRename: Params := Params + '-o+ ';
@@ -258,6 +260,8 @@ begin
       if not TFile.Exists(Tool) then
         Exit(TOperationOutcome.Create(osFailed, '7-Zip tool not found: ' + Tool));
       Params := 'x -y ';
+      if ARequest.Password <> '' then
+        Params := Params + '-p' + ARequest.Password + ' ';
       case ARequest.Overwrite of
         aoSkip: Params := Params + '-aos ';
         aoRename: Params := Params + '-aou ';

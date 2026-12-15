@@ -906,7 +906,7 @@ begin
     if Dialog.ShowModal = mrOk then
     begin
       Request := BuildExtractRequest(Archives[0], Dialog.Destination, Dialog.Overwrite,
-        Dialog.EachToOwnFolder, Dialog.Mask);
+        Dialog.EachToOwnFolder, Dialog.Mask, Dialog.Password);
       RunArchiveOperation('Extracting ' + ExtractFileName(Archives[0]) + '...',
         'Archive unpacked',
         function: TOperationOutcome

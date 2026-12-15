@@ -1,7 +1,7 @@
 object ArchiveUnpackForm: TArchiveUnpackForm
   Caption = 'Unpack files'
   ClientWidth = 460
-  ClientHeight = 270
+  ClientHeight = 320
   Position = OwnerFormCenter
   Padding.Left = 8.000000000000000000
   Padding.Top = 8.000000000000000000
@@ -40,6 +40,18 @@ object ArchiveUnpackForm: TArchiveUnpackForm
     Align = Top
     Size.Height = 24.000000000000000000
     Size.PlatformDefault = False
+  end
+  object PasswordLabel: TLabel
+    Align = Top
+    Size.Height = 20.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Password (empty = none):'
+  end
+  object PasswordEdit: TEdit
+    Align = Top
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    Password = True
   end
   object SeparateCheck: TCheckBox
     Align = Top

@@ -23,6 +23,8 @@ type
     MaskEdit: TEdit;
     OverwriteLabel: TLabel;
     OverwriteCombo: TComboBox;
+    PasswordLabel: TLabel;
+    PasswordEdit: TEdit;
     SeparateCheck: TCheckBox;
     Footer: TLayout;
     OkButton: TButton;
@@ -31,12 +33,14 @@ type
     function GetOverwrite: TArchiveOverwrite;
     function GetSeparate: Boolean;
     function GetMask: string;
+    function GetPassword: string;
   public
     procedure Attach(const AArchiveName, ADestination: string; AEachToOwnFolder: Boolean);
     property Destination: string read GetDestination;
     property Overwrite: TArchiveOverwrite read GetOverwrite;
     property EachToOwnFolder: Boolean read GetSeparate;
     property Mask: string read GetMask;
+    property Password: string read GetPassword;
   end;
 
 implementation
@@ -58,6 +62,7 @@ begin
   OverwriteCombo.Items.Add('Skip existing files');
   OverwriteCombo.Items.Add('Rename extracted files');
   OverwriteCombo.ItemIndex := 0;
+  PasswordEdit.Text := '';
   SeparateCheck.IsChecked := AEachToOwnFolder;
 end;
 
@@ -79,6 +84,11 @@ end;
 function TArchiveUnpackForm.GetMask: string;
 begin
   Result := Trim(MaskEdit.Text);
+end;
+
+function TArchiveUnpackForm.GetPassword: string;
+begin
+  Result := PasswordEdit.Text;
 end;
 
 end.

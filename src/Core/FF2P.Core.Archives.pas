@@ -30,6 +30,7 @@ type
     Overwrite: TArchiveOverwrite;
     EachToOwnFolder: Boolean;
     Mask: string;
+    Password: string;
   end;
 
   IArchiveEngine = interface
@@ -49,7 +50,7 @@ function BuildPackRequest(const ABaseDirectory, AArchivePath: string;
   AVolumeSize: Integer = 0; ASfx: Boolean = False): TArchivePackRequest;
 function BuildExtractRequest(const AArchivePath, ADestination: string;
   AOverwrite: TArchiveOverwrite; AEachToOwnFolder: Boolean;
-  const AMask: string = ''): TArchiveExtractRequest;
+  const AMask: string = ''; const APassword: string = ''): TArchiveExtractRequest;
 function IsArchiveFile(const AFileName: string): Boolean;
 
 implementation
@@ -134,7 +135,7 @@ end;
 
 function BuildExtractRequest(const AArchivePath, ADestination: string;
   AOverwrite: TArchiveOverwrite; AEachToOwnFolder: Boolean;
-  const AMask: string): TArchiveExtractRequest;
+  const AMask: string; const APassword: string): TArchiveExtractRequest;
 begin
   Result := Default(TArchiveExtractRequest);
   Result.ArchivePath := AArchivePath;
@@ -142,6 +143,7 @@ begin
   Result.Overwrite := AOverwrite;
   Result.EachToOwnFolder := AEachToOwnFolder;
   Result.Mask := AMask;
+  Result.Password := APassword;
 end;
 
 end.
