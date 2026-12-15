@@ -1,0 +1,72 @@
+object SelectionMaskForm: TSelectionMaskForm
+  Caption = 'Select by mask'
+  ClientWidth = 460
+  ClientHeight = 330
+  Position = OwnerFormCenter
+  Padding.Left = 8.000000000000000000
+  Padding.Top = 8.000000000000000000
+  Padding.Right = 8.000000000000000000
+  Padding.Bottom = 8.000000000000000000
+  object PromptLabel: TLabel
+    Align = Top
+    Size.Height = 40.000000000000000000
+    Size.PlatformDefault = False
+    TextSettings.WordWrap = True
+    Text = 'Enter a file mask (example: *.txt;*.doc) or a regular expression with <, for example, <[ab].*'
+  end
+  object MaskEdit: TEdit
+    Align = Top
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    Text = '*'
+  end
+  object TemplatesLabel: TLabel
+    Align = Top
+    Size.Height = 20.000000000000000000
+    Size.PlatformDefault = False
+    TextSettings.WordWrap = False
+    Text = 'or select a file type by template:'
+  end
+  object Footer: TLayout
+    Align = Bottom
+    Size.Height = 34.000000000000000000
+    Size.PlatformDefault = False
+    object ScopeCombo: TComboBox
+      Align = Left
+      Size.Width = 150.000000000000000000
+      Size.PlatformDefault = False
+      Items.Strings = (
+        'Files and folders'
+        'Files'
+        'Folders')
+      ItemIndex = 0
+    end
+    object TemplateButton: TButton
+      Align = Right
+      Size.Width = 96.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Template...'
+      OnClick = TemplateButtonClick
+    end
+    object CancelButton: TButton
+      Align = Right
+      Size.Width = 86.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Cancel'
+      ModalResult = 2
+      Cancel = True
+    end
+    object OkButton: TButton
+      Align = Right
+      Size.Width = 86.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'OK'
+      ModalResult = 1
+      Default = True
+    end
+  end
+  object TemplateList: TListBox
+    Align = Client
+    OnChange = TemplateListChange
+  end
+end

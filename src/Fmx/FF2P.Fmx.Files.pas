@@ -22,6 +22,7 @@ uses
   FMX.Menus,
   FMX.Graphics,
   FMX.TextLayout,
+  FF2P.Core.FilePorts,
   FF2P.Presentation.FileView,
   FF2P.Core.FileSelection,
   FF2P.Presentation.Selection,
@@ -30,12 +31,17 @@ uses
   FF2P.Fmx.FileStatus,
   FF2P.Fmx.StripScroll,
   FF2P.Fmx.BookmarkDrag,
+  FF2P.Fmx.FileDrag,
+  FF2P.Presentation.FileDrag,
   FF2P.Presentation.Bookmarks,
   FF2P.Presentation.Language,
   FF2P.Presentation.Search,
   FF2P.Presentation.Actions;
 
 type
+  TFileDropEvent = reference to procedure(const ARequest: TFileDragRequest;
+    const ATargetPanelId: string; const ADestination: TFileLocation);
+
   TFilePanelFrame = class(TFrame, IFilePanelView, ISelectionView, IFileDetailsView,
     ISearchResultsView, IFileColumnWidthView)
     AddressScroll: THorzScrollBox;
@@ -52,6 +58,10 @@ type
     DetailGrid: TStringGrid;
     FileContextMenu: TPopupMenu;
     SaveClipboardItem: TMenuItem;
+    DropMenu: TPopupMenu;
+    DropCopyItem: TMenuItem;
+    DropMoveItem: TMenuItem;
+    DropShortcutItem: TMenuItem;
     NameColumn: TStringColumn;
     ExtensionColumn: TStringColumn;
     SizeColumn: TStringColumn;
@@ -63,13 +73,10 @@ type
     ExtensionCheck: TCheckBox;
     SizeCheck: TCheckBox;
     ModifiedCheck: TCheckBox;
-    MaskRow: THorzScrollBox;
-    MaskContent: TLayout;
-    MaskEdit: TEdit;
-    MaskScope: TComboBox;
-    MaskApply: TButton;
-    MaskCancel: TButton;
     procedure SaveClipboardClick(Sender: TObject);
+    procedure DropCopyItemClick(Sender: TObject);
+    procedure DropMoveItemClick(Sender: TObject);
+    procedure DropShortcutItemClick(Sender: TObject);
     procedure AddressStyleApplied(Sender: TObject);
     procedure ScrollRowsResized(Sender: TObject);
     procedure ClearFilterClick(Sender: TObject);
@@ -92,11 +99,8 @@ type
     function RowIcon(const ARow: TFileDetailRow): TBitmap;
     procedure GridMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Single);
     procedure FilterKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar; Shift: TShiftState);
-    procedure ApplyMaskClick(Sender: TObject);
     procedure FolderDragMove(Sender: TObject; Shift: TShiftState; X, Y: Single);
     procedure GridMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Single);
-    procedure CancelMaskClick(Sender: TObject);
-    procedure MaskKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar; Shift: TShiftState);
     procedure AddressKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar; Shift: TShiftState);
     procedure ListKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar; Shift: TShiftState);
     procedure PanelEntered(Sender: TObject);
@@ -107,10 +111,12 @@ type
     FPresenter: TFilePanelPresenter;
     FActions: IActionDispatcher;
     FPanelId: string;
-    FAddressScroll, FColumnsScroll, FMaskScroll: THorizontalControlRow;
+    FAddressScroll, FColumnsScroll: THorizontalControlRow;
     FColumnWidths: TFileColumnWidthPresenter;
     FFilterPresets: IFileFilterPresetStore;
     FFilterLanguage: IUiLanguage;
+    FLastMask: string;
+    FLastMaskScope: TSelectionScope;
     FStatus: TFileStatusFrame;
     FUpdating, FApplyingViewSettings: Boolean;
     FDetails: TArray<TFileDetailRow>;
@@ -122,6 +128,14 @@ type
     FDetailedNameWidth: Single;
     FIconCache: TDictionary<string, TBitmap>;
     FFolderDrag: TFileBookmarkDrag;
+    FTransferDrag: TFileTransferDrag;
+    FOnDropFiles: TFileDropEvent;
+    FDropRequest: TFileDragRequest;
+    FDropDestination: TFileLocation;
+    procedure DoDrop(const AKind: TFileDragKind);
+    procedure GridDragOver(Sender: TObject; const Data: TDragObject; const Point: TPointF;
+      var Operation: TDragOperation);
+    procedure GridDragDrop(Sender: TObject; const Data: TDragObject; const Point: TPointF);
     procedure ApplyFilter(const AMask: string);
     procedure UpdateFilterHistory;
     procedure UpdateRowCaptions;
@@ -146,6 +160,7 @@ type
     procedure ShowMarks(const AMarks: TArray<Boolean>; ACursor: Integer);
     procedure ShowMaskPrompt(AVisible: Boolean);
     procedure ShowSelectionError(const AMessage: string);
+    property OnDropFiles: TFileDropEvent read FOnDropFiles write FOnDropFiles;
   end;
 
 implementation
@@ -154,8 +169,10 @@ uses
   System.SysUtils,
   System.IOUtils,
   FF2P.Fmx.FilterPresets,
+  FF2P.Fmx.SelectionMaskDialog,
   FF2P.Fmx.ToolbarIcons,
   FF2P.Core.Operations,
+  FF2P.Presentation.SelectionMask,
   FF2P.Presentation.Skin,
   FF2P.Presentation.ClipboardSave,
   FMX.Grid.Style
@@ -185,8 +202,8 @@ begin
     [RefreshButton, ReturnToFilesButton, ClearFilterButton, FilterPresetButton, FilterEdit], AddressEdit.Tag);
   FColumnsScroll := THorizontalControlRow.Create(ColumnsScroll, ColumnsBar,
     [ModeButton, FileIconsCheck, FolderIconsCheck, ExtensionCheck, SizeCheck, ModifiedCheck]);
-  FMaskScroll := THorizontalControlRow.Create(MaskRow, MaskContent,
-    [MaskApply, MaskCancel, MaskScope], MaskEdit.Tag);
+  FLastMask := '*';
+  FLastMaskScope := ssAllItems;
   ApplyAppearance(DefaultFilePanelAppearance);
   ScrollRowsResized(Self);
 end;
@@ -206,9 +223,9 @@ var
 begin
   FreeAndNil(FAddressScroll);
   FreeAndNil(FColumnsScroll);
-  FreeAndNil(FMaskScroll);
   FreeAndNil(FColumnWidths);
   FFolderDrag.Free;
+  FTransferDrag.Free;
   FPresenter.Free;
   FPresenter := nil;
   if Assigned(FIconCache) then
@@ -235,6 +252,9 @@ begin
   DetailGrid.OnDblClick := ListOpened;
   DetailGrid.OnEnter := PanelEntered;
   DetailGrid.OnDrawColumnCell := GridCellDraw;
+  FTransferDrag := TFileTransferDrag.Create;
+  DetailGrid.OnDragOver := GridDragOver;
+  DetailGrid.OnDragDrop := GridDragDrop;
 end;
 
 procedure TFilePanelFrame.FocusFileList;
@@ -286,8 +306,6 @@ begin
     FAddressScroll.Refresh;
   if Assigned(FColumnsScroll) then
     FColumnsScroll.Refresh;
-  if Assigned(FMaskScroll) then
-    FMaskScroll.Refresh;
 end;
 
 procedure TFilePanelFrame.AddressStyleApplied(Sender: TObject);
@@ -304,6 +322,9 @@ begin
   FFilterPresets := APresets;
   FFilterLanguage := ALanguage;
   FilterPresetButton.Enabled := Assigned(APresets);
+  DropCopyItem.Text := UiText(ALanguage, 'drop.copy', 'Copy');
+  DropMoveItem.Text := UiText(ALanguage, 'drop.move', 'Move');
+  DropShortcutItem.Text := UiText(ALanguage, 'drop.shortcut', 'Create shortcut');
   FPresenter.ConfigureFilterHistory(AHistory);
   UpdateFilterHistory;
 end;
@@ -653,18 +674,30 @@ procedure TFilePanelFrame.GridMouseDown(Sender: TObject; Button: TMouseButton; S
 var
   RowIndex: Integer;
   Path, Caption: string;
-  Group: Boolean;
+  Group, BookmarkDrag: Boolean;
 begin
   if not Assigned(FPresenter) then
     Exit;
   FPresenter.Activate;
   RowIndex := DetailGrid.RowByPoint(X, Y);
   FFolderDrag.Cancel;
-  if (Button = TMouseButton.mbLeft) and
-    FPresenter.BookmarkDragSource(RowIndex, Path, Caption, Group) then
+  FTransferDrag.Cancel;
+  BookmarkDrag := (Button = TMouseButton.mbLeft) and
+    FPresenter.BookmarkDragSource(RowIndex, Path, Caption, Group);
+  if BookmarkDrag then
+  begin
     FFolderDrag.Arm(Path, Caption, Group, X, Y);
+    PrepareFileDrag(FPresenter.SelectedLocations,
+      DragKindFromModifiers(ssCtrl in Shift, ssShift in Shift, fdkCopy),
+      DetailGrid, FPanelId, False);
+  end;
   if RowIndex >= 0 then
     FPresenter.SelectionPresenter.HandleMouse(MouseGesture(Button, Shift), RowIndex);
+  if (Button = TMouseButton.mbLeft) and (RowIndex >= 0) and not BookmarkDrag then
+    FTransferDrag.Arm(FPresenter.SelectedLocations,
+      DragKindFromModifiers(ssCtrl in Shift, ssShift in Shift, fdkCopy), FPanelId, DetailGrid, X, Y)
+  else if (Button = TMouseButton.mbRight) and (RowIndex >= 0) then
+    FTransferDrag.Arm(FPresenter.SelectedLocations, fdkCopy, FPanelId, DetailGrid, X, Y, True);
 end;
 
 procedure TFilePanelFrame.FilterKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar;
@@ -717,16 +750,30 @@ begin
 end;
 
 procedure TFilePanelFrame.ShowMaskPrompt(AVisible: Boolean);
+var
+  Dialog: TSelectionMaskForm;
+  Mode: TSelectionMaskMode;
 begin
-  MaskRow.Visible := AVisible;
-  FMaskScroll.Refresh;
-  if AVisible then
-  begin
-    MaskEdit.SetFocus;
-    MaskEdit.SelectAll;
-  end
-  else if Assigned(Root) then
-    FocusRows;
+  if not AVisible or not Assigned(FPresenter) or not SelectionMaskDialogEnabled then
+    Exit;
+  if FPresenter.SelectionPresenter.MaskClearing then
+    Mode := smmClear
+  else
+    Mode := smmMark;
+  Dialog := TSelectionMaskForm.Create(Self);
+  try
+    Dialog.Attach(FFilterLanguage, Mode, FFilterPresets, FLastMask, FLastMaskScope);
+    if Dialog.ShowModal = mrOk then
+    begin
+      FLastMask := Dialog.SelectedMask;
+      FLastMaskScope := Dialog.SelectedScope;
+      FPresenter.SelectionPresenter.ApplyMask(FLastMask, FLastMaskScope);
+    end
+    else
+      FPresenter.SelectionPresenter.CancelMask;
+  finally
+    Dialog.Free;
+  end;
 end;
 
 procedure TFilePanelFrame.ShowSelectionError(const AMessage: string);
@@ -738,37 +785,97 @@ end;
 procedure TFilePanelFrame.FolderDragMove(Sender: TObject; Shift: TShiftState; X, Y: Single);
 begin
   if ssLeft in Shift then
-    FFolderDrag.Move(X, Y)
+  begin
+    FFolderDrag.Move(X, Y);
+    FTransferDrag.Move(X, Y);
+  end
+  else if ssRight in Shift then
+    FTransferDrag.Move(X, Y)
   else
+  begin
     FFolderDrag.Cancel;
+    FTransferDrag.Cancel;
+  end;
 end;
 
 procedure TFilePanelFrame.GridMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Single);
 begin
   if Button = TMouseButton.mbLeft then
+  begin
     FFolderDrag.Cancel;
+    FTransferDrag.Cancel;
+  end
+  else if Button = TMouseButton.mbRight then
+    FTransferDrag.Cancel;
 end;
 
-procedure TFilePanelFrame.ApplyMaskClick(Sender: TObject);
+procedure TFilePanelFrame.GridDragOver(Sender: TObject; const Data: TDragObject;
+  const Point: TPointF; var Operation: TDragOperation);
+var
+  Request: TFileDragRequest;
 begin
-  FPresenter.SelectionPresenter.ApplyMask(MaskEdit.Text, TSelectionScope(MaskScope.ItemIndex));
-end;
-
-procedure TFilePanelFrame.CancelMaskClick(Sender: TObject);
-begin
-  FPresenter.SelectionPresenter.CancelMask;
-end;
-
-procedure TFilePanelFrame.MaskKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar; Shift: TShiftState);
-begin
-  if Key = vkReturn then
-    ApplyMaskClick(Sender)
-  else if Key = vkEscape then
-    CancelMaskClick(Sender)
-  else
+  Operation := TDragOperation.None;
+  if not Assigned(FOnDropFiles) or not Assigned(FPresenter) or not TryFileDrag(Data, Request) then
     Exit;
-  Key := 0;
-  KeyChar := #0;
+  if not CanDropInto(Request.Sources, FPresenter.CurrentLocation) then
+    Exit;
+  if Request.Kind = fdkMove then
+    Operation := TDragOperation.Move
+  else
+    Operation := TDragOperation.Copy;
+end;
+
+procedure TFilePanelFrame.GridDragDrop(Sender: TObject; const Data: TDragObject;
+  const Point: TPointF);
+var
+  Request: TFileDragRequest;
+  Destination: TFileLocation;
+begin
+  if not Assigned(FOnDropFiles) or not Assigned(FPresenter) then
+    Exit;
+  if not TryFileDrag(Data, Request) then
+    Exit;
+  FinishFileDrag;
+  Destination := FPresenter.CurrentLocation;
+  if not CanDropInto(Request.Sources, Destination) then
+    Exit;
+  if Request.RightButton then
+  begin
+    FDropRequest := Request;
+    FDropDestination := Destination;
+    DropMenu.Popup(Point.X, Point.Y);
+    Exit;
+  end;
+  FOnDropFiles(Request, FPanelId, Destination);
+end;
+
+procedure TFilePanelFrame.DoDrop(const AKind: TFileDragKind);
+var
+  Request: TFileDragRequest;
+  Destination: TFileLocation;
+begin
+  Request := FDropRequest;
+  Request.Kind := AKind;
+  Destination := FDropDestination;
+  FDropRequest := Default(TFileDragRequest);
+  FDropDestination := Default(TFileLocation);
+  if Assigned(FOnDropFiles) then
+    FOnDropFiles(Request, FPanelId, Destination);
+end;
+
+procedure TFilePanelFrame.DropCopyItemClick(Sender: TObject);
+begin
+  DoDrop(fdkCopy);
+end;
+
+procedure TFilePanelFrame.DropMoveItemClick(Sender: TObject);
+begin
+  DoDrop(fdkMove);
+end;
+
+procedure TFilePanelFrame.DropShortcutItemClick(Sender: TObject);
+begin
+  DoDrop(fdkShortcut);
 end;
 
 procedure TFilePanelFrame.AddressKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar;

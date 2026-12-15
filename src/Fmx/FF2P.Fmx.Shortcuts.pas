@@ -60,12 +60,19 @@ var
   NamedKey: TNamedKey;
 begin
   // The standard Windows +/- keys share the selection bindings with numpad +/-.
-  if (ssCtrl in AShift) and not (ssAlt in AShift) then
+  if AKey = $BB then
   begin
-    if AKey = $BB then
+    if (ssCtrl in AShift) and not (ssAlt in AShift) then
       Exit('Ctrl+Num+');
-    if (AKey = $BD) and not (ssShift in AShift) then
+    if not (ssCtrl in AShift) and not (ssAlt in AShift) then
+      Exit('Num+');
+  end;
+  if AKey = $BD then
+  begin
+    if (ssCtrl in AShift) and not (ssAlt in AShift) then
       Exit('Ctrl+Num-');
+    if not (ssCtrl in AShift) and not (ssAlt in AShift) and not (ssShift in AShift) then
+      Exit('Num-');
   end;
   for NamedKey in NamedKeys do
     if AKey = NamedKey.Code then

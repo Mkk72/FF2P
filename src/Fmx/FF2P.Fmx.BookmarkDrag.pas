@@ -14,7 +14,8 @@ uses
   FMX.Forms,
   FMX.Platform,
   FMX.Graphics,
-  FF2P.Presentation.Bookmarks;
+  FF2P.Presentation.Bookmarks,
+  FF2P.Fmx.FileDrag;
 
 type
   TBookmarkDrop = record
@@ -244,6 +245,7 @@ begin
     Service.BeginDragDrop(SourceForm, Data, Preview);
   finally
     ActiveDrop := Default(TBookmarkDrop);
+    FinishFileDrag;
     Preview.Free;
   end;
 end;

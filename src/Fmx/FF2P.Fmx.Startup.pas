@@ -32,6 +32,9 @@ uses
   FF2P.Presentation.FileView,
   FF2P.Presentation.Bookmarks,
   FF2P.Presentation.Copy,
+  FF2P.Presentation.TransferConflicts,
+  FF2P.Windows.Conflicts,
+  FF2P.Fmx.FileConflictDialog,
   FF2P.Presentation.Search,
   FF2P.Presentation.CopyJobs,
   FF2P.Presentation.FilePanel,
@@ -39,6 +42,8 @@ uses
   FF2P.Presentation.Skin,
   FF2P.Presentation.SplitRatio,
   FF2P.Fmx.DriveBar,
+  FF2P.Fmx.Files,
+  FF2P.Presentation.FileDrag,
   FF2P.Presentation.Actions,
   FF2P.Presentation.Toolbar,
   FF2P.Storage.ToolbarJson,
@@ -49,6 +54,7 @@ uses
   FF2P.Windows.FileSources,
   FF2P.Windows.Navigation,
   FF2P.Windows.ShellFiles,
+  FF2P.Windows.FileCopy,
   FF2P.Windows.ExternalPrograms,
   FF2P.Presentation.ExternalPrograms,
   FF2P.Presentation.FileTextCopy,
@@ -64,6 +70,7 @@ uses
   FF2P.Fmx.QuickFolders,
   FF2P.Fmx.CopyPanels,
   FF2P.Fmx.FileOperationDialog,
+  FF2P.Fmx.SelectionMaskDialog,
   FF2P.Fmx.SearchDialog,
   FF2P.Fmx.Main,
   FF2P.Fmx.Smoke,
@@ -231,6 +238,7 @@ var
   Copy: TWorkspaceCopyPresenter;
   Spec: TFileCommandSpec;
   Prompt: IFileCommandPrompt;
+  Frame: TFilePanelFrame;
 begin
   Settings := Default(TShellSettings);
   Settings.MutationRoot := ASmokeRoot;
@@ -242,11 +250,15 @@ begin
 
   Registry := TCommandRegistry<TFileCommandContext, TNoOutput>.Create;
   Dispatcher := Registry;
-  Registry.RegisterCommand(CopyFilesCommandId, TCopyFiles.Create(TShellFileOperations.Create(Settings)));
+  Registry.RegisterCommand(CopyFilesCommandId, TCopyFiles.Create(TCopyFileEx.Create(Settings)));
   Registry.RegisterCommand(MoveFilesCommandId, TMoveFiles.Create(TShellFileOperations.Create(Settings)));
   Registry.RegisterCommand(DeleteFilesCommandId, TDeleteFiles.Create(TShellFileOperations.Create(Settings)));
   Registry.RegisterCommand(RenameFileCommandId, TRenameFile.Create(TShellFileOperations.Create(Settings)));
   Registry.RegisterCommand(CreateDirectoryCommandId, TCreateDirectory.Create(TShellFileOperations.Create(Settings)));
+  Registry.RegisterCommand(CreateTextFileCommandId, TCreateTextFile.Create(TShellFileOperations.Create(Settings)));
+  Registry.RegisterCommand(CreateShortcutCommandId, TCreateShortcut.Create(TShellFileOperations.Create(Settings)));
+  Registry.RegisterCommand(ShowPropertiesCommandId, TShowProperties.Create(TShellFileOperations.Create(Settings)));
+  Registry.RegisterCommand(SetAttributesCommandId, TSetAttributes.Create(TShellFileOperations.Create(Settings)));
   if Assigned(ASmokeDriver) then
     Prompt := TFileCommandPrompt.Create(AForm, ALanguage,
       function(ADialog: TFileOperationForm): TModalResult
@@ -256,8 +268,16 @@ begin
   else
     Prompt := TFileCommandPrompt.Create(AForm, ALanguage);
   Copy := TWorkspaceCopyPresenter.Create(AForm, TWorkspaceCopyPanels.Create(AHost, AActivity),
-    TCopyJobs.Create(Dispatcher), Prompt, AForm);
+    TCopyJobs.Create(Dispatcher), Prompt, AForm,
+    TFileConflictPrompt.Create(Application.MainForm, ALanguage), TWindowsConflictMetadata.Create);
   AForm.ConfigureCopy(Copy);
+  for Frame in AHost.FileFrames do
+    Frame.OnDropFiles :=
+      procedure(const ARequest: TFileDragRequest; const ATargetPanelId: string;
+        const ADestination: TFileLocation)
+      begin
+        Copy.DropFiles(ARequest, ATargetPanelId, ADestination);
+      end;
   for Spec in FileCommandSpecs do
     AActions.RegisterCommand(Spec.Id, TBindingAction.Create(
     procedure(const ABinding: TSkinBinding)
@@ -477,6 +497,7 @@ begin
   end;
   WorkspaceForm.ApplyLanguage(Language);
   SmokeDriver := nil;
+  SelectionMaskDialogEnabled := not ASmoke;
   if ASmoke then
     SmokeDriver := TFileOperationModalDriver.Create(WorkspaceForm);
   ConfigureCopy(WorkspaceForm, Host, ActivityObject, ASmoke, ASmokeRoot, Language, Actions, SmokeDriver);

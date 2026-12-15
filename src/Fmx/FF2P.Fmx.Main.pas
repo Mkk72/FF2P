@@ -118,6 +118,7 @@ uses
   Winapi.CommCtrl,
   FF2P.Presentation.FilePanel,
   FF2P.Presentation.FileView,
+  FF2P.Presentation.FileDrag,
   FF2P.Fmx.Files,
   FF2P.Fmx.FileOperationDialog,
   FF2P.Core.FilePorts;
@@ -276,9 +277,19 @@ begin
 end;
 
 procedure TWorkspaceForm.MountSkin(ASkin: TSkinDefinition);
+var
+  Frame: TFilePanelFrame;
 begin
   ResetAltSearch;
   FHost.Mount(ASkin);
+  if Assigned(FCopy) then
+    for Frame in FHost.FileFrames do
+      Frame.OnDropFiles :=
+        procedure(const ARequest: TFileDragRequest; const ATargetPanelId: string;
+          const ADestination: TFileLocation)
+        begin
+          FCopy.DropFiles(ARequest, ATargetPanelId, ADestination);
+        end;
   FCommandBar.ApplySkin(FHost.Bindings);
   ShowCopyStatus('');
 end;
@@ -440,10 +451,23 @@ end;
 procedure TWorkspaceForm.KeyDown(var Key: Word; var KeyChar: WideChar; Shift: TShiftState);
 var
   Shortcut: string;
+  Panel: TFilePanelPresenter;
 begin
   if not BookmarkEditorArea.Visible and Assigned(FHost) and (Key <> 0) then
   begin
     Shortcut := ShortcutName(Key, Shift);
+    // FMX delivers non-dialog keys only to the focused control; handle the
+    // selection mask keys at the form level so +/- always reach the panel.
+    if ((Shortcut = 'Num+') or (Shortcut = 'Num-')) and Assigned(ActiveControl) then
+    begin
+      Panel := FHost.FilePanelForList(ActiveControl);
+      if Assigned(Panel) and Panel.SelectionPresenter.HandleKey(Shortcut) then
+      begin
+        Key := 0;
+        KeyChar := #0;
+        Exit;
+      end;
+    end;
     // FMX grids consume F2 for in-place editing even when read-only.
     if HandleCommandLineKey(Key, Shift) or FHost.FocusForKey(Shortcut) or
       FHost.OpenTabForKey(Shortcut) or FHost.PinForKey(Shortcut) or

@@ -12,12 +12,20 @@ type
     FDestinationDirectory: TFileLocation;
     FName: string;
     FBackground: Boolean;
+    FReplaceConfirmed: Boolean;
+    FRenameConfirmed: Boolean;
+    FAttributes: TFileAttributes;
     FSelectedLocations: TArray<TFileLocation>;
   public
     class function Capture(const ASourceDirectory, ADestinationDirectory: TFileLocation;
-      const ASelectedLocations: TArray<TFileLocation>; const AName: string = ''; ABackground: Boolean = False): TFileCommandContext; static;
+      const ASelectedLocations: TArray<TFileLocation>; const AName: string = '';
+      ABackground: Boolean = False; AReplaceConfirmed: Boolean = False;
+      ARenameConfirmed: Boolean = False; const AAttributes: TFileAttributes = []): TFileCommandContext; static;
     function CopyRequest: TCopyRequest;
     property Background: Boolean read FBackground;
+    property ReplaceConfirmed: Boolean read FReplaceConfirmed;
+    property RenameConfirmed: Boolean read FRenameConfirmed;
+    property Attributes: TFileAttributes read FAttributes;
     property Name: string read FName;
     property SourceDirectory: TFileLocation read FSourceDirectory;
     property DestinationDirectory: TFileLocation read FDestinationDirectory;
@@ -27,10 +35,15 @@ implementation
 
 class function TFileCommandContext.Capture(
   const ASourceDirectory, ADestinationDirectory: TFileLocation;
-  const ASelectedLocations: TArray<TFileLocation>; const AName: string; ABackground: Boolean): TFileCommandContext;
+  const ASelectedLocations: TArray<TFileLocation>; const AName: string; ABackground: Boolean;
+  AReplaceConfirmed: Boolean; ARenameConfirmed: Boolean;
+  const AAttributes: TFileAttributes): TFileCommandContext;
 begin
   Result.FName := AName;
   Result.FBackground := ABackground;
+  Result.FReplaceConfirmed := AReplaceConfirmed;
+  Result.FRenameConfirmed := ARenameConfirmed;
+  Result.FAttributes := AAttributes;
   Result.FSourceDirectory := ASourceDirectory;
   Result.FDestinationDirectory := ADestinationDirectory;
   Result.FSelectedLocations := System.Copy(ASelectedLocations);
@@ -40,6 +53,7 @@ function TFileCommandContext.CopyRequest: TCopyRequest;
 begin
   Result.Sources := System.Copy(FSelectedLocations);
   Result.Destination := FDestinationDirectory;
+  Result.Name := FName;
 end;
 
 end.

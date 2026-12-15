@@ -47,6 +47,8 @@ begin
   Context.Cancellation := ACancellation;
   Context.SuppressProgressUi := ARequest.Background;
   Context.Unattended := ARequest.Background;
+  Context.ReplaceConfirmed := ARequest.ReplaceConfirmed;
+  Context.RenameConfirmed := ARequest.RenameConfirmed;
   if Assigned(AProgress) then
   begin
     Context.Progress := AProgress.WorkSink;

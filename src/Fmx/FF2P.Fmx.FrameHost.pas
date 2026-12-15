@@ -94,6 +94,7 @@ type
     function SelectedEntries(const ASource: string): TArray<TFileEntry>;
     function DirectoryPath(const ASource: string): string;
     function FilePanelCount: Integer;
+    function FileFrames: TArray<TFilePanelFrame>;
     function CaptureSession(const ASkinPath: string): TWorkspaceState;
     procedure RestoreSession(const AState: TWorkspaceState);
     function FilePanelIds: TArray<string>;
@@ -360,6 +361,15 @@ begin
   SetLength(Result, Length(FFileOrder));
   for Index := 0 to High(FFileOrder) do
     Result[Index] := FFileOrder[Index].Id;
+end;
+
+function TFrameHost.FileFrames: TArray<TFilePanelFrame>;
+var
+  Index: Integer;
+begin
+  SetLength(Result, Length(FFileOrder));
+  for Index := 0 to High(FFileOrder) do
+    Result[Index] := FFileOrder[Index].FileFrame;
 end;
 
 function TFrameHost.ActiveFileFrame: TFilePanelFrame;

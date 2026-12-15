@@ -3,7 +3,11 @@ unit FF2P.Fmx.Factories;
 interface
 
 uses
+  FF2P.Core.CommandRegistry,
+  FF2P.Core.FileCommands,
   FF2P.Core.FilePorts,
+  FF2P.Core.Operations,
+  FF2P.Presentation.FileDrag,
   FF2P.Presentation.FilePanel,
   FF2P.Presentation.Actions,
   FF2P.Presentation.FileView,
@@ -91,6 +95,27 @@ begin
     Frame.Attach(Result.FilePresenter);
     Frame.ConfigureFileActions(FActions, ASpec.Id,
       UiText(FLanguage, 'menu.saveclipboard', 'Save clipboard to current folder'));
+    Frame.OnDropFiles :=
+      procedure(const ARequest: TFileDragRequest; const ATargetPanelId: string;
+        const ADestination: TFileLocation)
+      var
+        Binding: TSkinBinding;
+        Context: TOperationContext;
+        Output: TNoOutput;
+      begin
+        if Length(ARequest.Sources) = 0 then
+          Exit;
+        Binding := Default(TSkinBinding);
+        if ARequest.Kind = fdkMove then
+          Binding.CommandId := MoveFilesCommandId
+        else
+          Binding.CommandId := CopyFilesCommandId;
+        Binding.Key := 'drop';
+        Binding.Source := ARequest.SourcePanelId;
+        Binding.Destination := ATargetPanelId;
+        Context := Default(TOperationContext);
+        FActions.Invoke(Binding.CommandId, Binding, Context, Output);
+      end;
     Result.FocusFileList := Frame.FocusFileList;
     Result.FileList := Frame.DetailGrid;
     Result.FileFrame := Frame;

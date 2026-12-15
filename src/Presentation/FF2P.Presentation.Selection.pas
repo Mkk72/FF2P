@@ -40,6 +40,7 @@ type
     FBindings: TArray<TSkinBinding>;
     FCommands: TSelectionCommands;
     FPending: TSelectionAction;
+    FMaskClearing: Boolean;
     FOnMarksChanged: TProc;
     function Handle(const AGesture: string; AIndex: Integer; AMouse: Boolean): Boolean;
   public
@@ -52,6 +53,7 @@ type
     procedure HandleMouse(const AGesture: string; AIndex: Integer);
     procedure ApplyMask(const AMask: string; AScope: TSelectionScope);
     procedure CancelMask;
+    property MaskClearing: Boolean read FMaskClearing;
   end;
 
 implementation
@@ -224,6 +226,7 @@ begin
       if Command.NeedsMask then
       begin
         FPending := Command.Action;
+        FMaskClearing := SameText(Binding.CommandId, 'selection.clear-mask');
         FView.ShowMaskPrompt(True);
       end
       else

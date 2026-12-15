@@ -32,6 +32,7 @@ type
   TCopyRequest = record
     Sources: TArray<TFileLocation>;
     Destination: TFileLocation;
+    Name: string;
   end;
 
   IFileCopy = interface
@@ -60,6 +61,26 @@ type
       const AContext: TOperationContext): TOperationOutcome;
   end;
 
+  ITextFileCreate = interface
+    function CreateTextFile(const AParent: TFileLocation; const AName: string;
+      const AContext: TOperationContext): TOperationOutcome;
+  end;
+
+  IShortcutCreate = interface
+    function CreateShortcut(const ATarget: TFileLocation; const ADestination: TFileLocation;
+      const AName: string; const AContext: TOperationContext): TOperationOutcome;
+  end;
+
+  IFileAttributes = interface
+    function SetAttributes(const ALocation: TFileLocation; const AAttributes: TFileAttributes;
+      const AContext: TOperationContext): TOperationOutcome;
+  end;
+
+  IFileProperties = interface
+    function ShowProperties(const ALocations: TArray<TFileLocation>;
+      const AContext: TOperationContext): TOperationOutcome;
+  end;
+
   IFileOpen = interface
     function Open(const ALocation: TFileLocation; const AContext: TOperationContext): TOperationOutcome;
   end;
@@ -77,6 +98,24 @@ type
     function ListVolumes(out AVolumes: TArray<TVolumeInfo>): TOperationOutcome;
   end;
 
+function ApplyNameMask(const AName, AMask: string): string;
+
 implementation
+
+uses
+  System.SysUtils;
+
+function ApplyNameMask(const AName, AMask: string): string;
+var
+  Index: Integer;
+begin
+  if AMask.Trim = '' then
+    Exit(AName);
+  Result := AMask;
+  Index := Pos('*', Result);
+  if Index > 0 then
+    Result := Copy(Result, 1, Index - 1) + ChangeFileExt(AName, '') +
+      Copy(Result, Index + 1, MaxInt);
+end;
 
 end.

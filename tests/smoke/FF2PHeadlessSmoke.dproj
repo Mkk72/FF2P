@@ -66,7 +66,11 @@
     <DCCReference Include="FF2P.Smoke.CopyCases.pas"/>
     <DCCReference Include="FF2P.Smoke.SelectionCases.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Drives.pas"/>
+    <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.TransferConflicts.pas"/>
+    <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.FileDrag.pas"/>
     <DCCReference Include="FF2P.Smoke.DriveCases.pas"/>
+    <DCCReference Include="FF2P.Smoke.ConflictCases.pas"/>
+    <DCCReference Include="FF2P.Smoke.FileDragCases.pas"/>
     <BuildConfiguration Include="Debug">
       <Key>Cfg_Debug</Key>
     </BuildConfiguration>

@@ -4,6 +4,8 @@ interface
 
 uses
   System.SysUtils,
+  System.IOUtils,
+  System.Diagnostics,
   System.Generics.Collections,
   FF2P.Core.FilePorts,
   FF2P.Core.FileCommands,
@@ -11,7 +13,9 @@ uses
   FF2P.Core.Operations,
   FF2P.Presentation.Cancellation,
   FF2P.Presentation.Skin,
-  FF2P.Presentation.Workspace;
+  FF2P.Presentation.Workspace,
+  FF2P.Presentation.TransferConflicts,
+  FF2P.Presentation.FileDrag;
 
 type
   TCopyPanelSnapshot = record
@@ -36,18 +40,20 @@ type
 
   TTransferMode = (tmCancel, tmForeground, tmBackground, tmQueue);
 
-  TFilePromptKind = (fpTransfer, fpDelete, fpName);
+  TFilePromptKind = (fpTransfer, fpDelete, fpName, fpAttributes);
 
   TFileConfirmation = record
     Kind: TFilePromptKind;
     CommandId, Caption, InitialValue, ItemName, SourceDirectory: string;
     Files, Folders: Integer;
     KnownBytes: Int64;
+    Attributes: TFileAttributes;
   end;
 
   TFileDecision = record
     Mode: TTransferMode;
     Value: string;
+    Attributes: TFileAttributes;
   end;
 
   IFileNamePrompt = interface
@@ -105,6 +111,8 @@ type
     FPanels: IWorkspaceCopyPanels;
     FJobs: ICopyJobs;
     FPrompt: IFileCommandPrompt;
+    FConflictPrompt: IFileConflictPrompt;
+    FMetadata: IConflictMetadata;
     FRequest, FLifetime: ICancellationSource;
     FProgress: IFileJobProgress;
     FProgressView: IFileOperationProgressView;
@@ -112,22 +120,29 @@ type
     FBatchTotal: Integer;
     FBatchOutcomes: array[TOperationStatus] of Integer;
     FQueue: TQueue<TFileJob>;
+    FProgressWatch: TStopwatch;
+    FLastWork, FLastMs: Int64;
+    FSpeed: Double;
     function BatchSummary: string;
     procedure Start(const AJob: TFileJob);
     procedure Complete(const AOutcome: TOperationOutcome; const AJob: TFileJob);
   public
     constructor Create(const AView: IWorkspaceCopyView; const APanels: IWorkspaceCopyPanels;
       const AJobs: ICopyJobs; const APrompt: IFileCommandPrompt;
-      const AProgressView: IFileOperationProgressView = nil);
+      const AProgressView: IFileOperationProgressView = nil;
+      const AConflictPrompt: IFileConflictPrompt = nil;
+      const AMetadata: IConflictMetadata = nil);
     destructor Destroy; override;
     function InvokeKey(const AKey: string): Boolean;
     procedure Invoke(const ABinding: TSkinBinding);
     procedure PollProgress;
     procedure CancelCurrent;
+    procedure DropFiles(const ARequest: TFileDragRequest;
+      const ATargetPanelId: string; const ADestination: TFileLocation);
   end;
 
 const
-  FileCommandSpecs: array[0..4] of TFileCommandSpec = (
+  FileCommandSpecs: array[0..9] of TFileCommandSpec = (
     (Id: CopyFilesCommandId; Caption: 'Copy'; Running: 'Copying...'; PromptKind: fpTransfer; NeedsTarget: True; NeedsSelection: True;
       CursorOnly: False; RefreshSource: False),
     (Id: MoveFilesCommandId; Caption: 'Move'; Running: 'Moving...'; PromptKind: fpTransfer; NeedsTarget: True; NeedsSelection: True;
@@ -137,7 +152,17 @@ const
     (Id: RenameFileCommandId; Caption: 'Rename'; Running: 'Renaming...'; PromptKind: fpName; NeedsTarget: False; NeedsSelection: True;
       CursorOnly: True; RefreshSource: True),
     (Id: CreateDirectoryCommandId; Caption: 'Create folder'; Running: 'Creating a folder...'; PromptKind: fpName; NeedsTarget: False; NeedsSelection: False;
-      CursorOnly: False; RefreshSource: True));
+      CursorOnly: False; RefreshSource: True),
+    (Id: CreateTextFileCommandId; Caption: 'Create text file'; Running: 'Creating a text file...'; PromptKind: fpName; NeedsTarget: False; NeedsSelection: False;
+      CursorOnly: False; RefreshSource: True),
+    (Id: CreateShortcutCommandId; Caption: 'Create shortcut'; Running: 'Creating a shortcut...'; PromptKind: fpTransfer; NeedsTarget: True; NeedsSelection: True;
+      CursorOnly: False; RefreshSource: False),
+    (Id: ShowPropertiesCommandId; Caption: 'Properties'; Running: 'Opening properties...'; PromptKind: fpTransfer; NeedsTarget: False; NeedsSelection: True;
+      CursorOnly: False; RefreshSource: False),
+    (Id: SetAttributesCommandId; Caption: 'Attributes'; Running: 'Updating attributes...'; PromptKind: fpAttributes; NeedsTarget: False; NeedsSelection: True;
+      CursorOnly: False; RefreshSource: True),
+    (Id: CopySameCommandId; Caption: 'Copy here'; Running: 'Copying...'; PromptKind: fpName; NeedsTarget: False; NeedsSelection: True;
+      CursorOnly: False; RefreshSource: False));
 
 implementation
 
@@ -221,13 +246,16 @@ const
 
 constructor TWorkspaceCopyPresenter.Create(const AView: IWorkspaceCopyView;
   const APanels: IWorkspaceCopyPanels; const AJobs: ICopyJobs; const APrompt: IFileCommandPrompt;
-  const AProgressView: IFileOperationProgressView);
+  const AProgressView: IFileOperationProgressView; const AConflictPrompt: IFileConflictPrompt;
+  const AMetadata: IConflictMetadata);
 begin
   inherited Create;
   FView := AView;
   FPanels := APanels;
   FJobs := AJobs;
   FPrompt := APrompt;
+  FConflictPrompt := AConflictPrompt;
+  FMetadata := AMetadata;
   FProgressView := AProgressView;
   FLifetime := TCancellationSource.Create;
   FQueue := TQueue<TFileJob>.Create;
@@ -267,10 +295,16 @@ begin
   Result.Kind := ASpec.PromptKind;
   Result.CommandId := ASpec.Id;
   Result.Caption := ASpec.Caption;
+  Result.Attributes := ASource.CursorEntry.Attributes;
   Result.SourceDirectory := ASource.Directory.Path;
   Result.InitialValue := ADestination;
   if ASpec.PromptKind = fpName then
     Result.InitialValue := ASource.CursorEntry.Name;
+  if ASpec.Id = CreateTextFileCommandId then
+  begin
+    Result.InitialValue := '';
+    Result.ItemName := '';
+  end;
   if Length(ASource.Selected) = 1 then
     Result.ItemName := ExtractFileName(ExcludeTrailingPathDelimiter(ASource.Selected[0].Path));
   for Entry in ASource.SelectedEntries do
@@ -292,6 +326,14 @@ var
   Job: TFileJob;
   Decision: TFileDecision;
   Confirmation: TFileConfirmation;
+  ReplaceConfirmed: Boolean;
+  RenameConfirmed: Boolean;
+  Kept: TArray<TFileLocation>;
+  ApplyAll: Boolean;
+  SavedAction, ConflictAction: TConflictAction;
+  ConflictDecision: TConflictDecision;
+  Conflict: TTransferConflict;
+  Destination, SourceLocation: TFileLocation;
 begin
   if not TryFileCommand(ABinding.CommandId, Job.Spec) then
     Exit;
@@ -317,6 +359,8 @@ begin
       Exit;
     end;
   end;
+  if Job.Spec.Id = CopySameCommandId then
+    Target := Source;
 
   if Job.Spec.CursorOnly then
   begin
@@ -328,7 +372,7 @@ begin
       Source.SelectedEntries := [Source.CursorEntry];
     end;
   end
-  else if Job.Spec.PromptKind = fpName then
+  else if (Job.Spec.PromptKind = fpName) and not Job.Spec.NeedsSelection then
   begin
     Source.CursorEntry := Default(TFileEntry);
     Source.Selected := nil;
@@ -344,7 +388,14 @@ begin
   if not Assigned(FPrompt) then
     Exit;
   Confirmation := DescribeFileCommand(Job.Spec, Source, Target.Directory.Path);
-  Decision := FPrompt.Confirm(Confirmation);
+  if SameText(ABinding.Key, 'drop') then
+  begin
+    Decision := Default(TFileDecision);
+    Decision.Mode := tmForeground;
+    Decision.Value := Target.Directory.Path;
+  end
+  else
+    Decision := FPrompt.Confirm(Confirmation);
   if Decision.Mode = tmCancel then
     Exit;
 
@@ -370,9 +421,60 @@ begin
       Exit;
   end;
 
+  ReplaceConfirmed := False;
+  RenameConfirmed := False;
+  if Assigned(FConflictPrompt) and Assigned(FMetadata) and Job.Spec.NeedsTarget and
+    (Decision.Mode = tmForeground) then
+  begin
+    Kept := nil;
+    ApplyAll := False;
+    SavedAction := caCancel;
+    for SourceLocation in Source.Selected do
+    begin
+      Destination := SourceLocation;
+      Destination.Path := TPath.Combine(Target.Directory.Path,
+        ExtractFileName(ExcludeTrailingPathDelimiter(SourceLocation.Path)));
+      if not FMetadata.TryDescribe(SourceLocation, Destination, Conflict) then
+      begin
+        Kept := Kept + [SourceLocation];
+        Continue;
+      end;
+      if ApplyAll then
+        ConflictAction := SavedAction
+      else
+      begin
+        ConflictDecision := FConflictPrompt.Resolve(Conflict);
+        ConflictAction := ConflictDecision.Action;
+        if ConflictDecision.ApplyToAll then
+        begin
+          ApplyAll := True;
+          SavedAction := ConflictAction;
+        end;
+      end;
+      if ConflictAction = caCancel then
+      begin
+        FView.ShowCopyStatus('The transfer was cancelled');
+        Exit;
+      end;
+      ConflictAction := TConflictResolver.Applied(Conflict, ConflictAction);
+      if ConflictAction = caSkip then
+        Continue;
+      Kept := Kept + [SourceLocation];
+      if ConflictAction = caReplace then
+        ReplaceConfirmed := True
+      else if ConflictAction = caRename then
+        RenameConfirmed := True;
+    end;
+    if Length(Kept) = 0 then
+    begin
+      FView.ShowCopyStatus('Nothing to transfer: every source was skipped');
+      Exit;
+    end;
+    Source.Selected := Kept;
+  end;
+
   Job.Request := TFileCommandContext.Capture(Source.Directory, Target.Directory, Source.Selected,
-    Name, Decision.Mode <> tmForeground);
-  if Assigned(FRequest) then
+    Name, Decision.Mode <> tmForeground, ReplaceConfirmed, RenameConfirmed, Decision.Attributes);  if Assigned(FRequest) then
   begin
     FQueue.Enqueue(Job);
     Inc(FBatchTotal);
@@ -395,6 +497,10 @@ begin
   Lifetime := FLifetime;
   FRequest := TCancellationSource.Create;
   FProgress := TFileJobProgress.Create;
+  FProgressWatch := TStopwatch.StartNew;
+  FLastWork := 0;
+  FLastMs := 0;
+  FSpeed := 0;
   FView.ShowCopyStatus(Job.Spec.Running);
   PollProgress;
   try
@@ -462,6 +568,7 @@ procedure TWorkspaceCopyPresenter.PollProgress;
 var
   Snapshot: TFileProgressSnapshot;
   Display: TFileProgressDisplay;
+  Elapsed: Int64;
 begin
   if not Assigned(FProgress) or not Assigned(FProgressView) then
     Exit;
@@ -477,6 +584,19 @@ begin
        Snapshot.Skipped, Snapshot.Failed]);
   if FQueue.Count > 0 then
     Display.Text := Display.Text + Format('   Queue: %d waiting', [FQueue.Count]);
+  if Display.Running and FProgressWatch.IsRunning then
+  begin
+    Elapsed := FProgressWatch.ElapsedMilliseconds;
+    if Elapsed - FLastMs >= 500 then
+    begin
+      if Snapshot.WorkCompleted >= FLastWork then
+        FSpeed := (Snapshot.WorkCompleted - FLastWork) * 1000 / (Elapsed - FLastMs);
+      FLastWork := Snapshot.WorkCompleted;
+      FLastMs := Elapsed;
+    end;
+    if FSpeed > 0 then
+      Display.Text := Display.Text + Format('   %.1f MB/s', [FSpeed / 1048576]);
+  end;
   if Display.Running and (FLastBatchStatus <> '') then
     Display.Text := Display.Text + '   ' + FLastBatchStatus;
   FProgressView.ShowFileProgress(Display);
@@ -486,6 +606,42 @@ procedure TWorkspaceCopyPresenter.CancelCurrent;
 begin
   if Assigned(FRequest) then
     FRequest.Cancel;
+end;
+
+procedure TWorkspaceCopyPresenter.DropFiles(const ARequest: TFileDragRequest;
+  const ATargetPanelId: string; const ADestination: TFileLocation);
+var
+  Job: TFileJob;
+  Spec: TFileCommandSpec;
+  Source: TCopyPanelSnapshot;
+  SourceDirectory: TFileLocation;
+begin
+  if Length(ARequest.Sources) = 0 then
+    Exit;
+  if Assigned(FRequest) then
+  begin
+    FView.ShowCopyStatus('A file operation is already in progress');
+    Exit;
+  end;
+  if ARequest.Kind = fdkMove then
+    TryFileCommand(MoveFilesCommandId, Spec)
+  else if ARequest.Kind = fdkShortcut then
+    TryFileCommand(CreateShortcutCommandId, Spec)
+  else
+    TryFileCommand(CopyFilesCommandId, Spec);
+  Job.Spec := Spec;
+  Job.SourceId := ARequest.SourcePanelId;
+  Job.TargetId := ATargetPanelId;
+  SourceDirectory := Default(TFileLocation);
+  if (ARequest.SourcePanelId <> '') and FPanels.TrySnapshot(ARequest.SourcePanelId, Source) then
+    SourceDirectory := Source.Directory;
+  Job.Request := TFileCommandContext.Capture(SourceDirectory, ADestination, ARequest.Sources,
+    '', False);
+  FLastBatchStatus := '';
+  FFirstBatchIssue := '';
+  FBatchTotal := 1;
+  FillChar(FBatchOutcomes, SizeOf(FBatchOutcomes), 0);
+  Start(Job);
 end;
 
 end.

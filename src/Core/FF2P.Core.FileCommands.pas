@@ -14,6 +14,11 @@ const
   DeleteFilesCommandId = 'files.delete';
   RenameFileCommandId = 'files.rename';
   CreateDirectoryCommandId = 'files.create-directory';
+  CreateTextFileCommandId = 'files.create-text';
+  CopySameCommandId = 'files.copy-same';
+  CreateShortcutCommandId = 'files.create-shortcut';
+  SetAttributesCommandId = 'files.set-attributes';
+  ShowPropertiesCommandId = 'files.properties';
 
 type
   TDirectoryContents = record
@@ -80,6 +85,42 @@ type
     FPort: IDirectoryCreate;
   public
     constructor Create(const APort: IDirectoryCreate);
+    function Execute(const AInput: TFileCommandContext; const AContext: TOperationContext;
+      out AOutput: TNoOutput): TOperationOutcome;
+  end;
+
+  TCreateTextFile = class(TInterfacedObject, IOperation<TFileCommandContext, TNoOutput>)
+  private
+    FPort: ITextFileCreate;
+  public
+    constructor Create(const APort: ITextFileCreate);
+    function Execute(const AInput: TFileCommandContext; const AContext: TOperationContext;
+      out AOutput: TNoOutput): TOperationOutcome;
+  end;
+
+  TCreateShortcut = class(TInterfacedObject, IOperation<TFileCommandContext, TNoOutput>)
+  private
+    FPort: IShortcutCreate;
+  public
+    constructor Create(const APort: IShortcutCreate);
+    function Execute(const AInput: TFileCommandContext; const AContext: TOperationContext;
+      out AOutput: TNoOutput): TOperationOutcome;
+  end;
+
+  TSetAttributes = class(TInterfacedObject, IOperation<TFileCommandContext, TNoOutput>)
+  private
+    FPort: IFileAttributes;
+  public
+    constructor Create(const APort: IFileAttributes);
+    function Execute(const AInput: TFileCommandContext; const AContext: TOperationContext;
+      out AOutput: TNoOutput): TOperationOutcome;
+  end;
+
+  TShowProperties = class(TInterfacedObject, IOperation<TFileCommandContext, TNoOutput>)
+  private
+    FPort: IFileProperties;
+  public
+    constructor Create(const APort: IFileProperties);
     function Execute(const AInput: TFileCommandContext; const AContext: TOperationContext;
       out AOutput: TNoOutput): TOperationOutcome;
   end;
@@ -236,6 +277,80 @@ function TCreateDirectory.Execute(const AInput: TFileCommandContext; const ACont
 begin
   AOutput := Default(TNoOutput);
   Result := FPort.CreateDirectory(AInput.SourceDirectory, AInput.Name, AContext);
+end;
+
+constructor TCreateTextFile.Create(const APort: ITextFileCreate);
+begin
+  inherited Create;
+  FPort := APort;
+end;
+
+function TCreateTextFile.Execute(const AInput: TFileCommandContext; const AContext: TOperationContext;
+  out AOutput: TNoOutput): TOperationOutcome;
+begin
+  AOutput := Default(TNoOutput);
+  Result := FPort.CreateTextFile(AInput.SourceDirectory, AInput.Name, AContext);
+end;
+
+constructor TCreateShortcut.Create(const APort: IShortcutCreate);
+begin
+  inherited Create;
+  FPort := APort;
+end;
+
+function TCreateShortcut.Execute(const AInput: TFileCommandContext; const AContext: TOperationContext;
+  out AOutput: TNoOutput): TOperationOutcome;
+var
+  Request: TCopyRequest;
+begin
+  AOutput := Default(TNoOutput);
+  Request := AInput.CopyRequest;
+  if Length(Request.Sources) <> 1 then
+    Exit(TOperationOutcome.Create(osFailed, 'Select one item to create a shortcut'));
+  Result := FPort.CreateShortcut(Request.Sources[0], Request.Destination, AInput.Name, AContext);
+end;
+
+constructor TSetAttributes.Create(const APort: IFileAttributes);
+begin
+  inherited Create;
+  FPort := APort;
+end;
+
+function TSetAttributes.Execute(const AInput: TFileCommandContext; const AContext: TOperationContext;
+  out AOutput: TNoOutput): TOperationOutcome;
+var
+  Request: TCopyRequest;
+  Source: TFileLocation;
+begin
+  AOutput := Default(TNoOutput);
+  Request := AInput.CopyRequest;
+  if Length(Request.Sources) = 0 then
+    Exit(TOperationOutcome.Create(osFailed, 'No files were selected'));
+  for Source in Request.Sources do
+  begin
+    Result := FPort.SetAttributes(Source, AInput.Attributes, AContext);
+    if Result.Status <> osSucceeded then
+      Exit;
+  end;
+  Result := TOperationOutcome.Create(osSucceeded);
+end;
+
+constructor TShowProperties.Create(const APort: IFileProperties);
+begin
+  inherited Create;
+  FPort := APort;
+end;
+
+function TShowProperties.Execute(const AInput: TFileCommandContext; const AContext: TOperationContext;
+  out AOutput: TNoOutput): TOperationOutcome;
+var
+  Request: TCopyRequest;
+begin
+  AOutput := Default(TNoOutput);
+  Request := AInput.CopyRequest;
+  if Length(Request.Sources) = 0 then
+    Exit(TOperationOutcome.Create(osFailed, 'No files were selected'));
+  Result := FPort.ShowProperties(Request.Sources, AContext);
 end;
 
 end.

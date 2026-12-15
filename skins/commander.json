@@ -140,6 +140,42 @@
     },
     {
       "trigger": {
+        "key": "Shift+F4"
+      },
+      "command": "files.create-text",
+      "source": "active"
+    },
+    {
+      "trigger": {
+        "key": "Shift+F5"
+      },
+      "command": "files.copy-same",
+      "source": "active"
+    },
+    {
+      "trigger": {
+        "key": "Ctrl+Shift+F5"
+      },
+      "command": "files.create-shortcut",
+      "source": "active",
+      "destination": "peer"
+    },
+    {
+      "trigger": {
+        "key": "Alt+Shift+A"
+      },
+      "command": "files.set-attributes",
+      "source": "active"
+    },
+    {
+      "trigger": {
+        "key": "Alt+Enter"
+      },
+      "command": "files.properties",
+      "source": "active"
+    },
+    {
+      "trigger": {
         "key": "Up"
       },
       "command": "selection.up"

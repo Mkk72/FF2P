@@ -17,7 +17,8 @@ uses
 
 type
   TShellFileOperations = class(TInterfacedObject, IFileCopy, IFileMove,
-    IFileRename, IFileDelete, IDirectoryCreate)
+    IFileRename, IFileDelete, IDirectoryCreate,
+    ITextFileCreate, IShortcutCreate, IFileAttributes, IFileProperties)
   private
     FSettings: TShellSettings;
     function RunTransfer(const AContext: TOperationContext; const AQueue: TShellQueue;
@@ -36,6 +37,15 @@ type
       const AContext: TOperationContext): TOperationOutcome;
     function CreateDirectory(const AParent: TFileLocation; const AName: string;
       const AContext: TOperationContext): TOperationOutcome;
+    function CreateTextFile(const AParent: TFileLocation; const AName: string;
+      const AContext: TOperationContext): TOperationOutcome;
+    function CreateShortcut(const ATarget: TFileLocation; const ADestination: TFileLocation;
+      const AName: string; const AContext: TOperationContext): TOperationOutcome;
+    function SetAttributes(const ALocation: TFileLocation;
+      const AAttributes: FF2P.Core.FilePorts.TFileAttributes;
+      const AContext: TOperationContext): TOperationOutcome;
+    function ShowProperties(const ALocations: TArray<TFileLocation>;
+      const AContext: TOperationContext): TOperationOutcome;
   end;
 
   TShellFileOpener = class(TInterfacedObject, IFileOpen)
@@ -53,6 +63,7 @@ uses
 
 const
   ShellPreserveFileExtensions = $00200000;
+  PersistFileId: TGUID = '{0000010B-0000-0000-C000-000000000046}';
 
 constructor TShellFileOperations.Create(const ASettings: TShellSettings);
 begin
@@ -82,6 +93,10 @@ begin
     Settings.UiMode := suHeadless;
   Flags := FOF_NOCONFIRMMKDIR;
   if Settings.UiMode = suHeadless then
+    Flags := Flags or FOF_RENAMEONCOLLISION or ShellPreserveFileExtensions
+  else if AContext.ReplaceConfirmed then
+    Flags := Flags or FOF_NOCONFIRMATION
+  else if AContext.RenameConfirmed then
     Flags := Flags or FOF_RENAMEONCOLLISION or ShellPreserveFileExtensions;
   Result := RunShellBatch(Settings, Flags, AContext, AQueue, ASources);
 end;
@@ -122,7 +137,11 @@ begin
     begin
       Destination := MutationItem(Request.Destination, True);
       for Source in Request.Sources do
-        OleCheck(Operation.CopyItem(MutationItem(Source), Destination, nil, nil));
+        if Request.Name <> '' then
+          OleCheck(Operation.CopyItem(MutationItem(Source), Destination,
+            PWideChar(ApplyNameMask(ExtractFileName(RequireLocalPath(Source)), Request.Name)), nil))
+        else
+          OleCheck(Operation.CopyItem(MutationItem(Source), Destination, nil, nil));
     end, Request.Sources);
 end;
 
@@ -268,6 +287,113 @@ begin
   finally
     CoUninitialize;
   end;
+end;
+
+function TShellFileOperations.CreateShortcut(const ATarget: TFileLocation;
+  const ADestination: TFileLocation; const AName: string;
+  const AContext: TOperationContext): TOperationOutcome;
+var
+  TargetPath, LinkPath, Name: string;
+  ShellLink: IShellLinkW;
+  Persist: IPersistFile;
+  InitResult: HRESULT;
+begin
+  Name := AName;
+  if (Name <> '') and not SameText(ExtractFileExt(Name), '.lnk') then
+    Name := Name + '.lnk';
+  if Name = '' then
+    Name := ExtractFileName(ExcludeTrailingPathDelimiter(RequireLocalPath(ATarget))) + '.lnk';
+  RequireLeafName(Name);
+  TargetPath := RequireLocalPath(ATarget);
+  LinkPath := IncludeTrailingPathDelimiter(RequireLocalPath(ADestination)) + Name;
+  if FSettings.MutationRoot <> '' then
+    RequireContainedPath(FSettings.MutationRoot, LinkPath);
+  if GetFileAttributesW(PWideChar(LinkPath)) <> INVALID_FILE_ATTRIBUTES then
+    Exit(TOperationOutcome.Create(osFailed, 'A file with this name already exists'));
+  InitResult := CoInitializeEx(nil, COINIT_APARTMENTTHREADED);
+  if Failed(InitResult) then
+    Exit(TOperationOutcome.Create(osFailed, 'Cannot initialize COM'));
+  try
+    try
+      OleCheck(CoCreateInstance(CLSID_ShellLink, nil, CLSCTX_INPROC_SERVER,
+        IID_IShellLinkW, ShellLink));
+      OleCheck(ShellLink.SetPath(PWideChar(TargetPath)));
+      OleCheck(ShellLink.QueryInterface(PersistFileId, Persist));
+      OleCheck(Persist.Save(PWideChar(LinkPath), True));
+      Result := TOperationOutcome.Create(osSucceeded);
+    except
+      on Error: Exception do
+        Result := TOperationOutcome.Create(osFailed, Error.Message);
+    end;
+  finally
+    CoUninitialize;
+  end;
+end;
+
+function TShellFileOperations.CreateTextFile(const AParent: TFileLocation;
+  const AName: string; const AContext: TOperationContext): TOperationOutcome;
+var
+  Path: string;
+begin
+  RequireLeafName(AName);
+  Path := IncludeTrailingPathDelimiter(RequireLocalPath(AParent)) + AName;
+  if FSettings.MutationRoot <> '' then
+    RequireContainedPath(FSettings.MutationRoot, Path);
+  if GetFileAttributesW(PWideChar(Path)) <> INVALID_FILE_ATTRIBUTES then
+    Exit(TOperationOutcome.Create(osFailed, 'A file with this name already exists'));
+  try
+    TFile.WriteAllText(Path, '');
+  except
+    on Error: Exception do
+      Exit(TOperationOutcome.Create(osFailed, Error.Message));
+  end;
+  Result := TOperationOutcome.Create(osSucceeded);
+end;
+
+function TShellFileOperations.SetAttributes(const ALocation: TFileLocation;
+  const AAttributes: FF2P.Core.FilePorts.TFileAttributes;
+  const AContext: TOperationContext): TOperationOutcome;
+var
+  Path: string;
+  Current, Updated: DWORD;
+begin
+  Path := RequireLocalPath(ALocation);
+  if FSettings.MutationRoot <> '' then
+    RequireContainedPath(FSettings.MutationRoot, Path);
+  Current := GetFileAttributesW(PWideChar(Path));
+  if Current = INVALID_FILE_ATTRIBUTES then
+    Exit(WindowsFailure(Path, GetLastError));
+  Updated := Current;
+  if fatReadOnly in AAttributes then
+    Updated := Updated or FILE_ATTRIBUTE_READONLY
+  else
+    Updated := Updated and not FILE_ATTRIBUTE_READONLY;
+  if fatHidden in AAttributes then
+    Updated := Updated or FILE_ATTRIBUTE_HIDDEN
+  else
+    Updated := Updated and not FILE_ATTRIBUTE_HIDDEN;
+  if fatSystem in AAttributes then
+    Updated := Updated or FILE_ATTRIBUTE_SYSTEM
+  else
+    Updated := Updated and not FILE_ATTRIBUTE_SYSTEM;
+  if fatArchive in AAttributes then
+    Updated := Updated or FILE_ATTRIBUTE_ARCHIVE
+  else
+    Updated := Updated and not FILE_ATTRIBUTE_ARCHIVE;
+  if not SetFileAttributesW(PWideChar(Path), Updated) then
+    Exit(WindowsFailure(Path, GetLastError));
+  Result := TOperationOutcome.Create(osSucceeded);
+end;
+
+function TShellFileOperations.ShowProperties(const ALocations: TArray<TFileLocation>;
+  const AContext: TOperationContext): TOperationOutcome;
+begin
+  if Length(ALocations) = 0 then
+    Exit(TOperationOutcome.Create(osFailed, 'No files were selected'));
+  if not SHObjectProperties(FSettings.OwnerWindow, SHOP_FILEPATH,
+    PWideChar(RequireLocalPath(ALocations[0])), nil) then
+    Exit(TOperationOutcome.Create(osFailed, 'Cannot open the file properties'));
+  Result := TOperationOutcome.Create(osSucceeded);
 end;
 
 end.

@@ -13,6 +13,8 @@ uses
   FMX.Controls.Presentation,
   FMX.StdCtrls,
   FMX.Edit,
+  FF2P.Core.FilePorts,
+  FF2P.Core.FileCommands,
   FF2P.Presentation.Copy,
   FF2P.Presentation.Language;
 
@@ -27,6 +29,10 @@ type
     BackgroundButton: TButton;
     QueueButton: TButton;
     CancelButton: TButton;
+    ReadOnlyCheck: TCheckBox;
+    HiddenCheck: TCheckBox;
+    SystemCheck: TCheckBox;
+    ArchiveCheck: TCheckBox;
     procedure FocusNameOnActivate(Sender: TObject);
     procedure DialogKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar; Shift: TShiftState);
   private
@@ -124,6 +130,10 @@ begin
   ADialog.QueueButton.Text := UiText(FLanguage, 'operation.add_to_queue', 'Add to queue');
   ADialog.RunButton.Text := UiText(FLanguage, 'operation.start', 'Start');
   ADialog.DeclineButton.Text := UiText(FLanguage, 'common.no', 'No');
+  ADialog.ReadOnlyCheck.Text := UiText(FLanguage, 'attributes.readonly', 'Read-only');
+  ADialog.HiddenCheck.Text := UiText(FLanguage, 'attributes.hidden', 'Hidden');
+  ADialog.SystemCheck.Text := UiText(FLanguage, 'attributes.system', 'System');
+  ADialog.ArchiveCheck.Text := UiText(FLanguage, 'attributes.archive', 'Archive');
 end;
 
 function TFileCommandPrompt.AskName(const ACaption, AInitial: string; out AName: string): Boolean;
@@ -168,7 +178,7 @@ begin
       Items := Format(UiText(FLanguage, 'operation.selection', '%d files, %d folders'),
         [ARequest.Files, ARequest.Folders]);
     Dialog.Description.Text := Dialog.Caption + ' ' + Items;
-    Dialog.NameEdit.Visible := not IsDelete;
+    Dialog.NameEdit.Visible := (not IsDelete) and (ARequest.Kind <> fpAttributes);
     Dialog.NameEdit.Text := ARequest.InitialValue;
     Dialog.NameEdit.SelectAll;
     Dialog.BackgroundButton.Visible := IsTransfer;
@@ -176,6 +186,24 @@ begin
     Dialog.DeclineButton.Visible := IsDelete;
     Dialog.RunButton.Default := not IsDelete;
     Dialog.DeclineButton.Default := IsDelete;
+    Dialog.SummaryLabel.Visible := IsTransfer;
+    Dialog.ReadOnlyCheck.Visible := ARequest.Kind = fpAttributes;
+    Dialog.HiddenCheck.Visible := ARequest.Kind = fpAttributes;
+    Dialog.SystemCheck.Visible := ARequest.Kind = fpAttributes;
+    Dialog.ArchiveCheck.Visible := ARequest.Kind = fpAttributes;
+    if ARequest.Kind = fpAttributes then
+    begin
+      Dialog.ReadOnlyCheck.IsChecked := fatReadOnly in ARequest.Attributes;
+      Dialog.HiddenCheck.IsChecked := fatHidden in ARequest.Attributes;
+      Dialog.SystemCheck.IsChecked := fatSystem in ARequest.Attributes;
+      Dialog.ArchiveCheck.IsChecked := fatArchive in ARequest.Attributes;
+      Dialog.ClientHeight := 220;
+      Dialog.RunButton.Position.Y := 176;
+      Dialog.BackgroundButton.Position.Y := 176;
+      Dialog.QueueButton.Position.Y := 176;
+      Dialog.CancelButton.Position.Y := 176;
+      Dialog.DeclineButton.Position.Y := 176;
+    end;
     Dialog.RunButton.Text := UiText(FLanguage, 'common.ok', 'OK');
     if IsTransfer then
       Dialog.SummaryLabel.Text := Format(UiText(FLanguage, 'operation.transfer_summary',
@@ -191,7 +219,10 @@ begin
     begin
       Dialog.ActiveControl := Dialog.NameEdit;
       if ARequest.Kind = fpName then
-        if ARequest.ItemName = '' then
+        if ARequest.CommandId = CopySameCommandId then
+          Dialog.Description.Text := Format(UiText(FLanguage, 'operation.copy_here',
+            'Copy %s here'), [ARequest.ItemName])
+        else if ARequest.ItemName = '' then
           Dialog.Description.Text := Format(UiText(FLanguage, 'operation.create_in',
             'Create folder in %s'), [ARequest.SourceDirectory])
         else
@@ -204,6 +235,18 @@ begin
       mrRetry: Result.Mode := tmQueue;
     end;
     Result.Value := Dialog.NameEdit.Text;
+    if ARequest.Kind = fpAttributes then
+    begin
+      Result.Attributes := [];
+      if Dialog.ReadOnlyCheck.IsChecked then
+        Include(Result.Attributes, fatReadOnly);
+      if Dialog.HiddenCheck.IsChecked then
+        Include(Result.Attributes, fatHidden);
+      if Dialog.SystemCheck.IsChecked then
+        Include(Result.Attributes, fatSystem);
+      if Dialog.ArchiveCheck.IsChecked then
+        Include(Result.Attributes, fatArchive);
+    end;
   finally
     Dialog.Free;
   end;

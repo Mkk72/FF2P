@@ -5,7 +5,7 @@
     <AppType>Application</AppType>
     <FrameworkType>FMX</FrameworkType>
     <TargetedPlatforms>2</TargetedPlatforms>
-    <ProjectVersion>20.3</ProjectVersion>
+    <ProjectVersion>20.5</ProjectVersion>
     <Config Condition="'$(Config)'==''">Debug</Config>
     <Platform Condition="'$(Platform)'==''">Win64</Platform>
     <DCC_ExeOutput>.</DCC_ExeOutput>
@@ -27,6 +27,8 @@
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.ShellSession.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.ExternalPrograms.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.ShellFiles.pas"/>
+    <DCCReference Include="src\Platform\Windows\FF2P.Windows.FileCopy.pas"/>
+    <DCCReference Include="src\Platform\Windows\FF2P.Windows.Conflicts.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.Skin.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.ExternalPrograms.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.CommandLine.pas"/>
@@ -65,6 +67,15 @@
       <FormType>fmx</FormType>
       <DesignClass>TFrame</DesignClass>
     </DCCReference>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.FileConflictDialog.pas">
+      <Form>FileConflictForm</Form>
+      <FormType>fmx</FormType>
+    </DCCReference>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.SelectionMaskDialog.pas">
+      <Form>SelectionMaskForm</Form>
+      <FormType>fmx</FormType>
+    </DCCReference>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.FileDrag.pas"/>
     <DCCReference Include="src\Core\FF2P.Core.Bookmarks.pas"/>
     <DCCReference Include="src\Storage\FF2P.Storage.BookmarkJson.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.Bookmarks.pas"/>
@@ -178,6 +189,9 @@
     <DCCReference Include="src\Core\FF2P.Core.CommandRegistry.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.Cancellation.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.Copy.pas"/>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.TransferConflicts.pas"/>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.FileDrag.pas"/>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.SelectionMask.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.CopyJobs.pas"/>
     <DCCReference Include="src\Fmx\FF2P.Fmx.CopyPanels.pas"/>
     <DCCReference Include="src\Fmx\FF2P.Fmx.Shortcuts.pas"/>

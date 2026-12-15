@@ -761,7 +761,7 @@ begin
   Check((Length(History) = 1) and (History[0] = Inputs[shText]),
     'the Find text history round-trips long multiline text');
 
-  TFile.WriteAllText(Settings, '[Search]' + sLineBreak + 'HistoryLimit=2', TEncoding.UTF8);
+  TFile.WriteAllText(Settings, '[History]' + sLineBreak + 'Limit=2', TEncoding.UTF8);
   Inputs[shMask] := '*.txt';
   Inputs[shText] := ' Match ';
   Store.Remember(Inputs);
@@ -774,7 +774,7 @@ begin
   Check((Length(History) = 2) and (History[0] = ' Match ') and (History[1] = ' match '),
     'configured limit survives reopening and text preserves case and spaces');
 
-  TFile.WriteAllText(Settings, '[Search]' + sLineBreak + 'HistoryLimit=0', TEncoding.UTF8);
+  TFile.WriteAllText(Settings, '[History]' + sLineBreak + 'Limit=0', TEncoding.UTF8);
   Store.Remember(Inputs);
   Check((Length(Store.Values(shMask)) = 0) and (Length(Store.Values(shRoot)) = 0) and
     (Length(Store.Values(shText)) = 0), 'setting history length to zero disables all three histories');
@@ -789,7 +789,7 @@ var
 begin
   Settings := TPath.Combine(ARoot, 'command-line-history.ini');
   LongCommand := 'Write-Output ' + QuotedStr(StringOfChar('x', 150));
-  TFile.WriteAllText(Settings, '[CommandLine]' + sLineBreak + 'HistoryLimit=2', TEncoding.UTF8);
+  TFile.WriteAllText(Settings, '[History]' + sLineBreak + 'Limit=2', TEncoding.UTF8);
   Store := TCommandLineHistoryIni.Create(Settings);
   Store.Remember('Get-Item A');
   Store.Remember('Get-Item a');

@@ -71,53 +71,6 @@ object FilePanelFrame: TFilePanelFrame
       end
     end
   end
-  object MaskRow: THorzScrollBox
-    Align = Top
-    Position.Y = 24.000000000000000000
-    Size.Height = 28.000000000000000000
-    Size.PlatformDefault = False
-    Tag = 15
-    AutoHide = False
-    ShowScrollBars = False
-    Visible = False
-    OnResize = ScrollRowsResized
-    object MaskContent: TLayout
-      Size.Width = 420.000000000000000000
-      Size.Height = 28.000000000000000000
-      Size.PlatformDefault = False
-      object MaskCancel: TButton
-        Align = Right
-        Size.Width = 56.000000000000000000
-        Size.PlatformDefault = False
-        Text = 'Cancel'
-        OnClick = CancelMaskClick
-      end
-      object MaskApply: TButton
-        Align = Right
-        Size.Width = 50.000000000000000000
-        Size.PlatformDefault = False
-        Text = 'Apply'
-        OnClick = ApplyMaskClick
-      end
-      object MaskScope: TComboBox
-        Align = Right
-        Size.Width = 122.000000000000000000
-        Size.PlatformDefault = False
-        Items.Strings = (
-          'Files and folders'
-          'Files'
-          'Folders')
-        ItemIndex = 0
-      end
-      object MaskEdit: TEdit
-        Align = Client
-        Tag = 96
-        Text = '*'
-        TextPrompt = 'File mask'
-        OnKeyDown = MaskKeyDown
-      end
-    end
-  end
   object AddressScroll: THorzScrollBox
     Align = Top
     Position.Y = 52.000000000000000000
@@ -197,6 +150,20 @@ object FilePanelFrame: TFilePanelFrame
     object SaveClipboardItem: TMenuItem
       Text = 'Save clipboard to current folder'
       OnClick = SaveClipboardClick
+    end
+  end
+  object DropMenu: TPopupMenu
+    object DropCopyItem: TMenuItem
+      Text = 'Copy'
+      OnClick = DropCopyItemClick
+    end
+    object DropMoveItem: TMenuItem
+      Text = 'Move'
+      OnClick = DropMoveItemClick
+    end
+    object DropShortcutItem: TMenuItem
+      Text = 'Create shortcut'
+      OnClick = DropShortcutItemClick
     end
   end
   object DetailGrid: TStringGrid

@@ -433,10 +433,6 @@ begin
   Check(not Frame.AddressScroll.ShowScrollBars,
     'the shorter search-results row fits without a scrollbar');
   Frame.ShowSearchMode(False);
-  Frame.ShowMaskPrompt(True);
-  Check(Frame.MaskRow.ShowScrollBars and (Frame.MaskEdit.Width >= Frame.MaskEdit.Tag),
-    'the selection mask prompt keeps its field when narrowed');
-  Frame.ShowMaskPrompt(False);
   Split.DividerDblClick(Split.Divider);
   Check(not Frame.AddressScroll.ShowScrollBars and not Frame.ColumnsScroll.ShowScrollBars and
     (Frame.AddressScroll.Height = Frame.AddressBar.Height) and
