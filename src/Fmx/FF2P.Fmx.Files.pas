@@ -120,6 +120,7 @@ type
     procedure FolderDragMove(Sender: TObject; Shift: TShiftState; X, Y: Single);
     procedure GridMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Single);
     procedure AddressKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar; Shift: TShiftState);
+    function CompleteAddressPath: Boolean;
     procedure ListKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar; Shift: TShiftState);
     procedure PanelEntered(Sender: TObject);
     procedure ListOpened(Sender: TObject);
@@ -1016,7 +1017,62 @@ begin
     FPresenter.Navigate(AddressEdit.Text);
     Key := 0;
     KeyChar := #0;
+  end
+  else if (Key = vkTab) and (Shift = []) then
+  begin
+    if CompleteAddressPath then
+    begin
+      Key := 0;
+      KeyChar := #0;
+    end;
   end;
+end;
+
+function TFilePanelFrame.CompleteAddressPath: Boolean;
+var
+  Text, DirPart, Prefix: string;
+  Search: TSearchRec;
+  Match: string;
+  Count: Integer;
+begin
+  Result := False;
+  if not Assigned(FPresenter) then
+    Exit;
+  Text := Trim(AddressEdit.Text);
+  if Text = '' then
+    Exit;
+  DirPart := ExtractFileDir(Text);
+  Prefix := ExtractFileName(Text);
+  if DirPart = '' then
+  begin
+    DirPart := FPresenter.CurrentLocation.Path;
+    Prefix := Text;
+  end;
+  if not TDirectory.Exists(DirPart) then
+    Exit;
+  Count := 0;
+  Match := '';
+  if System.SysUtils.FindFirst(IncludeTrailingPathDelimiter(DirPart) + '*', faAnyFile, Search) = 0 then
+  try
+    repeat
+      if (Search.Name = '.') or (Search.Name = '..') then
+        Continue;
+      if not SameText(Copy(Search.Name, 1, Length(Prefix)), Prefix) then
+        Continue;
+      Inc(Count);
+      if Count = 1 then
+        Match := Search.Name
+      else
+        Break;
+    until System.SysUtils.FindNext(Search) <> 0;
+  finally
+    System.SysUtils.FindClose(Search);
+  end;
+  if Count <> 1 then
+    Exit;
+  AddressEdit.Text := IncludeTrailingPathDelimiter(DirPart) + Match;
+  AddressEdit.CaretPosition := Length(AddressEdit.Text);
+  Result := True;
 end;
 
 procedure TFilePanelFrame.ListKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar;
