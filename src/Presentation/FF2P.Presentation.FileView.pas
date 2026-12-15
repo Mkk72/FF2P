@@ -117,7 +117,8 @@ function FileDetail(const AEntry: TFileEntry;
 implementation
 
 uses
-  System.DateUtils;
+  System.DateUtils,
+  FF2P.Core.FileSelection;
 
 const
   MaxFileColumnWidth = 32767;
@@ -280,41 +281,6 @@ end;
 
 type
   TEntryComparator = function(const A, B: TFileEntry): Integer;
-
-function MaskPatterns(const APattern: string): TArray<string>;
-var
-  Index, Start: Integer;
-  InSet: Boolean;
-  Pattern: string;
-
-  procedure AddPattern(const AValue: string);
-  begin
-    Pattern := AValue.Trim;
-    if Pattern = '*.*' then
-      Pattern := '*';
-    if Pattern <> '' then
-      Result := Result + [Pattern];
-  end;
-
-begin
-  Result := nil;
-  InSet := False;
-  Start := 1;
-  for Index := 1 to Length(APattern) do
-    case APattern[Index] of
-      '[': InSet := True;
-      ']': InSet := False;
-      ';':
-        if not InSet then
-        begin
-          AddPattern(Copy(APattern, Start, Index - Start));
-          Start := Index + 1;
-        end;
-    end;
-  AddPattern(Copy(APattern, Start, MaxInt));
-  if Length(Result) = 0 then
-    AddPattern(APattern);
-end;
 
 function MatchesFileMasks(const AMasks: TObjectList<TMask>; const AName: string): Boolean;
 var

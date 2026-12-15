@@ -76,6 +76,12 @@ begin
   AModel.MarkAll(False, ssAllItems);
   AModel.MarkMask('*.txt', True, ssFiles);
   Check((Length(AModel.Locations) = 2) and not AModel.Marks[2], 'name mask can exclude directories');
+  AModel.MarkAll(False, ssAllItems);
+  AModel.MarkMask('*.txt; *.md', True, ssAllItems);
+  Check(AModel.Marks[0] and AModel.Marks[1] and AModel.Marks[2] and AModel.Marks[3] and
+    (Length(AModel.Locations) = 4), 'semicolon mask list marks every listed pattern');
+  AModel.MarkAll(False, ssAllItems);
+  AModel.MarkMask('*.txt', True, ssFiles);
   AModel.Invert(ssFolders);
   Check(AModel.Marks[2] and (Length(AModel.Locations) = 3), 'invert folders leaves file marks intact');
   AModel.Save;

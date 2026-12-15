@@ -52,6 +52,8 @@ type
     property Cursor: Integer read FCursor;
   end;
 
+function MaskPatterns(const APattern: string): TArray<string>;
+
 implementation
 
 function LocationKey(const ALocation: TFileLocation): string;
@@ -62,6 +64,41 @@ end;
 function InScope(const AEntry: TFileEntry; AScope: TSelectionScope): Boolean;
 begin
   Result := (AEntry.Name <> '..') and ((AScope = ssAllItems) or ((AScope = ssFolders) = AEntry.IsDirectory));
+end;
+
+function MaskPatterns(const APattern: string): TArray<string>;
+var
+  Index, Start: Integer;
+  InSet: Boolean;
+  Pattern: string;
+
+  procedure AddPattern(const AValue: string);
+  begin
+    Pattern := AValue.Trim;
+    if Pattern = '*.*' then
+      Pattern := '*';
+    if Pattern <> '' then
+      Result := Result + [Pattern];
+  end;
+
+begin
+  Result := nil;
+  InSet := False;
+  Start := 1;
+  for Index := 1 to Length(APattern) do
+    case APattern[Index] of
+      '[': InSet := True;
+      ']': InSet := False;
+      ';':
+        if not InSet then
+        begin
+          AddPattern(Copy(APattern, Start, Index - Start));
+          Start := Index + 1;
+        end;
+    end;
+  AddPattern(Copy(APattern, Start, MaxInt));
+  if Length(Result) = 0 then
+    AddPattern(APattern);
 end;
 
 function BaseName(const AEntry: TFileEntry): string;
@@ -218,23 +255,29 @@ end;
 
 procedure TFileSelection.MarkMask(const APattern: string; AValue: Boolean; AScope: TSelectionScope);
 var
+  Masks: TObjectList<TMask>;
   Mask: TMask;
   Pattern: string;
   Index: Integer;
 begin
-  Pattern := APattern.Trim;
-  if Pattern = '' then
+  if APattern.Trim = '' then
     raise EArgumentException.Create('Enter a file mask');
-  if Pattern = '*.*' then
-    Pattern := '*';
-
-  Mask := TMask.Create(Pattern);
+  Masks := TObjectList<TMask>.Create;
   try
+    for Pattern in MaskPatterns(APattern) do
+      Masks.Add(TMask.Create(Pattern));
+    if Masks.Count = 0 then
+      raise EArgumentException.Create('Enter a file mask');
     for Index := 0 to High(FEntries) do
-      if InScope(FEntries[Index], AScope) and Mask.Matches(FEntries[Index].Name) then
-        FMarks[Index] := AValue;
+      if InScope(FEntries[Index], AScope) then
+        for Mask in Masks do
+          if Mask.Matches(FEntries[Index].Name) then
+          begin
+            FMarks[Index] := AValue;
+            Break;
+          end;
   finally
-    Mask.Free;
+    Masks.Free;
   end;
   EndRange;
 end;
