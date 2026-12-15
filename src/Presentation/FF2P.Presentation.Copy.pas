@@ -410,7 +410,7 @@ begin
   if not Assigned(FPrompt) then
     Exit;
   Confirmation := DescribeFileCommand(Job.Spec, Source, Target.Directory.Path);
-  if SameText(ABinding.Key, 'drop') then
+  if SameText(ABinding.Key, 'drop') or (Job.Spec.Id = ShowPropertiesCommandId) then
   begin
     Decision := Default(TFileDecision);
     Decision.Mode := tmForeground;
