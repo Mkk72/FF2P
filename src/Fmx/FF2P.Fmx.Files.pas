@@ -23,6 +23,7 @@ uses
   FMX.Graphics,
   FMX.TextLayout,
   FF2P.Core.FilePorts,
+  FF2P.Core.FileCommands,
   FF2P.Presentation.FileView,
   FF2P.Core.FileSelection,
   FF2P.Presentation.Selection,
@@ -61,6 +62,8 @@ type
     SaveClipboardItem: TMenuItem;
     ContextOpenWithItem: TMenuItem;
     ContextRunAsItem: TMenuItem;
+    ContextPropertiesItem: TMenuItem;
+    ContextAttributesItem: TMenuItem;
     DropMenu: TPopupMenu;
     DropCopyItem: TMenuItem;
     DropMoveItem: TMenuItem;
@@ -79,6 +82,8 @@ type
     procedure SaveClipboardClick(Sender: TObject);
     procedure ContextOpenWithClick(Sender: TObject);
     procedure ContextRunAsClick(Sender: TObject);
+    procedure ContextPropertiesClick(Sender: TObject);
+    procedure ContextAttributesClick(Sender: TObject);
     procedure InvokeContextCommand(const ACommandId: string);
     procedure DropCopyItemClick(Sender: TObject);
     procedure DropMoveItemClick(Sender: TObject);
@@ -698,6 +703,16 @@ end;
 procedure TFilePanelFrame.ContextRunAsClick(Sender: TObject);
 begin
   InvokeContextCommand(RunAsCommandId);
+end;
+
+procedure TFilePanelFrame.ContextPropertiesClick(Sender: TObject);
+begin
+  InvokeContextCommand(ShowPropertiesCommandId);
+end;
+
+procedure TFilePanelFrame.ContextAttributesClick(Sender: TObject);
+begin
+  InvokeContextCommand(SetAttributesCommandId);
 end;
 
 procedure TFilePanelFrame.GridMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Single);

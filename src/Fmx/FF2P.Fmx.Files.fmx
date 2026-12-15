@@ -159,6 +159,14 @@ object FilePanelFrame: TFilePanelFrame
       Text = 'Run as administrator (Ctrl+Shift+R)'
       OnClick = ContextRunAsClick
     end
+    object ContextPropertiesItem: TMenuItem
+      Text = 'Properties (Alt+Enter)'
+      OnClick = ContextPropertiesClick
+    end
+    object ContextAttributesItem: TMenuItem
+      Text = 'Attributes (Alt+Shift+A)'
+      OnClick = ContextAttributesClick
+    end
   end
   object DropMenu: TPopupMenu
     object DropCopyItem: TMenuItem
