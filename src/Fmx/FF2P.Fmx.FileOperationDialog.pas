@@ -164,19 +164,72 @@ begin
       end;
 end;
 
+procedure MoveDialogFocus(ADialog: TFileOperationForm; AForward: Boolean);
+var
+  Buttons: TArray<TButton>;
+  Child: TFmxObject;
+  Index, J, Current, NextIndex: Integer;
+  Swap: TButton;
+begin
+  Buttons := nil;
+  for Child in ADialog.Children do
+    if (Child is TButton) and TButton(Child).Visible and TButton(Child).Enabled then
+      Buttons := Buttons + [TButton(Child)];
+  if Length(Buttons) = 0 then
+    Exit;
+  for Index := 1 to High(Buttons) do
+  begin
+    J := Index;
+    while (J > 0) and (Buttons[J].Position.X < Buttons[J - 1].Position.X) do
+    begin
+      Swap := Buttons[J];
+      Buttons[J] := Buttons[J - 1];
+      Buttons[J - 1] := Swap;
+      Dec(J);
+    end;
+  end;
+  Current := -1;
+  for Index := 0 to High(Buttons) do
+    if Buttons[Index].IsFocused or (ADialog.ActiveControl = Buttons[Index]) then
+      Current := Index;
+  if Current < 0 then
+    NextIndex := 0
+  else if AForward then
+    NextIndex := (Current + 1) mod Length(Buttons)
+  else
+    NextIndex := (Current - 1 + Length(Buttons)) mod Length(Buttons);
+  Buttons[NextIndex].SetFocus;
+end;
+
 procedure TFileOperationForm.FocusNameOnActivate(Sender: TObject);
 begin
-  if FInitialFocusSet or not NameEdit.Visible then
+  if FInitialFocusSet then
     Exit;
   FInitialFocusSet := True;
-  ActiveControl := NameEdit;
-  NameEdit.SetFocus;
-  NameEdit.SelectAll;
+  if NameEdit.Visible then
+  begin
+    ActiveControl := NameEdit;
+    NameEdit.SetFocus;
+    NameEdit.SelectAll;
+  end
+  else if Assigned(ActiveControl) and TControl(ActiveControl).Visible then
+  begin
+    TControl(ActiveControl).SetFocus;
+  end
+  else if Assigned(ActiveControl) then
+    MoveDialogFocus(Self, True);
 end;
 
 procedure TFileOperationForm.DialogKeyDown(Sender: TObject; var Key: Word;
   var KeyChar: WideChar; Shift: TShiftState);
 begin
+  if (Shift = []) and ((Key = vkLeft) or (Key = vkRight)) then
+  begin
+    MoveDialogFocus(Self, Key = vkRight);
+    Key := 0;
+    KeyChar := #0;
+    Exit;
+  end;
   if (Key = vkF2) and (Shift = []) and QueueButton.Visible then
   begin
     ModalResult := mrRetry;
