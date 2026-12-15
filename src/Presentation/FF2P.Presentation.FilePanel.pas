@@ -156,6 +156,7 @@ type
     procedure Navigate(const APath: string);
     function CanNavigateBack: Boolean;
     function CanNavigateForward: Boolean;
+    function NavigationHistory: TArray<string>;
     procedure NavigateBack;
     procedure NavigateForward;
     procedure NavigateUp;
@@ -428,6 +429,15 @@ end;
 function TFilePanelPresenter.CanNavigateBack: Boolean;
 begin
   Result := FHistoryIndex > 0;
+end;
+
+function TFilePanelPresenter.NavigationHistory: TArray<string>;
+var
+  Index: Integer;
+begin
+  SetLength(Result, Length(FHistory));
+  for Index := 0 to High(FHistory) do
+    Result[Index] := FHistory[Index].Path;
 end;
 
 function TFilePanelPresenter.CanNavigateForward: Boolean;

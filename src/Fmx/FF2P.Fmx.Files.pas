@@ -187,6 +187,7 @@ type
       const ALanguage: IUiLanguage);
     procedure FocusFileList;
     procedure ShowAddressHistory;
+    procedure ShowHistoryList;
     procedure ShowDirectory(const APath: string; const ARows: TArray<string>);
     procedure ShowDetails(const ARows: TArray<TFileDetailRow>);
     procedure ShowViewSettings(const ASettings: TFileViewSettings);
@@ -339,6 +340,27 @@ begin
   FAddressHistory.Insert(0, APath);
   while FAddressHistory.Count > 30 do
     FAddressHistory.Delete(FAddressHistory.Count - 1);
+end;
+
+procedure TFilePanelFrame.ShowHistoryList;
+var
+  Dialog: TPathHistoryForm;
+  Items: TArray<string>;
+begin
+  if not Assigned(FPresenter) then
+    Exit;
+  Items := FPresenter.NavigationHistory;
+  if Length(Items) = 0 then
+    Exit;
+  Dialog := TPathHistoryForm.Create(Self);
+  try
+    Dialog.Attach('Navigation history', Items, FPresenter.CurrentLocation.Path);
+    if (Dialog.ShowModal = mrOk) and (Dialog.Selected <> '') then
+      FPresenter.Navigate(Dialog.Selected);
+  finally
+    Dialog.Free;
+  end;
+  FocusFileList;
 end;
 
 procedure TFilePanelFrame.ShowAddressHistory;

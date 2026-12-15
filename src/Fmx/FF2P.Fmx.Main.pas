@@ -1071,6 +1071,13 @@ begin
       Exit(True);
     end;
   end;
+  if AShortcut = 'Alt+Down' then
+  begin
+    Frame := FHost.ActiveFileFrame;
+    if Assigned(Frame) then
+      Frame.ShowHistoryList;
+    Exit(True);
+  end;
   Chain := FHost.FocusForKey(AShortcut) or FHost.OpenTabForKey(AShortcut) or
     FHost.PinForKey(AShortcut) or (Assigned(FCopy) and FCopy.InvokeKey(AShortcut)) or
     InvokeSearchKey(AShortcut) or InvokeActionKey(AShortcut);
