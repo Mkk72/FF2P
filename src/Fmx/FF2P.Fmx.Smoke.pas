@@ -419,7 +419,7 @@ var
 begin
   Split := TSplitHorizontalFrame(FindFrameOfType(AForm.WorkspaceArea, TSplitHorizontalFrame));
   Frame := TFilePanelFrame(FindFrameOfType(Split.FirstSlot, TFilePanelFrame));
-  Split.FirstSlot.Width := 220;
+  Split.FirstSlot.Width := 260;
   Split.DividerMouseUp(Split.Divider, TMouseButton.mbLeft, [], 0, 0);
   Check(Frame.AddressScroll.ShowScrollBars and
     (Frame.AddressScroll.Height = Frame.AddressBar.Height + Frame.AddressScroll.Tag) and

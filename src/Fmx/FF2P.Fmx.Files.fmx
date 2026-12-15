@@ -131,6 +131,15 @@ object FilePanelFrame: TFilePanelFrame
         OnClosePopup = FilterHistoryClosed
         OnKeyDown = FilterKeyDown
       end
+      object AddressHistoryButton: TButton
+        Align = Right
+        Size.Width = 22.000000000000000000
+        Size.PlatformDefault = False
+        Text = #9660
+        Hint = 'Recent folders (Ctrl+Down)'
+        ShowHint = True
+        OnClick = AddressHistoryClick
+      end
       object AddressEdit: TEdit
         Align = Client
         Tag = 96

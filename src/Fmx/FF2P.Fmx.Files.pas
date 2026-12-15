@@ -58,6 +58,7 @@ type
     RefreshButton: TButton;
     ReturnToFilesButton: TButton;
     AddressEdit: TEdit;
+    AddressHistoryButton: TButton;
     StatusSlot: TLayout;
     FilterEdit: TComboEdit;
     ClearFilterButton: TButton;
@@ -102,6 +103,7 @@ type
     procedure ClearFilterClick(Sender: TObject);
     procedure FilterEntered(Sender: TObject);
     procedure FilterHistoryClosed(Sender: TObject);
+    procedure AddressHistoryClick(Sender: TObject);
     procedure FilterPresetClick(Sender: TObject);
     procedure ModeClick(Sender: TObject);
     procedure ColumnsChanged(Sender: TObject);
@@ -161,7 +163,6 @@ type
     procedure UpdateCrumbs(const APath: string);
     procedure CrumbClick(Sender: TObject);
     procedure RememberAddressPath(const APath: string);
-    procedure ShowAddressHistory;
     procedure DoDrop(const AKind: TFileDragKind);
     procedure GridDragOver(Sender: TObject; const Data: TDragObject; const Point: TPointF;
       var Operation: TDragOperation);
@@ -182,6 +183,7 @@ type
     procedure ConfigureFilter(const AHistory: IFileMaskHistory; const APresets: IFileFilterPresetStore;
       const ALanguage: IUiLanguage);
     procedure FocusFileList;
+    procedure ShowAddressHistory;
     procedure ShowDirectory(const APath: string; const ARows: TArray<string>);
     procedure ShowDetails(const ARows: TArray<TFileDetailRow>);
     procedure ShowViewSettings(const ASettings: TFileViewSettings);
@@ -234,7 +236,8 @@ begin
   FSettings := DefaultFileViewSettings;
   FDetailedNameWidth := NameColumn.Width;
   FAddressScroll := THorizontalControlRow.Create(AddressScroll, AddressBar,
-    [RefreshButton, ReturnToFilesButton, ClearFilterButton, FilterPresetButton, FilterEdit], AddressEdit.Tag);
+    [RefreshButton, ReturnToFilesButton, ClearFilterButton, FilterPresetButton, FilterEdit,
+     AddressHistoryButton], AddressEdit.Tag);
   FColumnsScroll := THorizontalControlRow.Create(ColumnsScroll, ColumnsBar,
     [ModeButton, FileIconsCheck, FolderIconsCheck, ExtensionCheck, SizeCheck, ModifiedCheck]);
   FLastMask := '*';
@@ -528,6 +531,11 @@ begin
   if Assigned(FPresenter) and (FilterEdit.ItemIndex >= 0) and
     (FilterEdit.Text = FilterEdit.Items[FilterEdit.ItemIndex]) then
     ApplyFilter(FilterEdit.Text);
+end;
+
+procedure TFilePanelFrame.AddressHistoryClick(Sender: TObject);
+begin
+  ShowAddressHistory;
 end;
 
 procedure TFilePanelFrame.FilterPresetClick(Sender: TObject);

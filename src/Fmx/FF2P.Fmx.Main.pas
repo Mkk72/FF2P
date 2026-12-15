@@ -1026,6 +1026,16 @@ begin
   end;
   if not Assigned(Panel) then
     Exit;
+  if AShortcut = 'Ctrl+Down' then
+  begin
+    if not (ActiveControl is TComboEdit) then
+    begin
+      Frame := FHost.ActiveFileFrame;
+      if Assigned(Frame) then
+        Frame.ShowAddressHistory;
+      Exit(True);
+    end;
+  end;
   Chain := FHost.FocusForKey(AShortcut) or FHost.OpenTabForKey(AShortcut) or
     FHost.PinForKey(AShortcut) or (Assigned(FCopy) and FCopy.InvokeKey(AShortcut)) or
     InvokeSearchKey(AShortcut) or InvokeActionKey(AShortcut);
