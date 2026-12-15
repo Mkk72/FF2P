@@ -98,6 +98,7 @@ type
   TVolumeInfo = record
     Root: TFileLocation;
     IsNetwork: Boolean;
+    Removable: Boolean;
   end;
 
   IAliasTargets = interface

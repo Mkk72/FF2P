@@ -181,6 +181,7 @@ begin
     begin
       Volume.Root := LocalLocation(Drive);
       Volume.IsNetwork := GetDriveTypeW(Drive) = DRIVE_REMOTE;
+      Volume.Removable := GetDriveTypeW(Drive) = DRIVE_REMOVABLE;
       Volumes.Add(Volume);
       Inc(Drive, Length(Volume.Root.Path) + 1);
     end;

@@ -142,6 +142,10 @@ begin
     Items[Index].IconPath := '';
     Items[Index].IconStock := 0;
     Items[Index].Title := DriveTitle(Volumes[Index].Root.Path, Volumes[Index].IsNetwork);
+    if Volumes[Index].Removable then
+      Items[Index].IconStock := 7
+    else
+      Items[Index].IconStock := 0;
   end;
   Items[High(Items)] := NetworkDriveItem;
   FItems := Items;
