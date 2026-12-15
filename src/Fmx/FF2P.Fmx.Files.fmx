@@ -151,6 +151,14 @@ object FilePanelFrame: TFilePanelFrame
       Text = 'Save clipboard to current folder'
       OnClick = SaveClipboardClick
     end
+    object ContextOpenWithItem: TMenuItem
+      Text = 'Open with... (Ctrl+Shift+O)'
+      OnClick = ContextOpenWithClick
+    end
+    object ContextRunAsItem: TMenuItem
+      Text = 'Run as administrator (Ctrl+Shift+R)'
+      OnClick = ContextRunAsClick
+    end
   end
   object DropMenu: TPopupMenu
     object DropCopyItem: TMenuItem

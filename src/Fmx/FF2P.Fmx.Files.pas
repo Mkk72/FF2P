@@ -36,7 +36,8 @@ uses
   FF2P.Presentation.Bookmarks,
   FF2P.Presentation.Language,
   FF2P.Presentation.Search,
-  FF2P.Presentation.Actions;
+  FF2P.Presentation.Actions,
+  FF2P.Presentation.FileVerbs;
 
 type
   TFileDropEvent = reference to procedure(const ARequest: TFileDragRequest;
@@ -58,6 +59,8 @@ type
     DetailGrid: TStringGrid;
     FileContextMenu: TPopupMenu;
     SaveClipboardItem: TMenuItem;
+    ContextOpenWithItem: TMenuItem;
+    ContextRunAsItem: TMenuItem;
     DropMenu: TPopupMenu;
     DropCopyItem: TMenuItem;
     DropMoveItem: TMenuItem;
@@ -74,6 +77,9 @@ type
     SizeCheck: TCheckBox;
     ModifiedCheck: TCheckBox;
     procedure SaveClipboardClick(Sender: TObject);
+    procedure ContextOpenWithClick(Sender: TObject);
+    procedure ContextRunAsClick(Sender: TObject);
+    procedure InvokeContextCommand(const ACommandId: string);
     procedure DropCopyItemClick(Sender: TObject);
     procedure DropMoveItemClick(Sender: TObject);
     procedure DropShortcutItemClick(Sender: TObject);
@@ -668,6 +674,30 @@ begin
   if Outcome.Status = osSucceeded then
     FPresenter.Refresh;
   ShowStatus(Outcome.MessageText);
+end;
+
+procedure TFilePanelFrame.InvokeContextCommand(const ACommandId: string);
+var
+  Binding: TSkinBinding;
+  Output: TNoOutput;
+  Outcome: TOperationOutcome;
+begin
+  if not Assigned(FActions) or not Assigned(FPresenter) then
+    Exit;
+  Binding := Default(TSkinBinding);
+  Binding.Source := FPanelId;
+  Outcome := FActions.Invoke(ACommandId, Binding, Default(TOperationContext), Output);
+  ShowStatus(Outcome.MessageText);
+end;
+
+procedure TFilePanelFrame.ContextOpenWithClick(Sender: TObject);
+begin
+  InvokeContextCommand(OpenWithCommandId);
+end;
+
+procedure TFilePanelFrame.ContextRunAsClick(Sender: TObject);
+begin
+  InvokeContextCommand(RunAsCommandId);
 end;
 
 procedure TFilePanelFrame.GridMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Single);
