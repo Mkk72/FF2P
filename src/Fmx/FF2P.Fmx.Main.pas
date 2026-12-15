@@ -715,6 +715,8 @@ begin
     34: Panel.SortBy(fsModified, False);
     147: Panel.NavigateBack;
     148: Panel.NavigateForward;
+    149: InvokeActionKey('Ctrl+U');
+    150: InvokeActionKey('Ctrl+Left');
     13:
       begin
         Panel.ReturnToFiles;

@@ -434,6 +434,27 @@
     },
     {
       "trigger": {
+        "key": "Ctrl+U"
+      },
+      "command": "panel.swap",
+      "source": "active"
+    },
+    {
+      "trigger": {
+        "key": "Ctrl+Left"
+      },
+      "command": "panel.open-in-peer",
+      "source": "active"
+    },
+    {
+      "trigger": {
+        "key": "Ctrl+Right"
+      },
+      "command": "panel.open-in-peer",
+      "source": "active"
+    },
+    {
+      "trigger": {
         "key": "Ctrl+Shift+C"
       },
       "command": "files.copy-paths",

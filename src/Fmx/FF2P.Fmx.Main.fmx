@@ -243,6 +243,16 @@ object WorkspaceForm: TWorkspaceForm
         Tag = 148
         OnClick = WorkspaceMenuClick
       end
+      object MenuSwapPanels: TMenuItem
+        Text = 'Swap panels (Ctrl+U)'
+        Tag = 149
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuOpenInPeer: TMenuItem
+        Text = 'Open folder in other panel (Ctrl+Left)'
+        Tag = 150
+        OnClick = WorkspaceMenuClick
+      end
       object MenuAddress: TMenuItem
         Text = 'Enter folder path'
         Tag = 4

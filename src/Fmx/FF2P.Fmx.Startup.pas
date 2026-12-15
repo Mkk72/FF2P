@@ -61,6 +61,7 @@ uses
   FF2P.Presentation.FileClipboard,
   FF2P.Core.FileClipboard,
   FF2P.Windows.NetworkPaths,
+  FF2P.Presentation.PanelCommands,
   FF2P.Presentation.ClipboardSave,
   FF2P.Windows.ClipboardFiles,
   FF2P.Windows.FileClipboard,
@@ -321,6 +322,45 @@ begin
     end,
     UiText(ALanguage, 'clipboard.paste_empty', 'The clipboard has no files'),
     UiText(ALanguage, 'clipboard.pasted', 'Pasted: %d')));
+  AActions.RegisterCommand(SwapPanelsCommandId, TSwapPanelsAction.Create(
+    function: TArray<string>
+    begin
+      Result := AHost.FilePanelIds;
+    end,
+    function(const APanelId: string): TFileLocation
+    var
+      Panel: TFilePanelPresenter;
+    begin
+      Panel := AHost.FindFilePanel(APanelId);
+      if Assigned(Panel) then
+        Result := Panel.CurrentLocation
+      else
+        Result := Default(TFileLocation);
+    end,
+    procedure(const APanelId, APath: string)
+    var
+      Panel: TFilePanelPresenter;
+    begin
+      Panel := AHost.FindFilePanel(APanelId);
+      if Assigned(Panel) and (APath <> '') then
+        Panel.Navigate(APath);
+    end,
+    UiText(ALanguage, 'panel.two_required', 'Swapping needs exactly two panels')));
+  AActions.RegisterCommand(OpenInPeerCommandId, TOpenInPeerAction.Create(
+    function(const ASource: string): string
+    begin
+      Result := ResolvePanelRole(ASource, AActivity.ActiveId, AHost.FilePanelIds);
+    end,
+    AHost.TryCursorEntry,
+    procedure(const APanelId, APath: string)
+    var
+      Panel: TFilePanelPresenter;
+    begin
+      Panel := AHost.FindFilePanel(APanelId);
+      if Assigned(Panel) and (APath <> '') then
+        Panel.Navigate(APath);
+    end,
+    UiText(ALanguage, 'panel.folder_required', 'Put the cursor on a folder')));
 end;
 
 procedure WriteClipboardText(const AText: string);
