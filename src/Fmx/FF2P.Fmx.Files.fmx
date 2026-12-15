@@ -163,6 +163,10 @@ object FilePanelFrame: TFilePanelFrame
       Text = 'Run as administrator (Ctrl+Shift+R)'
       OnClick = ContextRunAsClick
     end
+    object ContextRunAsUserItem: TMenuItem
+      Text = 'Run as different user (Ctrl+Shift+W)'
+      OnClick = ContextRunAsUserClick
+    end
     object ContextPropertiesItem: TMenuItem
       Text = 'Properties (Alt+Enter)'
       OnClick = ContextPropertiesClick

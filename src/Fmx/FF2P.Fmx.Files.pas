@@ -63,6 +63,7 @@ type
     SaveClipboardItem: TMenuItem;
     ContextOpenWithItem: TMenuItem;
     ContextRunAsItem: TMenuItem;
+    ContextRunAsUserItem: TMenuItem;
     ContextPropertiesItem: TMenuItem;
     ContextAttributesItem: TMenuItem;
     DropMenu: TPopupMenu;
@@ -83,6 +84,7 @@ type
     procedure SaveClipboardClick(Sender: TObject);
     procedure ContextOpenWithClick(Sender: TObject);
     procedure ContextRunAsClick(Sender: TObject);
+    procedure ContextRunAsUserClick(Sender: TObject);
     procedure ContextPropertiesClick(Sender: TObject);
     procedure ContextAttributesClick(Sender: TObject);
     procedure ContextUncClick(Sender: TObject);
@@ -706,6 +708,11 @@ end;
 procedure TFilePanelFrame.ContextRunAsClick(Sender: TObject);
 begin
   InvokeContextCommand(RunAsCommandId);
+end;
+
+procedure TFilePanelFrame.ContextRunAsUserClick(Sender: TObject);
+begin
+  InvokeContextCommand(RunAsUserCommandId);
 end;
 
 procedure TFilePanelFrame.ContextPropertiesClick(Sender: TObject);
