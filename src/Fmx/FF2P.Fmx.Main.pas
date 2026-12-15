@@ -526,8 +526,9 @@ end;
 
 const
   FirstMenuShortcut = 101;
-  MenuShortcuts: array[FirstMenuShortcut..128] of string = (
-    'F3', 'F4', 'F5', 'F6', 'F2', 'F7', 'F8', 'Ctrl+Shift+N', 'Ctrl+Shift+C', 'Ctrl+Shift+P', 'Ctrl+Shift+D', 'Ctrl+A', 'Ctrl+Num-', 'Num*', 'Insert', 'Num+', 'Num-', 'Alt+Num+', 'Alt+Num-', 'Ctrl+Num/', 'Num/', 'Tab', 'Shift+Tab', 'Ctrl+T', 'Ctrl+Up', 'Ctrl+Shift+Up', 'Alt+F7', 'Space'
+  MenuShortcuts: array[FirstMenuShortcut..139] of string = (
+    'F3', 'F4', 'F5', 'F6', 'F2', 'F7', 'F8', 'Ctrl+Shift+N', 'Ctrl+Shift+C', 'Ctrl+Shift+P', 'Ctrl+Shift+D', 'Ctrl+A', 'Ctrl+Num-', 'Num*', 'Insert', 'Num+', 'Num-', 'Alt+Num+', 'Alt+Num-', 'Ctrl+Num/', 'Num/', 'Tab', 'Shift+Tab', 'Ctrl+T', 'Ctrl+Up', 'Ctrl+Shift+Up', 'Alt+F7', 'Space',
+    'Ctrl+C', 'Ctrl+X', 'Ctrl+V', 'Ctrl+Shift+U', 'Ctrl+Shift+E', 'Ctrl+Shift+F', 'Shift+F5', 'Shift+F4', 'Ctrl+Shift+F5', 'Alt+Shift+A', 'Alt+Enter'
   );
 
 procedure TWorkspaceForm.SaveClipboardClick(Sender: TObject);

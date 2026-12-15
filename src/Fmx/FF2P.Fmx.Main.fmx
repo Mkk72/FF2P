@@ -73,6 +73,61 @@ object WorkspaceForm: TWorkspaceForm
         Tag = 111
         OnClick = WorkspaceMenuClick
       end
+      object MenuClipboardCopy: TMenuItem
+        Text = 'Copy to clipboard (Ctrl+C)'
+        Tag = 129
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuClipboardCut: TMenuItem
+        Text = 'Cut to clipboard (Ctrl+X)'
+        Tag = 130
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuClipboardPaste: TMenuItem
+        Text = 'Paste from clipboard (Ctrl+V)'
+        Tag = 131
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuCopyUncPaths: TMenuItem
+        Text = 'Copy UNC paths (Ctrl+Shift+U)'
+        Tag = 132
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuCopyDetails: TMenuItem
+        Text = 'Copy file details (Ctrl+Shift+E)'
+        Tag = 133
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuCopyDetailsNoHeader: TMenuItem
+        Text = 'Copy file details without header (Ctrl+Shift+F)'
+        Tag = 134
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuCopyHere: TMenuItem
+        Text = 'Copy here (Shift+F5)'
+        Tag = 135
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuCreateText: TMenuItem
+        Text = 'New text file (Shift+F4)'
+        Tag = 136
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuCreateShortcut: TMenuItem
+        Text = 'Create shortcut (Ctrl+Shift+F5)'
+        Tag = 137
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuAttributes: TMenuItem
+        Text = 'Attributes (Alt+Shift+A)'
+        Tag = 138
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuProperties: TMenuItem
+        Text = 'Properties (Alt+Enter)'
+        Tag = 139
+        OnClick = WorkspaceMenuClick
+      end
       object MenuSaveClipboard: TMenuItem
         Text = 'Save clipboard to current folder'
         OnClick = SaveClipboardClick
