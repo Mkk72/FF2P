@@ -10,6 +10,7 @@ uses
 type
   TArchiveFormat = (afZip, afRar, af7z, afTar, afTgz);
   TArchiveOverwrite = (aoOverwrite, aoSkip, aoRename);
+  TArchiveProgressHandler = reference to procedure(const APercent: Integer);
 
   TArchivePackRequest = record
     ArchivePath: string;
@@ -36,6 +37,7 @@ type
   IArchiveEngine = interface
     function Pack(const ARequest: TArchivePackRequest): TOperationOutcome;
     function Extract(const ARequest: TArchiveExtractRequest): TOperationOutcome;
+    procedure SetProgressHandler(const AHandler: TArchiveProgressHandler);
   end;
 
 function ArchiveFormatNames: TArray<string>;

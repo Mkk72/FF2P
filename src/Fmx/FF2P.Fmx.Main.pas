@@ -762,6 +762,16 @@ begin
   end;
   FArchiveBusy := True;
   ShowCopyStatus(ADescription);
+  EnsureArchiveEngine.SetProgressHandler(
+    procedure(const APercent: Integer)
+    begin
+      TThread.Queue(nil,
+        procedure
+        begin
+          if not (csDestroying in ComponentState) then
+            ShowCopyStatus(ADescription + ' ' + IntToStr(APercent) + '%');
+        end);
+    end);
   TThread.CreateAnonymousThread(
     procedure
     begin
@@ -777,6 +787,7 @@ begin
           FArchiveBusy := False;
           if csDestroying in ComponentState then
             Exit;
+          EnsureArchiveEngine.SetProgressHandler(nil);
           if Outcome.Status = osSucceeded then
             ShowCopyStatus(ASuccessText)
           else

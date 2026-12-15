@@ -11,14 +11,18 @@ type
   TWindowsArchiveEngine = class(TInterfacedObject, IArchiveEngine)
   private
     FBaseDirectory: string;
+    FProgress: TArchiveProgressHandler;
+    FLastPercent: Integer;
     function SevenZipPath: string;
     function RarPath: string;
     function RunTool(const AExecutable, AParameters, AWorkingDirectory: string;
       out AExitCode: Cardinal): Boolean;
+    procedure ParseLastPercent(const AText: string);
   public
     constructor Create(const ABaseDirectory: string);
     function Pack(const ARequest: TArchivePackRequest): TOperationOutcome;
     function Extract(const ARequest: TArchiveExtractRequest): TOperationOutcome;
+    procedure SetProgressHandler(const AHandler: TArchiveProgressHandler);
   end;
 
 implementation
@@ -57,16 +61,62 @@ var
   Startup: TStartupInfoW;
   Process: TProcessInformation;
   CommandLine: string;
+  Security: TSecurityAttributes;
+  ReadPipe, WritePipe: THandle;
+  Capture: Boolean;
+  Buffer: array[0..4095] of AnsiChar;
+  Read: DWORD;
+  Text, Chunk: string;
 begin
   Result := False;
   AExitCode := Cardinal(-1);
   CommandLine := '"' + AExecutable + '" ' + AParameters;
   UniqueString(CommandLine);
+  Capture := Assigned(FProgress) and (Pos('-bsp1', AParameters) > 0);
+  ReadPipe := 0;
+  WritePipe := 0;
   Startup := Default(TStartupInfoW);
   Startup.cb := SizeOf(Startup);
-  if not CreateProcessW(PWideChar(AExecutable), PWideChar(CommandLine), nil, nil, False,
+  if Capture then
+  begin
+    Security := Default(TSecurityAttributes);
+    Security.nLength := SizeOf(Security);
+    Security.bInheritHandle := True;
+    if not CreatePipe(ReadPipe, WritePipe, @Security, 0) then
+      Exit(False);
+    SetHandleInformation(ReadPipe, HANDLE_FLAG_INHERIT, 0);
+    Startup.dwFlags := STARTF_USESTDHANDLES;
+    Startup.hStdOutput := WritePipe;
+    Startup.hStdError := WritePipe;
+    Startup.hStdInput := GetStdHandle(STD_INPUT_HANDLE);
+  end;
+  if not CreateProcessW(PWideChar(AExecutable), PWideChar(CommandLine), nil, nil, Capture,
     CREATE_NO_WINDOW, nil, PWideChar(AWorkingDirectory), Startup, Process) then
+  begin
+    if Capture then
+    begin
+      CloseHandle(ReadPipe);
+      CloseHandle(WritePipe);
+    end;
     Exit(False);
+  end;
+  if Capture then
+  begin
+    CloseHandle(WritePipe);
+    FLastPercent := -1;
+    Text := '';
+    repeat
+      if not ReadFile(ReadPipe, Buffer, SizeOf(Buffer), Read, nil) then
+        Break;
+      if Read = 0 then
+        Break;
+      SetLength(Chunk, Read);
+      Move(Buffer[0], Chunk[1], Read);
+      Text := Text + Chunk;
+      ParseLastPercent(Text);
+    until False;
+    CloseHandle(ReadPipe);
+  end;
   try
     if WaitForSingleObject(Process.hProcess, INFINITE) <> WAIT_OBJECT_0 then
       Exit(False);
@@ -74,6 +124,39 @@ begin
   finally
     CloseHandle(Process.hThread);
     CloseHandle(Process.hProcess);
+  end;
+end;
+
+procedure TWindowsArchiveEngine.SetProgressHandler(const AHandler: TArchiveProgressHandler);
+begin
+  FProgress := AHandler;
+end;
+
+procedure TWindowsArchiveEngine.ParseLastPercent(const AText: string);
+var
+  P, J, Value: Integer;
+  Digits: string;
+begin
+  P := AText.LastIndexOf('%');
+  if P <= 0 then
+    Exit;
+  J := P - 1;
+  while (J >= 1) and (AText[J] = ' ') do
+    Dec(J);
+  Digits := '';
+  while (J >= 1) and (AText[J] in ['0'..'9']) do
+  begin
+    Digits := AText[J] + Digits;
+    Dec(J);
+  end;
+  if Digits = '' then
+    Exit;
+  Value := StrToIntDef(Digits, -1);
+  if (Value >= 0) and (Value <= 100) and (Value <> FLastPercent) then
+  begin
+    FLastPercent := Value;
+    if Assigned(FProgress) then
+      FProgress(Value);
   end;
 end;
 
@@ -144,13 +227,19 @@ begin
             TPath.GetFileNameWithoutExtension(ARequest.ArchivePath) + '.tar');
           ListPath := TPath.Combine(TempDir, 'list.txt');
           WriteListFile(ListPath, ARequest.Items);
-          Params := 'a -ttar -y "' + TempTar + '" @"' + ListPath + '"';
+          Params := 'a -ttar -y ';
+          if Assigned(FProgress) then
+            Params := Params + '-bsp1 ';
+          Params := Params + '"' + TempTar + '" @"' + ListPath + '"';
           if not RunTool(Tool, Params, ARequest.BaseDirectory, ExitCode) then
             Exit(TOperationOutcome.Create(osFailed, 'Could not start ' + Tool));
           if ExitCode > 1 then
             Exit(TOperationOutcome.Create(osFailed,
               '7-Zip finished with code ' + IntToStr(ExitCode)));
-          Params := 'a -tgzip -y "' + ARequest.ArchivePath + '" "' + TempTar + '"';
+          Params := 'a -tgzip -y ';
+          if Assigned(FProgress) then
+            Params := Params + '-bsp1 ';
+          Params := Params + '"' + ARequest.ArchivePath + '" "' + TempTar + '"';
           if not RunTool(Tool, Params, TempDir, ExitCode) then
             Exit(TOperationOutcome.Create(osFailed, 'Could not start ' + Tool));
           if ExitCode > 1 then
@@ -176,6 +265,8 @@ begin
         try
           Params := 'a ' + FormatSwitch + ' -mx=' +
             IntToStr(Max(0, Min(9, ARequest.Compression))) + ' -y -scsUTF-8 ';
+          if Assigned(FProgress) then
+            Params := Params + '-bsp1 ';
           if (ARequest.Format = af7z) and ARequest.Sfx then
             Params := Params + '-sfx"' + ExtractFilePath(Tool) + '7z.sfx" ';
           if ARequest.Password <> '' then
@@ -260,6 +351,8 @@ begin
       if not TFile.Exists(Tool) then
         Exit(TOperationOutcome.Create(osFailed, '7-Zip tool not found: ' + Tool));
       Params := 'x -y ';
+      if Assigned(FProgress) then
+        Params := Params + '-bsp1 ';
       if ARequest.Password <> '' then
         Params := Params + '-p' + ARequest.Password + ' ';
       case ARequest.Overwrite of
