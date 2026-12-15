@@ -328,7 +328,11 @@ begin
     Exit(TOperationOutcome.Create(osFailed, 'No files were selected'));
   for Source in Request.Sources do
   begin
-    Result := FPort.SetAttributes(Source, AInput.Attributes, AContext);
+    if AInput.HasAttributeChanges then
+      Result := FPort.ApplyAttributes(Source, AInput.AttributeChanges, AInput.Recursive,
+        AInput.SetModified, AInput.ModifiedAt, AContext)
+    else
+      Result := FPort.SetAttributes(Source, AInput.Attributes, AContext);
     if Result.Status <> osSucceeded then
       Exit;
   end;

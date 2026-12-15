@@ -271,9 +271,9 @@ begin
       function(ADialog: TFileOperationForm): TModalResult
       begin
         Result := ASmokeDriver.ShowDialog(ADialog);
-      end)
+      end, AHost.TryCursorEntry)
   else
-    Prompt := TFileCommandPrompt.Create(AForm, ALanguage);
+    Prompt := TFileCommandPrompt.Create(AForm, ALanguage, nil, AHost.TryCursorEntry);
   Copy := TWorkspaceCopyPresenter.Create(AForm, TWorkspaceCopyPanels.Create(AHost, AActivity),
     TCopyJobs.Create(Dispatcher), Prompt, AForm,
     TFileConflictPrompt.Create(Application.MainForm, ALanguage), TWindowsConflictMetadata.Create);

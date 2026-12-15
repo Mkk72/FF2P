@@ -13,6 +13,8 @@ type
 
   TFileAttribute = (fatReadOnly, fatHidden, fatSystem, fatArchive, fatCompressed, fatEncrypted);
   TFileAttributes = set of TFileAttribute;
+  TAttributeChange = (acUnchanged, acSet, acClear);
+  TAttributeChanges = array[TFileAttribute] of TAttributeChange;
 
   TFileEntry = record
     Location: TFileLocation;
@@ -73,6 +75,9 @@ type
 
   IFileAttributes = interface
     function SetAttributes(const ALocation: TFileLocation; const AAttributes: TFileAttributes;
+      const AContext: TOperationContext): TOperationOutcome;
+    function ApplyAttributes(const ALocation: TFileLocation; const AChanges: TAttributeChanges;
+      ARecursive: Boolean; ASetModified: Boolean; const AModifiedAt: TDateTime;
       const AContext: TOperationContext): TOperationOutcome;
   end;
 

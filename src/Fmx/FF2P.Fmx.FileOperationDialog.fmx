@@ -37,6 +37,7 @@ object FileOperationForm: TFileOperationForm
     Position.Y = 40.000000000000000000
     Size.Width = 415.000000000000000000
     Size.PlatformDefault = False
+    OnClick = AttributeCheckClick
     Text = 'Read-only'
     Visible = False
   end
@@ -45,6 +46,7 @@ object FileOperationForm: TFileOperationForm
     Position.Y = 64.000000000000000000
     Size.Width = 415.000000000000000000
     Size.PlatformDefault = False
+    OnClick = AttributeCheckClick
     Text = 'Hidden'
     Visible = False
   end
@@ -53,6 +55,7 @@ object FileOperationForm: TFileOperationForm
     Position.Y = 88.000000000000000000
     Size.Width = 415.000000000000000000
     Size.PlatformDefault = False
+    OnClick = AttributeCheckClick
     Text = 'System'
     Visible = False
   end
@@ -61,7 +64,84 @@ object FileOperationForm: TFileOperationForm
     Position.Y = 112.000000000000000000
     Size.Width = 415.000000000000000000
     Size.PlatformDefault = False
+    OnClick = AttributeCheckClick
     Text = 'Archive'
+    Visible = False
+  end
+  object RecursiveCheck: TCheckBox
+    Position.X = 16.000000000000000000
+    Position.Y = 40.000000000000000000
+    Size.Width = 415.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Process directory contents'
+    Visible = False
+  end
+  object AttrHint: TLabel
+    Position.X = 16.000000000000000000
+    Position.Y = 160.000000000000000000
+    Size.Width = 415.000000000000000000
+    Size.PlatformDefault = False
+    Text = '(dimmed = unchanged, checked = set attribute)'
+    Visible = False
+  end
+  object DateChangeCheck: TCheckBox
+    Position.X = 16.000000000000000000
+    Position.Y = 186.000000000000000000
+    Size.Width = 415.000000000000000000
+    Size.PlatformDefault = False
+    OnClick = DateChangeClick
+    Text = 'Change date/time'
+    Visible = False
+  end
+  object DateEdit: TEdit
+    Position.X = 140.000000000000000000
+    Position.Y = 212.000000000000000000
+    Size.Width = 90.000000000000000000
+    Size.PlatformDefault = False
+    TextPrompt = 'Date'
+    Visible = False
+  end
+  object TimeEdit: TEdit
+    Position.X = 236.000000000000000000
+    Position.Y = 212.000000000000000000
+    Size.Width = 76.000000000000000000
+    Size.PlatformDefault = False
+    TextPrompt = 'Time'
+    Visible = False
+  end
+  object NowButton: TButton
+    Position.X = 318.000000000000000000
+    Position.Y = 212.000000000000000000
+    Size.Width = 90.000000000000000000
+    Size.PlatformDefault = False
+    OnClick = NowButtonClick
+    Text = 'Current'
+    Visible = False
+  end
+  object LoadLabel: TLabel
+    Position.X = 16.000000000000000000
+    Position.Y = 244.000000000000000000
+    Size.Width = 415.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Load from file under cursor'
+    Visible = False
+  end
+  object LoadSourceButton: TButton
+    Position.X = 16.000000000000000000
+    Position.Y = 266.000000000000000000
+    Size.Width = 240.000000000000000000
+    Size.PlatformDefault = False
+    OnClick = LoadSourceClick
+    Text = 'in source (active) panel (1)'
+    Visible = False
+  end
+  object LoadTargetButton: TButton
+    Position.X = 16.000000000000000000
+    Position.Y = 294.000000000000000000
+    Size.Width = 240.000000000000000000
+    Size.PlatformDefault = False
+    OnClick = LoadTargetClick
+    Text = 'in target panel (2)'
     Visible = False
   end
   object DeclineButton: TButton

@@ -44,6 +44,9 @@ type
     function SetAttributes(const ALocation: TFileLocation;
       const AAttributes: FF2P.Core.FilePorts.TFileAttributes;
       const AContext: TOperationContext): TOperationOutcome;
+    function ApplyAttributes(const ALocation: TFileLocation; const AChanges: TAttributeChanges;
+      ARecursive: Boolean; ASetModified: Boolean; const AModifiedAt: TDateTime;
+      const AContext: TOperationContext): TOperationOutcome;
     function ShowProperties(const ALocations: TArray<TFileLocation>;
       const AContext: TOperationContext): TOperationOutcome;
   end;
@@ -439,6 +442,88 @@ begin
   if not SetFileAttributesW(PWideChar(Path), Updated) then
     Exit(WindowsFailure(Path, GetLastError));
   Result := TOperationOutcome.Create(osSucceeded);
+end;
+
+function TShellFileOperations.ApplyAttributes(const ALocation: TFileLocation;
+  const AChanges: TAttributeChanges; ARecursive: Boolean; ASetModified: Boolean;
+  const AModifiedAt: TDateTime; const AContext: TOperationContext): TOperationOutcome;
+var
+  Path: string;
+  Current, Updated: DWORD;
+
+  procedure ApplyChange(const AAttribute: FF2P.Core.FilePorts.TFileAttribute;
+    const AFlag: DWORD);
+  begin
+    case AChanges[AAttribute] of
+      acSet: Updated := Updated or AFlag;
+      acClear: Updated := Updated and not AFlag;
+    end;
+  end;
+
+  function Apply(const APath: string): TOperationOutcome;
+  var
+    Attr: DWORD;
+    Data: TWin32FindDataW;
+    Pattern, EntryPath, Name: string;
+    Handle: THandle;
+  begin
+    Attr := GetFileAttributesW(PWideChar(APath));
+    if Attr = INVALID_FILE_ATTRIBUTES then
+      Exit(WindowsFailure(APath, GetLastError));
+    Updated := Attr;
+    ApplyChange(fatReadOnly, FILE_ATTRIBUTE_READONLY);    ApplyChange(fatHidden, FILE_ATTRIBUTE_HIDDEN);
+    ApplyChange(fatSystem, FILE_ATTRIBUTE_SYSTEM);
+    ApplyChange(fatArchive, FILE_ATTRIBUTE_ARCHIVE);
+    if Updated <> Attr then
+      if not SetFileAttributesW(PWideChar(APath), Updated) then
+        Exit(WindowsFailure(APath, GetLastError));
+    if ASetModified then
+      try
+        TFile.SetLastWriteTime(APath, AModifiedAt);
+      except
+        on Error: Exception do
+          Exit(TOperationOutcome.Create(osFailed, Error.Message));
+      end;
+    if ARecursive and ((Attr and FILE_ATTRIBUTE_DIRECTORY) <> 0) and
+      ((Attr and FILE_ATTRIBUTE_REPARSE_POINT) = 0) then
+    begin
+      Pattern := IncludeTrailingPathDelimiter(APath) + '*';
+      Handle := FindFirstFileW(PWideChar(Pattern), Data);
+      if Handle = INVALID_HANDLE_VALUE then
+        Exit(WindowsFailure(APath, GetLastError));
+      try
+        repeat
+          if CancellationRequested(AContext) then
+            Exit(TOperationOutcome.Create(osCancelled));
+          Name := PWideChar(@Data.cFileName[0]);
+          if (Name = '.') or (Name = '..') then
+            Continue;
+          EntryPath := IncludeTrailingPathDelimiter(APath) + Name;
+          Result := Apply(EntryPath);
+          if Result.Status <> osSucceeded then
+            Exit;
+        until not FindNextFileW(Handle, Data);
+        if GetLastError <> ERROR_NO_MORE_FILES then
+          Exit(WindowsFailure(APath, GetLastError));
+      finally
+        Winapi.Windows.FindClose(Handle);
+      end;
+    end;
+    Result := TOperationOutcome.Create(osSucceeded);
+  end;
+
+begin
+  if CancellationRequested(AContext) then
+    Exit(TOperationOutcome.Create(osCancelled));
+  try
+    Path := RequireLocalPath(ALocation);
+  except
+    on Error: EArgumentException do
+      Exit(TOperationOutcome.Create(osFailed, Error.Message));
+  end;
+  if FSettings.MutationRoot <> '' then
+    RequireContainedPath(FSettings.MutationRoot, Path);
+  Result := Apply(Path);
 end;
 
 function TShellFileOperations.ShowProperties(const ALocations: TArray<TFileLocation>;

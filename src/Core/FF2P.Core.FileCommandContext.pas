@@ -15,17 +15,29 @@ type
     FReplaceConfirmed: Boolean;
     FRenameConfirmed: Boolean;
     FAttributes: TFileAttributes;
+    FAttributeChanges: TAttributeChanges;
+    FHasAttributeChanges: Boolean;
+    FRecursive: Boolean;
+    FSetModified: Boolean;
+    FModifiedAt: TDateTime;
     FSelectedLocations: TArray<TFileLocation>;
   public
     class function Capture(const ASourceDirectory, ADestinationDirectory: TFileLocation;
       const ASelectedLocations: TArray<TFileLocation>; const AName: string = '';
       ABackground: Boolean = False; AReplaceConfirmed: Boolean = False;
       ARenameConfirmed: Boolean = False; const AAttributes: TFileAttributes = []): TFileCommandContext; static;
+    procedure ConfigureAttributes(const AChanges: TAttributeChanges; ARecursive: Boolean;
+      ASetModified: Boolean; const AModifiedAt: TDateTime);
     function CopyRequest: TCopyRequest;
     property Background: Boolean read FBackground;
     property ReplaceConfirmed: Boolean read FReplaceConfirmed;
     property RenameConfirmed: Boolean read FRenameConfirmed;
     property Attributes: TFileAttributes read FAttributes;
+    property AttributeChanges: TAttributeChanges read FAttributeChanges;
+    property HasAttributeChanges: Boolean read FHasAttributeChanges;
+    property Recursive: Boolean read FRecursive;
+    property SetModified: Boolean read FSetModified;
+    property ModifiedAt: TDateTime read FModifiedAt;
     property Name: string read FName;
     property SourceDirectory: TFileLocation read FSourceDirectory;
     property DestinationDirectory: TFileLocation read FDestinationDirectory;
@@ -54,6 +66,16 @@ begin
   Result.Sources := System.Copy(FSelectedLocations);
   Result.Destination := FDestinationDirectory;
   Result.Name := FName;
+end;
+
+procedure TFileCommandContext.ConfigureAttributes(const AChanges: TAttributeChanges;
+  ARecursive: Boolean; ASetModified: Boolean; const AModifiedAt: TDateTime);
+begin
+  FAttributeChanges := AChanges;
+  FHasAttributeChanges := True;
+  FRecursive := ARecursive;
+  FSetModified := ASetModified;
+  FModifiedAt := AModifiedAt;
 end;
 
 end.

@@ -19,6 +19,9 @@ uses
   FF2P.Presentation.Language;
 
 type
+  TAttributeEntrySource = reference to function(const ASource: string;
+    out AEntry: TFileEntry): Boolean;
+
   TFileOperationForm = class(TForm)
     Description: TLabel;
     SummaryLabel: TLabel;
@@ -33,10 +36,31 @@ type
     HiddenCheck: TCheckBox;
     SystemCheck: TCheckBox;
     ArchiveCheck: TCheckBox;
+    RecursiveCheck: TCheckBox;
+    AttrHint: TLabel;
+    DateChangeCheck: TCheckBox;
+    DateEdit: TEdit;
+    TimeEdit: TEdit;
+    NowButton: TButton;
+    LoadLabel: TLabel;
+    LoadSourceButton: TButton;
+    LoadTargetButton: TButton;
     procedure FocusNameOnActivate(Sender: TObject);
     procedure DialogKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar; Shift: TShiftState);
+    procedure AttributeCheckClick(Sender: TObject);
+    procedure DateChangeClick(Sender: TObject);
+    procedure NowButtonClick(Sender: TObject);
+    procedure LoadSourceClick(Sender: TObject);
+    procedure LoadTargetClick(Sender: TObject);
   private
     FInitialFocusSet: Boolean;
+    FCursorEntry: TAttributeEntrySource;
+    FLoading: Boolean;
+    function AttributeCheckFor(const AAttribute: TFileAttribute): TCheckBox;
+  public
+    function AttributeState(const ACheck: TCheckBox): TAttributeChange;
+    procedure SetAttributeState(const ACheck: TCheckBox; AState: TAttributeChange);
+    procedure LoadFromPanel(const ASource: string);
   end;
 
   TFileDialogModal = reference to function(ADialog: TFileOperationForm): TModalResult;
@@ -46,10 +70,12 @@ type
     FOwner: TComponent;
     FLanguage: IUiLanguage;
     FShowDialog: TFileDialogModal;
+    FCursorEntry: TAttributeEntrySource;
     procedure ApplyLanguage(ADialog: TFileOperationForm);
   public
     constructor Create(AOwner: TComponent; const ALanguage: IUiLanguage = nil;
-      const AShowDialog: TFileDialogModal = nil);
+      const AShowDialog: TFileDialogModal = nil;
+      const ACursorEntry: TAttributeEntrySource = nil);
     function AskName(const ACaption, AInitial: string; out AName: string): Boolean;
     function Confirm(const ARequest: TFileConfirmation): TFileDecision;
   end;
@@ -59,6 +85,41 @@ function EditBookmarkFields(AOwner: TComponent; var AAlias, AAddress: string; AF
 implementation
 
 {$R *.fmx}
+
+function ParseAttributeDateTime(const ADate, ATime: string; out AValue: TDateTime): Boolean;
+var
+  DateParts, TimeParts: TArray<string>;
+  YearValue, MonthValue, DayValue, HourValue, MinuteValue, SecondValue: Integer;
+  TimeValue: TDateTime;
+begin
+  Result := False;
+  DateParts := ADate.Trim.Split(['.', '-', '/']);
+  if Length(DateParts) <> 3 then
+    Exit;
+  if not TryStrToInt(DateParts[0], DayValue) or not TryStrToInt(DateParts[1], MonthValue) or
+    not TryStrToInt(DateParts[2], YearValue) then
+    Exit;
+  TimeParts := ATime.Trim.Split([':']);
+  HourValue := 0;
+  MinuteValue := 0;
+  SecondValue := 0;
+  if Length(TimeParts) < 1 then
+    Exit;
+  if not TryStrToInt(TimeParts[0], HourValue) then
+    Exit;
+  if Length(TimeParts) >= 2 then
+    if not TryStrToInt(TimeParts[1], MinuteValue) then
+      Exit;
+  if Length(TimeParts) >= 3 then
+    if not TryStrToInt(TimeParts[2], SecondValue) then
+      Exit;
+  if not TryEncodeDate(YearValue, MonthValue, DayValue, AValue) then
+    Exit;
+  if not TryEncodeTime(HourValue, MinuteValue, SecondValue, 0, TimeValue) then
+    Exit;
+  AValue := AValue + TimeValue;
+  Result := True;
+end;
 
 function EditBookmarkFields(AOwner: TComponent; var AAlias, AAddress: string; AFolder: Boolean): Boolean;
 var
@@ -88,12 +149,13 @@ begin
 end;
 
 constructor TFileCommandPrompt.Create(AOwner: TComponent; const ALanguage: IUiLanguage;
-  const AShowDialog: TFileDialogModal);
+  const AShowDialog: TFileDialogModal; const ACursorEntry: TAttributeEntrySource);
 begin
   inherited Create;
   FOwner := AOwner;
   FLanguage := ALanguage;
   FShowDialog := AShowDialog;
+  FCursorEntry := ACursorEntry;
   if not Assigned(FShowDialog) then
     FShowDialog :=
       function(ADialog: TFileOperationForm): TModalResult
@@ -123,6 +185,100 @@ begin
   end;
 end;
 
+function TFileOperationForm.AttributeCheckFor(const AAttribute: TFileAttribute): TCheckBox;
+begin
+  case AAttribute of
+    fatReadOnly: Result := ReadOnlyCheck;
+    fatHidden: Result := HiddenCheck;
+    fatSystem: Result := SystemCheck;
+    fatArchive: Result := ArchiveCheck;
+  else
+    Result := nil;
+  end;
+end;
+
+function TFileOperationForm.AttributeState(const ACheck: TCheckBox): TAttributeChange;
+begin
+  Result := TAttributeChange(ACheck.Tag);
+end;
+
+procedure TFileOperationForm.SetAttributeState(const ACheck: TCheckBox;
+  AState: TAttributeChange);
+begin
+  ACheck.Tag := Ord(AState);
+  ACheck.IsChecked := AState = acSet;
+  if AState = acUnchanged then
+    ACheck.Opacity := 0.5
+  else
+    ACheck.Opacity := 1;
+end;
+
+procedure TFileOperationForm.AttributeCheckClick(Sender: TObject);
+var
+  Check: TCheckBox;
+  State: TAttributeChange;
+begin
+  if FLoading then
+    Exit;
+  Check := TCheckBox(Sender);
+  State := AttributeState(Check);
+  case State of
+    acUnchanged: State := acSet;
+    acSet: State := acClear;
+    acClear: State := acUnchanged;
+  end;
+  SetAttributeState(Check, State);
+end;
+
+procedure TFileOperationForm.DateChangeClick(Sender: TObject);
+begin
+  DateEdit.Enabled := DateChangeCheck.IsChecked;
+  TimeEdit.Enabled := DateChangeCheck.IsChecked;
+  NowButton.Enabled := DateChangeCheck.IsChecked;
+end;
+
+procedure TFileOperationForm.NowButtonClick(Sender: TObject);
+begin
+  DateEdit.Text := FormatDateTime('dd.mm.yyyy', Now);
+  TimeEdit.Text := FormatDateTime('hh:nn:ss', Now);
+end;
+
+procedure TFileOperationForm.LoadSourceClick(Sender: TObject);
+begin
+  LoadFromPanel('active');
+end;
+
+procedure TFileOperationForm.LoadTargetClick(Sender: TObject);
+begin
+  LoadFromPanel('peer');
+end;
+
+procedure TFileOperationForm.LoadFromPanel(const ASource: string);
+var
+  Entry: TFileEntry;
+  Attribute: TFileAttribute;
+  Check: TCheckBox;
+begin
+  if not Assigned(FCursorEntry) or not FCursorEntry(ASource, Entry) then
+    Exit;
+  for Attribute in [fatReadOnly, fatHidden, fatSystem, fatArchive] do
+  begin
+    Check := AttributeCheckFor(Attribute);
+    if Assigned(Check) then
+    begin
+      if Attribute in Entry.Attributes then
+        SetAttributeState(Check, acSet)
+      else
+        SetAttributeState(Check, acClear);
+    end;
+  end;
+  if Entry.ModifiedAt > 0 then
+  begin
+    DateEdit.Text := FormatDateTime('dd.mm.yyyy', Entry.ModifiedAt);
+    TimeEdit.Text := FormatDateTime('hh:nn:ss', Entry.ModifiedAt);
+  end;
+end;
+
 procedure TFileCommandPrompt.ApplyLanguage(ADialog: TFileOperationForm);
 begin
   ADialog.CancelButton.Text := UiText(FLanguage, 'common.cancel', 'Cancel');
@@ -134,6 +290,16 @@ begin
   ADialog.HiddenCheck.Text := UiText(FLanguage, 'attributes.hidden', 'Hidden');
   ADialog.SystemCheck.Text := UiText(FLanguage, 'attributes.system', 'System');
   ADialog.ArchiveCheck.Text := UiText(FLanguage, 'attributes.archive', 'Archive');
+  ADialog.RecursiveCheck.Text := UiText(FLanguage, 'attributes.recursive', 'Process directory contents');
+  ADialog.AttrHint.Text := UiText(FLanguage, 'attributes.hint',
+    '(dimmed = unchanged, checked = set attribute)');
+  ADialog.DateChangeCheck.Text := UiText(FLanguage, 'attributes.change_date', 'Change date/time');
+  ADialog.NowButton.Text := UiText(FLanguage, 'attributes.current', 'Current');
+  ADialog.LoadLabel.Text := UiText(FLanguage, 'attributes.load_label', 'Load from file under cursor');
+  ADialog.LoadSourceButton.Text := UiText(FLanguage, 'attributes.load_source',
+    'in source (active) panel (1)');
+  ADialog.LoadTargetButton.Text := UiText(FLanguage, 'attributes.load_target',
+    'in target panel (2)');
 end;
 
 function TFileCommandPrompt.AskName(const ACaption, AInitial: string; out AName: string): Boolean;
@@ -191,18 +357,56 @@ begin
     Dialog.HiddenCheck.Visible := ARequest.Kind = fpAttributes;
     Dialog.SystemCheck.Visible := ARequest.Kind = fpAttributes;
     Dialog.ArchiveCheck.Visible := ARequest.Kind = fpAttributes;
+    Dialog.RecursiveCheck.Visible := ARequest.Kind = fpAttributes;
+    Dialog.AttrHint.Visible := ARequest.Kind = fpAttributes;
+    Dialog.DateChangeCheck.Visible := ARequest.Kind = fpAttributes;
+    Dialog.DateEdit.Visible := ARequest.Kind = fpAttributes;
+    Dialog.TimeEdit.Visible := ARequest.Kind = fpAttributes;
+    Dialog.NowButton.Visible := ARequest.Kind = fpAttributes;
+    Dialog.LoadLabel.Visible := ARequest.Kind = fpAttributes;
+    Dialog.LoadSourceButton.Visible := ARequest.Kind = fpAttributes;
+    Dialog.LoadTargetButton.Visible := ARequest.Kind = fpAttributes;
     if ARequest.Kind = fpAttributes then
     begin
-      Dialog.ReadOnlyCheck.IsChecked := fatReadOnly in ARequest.Attributes;
-      Dialog.HiddenCheck.IsChecked := fatHidden in ARequest.Attributes;
-      Dialog.SystemCheck.IsChecked := fatSystem in ARequest.Attributes;
-      Dialog.ArchiveCheck.IsChecked := fatArchive in ARequest.Attributes;
-      Dialog.ClientHeight := 220;
-      Dialog.RunButton.Position.Y := 176;
-      Dialog.BackgroundButton.Position.Y := 176;
-      Dialog.QueueButton.Position.Y := 176;
-      Dialog.CancelButton.Position.Y := 176;
-      Dialog.DeclineButton.Position.Y := 176;
+      Dialog.FCursorEntry := FCursorEntry;
+      Dialog.FLoading := True;
+      Dialog.ArchiveCheck.Position.Y := 66;
+      Dialog.ReadOnlyCheck.Position.Y := 90;
+      Dialog.HiddenCheck.Position.Y := 114;
+      Dialog.SystemCheck.Position.Y := 138;
+      Dialog.AttrHint.Position.Y := 162;
+      Dialog.DateChangeCheck.Position.Y := 190;
+      Dialog.DateEdit.Position.Y := 214;
+      Dialog.TimeEdit.Position.Y := 214;
+      Dialog.NowButton.Position.Y := 214;
+      Dialog.LoadLabel.Position.Y := 246;
+      Dialog.LoadSourceButton.Position.Y := 268;
+      Dialog.LoadTargetButton.Position.Y := 296;
+      Dialog.SetAttributeState(Dialog.ArchiveCheck, ARequest.AttributeChanges[fatArchive]);
+      Dialog.SetAttributeState(Dialog.ReadOnlyCheck, ARequest.AttributeChanges[fatReadOnly]);
+      Dialog.SetAttributeState(Dialog.HiddenCheck, ARequest.AttributeChanges[fatHidden]);
+      Dialog.SetAttributeState(Dialog.SystemCheck, ARequest.AttributeChanges[fatSystem]);
+      Dialog.FLoading := False;
+      Dialog.DateChangeCheck.IsChecked := False;
+      Dialog.DateEdit.Enabled := False;
+      Dialog.TimeEdit.Enabled := False;
+      Dialog.NowButton.Enabled := False;
+      if ARequest.ModifiedAt > 0 then
+      begin
+        Dialog.DateEdit.Text := FormatDateTime('dd.mm.yyyy', ARequest.ModifiedAt);
+        Dialog.TimeEdit.Text := FormatDateTime('hh:nn:ss', ARequest.ModifiedAt);
+      end
+      else
+      begin
+        Dialog.DateEdit.Text := FormatDateTime('dd.mm.yyyy', Now);
+        Dialog.TimeEdit.Text := FormatDateTime('hh:nn:ss', Now);
+      end;
+      Dialog.ClientHeight := 380;
+      Dialog.RunButton.Position.Y := 336;
+      Dialog.BackgroundButton.Position.Y := 336;
+      Dialog.QueueButton.Position.Y := 336;
+      Dialog.CancelButton.Position.Y := 336;
+      Dialog.DeclineButton.Position.Y := 336;
     end;
     Dialog.RunButton.Text := UiText(FLanguage, 'common.ok', 'OK');
     if IsTransfer then
@@ -246,6 +450,15 @@ begin
         Include(Result.Attributes, fatSystem);
       if Dialog.ArchiveCheck.IsChecked then
         Include(Result.Attributes, fatArchive);
+      Result.AttributeChanges[fatReadOnly] := Dialog.AttributeState(Dialog.ReadOnlyCheck);
+      Result.AttributeChanges[fatHidden] := Dialog.AttributeState(Dialog.HiddenCheck);
+      Result.AttributeChanges[fatSystem] := Dialog.AttributeState(Dialog.SystemCheck);
+      Result.AttributeChanges[fatArchive] := Dialog.AttributeState(Dialog.ArchiveCheck);
+      Result.Recursive := Dialog.RecursiveCheck.IsChecked;
+      Result.SetModified := Dialog.DateChangeCheck.IsChecked;
+      if Result.SetModified and not ParseAttributeDateTime(Dialog.DateEdit.Text,
+        Dialog.TimeEdit.Text, Result.ModifiedAt) then
+        Result.SetModified := False;
     end;
   finally
     Dialog.Free;

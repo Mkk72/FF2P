@@ -48,12 +48,18 @@ type
     Files, Folders: Integer;
     KnownBytes: Int64;
     Attributes: TFileAttributes;
+    AttributeChanges: TAttributeChanges;
+    ModifiedAt: TDateTime;
   end;
 
   TFileDecision = record
     Mode: TTransferMode;
     Value: string;
     Attributes: TFileAttributes;
+    AttributeChanges: TAttributeChanges;
+    Recursive: Boolean;
+    SetModified: Boolean;
+    ModifiedAt: TDateTime;
   end;
 
   IFileNamePrompt = interface
@@ -290,12 +296,28 @@ function DescribeFileCommand(const ASpec: TFileCommandSpec; const ASource: TCopy
   const ADestination: string): TFileConfirmation;
 var
   Entry: TFileEntry;
+  Attribute: TFileAttribute;
+  Count: Integer;
 begin
   Result := Default(TFileConfirmation);
   Result.Kind := ASpec.PromptKind;
   Result.CommandId := ASpec.Id;
   Result.Caption := ASpec.Caption;
   Result.Attributes := ASource.CursorEntry.Attributes;
+  Result.ModifiedAt := ASource.CursorEntry.ModifiedAt;
+  for Attribute in [fatReadOnly, fatHidden, fatSystem, fatArchive] do
+  begin
+    Count := 0;
+    for Entry in ASource.SelectedEntries do
+      if Attribute in Entry.Attributes then
+        Inc(Count);
+    if (Length(ASource.SelectedEntries) = 0) or (Count = 0) then
+      Result.AttributeChanges[Attribute] := acClear
+    else if Count = Length(ASource.SelectedEntries) then
+      Result.AttributeChanges[Attribute] := acSet
+    else
+      Result.AttributeChanges[Attribute] := acUnchanged;
+  end;
   Result.SourceDirectory := ASource.Directory.Path;
   Result.InitialValue := ADestination;
   if ASpec.PromptKind = fpName then
@@ -474,7 +496,11 @@ begin
   end;
 
   Job.Request := TFileCommandContext.Capture(Source.Directory, Target.Directory, Source.Selected,
-    Name, Decision.Mode <> tmForeground, ReplaceConfirmed, RenameConfirmed, Decision.Attributes);  if Assigned(FRequest) then
+    Name, Decision.Mode <> tmForeground, ReplaceConfirmed, RenameConfirmed, Decision.Attributes);
+  if Job.Spec.Id = SetAttributesCommandId then
+    Job.Request.ConfigureAttributes(Decision.AttributeChanges, Decision.Recursive,
+      Decision.SetModified, Decision.ModifiedAt);
+  if Assigned(FRequest) then
   begin
     FQueue.Enqueue(Job);
     Inc(FBatchTotal);
