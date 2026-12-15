@@ -4,6 +4,7 @@ interface
 
 uses
   System.Classes,
+  System.SysUtils,
   System.Types,
   System.Rtti,
   System.UITypes,
@@ -44,6 +45,7 @@ uses
 type
   TFileDropEvent = reference to procedure(const ARequest: TFileDragRequest;
     const ATargetPanelId: string; const ADestination: TFileLocation);
+  TDirectoryChangedEvent = reference to procedure(const APath: string);
 
   TFilePanelFrame = class(TFrame, IFilePanelView, ISelectionView, IFileDetailsView,
     ISearchResultsView, IFileColumnWidthView)
@@ -145,6 +147,8 @@ type
     FFolderDrag: TFileBookmarkDrag;
     FTransferDrag: TFileTransferDrag;
     FOnDropFiles: TFileDropEvent;
+    FOnDirectoryChanged: TDirectoryChangedEvent;
+    FLastShownPath: string;
     FDropRequest: TFileDragRequest;
     FDropDestination: TFileLocation;
     procedure DoDrop(const AKind: TFileDragKind);
@@ -176,12 +180,12 @@ type
     procedure ShowMaskPrompt(AVisible: Boolean);
     procedure ShowSelectionError(const AMessage: string);
     property OnDropFiles: TFileDropEvent read FOnDropFiles write FOnDropFiles;
+    property OnDirectoryChanged: TDirectoryChangedEvent read FOnDirectoryChanged write FOnDirectoryChanged;
   end;
 
 implementation
 
 uses
-  System.SysUtils,
   System.IOUtils,
   FF2P.Fmx.FilterPresets,
   FF2P.Fmx.SelectionMaskDialog,
@@ -287,6 +291,12 @@ procedure TFilePanelFrame.ShowDirectory(const APath: string; const ARows: TArray
 begin
   AddressEdit.Text := APath;
   FBriefNames := ARows;
+  if (APath <> '') and not SameText(APath, FLastShownPath) then
+  begin
+    FLastShownPath := APath;
+    if Assigned(FOnDirectoryChanged) then
+      FOnDirectoryChanged(APath);
+  end;
 end;
 
 procedure TFilePanelFrame.ShowDetails(const ARows: TArray<TFileDetailRow>);

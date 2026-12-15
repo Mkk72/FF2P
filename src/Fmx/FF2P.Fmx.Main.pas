@@ -8,6 +8,7 @@ uses
   System.UITypes,
   FF2P.Fmx.Shortcuts,
   FF2P.Fmx.ModifierShortcuts,
+  FF2P.Fmx.Files,
   FMX.Types,
   FMX.Controls,
   FMX.Controls.Presentation,
@@ -67,9 +68,17 @@ type
     FSkinDirectory, FSettingsDirectory: string;
     FAltSearchWindow: NativeUInt;
     FModifierHook: TModifierShortcutHook;
+    FSyncBrowsing: Boolean;
+    FSyncFrames: TArray<TFilePanelFrame>;
+    FSyncPaths: TArray<string>;
+    FSyncSuppress: TFilePanelFrame;
     FAltSearchList: TControl;
     FAltSearchPrefix: string;
     FAltSearchDirectories: Boolean;
+    procedure AttachSyncFrame(AFrame: TFilePanelFrame);
+    procedure HandleDirectoryChanged(AFrame: TFilePanelFrame; const APath: string);
+    procedure SyncPeerPanel(AFrame: TFilePanelFrame; const AOldPath, ANewPath: string);
+    procedure ToggleSyncBrowsing;
     function HandleCommandLineKey(AKey: Word; AShift: TShiftState): Boolean;
     procedure RunMenuAction(AAction: NativeInt);
     procedure RunMenuShortcut(const AShortcut: string);
@@ -128,7 +137,6 @@ uses
   Winapi.CommCtrl,
   FF2P.Presentation.FileView,
   FF2P.Presentation.FileDrag,
-  FF2P.Fmx.Files,
   FF2P.Fmx.FileOperationDialog,
   FF2P.Fmx.DriveChooser,
   FF2P.Presentation.Drives,
@@ -312,6 +320,8 @@ begin
         begin
           FCopy.DropFiles(ARequest, ATargetPanelId, ADestination);
         end;
+  for Frame in FHost.FileFrames do
+    AttachSyncFrame(Frame);
   FCommandBar.ApplySkin(FHost.Bindings);
   ShowCopyStatus('');
 end;
@@ -507,6 +517,112 @@ end;
 procedure TWorkspaceForm.UpdateDriveBars;
 begin
   RefreshDriveBars;
+end;
+
+procedure TWorkspaceForm.AttachSyncFrame(AFrame: TFilePanelFrame);
+var
+  Index: Integer;
+begin
+  AFrame.OnDirectoryChanged :=
+    procedure(const APath: string)
+    begin
+      HandleDirectoryChanged(AFrame, APath);
+    end;
+  for Index := 0 to High(FSyncFrames) do
+    if FSyncFrames[Index] = AFrame then
+      Exit;
+  SetLength(FSyncFrames, Length(FSyncFrames) + 1);
+  SetLength(FSyncPaths, Length(FSyncPaths) + 1);
+  FSyncFrames[High(FSyncFrames)] := AFrame;
+  FSyncPaths[High(FSyncPaths)] := '';
+end;
+
+procedure TWorkspaceForm.HandleDirectoryChanged(AFrame: TFilePanelFrame;
+  const APath: string);
+var
+  Index: Integer;
+  Old: string;
+begin
+  Old := '';
+  for Index := 0 to High(FSyncFrames) do
+    if FSyncFrames[Index] = AFrame then
+    begin
+      Old := FSyncPaths[Index];
+      FSyncPaths[Index] := APath;
+      Break;
+    end;
+  if FSyncSuppress = AFrame then
+  begin
+    FSyncSuppress := nil;
+    Exit;
+  end;
+  if FSyncBrowsing and (Old <> '') then
+    SyncPeerPanel(AFrame, Old, APath);
+end;
+
+procedure TWorkspaceForm.SyncPeerPanel(AFrame: TFilePanelFrame;
+  const AOldPath, ANewPath: string);
+var
+  Other: TFilePanelFrame;
+  Peer: TFilePanelPresenter;
+  OldNorm, NewNorm, PeerOld, Relative, Target: string;
+  Level, Index, P: Integer;
+begin
+  if Length(FSyncFrames) <> 2 then
+    Exit;
+  Other := nil;
+  for Index := 0 to High(FSyncFrames) do
+    if FSyncFrames[Index] <> AFrame then
+      Other := FSyncFrames[Index];
+  if not Assigned(Other) then
+    Exit;
+  Peer := FHost.FilePanelForList(Other.DetailGrid);
+  if not Assigned(Peer) then
+    Exit;
+  PeerOld := Peer.CurrentLocation.Path;
+  if PeerOld = '' then
+    Exit;
+  OldNorm := ExcludeTrailingPathDelimiter(AOldPath);
+  NewNorm := ExcludeTrailingPathDelimiter(ANewPath);
+  if SameText(OldNorm, NewNorm) then
+    Exit;
+  if (Length(NewNorm) > Length(OldNorm) + 1) and
+    SameText(Copy(NewNorm, 1, Length(OldNorm) + 1), OldNorm + '\') then
+  begin
+    Relative := Copy(NewNorm, Length(OldNorm) + 2, MaxInt);
+    Target := IncludeTrailingPathDelimiter(PeerOld) + Relative;
+    if TDirectory.Exists(Target) then
+    begin
+      FSyncSuppress := Other;
+      Peer.Navigate(Target);
+    end;
+  end
+  else if (Length(OldNorm) > Length(NewNorm) + 1) and
+    SameText(Copy(OldNorm, 1, Length(NewNorm) + 1), NewNorm + '\') then
+  begin
+    Relative := Copy(OldNorm, Length(NewNorm) + 2, MaxInt);
+    Level := 1;
+    for P := 1 to Length(Relative) do
+      if Relative[P] = '\' then
+        Inc(Level);
+    Target := PeerOld;
+    for P := 1 to Level do
+      Target := ExtractFileDir(Target);
+    if Target <> '' then
+    begin
+      FSyncSuppress := Other;
+      Peer.Navigate(Target);
+    end;
+  end;
+end;
+
+procedure TWorkspaceForm.ToggleSyncBrowsing;
+begin
+  FSyncBrowsing := not FSyncBrowsing;
+  if FSyncBrowsing then
+    ShowCopyStatus('Synchronized browsing: on')
+  else
+    ShowCopyStatus('Synchronized browsing: off');
 end;
 
 procedure TWorkspaceForm.ConfigureMenuPaths(const ASkinDirectory, ASettingsDirectory: string);
@@ -830,6 +946,7 @@ begin
     155: ShowDriveList('peer');
     156: MoveDrive(1);
     157: MoveDrive(-1);
+    158: ToggleSyncBrowsing;
     13:
       begin
         Panel.ReturnToFiles;
