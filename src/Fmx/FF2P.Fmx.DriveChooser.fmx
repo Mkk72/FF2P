@@ -1,6 +1,6 @@
 object DriveChooserForm: TDriveChooserForm
   Caption = 'Drives'
-  ClientWidth = 200
+  ClientWidth = 400
   ClientHeight = 320
   Position = OwnerFormCenter
   Padding.Left = 8.000000000000000000
