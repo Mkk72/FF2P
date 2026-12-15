@@ -113,6 +113,8 @@ procedure ValidateRowColors(const ARules: TArray<TRowColorRule>);
 function FileRowIcon(const AEntry: TFileEntry; const ASettings: TFileViewSettings): TFileRowIcon;
 function FileDetail(const AEntry: TFileEntry;
   const ARules: TArray<TRowColorRule> = nil): TFileDetailRow;
+function FileDetailLines(const AEntries: TArray<TFileEntry>;
+  const AHeader: TArray<string>): TArray<string>;
 
 implementation
 
@@ -478,6 +480,26 @@ begin
   end;
   if AEntry.ModifiedAt > 0 then
     Result.ModifiedText := FormatDateTime('dd.mm.yyyy hh:nn', TTimeZone.Local.ToLocalTime(AEntry.ModifiedAt));
+end;
+
+function FileDetailLines(const AEntries: TArray<TFileEntry>;
+  const AHeader: TArray<string>): TArray<string>;
+var
+  Row: TFileDetailRow;
+  Index: Integer;
+  Line: string;
+begin
+  Result := nil;
+  if Length(AEntries) = 0 then
+    Exit;
+  if Length(AHeader) > 0 then
+    Result := Result + [string.Join(#9, AHeader)];
+  for Index := 0 to High(AEntries) do
+  begin
+    Row := FileDetail(AEntries[Index], []);
+    Line := Row.Name + #9 + Row.Extension + #9 + Row.SizeText + #9 + Row.ModifiedText;
+    Result := Result + [Line];
+  end;
 end;
 
 end.

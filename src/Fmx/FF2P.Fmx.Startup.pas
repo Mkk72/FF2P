@@ -60,6 +60,7 @@ uses
   FF2P.Presentation.FileTextCopy,
   FF2P.Presentation.FileClipboard,
   FF2P.Core.FileClipboard,
+  FF2P.Windows.NetworkPaths,
   FF2P.Presentation.ClipboardSave,
   FF2P.Windows.ClipboardFiles,
   FF2P.Windows.FileClipboard,
@@ -345,6 +346,25 @@ begin
   AActions.RegisterCommand(CopyDirectoryPathCommandId,
     TFileTextAction.Create(DirectoryTextLines(AHost.DirectoryPath), AWrite,
       UiText(ALanguage, 'clipboard.no_directory', 'No folder is open in the requested panel'), SuccessMessage));
+  AActions.RegisterCommand(CopyUncPathsCommandId,
+    TFileTextAction.Create(FileUncLines(AHost.SelectedEntries, ToUncPath), AWrite,
+      EmptyMessage, SuccessMessage));
+  AActions.RegisterCommand(CopyDetailsCommandId,
+    TFileTextAction.Create(
+      function(const ASource: string): TArray<string>
+      begin
+        Result := FileDetailLines(AHost.SelectedEntries(ASource),
+          [UiText(ALanguage, 'details.header.name', 'Name'),
+           UiText(ALanguage, 'details.header.type', 'Type'),
+           UiText(ALanguage, 'details.header.size', 'Size'),
+           UiText(ALanguage, 'details.header.date', 'Date')]);
+      end, AWrite, EmptyMessage, SuccessMessage));
+  AActions.RegisterCommand(CopyDetailsNoHeaderCommandId,
+    TFileTextAction.Create(
+      function(const ASource: string): TArray<string>
+      begin
+        Result := FileDetailLines(AHost.SelectedEntries(ASource), []);
+      end, AWrite, EmptyMessage, SuccessMessage));
 end;
 
 procedure ConfigureExternalPrograms(AForm: TWorkspaceForm; AHost: TFrameHost;

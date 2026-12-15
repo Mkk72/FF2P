@@ -12,11 +12,15 @@ const
   CopyNamesCommandId = 'files.copy-names';
   CopyPathsCommandId = 'files.copy-paths';
   CopyDirectoryPathCommandId = 'files.copy-directory-path';
+  CopyUncPathsCommandId = 'files.copy-unc-paths';
+  CopyDetailsCommandId = 'files.copy-details';
+  CopyDetailsNoHeaderCommandId = 'files.copy-details-no-header';
 
 type
   TFileTextSource = reference to function(const ASource: string): TArray<TFileEntry>;
   TDirectoryPathSource = reference to function(const ASource: string): string;
   TClipboardLines = reference to function(const ASource: string): TArray<string>;
+  TUncResolver = reference to function(const APath: string): string;
 
   TFileTextAction = class(TInterfacedObject, IOperation<TSkinBinding, TNoOutput>)
   private
@@ -32,8 +36,30 @@ type
 
 function FileTextLines(const ASource: TFileTextSource; AFullPath: Boolean): TClipboardLines;
 function DirectoryTextLines(const ASource: TDirectoryPathSource): TClipboardLines;
+function FileUncLines(const ASource: TFileTextSource; const AResolve: TUncResolver): TClipboardLines;
 
 implementation
+
+function FileUncLines(const ASource: TFileTextSource; const AResolve: TUncResolver): TClipboardLines;
+begin
+  Result :=
+    function(const APanel: string): TArray<string>
+    var
+      Entries: TArray<TFileEntry>;
+      Index: Integer;
+      Path: string;
+    begin
+      Entries := ASource(APanel);
+      SetLength(Result, Length(Entries));
+      for Index := 0 to High(Entries) do
+      begin
+        Path := Entries[Index].Location.Path;
+        if Assigned(AResolve) then
+          Path := AResolve(Path);
+        Result[Index] := Path;
+      end;
+    end;
+end;
 
 function FileTextLines(const ASource: TFileTextSource; AFullPath: Boolean): TClipboardLines;
 begin

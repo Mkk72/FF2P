@@ -15,6 +15,7 @@ uses
   FF2P.Windows.ExternalPrograms in 'src\Platform\Windows\FF2P.Windows.ExternalPrograms.pas',
   FF2P.Windows.ShellFiles in 'src\Platform\Windows\FF2P.Windows.ShellFiles.pas',
   FF2P.Windows.FileClipboard in 'src\Platform\Windows\FF2P.Windows.FileClipboard.pas',
+  FF2P.Windows.NetworkPaths in 'src\Platform\Windows\FF2P.Windows.NetworkPaths.pas',
   FF2P.Windows.FileCopy in 'src\Platform\Windows\FF2P.Windows.FileCopy.pas',
   FF2P.Windows.Conflicts in 'src\Platform\Windows\FF2P.Windows.Conflicts.pas',
   FF2P.Presentation.Skin in 'src\Presentation\FF2P.Presentation.Skin.pas',
