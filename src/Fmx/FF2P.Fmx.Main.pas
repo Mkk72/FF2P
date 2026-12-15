@@ -531,6 +531,7 @@ const
     'F3', 'F4', 'F5', 'F6', 'F2', 'F7', 'F8', 'Ctrl+Shift+N', 'Ctrl+Shift+C', 'Ctrl+Shift+P', 'Ctrl+Shift+D', 'Ctrl+A', 'Ctrl+Num-', 'Num*', 'Insert', 'Num+', 'Num-', 'Alt+Num+', 'Alt+Num-', 'Ctrl+Num/', 'Num/', 'Tab', 'Shift+Tab', 'Ctrl+T', 'Ctrl+Up', 'Ctrl+Shift+Up', 'Alt+F7', 'Space',
     'Ctrl+C', 'Ctrl+X', 'Ctrl+V', 'Ctrl+Shift+U', 'Ctrl+Shift+E', 'Ctrl+Shift+F', 'Shift+F5', 'Shift+F4', 'Ctrl+Shift+F5', 'Alt+Shift+A', 'Alt+Enter'
   );
+  MeasureSizeMenuTag = 146;
   FirstMenuCommand = 140;
   MenuCommands: array[FirstMenuCommand..145] of string = (
     'selection.mark-name', 'selection.clear-name', 'selection.mark-full-name',
@@ -553,7 +554,12 @@ var
   Item: TMenuItem;
 begin
   Item := TMenuItem(Sender);
-  if (Item.Tag >= Low(MenuCommands)) and (Item.Tag <= High(MenuCommands)) then
+  if Item.Tag = MeasureSizeMenuTag then
+  begin
+    if not BookmarkEditorArea.Visible then
+      RunMenuShortcut('Alt+Shift+Enter');
+  end
+  else if (Item.Tag >= Low(MenuCommands)) and (Item.Tag <= High(MenuCommands)) then
   begin
     if not BookmarkEditorArea.Visible then
       RunSelectionCommand(MenuCommands[Item.Tag]);

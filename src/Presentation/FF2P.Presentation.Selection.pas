@@ -45,7 +45,8 @@ type
     function Handle(const AGesture: string; AIndex: Integer; AMouse: Boolean): Boolean;
   public
     constructor Create(const AView: ISelectionView; AModel: TFileSelection;
-      const AFolderSize: TFunc<Integer, Boolean> = nil; const AOnMarksChanged: TProc = nil);
+      const AFolderSize: TFunc<Integer, Boolean> = nil; const AOnMarksChanged: TProc = nil;
+      const AMeasureSelection: TProc = nil);
     destructor Destroy; override;
     procedure Configure(const ABindings: TArray<TSkinBinding>);
     procedure Refresh;
@@ -174,7 +175,8 @@ begin
 end;
 
 constructor TSelectionPresenter.Create(const AView: ISelectionView; AModel: TFileSelection;
-  const AFolderSize: TFunc<Integer, Boolean>; const AOnMarksChanged: TProc);
+  const AFolderSize: TFunc<Integer, Boolean>; const AOnMarksChanged: TProc;
+  const AMeasureSelection: TProc);
 begin
   inherited Create;
   FView := AView;
@@ -186,6 +188,12 @@ begin
     begin
       if not Assigned(AFolderSize) or not AFolderSize(Index) then
         S.Toggle(Index, False);
+    end);
+  FCommands.RegisterCommand('measure-selection', False,
+    procedure(S: TFileSelection; Index: Integer; const Mask: string; Scope: TSelectionScope)
+    begin
+      if Assigned(AMeasureSelection) then
+        AMeasureSelection();
     end);
 end;
 

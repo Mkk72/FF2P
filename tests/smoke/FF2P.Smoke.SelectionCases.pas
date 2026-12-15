@@ -113,10 +113,16 @@ var
   View: TSelectionView;
   Presenter: TSelectionPresenter;
   Profile: TArray<TSkinBinding>;
+  Measured: Integer;
 begin
   AModel.Replace(AEntries, False);
   View := TSelectionView.Create;
-  Presenter := TSelectionPresenter.Create(View, AModel);
+  Measured := 0;
+  Presenter := TSelectionPresenter.Create(View, AModel, nil, nil,
+    procedure
+    begin
+      Inc(Measured);
+    end);
   try
     SetLength(Profile, 5);
     Profile[0].Key := 'F8';
@@ -148,6 +154,8 @@ begin
     AModel.SetCursor(0);
     Check(Presenter.HandleCommand('selection.mark-name') and AModel.Marks[0] and AModel.Marks[3] and
       not AModel.Marks[1], 'typed command selects entries with the same base name');
+    Check(Presenter.HandleCommand('selection.measure-selection') and (Measured = 1),
+      'measure selection command invokes the size calculation');
   finally
     Presenter.Free;
   end;

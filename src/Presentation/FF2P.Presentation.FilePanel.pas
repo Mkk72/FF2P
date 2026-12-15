@@ -69,6 +69,8 @@ type
     FDirectorySelection: TFileSelectionSnapshot;
     FSizeJobs: IFolderSizeJobs;
     FSizeRequest: ICancellationSource;
+    FMeasurePending: Integer;
+    FMeasureTotal: Int64;
     FFolderSizes: TDictionary<string, Int64>;
     FVisible: TArray<TFileEntry>;
     FRevealedPath: string;
@@ -86,6 +88,9 @@ type
     FSelection: TFileSelection;
     FSelectionPresenter: TSelectionPresenter;
     function MeasureFolder(AIndex: Integer): Boolean;
+    procedure MeasureSelection;
+    procedure StartMeasureSelectionFolder(const ALocation: TFileLocation;
+      const ARequest: ICancellationSource);
     procedure ResetFolderSizes;
     procedure UpdateSummary;
     procedure RenderDirectory(const AEntries: TArray<TFileEntry>; APreserve: Boolean);
@@ -740,6 +745,8 @@ begin
   if Assigned(FSizeRequest) then
     FSizeRequest.Cancel;
   FSizeRequest := nil;
+  FMeasurePending := 0;
+  FMeasureTotal := 0;
   FFolderSizes.Clear;
 end;
 
@@ -776,6 +783,66 @@ begin
       end
       else
         FView.ShowStatus(AOutcome.MessageText);
+    end);
+end;
+
+procedure TFilePanelPresenter.MeasureSelection;
+var
+  Request: ICancellationSource;
+  Marks: TArray<Boolean>;
+  Index: Integer;
+begin
+  if not Assigned(FSizeJobs) then
+    Exit;
+  if Assigned(FSizeRequest) then
+    FSizeRequest.Cancel;
+  Request := TCancellationSource.Create;
+  FSizeRequest := Request;
+  FMeasurePending := 0;
+  FMeasureTotal := 0;
+  Marks := FSelection.Marks;
+  for Index := 0 to High(FVisible) do
+    if (Index < Length(Marks)) and Marks[Index] and (FVisible[Index].Name <> '..') then
+    begin
+      if not FVisible[Index].IsDirectory then
+        Inc(FMeasureTotal, FVisible[Index].SizeBytes)
+      else if not FVisible[Index].IsReparsePoint then
+        Inc(FMeasurePending);
+    end;
+  if FMeasurePending = 0 then
+  begin
+    FView.ShowStatus(Format('Selected size: %s', [FileSizeText(FMeasureTotal)]));
+    Exit;
+  end;
+  FView.ShowStatus('Calculating selected size...');
+  for Index := 0 to High(FVisible) do
+    if (Index < Length(Marks)) and Marks[Index] and (FVisible[Index].Name <> '..') and
+      FVisible[Index].IsDirectory and not FVisible[Index].IsReparsePoint then
+      StartMeasureSelectionFolder(FVisible[Index].Location, Request);
+end;
+
+procedure TFilePanelPresenter.StartMeasureSelectionFolder(const ALocation: TFileLocation;
+  const ARequest: ICancellationSource);
+begin
+  FSizeJobs.Measure(ALocation, ARequest,
+    procedure(const AOutcome: TOperationOutcome; ASize: Int64)
+    begin
+      if ARequest.IsCancellationRequested then
+        Exit;
+      if AOutcome.Status = osSucceeded then
+      begin
+        FFolderSizes.AddOrSetValue(ALocation.Path, ASize);
+        Inc(FMeasureTotal, ASize);
+      end
+      else
+        FView.ShowStatus(AOutcome.MessageText);
+      Dec(FMeasurePending);
+      if FMeasurePending = 0 then
+      begin
+        FSizeRequest := nil;
+        RenderDirectory(VisibleEntries(FDirectory.Entries, FDisplay, FRevealedPath), True);
+        FView.ShowStatus(Format('Selected size: %s', [FileSizeText(FMeasureTotal)]));
+      end;
     end);
 end;
 
@@ -873,6 +940,10 @@ begin
     procedure
     begin
       UpdateSummary;
+    end,
+    procedure
+    begin
+      MeasureSelection;
     end);
 end;
 
