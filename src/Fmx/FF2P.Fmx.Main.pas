@@ -112,6 +112,7 @@ type
     function HandleSelectionMaskKey(AKey: Word; AAlt: Boolean): Boolean;
     function HandleModifierShortcut(const AShortcut: string;
       AShift: TShiftState): Boolean;
+    procedure UpdateDriveBars;
   end;
 
 var
@@ -130,6 +131,7 @@ uses
   FF2P.Fmx.Files,
   FF2P.Fmx.FileOperationDialog,
   FF2P.Fmx.DriveChooser,
+  FF2P.Presentation.Drives,
   FF2P.Windows.Volumes,
   FF2P.Core.FilePorts;
 
@@ -164,6 +166,8 @@ begin
     WM_ACTIVATE:
       if LoWord(AKey) = WA_INACTIVE then
         Form.ResetAltSearch;
+    WM_DEVICECHANGE:
+      Form.UpdateDriveBars;
     WM_NCDESTROY:
       begin
         RemoveWindowSubclass(AWindow, WorkspaceAltSearch, AId);
@@ -498,6 +502,11 @@ begin
     end;
   end;
   inherited;
+end;
+
+procedure TWorkspaceForm.UpdateDriveBars;
+begin
+  RefreshDriveBars;
 end;
 
 procedure TWorkspaceForm.ConfigureMenuPaths(const ASkinDirectory, ASettingsDirectory: string);

@@ -32,6 +32,7 @@ type
   public
     constructor Create(const AFrameId: string; const AView: IDriveBarView;
       const AReader: IVolumeReader; const AOpenLocation: TSkinOpenLocation);
+    destructor Destroy; override;
     procedure Refresh;
     procedure RefreshIfChanged;
     procedure OpenDrive(AIndex: Integer);
@@ -41,8 +42,49 @@ function DriveTitle(const ARootPath: string; AIsNetwork: Boolean): string;
 function DriveButtonWidth(ATextWidth, ALabelPadding, AControlMargin: Single): Single;
 function DriveButtonsSpan(const AWidths: TArray<Single>): Single;
 function NetworkDriveItem: TDriveItem;
+procedure RefreshDriveBars;
 
 implementation
+
+uses
+  System.Generics.Collections;
+
+var
+  DriveBars: TArray<TDriveBarPresenter>;
+
+procedure RefreshDriveBars;
+var
+  Index: Integer;
+begin
+  for Index := 0 to High(DriveBars) do
+    DriveBars[Index].RefreshIfChanged;
+end;
+
+constructor TDriveBarPresenter.Create(const AFrameId: string; const AView: IDriveBarView;
+  const AReader: IVolumeReader; const AOpenLocation: TSkinOpenLocation);
+begin
+  inherited Create;
+  FFrameId := AFrameId;
+  FView := AView;
+  FReader := AReader;
+  FOpenLocation := AOpenLocation;
+  SetLength(DriveBars, Length(DriveBars) + 1);
+  DriveBars[High(DriveBars)] := Self;
+end;
+
+destructor TDriveBarPresenter.Destroy;
+var
+  Index: Integer;
+begin
+  for Index := 0 to High(DriveBars) do
+    if DriveBars[Index] = Self then
+    begin
+      DriveBars[Index] := DriveBars[High(DriveBars)];
+      SetLength(DriveBars, Length(DriveBars) - 1);
+      Break;
+    end;
+  inherited;
+end;
 
 const
   NetworkSuffix = ' (net)';
@@ -78,16 +120,6 @@ begin
   Result.IconPath := '';
   Result.IconStock := NetworkStockIcon;
   Result.Title := '\';
-end;
-
-constructor TDriveBarPresenter.Create(const AFrameId: string; const AView: IDriveBarView;
-  const AReader: IVolumeReader; const AOpenLocation: TSkinOpenLocation);
-begin
-  inherited Create;
-  FFrameId := AFrameId;
-  FView := AView;
-  FReader := AReader;
-  FOpenLocation := AOpenLocation;
 end;
 
 procedure TDriveBarPresenter.Refresh;
