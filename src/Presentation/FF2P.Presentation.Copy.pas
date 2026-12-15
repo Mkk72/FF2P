@@ -615,6 +615,7 @@ var
   Spec: TFileCommandSpec;
   Source: TCopyPanelSnapshot;
   SourceDirectory: TFileLocation;
+  SourcePath, PanelId: string;
 begin
   if Length(ARequest.Sources) = 0 then
     Exit;
@@ -633,8 +634,22 @@ begin
   Job.SourceId := ARequest.SourcePanelId;
   Job.TargetId := ATargetPanelId;
   SourceDirectory := Default(TFileLocation);
-  if (ARequest.SourcePanelId <> '') and FPanels.TrySnapshot(ARequest.SourcePanelId, Source) then
-    SourceDirectory := Source.Directory;
+  if (Job.SourceId <> '') and FPanels.TrySnapshot(Job.SourceId, Source) then
+    SourceDirectory := Source.Directory
+  else if ARequest.SourcePanelId = '' then
+  begin
+    // Clipboard paste has no panel id; find the panel that shows the source folder
+    // so it is refreshed after the move.
+    SourcePath := ExtractFileDir(ExcludeTrailingPathDelimiter(ARequest.Sources[0].Path));
+    for PanelId in FPanels.FilePanelIds do
+      if FPanels.TrySnapshot(PanelId, Source) and
+        SameText(ExcludeTrailingPathDelimiter(Source.Directory.Path), SourcePath) then
+      begin
+        Job.SourceId := PanelId;
+        SourceDirectory := Source.Directory;
+        Break;
+      end;
+  end;
   Job.Request := TFileCommandContext.Capture(SourceDirectory, ADestination, ARequest.Sources,
     '', False);
   FLastBatchStatus := '';
