@@ -33,6 +33,26 @@ object WorkspaceForm: TWorkspaceForm
         Tag = 153
         OnClick = WorkspaceMenuClick
       end
+      object MenuDriveList: TMenuItem
+        Text = 'Drive list (Alt+F1)'
+        Tag = 154
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuDriveListPeer: TMenuItem
+        Text = 'Drive list for other panel (Alt+F2)'
+        Tag = 155
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuNextDrive: TMenuItem
+        Text = 'Next drive'
+        Tag = 156
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuPreviousDrive: TMenuItem
+        Text = 'Previous drive'
+        Tag = 157
+        OnClick = WorkspaceMenuClick
+      end
       object MenuCopy: TMenuItem
         Text = 'Copy (F5)'
         Tag = 103
