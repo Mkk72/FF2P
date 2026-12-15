@@ -323,6 +323,26 @@ object WorkspaceForm: TWorkspaceForm
         Tag = 158
         OnClick = WorkspaceMenuClick
       end
+      object MenuDesktop: TMenuItem
+        Text = 'Desktop'
+        Tag = 162
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuDocuments: TMenuItem
+        Text = 'Documents'
+        Tag = 163
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuDownloads: TMenuItem
+        Text = 'Downloads'
+        Tag = 164
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuWindowsFolder: TMenuItem
+        Text = 'Windows folder'
+        Tag = 165
+        OnClick = WorkspaceMenuClick
+      end
     end
     object MenuNetwork: TMenuItem
       Text = 'Network'

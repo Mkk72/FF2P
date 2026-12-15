@@ -610,6 +610,7 @@ begin
   WorkspaceForm.SetAppearance(Appearance);
   SmokeDriver := nil;
   SelectionMaskDialogEnabled := not ASmoke;
+  DirectoryWatchEnabled := not ASmoke;
   if ASmoke then
     SmokeDriver := TFileOperationModalDriver.Create(WorkspaceForm);
   ConfigureCopy(WorkspaceForm, Host, ActivityObject, ASmoke, ASmokeRoot, Language, Actions, SmokeDriver);

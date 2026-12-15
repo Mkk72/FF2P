@@ -158,7 +158,20 @@ begin
 end;
 
 procedure TArchivePackForm.ArchiveEditChange(Sender: TObject);
+var
+  Extension: string;
+  Format: TArchiveFormat;
 begin
+  Extension := LowerCase(ExtractFileExt(ArchiveEdit.Text));
+  if Extension = '' then
+    Exit;
+  for Format := Low(TArchiveFormat) to High(TArchiveFormat) do
+    if Extension = '.' + ArchiveFormatExtension(Format) then
+    begin
+      if FormatCombo.ItemIndex <> Ord(Format) then
+        FormatCombo.ItemIndex := Ord(Format);
+      Break;
+    end;
 end;
 
 end.

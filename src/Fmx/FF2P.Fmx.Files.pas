@@ -30,6 +30,7 @@ uses
   FF2P.Presentation.Selection,
   FF2P.Presentation.FilePanel,
   FF2P.Fmx.Shortcuts,
+  FF2P.Windows.DirectoryWatch,
   FF2P.Fmx.FileStatus,
   FF2P.Fmx.StripScroll,
   FF2P.Fmx.BookmarkDrag,
@@ -149,8 +150,10 @@ type
     FOnDropFiles: TFileDropEvent;
     FOnDirectoryChanged: TDirectoryChangedEvent;
     FLastShownPath: string;
+    FDirectoryWatch: TWindowsDirectoryWatcher;
     FDropRequest: TFileDragRequest;
     FDropDestination: TFileLocation;
+    procedure StartDirectoryWatch(const APath: string);
     procedure DoDrop(const AKind: TFileDragKind);
     procedure GridDragOver(Sender: TObject; const Data: TDragObject; const Point: TPointF;
       var Operation: TDragOperation);
@@ -182,6 +185,9 @@ type
     property OnDropFiles: TFileDropEvent read FOnDropFiles write FOnDropFiles;
     property OnDirectoryChanged: TDirectoryChangedEvent read FOnDirectoryChanged write FOnDirectoryChanged;
   end;
+
+var
+  DirectoryWatchEnabled: Boolean = True;
 
 implementation
 
@@ -240,6 +246,7 @@ destructor TFilePanelFrame.Destroy;
 var
   Icon: FMX.Graphics.TBitmap;
 begin
+  FreeAndNil(FDirectoryWatch);
   FreeAndNil(FAddressScroll);
   FreeAndNil(FColumnsScroll);
   FreeAndNil(FColumnWidths);
@@ -294,9 +301,28 @@ begin
   if (APath <> '') and not SameText(APath, FLastShownPath) then
   begin
     FLastShownPath := APath;
+    StartDirectoryWatch(APath);
     if Assigned(FOnDirectoryChanged) then
       FOnDirectoryChanged(APath);
   end;
+end;
+
+procedure TFilePanelFrame.StartDirectoryWatch(const APath: string);
+begin
+  if not DirectoryWatchEnabled then
+    Exit;
+  if not Assigned(FDirectoryWatch) then
+    FDirectoryWatch := TWindowsDirectoryWatcher.Create;
+  FDirectoryWatch.Watch(APath,
+    procedure
+    begin
+      TThread.Queue(nil,
+        procedure
+        begin
+          if Assigned(FPresenter) and not (csDestroying in ComponentState) then
+            FPresenter.Refresh;
+        end);
+    end);
 end;
 
 procedure TFilePanelFrame.ShowDetails(const ARows: TArray<TFileDetailRow>);

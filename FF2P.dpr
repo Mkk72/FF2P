@@ -19,6 +19,7 @@ uses
   FF2P.Windows.Volumes in 'src\Platform\Windows\FF2P.Windows.Volumes.pas',
   FF2P.Core.Archives in 'src\Core\FF2P.Core.Archives.pas',
   FF2P.Windows.Archives in 'src\Platform\Windows\FF2P.Windows.Archives.pas',
+  FF2P.Windows.DirectoryWatch in 'src\Platform\Windows\FF2P.Windows.DirectoryWatch.pas',
   FF2P.Windows.FileCopy in 'src\Platform\Windows\FF2P.Windows.FileCopy.pas',
   FF2P.Windows.Conflicts in 'src\Platform\Windows\FF2P.Windows.Conflicts.pas',
   FF2P.Presentation.Skin in 'src\Presentation\FF2P.Presentation.Skin.pas',

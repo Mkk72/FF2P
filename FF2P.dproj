@@ -31,7 +31,8 @@
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.NetworkPaths.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.Volumes.pas"/>
     <DCCReference Include="src\Core\FF2P.Core.Archives.pas"/>
-    <DCCReference Include="src\Platform\Windows\FF2P.Windows.Archives.pas"/>    <DCCReference Include="src\Platform\Windows\FF2P.Windows.FileCopy.pas"/>
+    <DCCReference Include="src\Platform\Windows\FF2P.Windows.Archives.pas"/>
+    <DCCReference Include="src\Platform\Windows\FF2P.Windows.DirectoryWatch.pas"/>    <DCCReference Include="src\Platform\Windows\FF2P.Windows.FileCopy.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.Conflicts.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.Skin.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.ExternalPrograms.pas"/>

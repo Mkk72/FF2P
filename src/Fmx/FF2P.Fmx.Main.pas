@@ -87,6 +87,8 @@ type
     procedure ToggleSyncBrowsing;
     procedure ShowArchivePackDialog;
     procedure ShowArchiveUnpackDialog;
+    procedure NavigateActivePanel(const APath: string);
+    procedure NavigateToKnownFolder(const AKind: string);
     procedure RunArchiveOperation(const ADescription, ASuccessText: string;
       const AOperation: TFunc<TOperationOutcome>);
     function ExtractArchives(const AArchives: TArray<string>;
@@ -816,6 +818,39 @@ begin
   Result := TOperationOutcome.Create(osSucceeded);
 end;
 
+procedure TWorkspaceForm.NavigateActivePanel(const APath: string);
+var
+  Frame: TFilePanelFrame;
+  Panel: TFilePanelPresenter;
+begin
+  if (APath = '') or not TDirectory.Exists(APath) then
+  begin
+    ShowCopyStatus('Folder not found: ' + APath);
+    Exit;
+  end;
+  Frame := FHost.ActiveFileFrame;
+  if not Assigned(Frame) then
+    Exit;
+  Panel := FHost.FilePanelForList(Frame.DetailGrid);
+  if Assigned(Panel) then
+    Panel.Navigate(APath);
+end;
+
+procedure TWorkspaceForm.NavigateToKnownFolder(const AKind: string);
+var
+  Profile: string;
+begin
+  Profile := GetEnvironmentVariable('USERPROFILE');
+  if AKind = 'desktop' then
+    NavigateActivePanel(IncludeTrailingPathDelimiter(Profile) + 'Desktop')
+  else if AKind = 'documents' then
+    NavigateActivePanel(IncludeTrailingPathDelimiter(Profile) + 'Documents')
+  else if AKind = 'downloads' then
+    NavigateActivePanel(IncludeTrailingPathDelimiter(Profile) + 'Downloads')
+  else if AKind = 'windows' then
+    NavigateActivePanel(GetEnvironmentVariable('SystemRoot'));
+end;
+
 procedure TWorkspaceForm.ShowArchivePackDialog;
 var
   Frame: TFilePanelFrame;
@@ -1265,6 +1300,10 @@ begin
     159: ShowArchivePackDialog;
     160: ShowArchiveUnpackDialog;
     161: ShowColorSettingsDialog;
+    162: NavigateToKnownFolder('desktop');
+    163: NavigateToKnownFolder('documents');
+    164: NavigateToKnownFolder('downloads');
+    165: NavigateToKnownFolder('windows');
     13:
       begin
         Panel.ReturnToFiles;
