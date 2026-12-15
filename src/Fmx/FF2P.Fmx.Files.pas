@@ -57,7 +57,7 @@ type
     AddressBackground: TRectangle;
     RefreshButton: TButton;
     ReturnToFilesButton: TButton;
-    AddressEdit: TComboEdit;
+    AddressEdit: TEdit;
     StatusSlot: TLayout;
     FilterEdit: TComboEdit;
     ClearFilterButton: TButton;
@@ -102,7 +102,6 @@ type
     procedure ClearFilterClick(Sender: TObject);
     procedure FilterEntered(Sender: TObject);
     procedure FilterHistoryClosed(Sender: TObject);
-    procedure AddressHistoryClosed(Sender: TObject);
     procedure FilterPresetClick(Sender: TObject);
     procedure ModeClick(Sender: TObject);
     procedure ColumnsChanged(Sender: TObject);
@@ -162,6 +161,7 @@ type
     procedure UpdateCrumbs(const APath: string);
     procedure CrumbClick(Sender: TObject);
     procedure RememberAddressPath(const APath: string);
+    procedure ShowAddressHistory;
     procedure DoDrop(const AKind: TFileDragKind);
     procedure GridDragOver(Sender: TObject; const Data: TDragObject; const Point: TPointF;
       var Operation: TDragOperation);
@@ -203,6 +203,7 @@ uses
   System.IOUtils,
   FF2P.Fmx.FilterPresets,
   FF2P.Fmx.SelectionMaskDialog,
+  FF2P.Fmx.PathHistoryDialog,
   FF2P.Fmx.ToolbarIcons,
   FF2P.Core.Operations,
   FF2P.Presentation.SelectionMask,
@@ -331,24 +332,29 @@ begin
   FAddressHistory.Insert(0, APath);
   while FAddressHistory.Count > 30 do
     FAddressHistory.Delete(FAddressHistory.Count - 1);
-  if Assigned(AddressEdit) then
-  begin
-    AddressEdit.Items.BeginUpdate;
-    try
-      AddressEdit.Items.Assign(FAddressHistory);
-    finally
-      AddressEdit.Items.EndUpdate;
-    end;
-    AddressEdit.ItemIndex := -1;
-  end;
 end;
 
-procedure TFilePanelFrame.AddressHistoryClosed(Sender: TObject);
+procedure TFilePanelFrame.ShowAddressHistory;
+var
+  Dialog: TPathHistoryForm;
+  Items: TArray<string>;
+  Index: Integer;
 begin
-  if Assigned(FPresenter) and (AddressEdit.ItemIndex >= 0) and
-    (AddressEdit.ItemIndex < AddressEdit.Items.Count) and
-    (AddressEdit.Text = AddressEdit.Items[AddressEdit.ItemIndex]) then
-    FPresenter.Navigate(AddressEdit.Text);
+  if (not Assigned(FAddressHistory)) or (FAddressHistory.Count = 0) or
+    (not Assigned(FPresenter)) then
+    Exit;
+  SetLength(Items, FAddressHistory.Count);
+  for Index := 0 to FAddressHistory.Count - 1 do
+    Items[Index] := FAddressHistory[Index];
+  Dialog := TPathHistoryForm.Create(Self);
+  try
+    Dialog.Attach('Folder history', Items, FLastShownPath);
+    if (Dialog.ShowModal = mrOk) and (Dialog.Selected <> '') then
+      FPresenter.Navigate(Dialog.Selected);
+  finally
+    Dialog.Free;
+  end;
+  FocusFileList;
 end;
 
 procedure TFilePanelFrame.CrumbClick(Sender: TObject);
@@ -1135,7 +1141,7 @@ begin
   end
   else if (Key = vkDown) and (ssCtrl in Shift) then
   begin
-    AddressEdit.DropDown;
+    ShowAddressHistory;
     Key := 0;
     KeyChar := #0;
   end;
