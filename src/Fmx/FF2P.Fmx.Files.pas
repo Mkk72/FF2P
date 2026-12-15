@@ -39,7 +39,6 @@ uses
   FF2P.Presentation.Search,
   FF2P.Presentation.Actions,
   FF2P.Presentation.FileVerbs,
-  FF2P.Presentation.FileClipboard,
   FF2P.Presentation.FileTextCopy;
 
 type
@@ -86,7 +85,7 @@ type
     procedure ContextRunAsClick(Sender: TObject);
     procedure ContextPropertiesClick(Sender: TObject);
     procedure ContextAttributesClick(Sender: TObject);
-    procedure ContextCommandClick(Sender: TObject);
+    procedure ContextUncClick(Sender: TObject);
     procedure InvokeContextCommand(const ACommandId: string);
     procedure DropCopyItemClick(Sender: TObject);
     procedure DropMoveItemClick(Sender: TObject);
@@ -719,19 +718,9 @@ begin
   InvokeContextCommand(SetAttributesCommandId);
 end;
 
-const
-  ContextCommandIds: array[0..8] of string = (
-    ClipboardCopyCommandId, ClipboardCutCommandId, ClipboardPasteCommandId,
-    CopyUncPathsCommandId, CopyDetailsCommandId, CopyDetailsNoHeaderCommandId,
-    CopySameCommandId, CreateTextFileCommandId, CreateShortcutCommandId);
-
-procedure TFilePanelFrame.ContextCommandClick(Sender: TObject);
-var
-  Index: Integer;
+procedure TFilePanelFrame.ContextUncClick(Sender: TObject);
 begin
-  Index := TMenuItem(Sender).Tag;
-  if (Index >= Low(ContextCommandIds)) and (Index <= High(ContextCommandIds)) then
-    InvokeContextCommand(ContextCommandIds[Index]);
+  InvokeContextCommand(CopyUncPathsCommandId);
 end;
 
 procedure TFilePanelFrame.GridMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Single);
