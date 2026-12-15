@@ -169,6 +169,59 @@ object FilePanelFrame: TFilePanelFrame
     Size.PlatformDefault = False
   end
   object FileContextMenu: TPopupMenu
+    object ContextPlacesItem: TMenuItem
+      Text = 'Places'
+      object ContextPlaceDesktop: TMenuItem
+        Text = 'Desktop'
+        Tag = 1
+        OnClick = ContextPlaceClick
+      end
+      object ContextPlaceDocuments: TMenuItem
+        Text = 'Documents'
+        Tag = 2
+        OnClick = ContextPlaceClick
+      end
+      object ContextPlaceDownloads: TMenuItem
+        Text = 'Downloads'
+        Tag = 3
+        OnClick = ContextPlaceClick
+      end
+      object ContextPlaceWindows: TMenuItem
+        Text = 'Windows folder'
+        Tag = 4
+        OnClick = ContextPlaceClick
+      end
+      object ContextPlaceThisPc: TMenuItem
+        Text = 'This PC'
+        Tag = 5
+        OnClick = ContextPlaceClick
+      end
+      object ContextPlaceRecycleBin: TMenuItem
+        Text = 'Recycle Bin'
+        Tag = 6
+        OnClick = ContextPlaceClick
+      end
+      object ContextPlaceControlPanel: TMenuItem
+        Text = 'Control Panel'
+        Tag = 7
+        OnClick = ContextPlaceClick
+      end
+      object ContextPlacePrinters: TMenuItem
+        Text = 'Printers'
+        Tag = 8
+        OnClick = ContextPlaceClick
+      end
+      object ContextPlaceFonts: TMenuItem
+        Text = 'Fonts'
+        Tag = 9
+        OnClick = ContextPlaceClick
+      end
+      object ContextPlaceNetwork: TMenuItem
+        Text = 'Network'
+        Tag = 10
+        OnClick = ContextPlaceClick
+      end
+    end
     object SaveClipboardItem: TMenuItem
       Text = 'Save clipboard to current folder'
       OnClick = SaveClipboardClick

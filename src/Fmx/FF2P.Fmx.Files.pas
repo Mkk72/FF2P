@@ -47,6 +47,7 @@ type
   TFileDropEvent = reference to procedure(const ARequest: TFileDragRequest;
     const ATargetPanelId: string; const ADestination: TFileLocation);
   TDirectoryChangedEvent = reference to procedure(const APath: string);
+  TPlaceChosenEvent = reference to procedure(const APlace: string);
 
   TFilePanelFrame = class(TFrame, IFilePanelView, ISelectionView, IFileDetailsView,
     ISearchResultsView, IFileColumnWidthView)
@@ -94,6 +95,7 @@ type
     procedure ContextPropertiesClick(Sender: TObject);
     procedure ContextAttributesClick(Sender: TObject);
     procedure ContextUncClick(Sender: TObject);
+    procedure ContextPlaceClick(Sender: TObject);
     procedure InvokeContextCommand(const ACommandId: string);
     procedure DropCopyItemClick(Sender: TObject);
     procedure DropMoveItemClick(Sender: TObject);
@@ -157,6 +159,7 @@ type
     FLastShownPath: string;
     FDirectoryWatch: TWindowsDirectoryWatcher;
     FAddressHistory: TStringList;
+    FOnOpenPlace: TPlaceChosenEvent;
     FDropRequest: TFileDragRequest;
     FDropDestination: TFileLocation;
     procedure StartDirectoryWatch(const APath: string);
@@ -194,6 +197,7 @@ type
     procedure ShowSelectionError(const AMessage: string);
     property OnDropFiles: TFileDropEvent read FOnDropFiles write FOnDropFiles;
     property OnDirectoryChanged: TDirectoryChangedEvent read FOnDirectoryChanged write FOnDirectoryChanged;
+    property OnOpenPlace: TPlaceChosenEvent read FOnOpenPlace write FOnOpenPlace;
   end;
 
 var
@@ -920,6 +924,20 @@ end;
 procedure TFilePanelFrame.ContextUncClick(Sender: TObject);
 begin
   InvokeContextCommand(CopyUncPathsCommandId);
+end;
+
+procedure TFilePanelFrame.ContextPlaceClick(Sender: TObject);
+const
+  PlaceKinds: array[1..10] of string = ('desktop', 'documents', 'downloads', 'windows',
+    'thispc', 'recyclebin', 'controlpanel', 'printers', 'fonts', 'network');
+var
+  Tag: Integer;
+begin
+  if not Assigned(FOnOpenPlace) or not (Sender is TMenuItem) then
+    Exit;
+  Tag := TMenuItem(Sender).Tag;
+  if (Tag >= Low(PlaceKinds)) and (Tag <= High(PlaceKinds)) then
+    FOnOpenPlace(PlaceKinds[Tag]);
 end;
 
 procedure TFilePanelFrame.GridMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Single);

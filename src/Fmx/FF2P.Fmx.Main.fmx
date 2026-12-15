@@ -323,6 +323,9 @@ object WorkspaceForm: TWorkspaceForm
         Tag = 158
         OnClick = WorkspaceMenuClick
       end
+    end
+    object MenuPlaces: TMenuItem
+      Text = 'Places'
       object MenuDesktop: TMenuItem
         Text = 'Desktop'
         Tag = 162
@@ -341,6 +344,36 @@ object WorkspaceForm: TWorkspaceForm
       object MenuWindowsFolder: TMenuItem
         Text = 'Windows folder'
         Tag = 165
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuThisPc: TMenuItem
+        Text = 'This PC'
+        Tag = 166
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuRecycleBin: TMenuItem
+        Text = 'Recycle Bin'
+        Tag = 167
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuControlPanel: TMenuItem
+        Text = 'Control Panel'
+        Tag = 168
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuPrinters: TMenuItem
+        Text = 'Printers'
+        Tag = 169
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuFonts: TMenuItem
+        Text = 'Fonts'
+        Tag = 170
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuNetworkPlaces: TMenuItem
+        Text = 'Network'
+        Tag = 171
         OnClick = WorkspaceMenuClick
       end
     end

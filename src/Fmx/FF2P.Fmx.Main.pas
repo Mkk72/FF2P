@@ -89,6 +89,8 @@ type
     procedure ShowArchiveUnpackDialog;
     procedure NavigateActivePanel(const APath: string);
     procedure NavigateToKnownFolder(const AKind: string);
+    procedure OpenPlace(const APlace: string);
+    procedure OpenShellFolder(const AShellName: string);
     procedure RunArchiveOperation(const ADescription, ASuccessText: string;
       const AOperation: TFunc<TOperationOutcome>);
     function ExtractArchives(const AArchives: TArray<string>;
@@ -157,6 +159,7 @@ uses
   Winapi.Windows,
   Winapi.Messages,
   Winapi.CommCtrl,
+  Winapi.ShellAPI,
   FF2P.Presentation.FileDrag,
   FF2P.Fmx.FileOperationDialog,
   FF2P.Fmx.DriveChooser,
@@ -347,7 +350,14 @@ begin
           FCopy.DropFiles(ARequest, ATargetPanelId, ADestination);
         end;
   for Frame in FHost.FileFrames do
+  begin
     AttachSyncFrame(Frame);
+    Frame.OnOpenPlace :=
+      procedure(const APlace: string)
+      begin
+        OpenPlace(APlace);
+      end;
+  end;
   FCommandBar.ApplySkin(FHost.Bindings);
   ShowCopyStatus('');
 end;
@@ -848,7 +858,32 @@ begin
   else if AKind = 'downloads' then
     NavigateActivePanel(IncludeTrailingPathDelimiter(Profile) + 'Downloads')
   else if AKind = 'windows' then
-    NavigateActivePanel(GetEnvironmentVariable('SystemRoot'));
+    NavigateActivePanel(GetEnvironmentVariable('SystemRoot'))
+  else if AKind = 'fonts' then
+    NavigateActivePanel(IncludeTrailingPathDelimiter(GetEnvironmentVariable('SystemRoot')) +
+      'Fonts');
+end;
+
+procedure TWorkspaceForm.OpenShellFolder(const AShellName: string);
+begin
+  ShellExecuteW(0, PWideChar('open'), PWideChar('explorer.exe'),
+    PWideChar('shell:' + AShellName), nil, SW_SHOWNORMAL);
+end;
+
+procedure TWorkspaceForm.OpenPlace(const APlace: string);
+begin
+  if APlace = 'thispc' then
+    ShowDriveList('active')
+  else if APlace = 'recyclebin' then
+    OpenShellFolder('RecycleBinFolder')
+  else if APlace = 'controlpanel' then
+    OpenShellFolder('ControlPanelFolder')
+  else if APlace = 'printers' then
+    OpenShellFolder('PrintersFolder')
+  else if APlace = 'network' then
+    OpenShellFolder('NetworkPlacesFolder')
+  else
+    NavigateToKnownFolder(APlace);
 end;
 
 procedure TWorkspaceForm.ShowArchivePackDialog;
@@ -1320,10 +1355,16 @@ begin
     159: ShowArchivePackDialog;
     160: ShowArchiveUnpackDialog;
     161: ShowColorSettingsDialog;
-    162: NavigateToKnownFolder('desktop');
-    163: NavigateToKnownFolder('documents');
-    164: NavigateToKnownFolder('downloads');
-    165: NavigateToKnownFolder('windows');
+    162: OpenPlace('desktop');
+    163: OpenPlace('documents');
+    164: OpenPlace('downloads');
+    165: OpenPlace('windows');
+    166: OpenPlace('thispc');
+    167: OpenPlace('recyclebin');
+    168: OpenPlace('controlpanel');
+    169: OpenPlace('printers');
+    170: OpenPlace('fonts');
+    171: OpenPlace('network');
     13:
       begin
         Panel.ReturnToFiles;
