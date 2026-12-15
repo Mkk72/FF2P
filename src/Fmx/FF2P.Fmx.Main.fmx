@@ -233,6 +233,16 @@ object WorkspaceForm: TWorkspaceForm
         Tag = 3
         OnClick = WorkspaceMenuClick
       end
+      object MenuBack: TMenuItem
+        Text = 'Back (Alt+Left)'
+        Tag = 147
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuForward: TMenuItem
+        Text = 'Forward (Alt+Right)'
+        Tag = 148
+        OnClick = WorkspaceMenuClick
+      end
       object MenuAddress: TMenuItem
         Text = 'Enter folder path'
         Tag = 4

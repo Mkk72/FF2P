@@ -71,6 +71,8 @@ type
     FSizeRequest: ICancellationSource;
     FMeasurePending: Integer;
     FMeasureTotal: Int64;
+    FHistory: TArray<TFileLocation>;
+    FHistoryIndex, FPendingHistoryIndex: Integer;
     FFolderSizes: TDictionary<string, Int64>;
     FVisible: TArray<TFileEntry>;
     FRevealedPath: string;
@@ -88,6 +90,8 @@ type
     FSelection: TFileSelection;
     FSelectionPresenter: TSelectionPresenter;
     function MeasureFolder(AIndex: Integer): Boolean;
+    procedure PushHistory(const ALocation: TFileLocation);
+    function SameLocation(const ALeft, ARight: TFileLocation): Boolean;
     procedure MeasureSelection;
     procedure StartMeasureSelectionFolder(const ALocation: TFileLocation;
       const ARequest: ICancellationSource);
@@ -150,6 +154,10 @@ type
     procedure RestoreTabs(const AState: TFolderTabState);
     procedure OpenDrive(const ARoot: string; const ANeighbourPaths: TArray<string>);
     procedure Navigate(const APath: string);
+    function CanNavigateBack: Boolean;
+    function CanNavigateForward: Boolean;
+    procedure NavigateBack;
+    procedure NavigateForward;
     procedure NavigateUp;
     procedure Refresh;
     procedure RefreshIfCurrent(const ALocation: TFileLocation);
@@ -191,6 +199,8 @@ begin
   FActivity := AActivity;
   FSelection := TFileSelection.Create;
   FTabs := TFolderTabs.Create;
+  FHistoryIndex := -1;
+  FPendingHistoryIndex := -1;
 end;
 
 destructor TFilePanelPresenter.Destroy;
@@ -393,6 +403,53 @@ begin
   NavigateCandidate(APath, nil);
 end;
 
+function TFilePanelPresenter.SameLocation(const ALeft, ARight: TFileLocation): Boolean;
+begin
+  Result := (ALeft.ProviderId = ARight.ProviderId) and SameText(ALeft.Path, ARight.Path);
+end;
+
+procedure TFilePanelPresenter.PushHistory(const ALocation: TFileLocation);
+begin
+  if (FHistoryIndex >= 0) and (FHistoryIndex < Length(FHistory)) and
+    SameLocation(FHistory[FHistoryIndex], ALocation) then
+    Exit;
+  if FHistoryIndex < High(FHistory) then
+    SetLength(FHistory, FHistoryIndex + 1);
+  FHistory := FHistory + [ALocation];
+  FHistoryIndex := High(FHistory);
+  if Length(FHistory) > 100 then
+  begin
+    FHistory := Copy(FHistory, 1, MaxInt);
+    Dec(FHistoryIndex);
+  end;
+end;
+
+function TFilePanelPresenter.CanNavigateBack: Boolean;
+begin
+  Result := FHistoryIndex > 0;
+end;
+
+function TFilePanelPresenter.CanNavigateForward: Boolean;
+begin
+  Result := (FHistoryIndex >= 0) and (FHistoryIndex < High(FHistory));
+end;
+
+procedure TFilePanelPresenter.NavigateBack;
+begin
+  if not CanNavigateBack then
+    Exit;
+  FPendingHistoryIndex := FHistoryIndex - 1;
+  ReadLocation(FHistory[FPendingHistoryIndex], nil, '');
+end;
+
+procedure TFilePanelPresenter.NavigateForward;
+begin
+  if not CanNavigateForward then
+    Exit;
+  FPendingHistoryIndex := FHistoryIndex + 1;
+  ReadLocation(FHistory[FPendingHistoryIndex], nil, '');
+end;
+
 procedure TFilePanelPresenter.FocusNamePrefix(const APrefix: string; ADirectories: Boolean);
 var
   Index: Integer;
@@ -505,6 +562,7 @@ begin
   FRequestedRevealPath := '';
   if AOutcome.Status <> osSucceeded then
   begin
+    FPendingHistoryIndex := -1;
     FView.ShowStatus(AOutcome.MessageText);
     Exit;
   end;
@@ -515,8 +573,14 @@ begin
   if not Preserve or (RevealPath <> '') then
     FRevealedPath := RevealPath;
   FDirectory := AContents;
-  FTabs.SetLocation(AContents.Location.Path);
-  RenderTabs;
+  if FPendingHistoryIndex >= 0 then
+  begin
+    FHistoryIndex := FPendingHistoryIndex;
+    FPendingHistoryIndex := -1;
+  end
+  else
+    PushHistory(AContents.Location);
+  FTabs.SetLocation(AContents.Location.Path);  RenderTabs;
   if not FSearchActive then
     RenderDirectory(VisibleEntries(FDirectory.Entries, FDisplay, FRevealedPath), Preserve);
   if Assigned(FNavigationStore) and (AContents.Location.Path <> '') then

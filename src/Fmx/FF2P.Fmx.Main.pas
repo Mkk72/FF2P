@@ -526,6 +526,15 @@ begin
     else
       Shortcut := 'Shift+Enter';
   end
+  else if (AKey = VK_LEFT) or (AKey = VK_RIGHT) then
+  begin
+    if Shift <> [ssAlt] then
+      Exit;
+    if AKey = VK_LEFT then
+      Shortcut := 'Alt+Left'
+    else
+      Shortcut := 'Alt+Right';
+  end
   else if ssAlt in Shift then
     Exit
   else
@@ -541,14 +550,33 @@ begin
   Panel := nil;
   if Assigned(ActiveControl) then
     Panel := FHost.FilePanelForList(ActiveControl);
-  if not Assigned(Panel) and (AKey = VK_RETURN) then
+  if not Assigned(Panel) and ((AKey = VK_RETURN) or (AKey = VK_LEFT) or (AKey = VK_RIGHT)) then
   begin
     Frame := FHost.ActiveFileFrame;
     if Assigned(Frame) then
       Panel := FHost.FilePanelForList(Frame.DetailGrid);
   end;
   if Assigned(Panel) then
-    Result := Panel.SelectionPresenter.HandleKey(Shortcut);
+  begin
+    if Shortcut = 'Alt+Left' then
+    begin
+      if Panel.CanNavigateBack then
+      begin
+        Panel.NavigateBack;
+        Result := True;
+      end;
+    end
+    else if Shortcut = 'Alt+Right' then
+    begin
+      if Panel.CanNavigateForward then
+      begin
+        Panel.NavigateForward;
+        Result := True;
+      end;
+    end
+    else
+      Result := Panel.SelectionPresenter.HandleKey(Shortcut);
+  end;
 end;
 
 const
@@ -685,6 +713,8 @@ begin
     32: Panel.SortBy(fsExtension, False);
     33: Panel.SortBy(fsSize, False);
     34: Panel.SortBy(fsModified, False);
+    147: Panel.NavigateBack;
+    148: Panel.NavigateForward;
     13:
       begin
         Panel.ReturnToFiles;
