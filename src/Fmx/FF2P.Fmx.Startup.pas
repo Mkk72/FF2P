@@ -368,6 +368,9 @@ begin
   AActions.RegisterCommand(RunAsCommandId, TFileVerbAction.Create(
     AHost.TryCursorEntry, TShellFileVerbLauncher.Create(Settings), 'runas',
     UiText(ALanguage, 'external.file_required', 'Place the cursor on a file')));
+  AActions.RegisterCommand(RunAsUserCommandId, TFileVerbAction.Create(
+    AHost.TryCursorEntry, TShellFileVerbLauncher.Create(Settings), 'runasuser',
+    UiText(ALanguage, 'external.file_required', 'Place the cursor on a file')));
 end;
 
 procedure WriteClipboardText(const AText: string);

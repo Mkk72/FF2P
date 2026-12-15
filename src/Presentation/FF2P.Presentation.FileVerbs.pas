@@ -11,6 +11,7 @@ uses
 const
   OpenWithCommandId = 'files.open-with';
   RunAsCommandId = 'files.run-as';
+  RunAsUserCommandId = 'files.run-as-user';
 
 type
   TCursorFileSource = reference to function(const ASource: string;

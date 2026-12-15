@@ -28,6 +28,11 @@ object WorkspaceForm: TWorkspaceForm
         Tag = 102
         OnClick = WorkspaceMenuClick
       end
+      object MenuRunAsUser: TMenuItem
+        Text = 'Run as different user (Ctrl+Shift+W)'
+        Tag = 153
+        OnClick = WorkspaceMenuClick
+      end
       object MenuCopy: TMenuItem
         Text = 'Copy (F5)'
         Tag = 103

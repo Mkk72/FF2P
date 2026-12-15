@@ -720,6 +720,7 @@ begin
     148: Panel.NavigateForward;
     149: InvokeActionKey('Ctrl+U');
     150: InvokeActionKey('Ctrl+Left');
+    153: InvokeActionKey('Ctrl+Shift+W');
     13:
       begin
         Panel.ReturnToFiles;
