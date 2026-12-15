@@ -6,8 +6,11 @@ uses
   System.Classes,
   System.Math,
   System.SysUtils,
+  System.Types,
+  System.UITypes,
   System.Generics.Collections,
   FMX.Types,
+  FMX.Graphics,
   FMX.Controls,
   FMX.Forms,
   FMX.StdCtrls,
@@ -59,6 +62,29 @@ type
 implementation
 
 {$R *.fmx}
+
+procedure MarkUsbIcon(ABitmap: TBitmap);
+var
+  Width, Height: Single;
+  Badge: TRectF;
+begin
+  if not Assigned(ABitmap) or (ABitmap.Width <= 0) or (ABitmap.Height <= 0) then
+    Exit;
+  Width := ABitmap.Width;
+  Height := ABitmap.Height;
+  if not ABitmap.Canvas.BeginScene then
+    Exit;
+  try
+    Badge := RectF(Width * 0.45, Height * 0.6, Width, Height);
+    ABitmap.Canvas.Fill.Color := TAlphaColorRec.Dodgerblue;
+    ABitmap.Canvas.FillRect(Badge, 1, 1, AllCorners, 1);
+    ABitmap.Canvas.Fill.Color := TAlphaColorRec.White;
+    ABitmap.Canvas.Font.Size := Max(6, Round(Height * 0.3));
+    ABitmap.Canvas.FillText(Badge, 'USB', False, 1, [], TTextAlign.Center, TTextAlign.Center);
+  finally
+    ABitmap.Canvas.EndScene;
+  end;
+end;
 
 destructor TDriveBarFrame.Destroy;
 begin
@@ -120,6 +146,8 @@ begin
             IconSource := AItems[Index].Path;
           HasIcon := (IconSource <> '') and LoadDriveIcon(IconSource, Button.DriveIcon.Bitmap);
         end;
+        if HasIcon and (AItems[Index].IconStock = 7) then
+          MarkUsbIcon(Button.DriveIcon.Bitmap);
         Button.DriveIcon.Visible := HasIcon;
         Button.Parent := DriveButtons;
         Metric.Font.Assign(Button.DriveCaption.TextSettings.Font);
