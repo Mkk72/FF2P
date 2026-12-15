@@ -36,6 +36,60 @@ function FindFirstFileExLong(lpFileName: PWideChar; fInfoLevelId: DWORD;
   lpFindFileData: Pointer; fSearchOp: DWORD; lpSearchFilter: Pointer;
   dwAdditionalFlags: DWORD): THandle; stdcall; external 'kernel32.dll' name 'FindFirstFileExW';
 
+const
+  IoctlStorageQueryProperty = $002D1400;
+  StorageDevicePropertyValue = 0;
+  BusTypeUsbValue = 7;
+
+type
+  TStoragePropertyQuery = record
+    PropertyId: DWORD;
+    QueryType: DWORD;
+    AdditionalParameters: array[0..3] of Byte;
+  end;
+
+  TStorageDeviceDescriptor = packed record
+    Version: DWORD;
+    Size: DWORD;
+    DeviceType: Byte;
+    DeviceTypeModifier: Byte;
+    RemovableMedia: Byte;
+    CommandQueueing: Byte;
+    VendorIdOffset: DWORD;
+    ProductIdOffset: DWORD;
+    ProductRevisionOffset: DWORD;
+    SerialNumberOffset: DWORD;
+    BusType: DWORD;
+  end;
+  PStorageDeviceDescriptor = ^TStorageDeviceDescriptor;
+
+function IsUsbVolume(const ARoot: string): Boolean;
+var
+  Handle: THandle;
+  Query: TStoragePropertyQuery;
+  Buffer: array[0..1023] of Byte;
+  BytesReturned: DWORD;
+  DevicePath: string;
+begin
+  Result := False;
+  if Length(ARoot) < 2 then
+    Exit;
+  DevicePath := '\\.\' + Copy(ARoot, 1, 2);
+  Handle := CreateFileW(PWideChar(DevicePath), 0, FILE_SHARE_READ or FILE_SHARE_WRITE,
+    nil, OPEN_EXISTING, 0, 0);
+  if Handle = INVALID_HANDLE_VALUE then
+    Exit;
+  try
+    ZeroMemory(@Query, SizeOf(Query));
+    Query.PropertyId := StorageDevicePropertyValue;
+    if DeviceIoControl(Handle, IoctlStorageQueryProperty, @Query, SizeOf(Query),
+      @Buffer, SizeOf(Buffer), BytesReturned, nil) then
+      Result := PStorageDeviceDescriptor(@Buffer)^.BusType = BusTypeUsbValue;
+  finally
+    CloseHandle(Handle);
+  end;
+end;
+
 function TWindowsSearchText.Contains(const AFile: TFileLocation; const AText: string;
   AMatchCase: Boolean; const AContext: TOperationContext): Boolean;
 var
@@ -181,7 +235,7 @@ begin
     begin
       Volume.Root := LocalLocation(Drive);
       Volume.IsNetwork := GetDriveTypeW(Drive) = DRIVE_REMOTE;
-      Volume.Removable := GetDriveTypeW(Drive) = DRIVE_REMOVABLE;
+      Volume.Removable := (GetDriveTypeW(Drive) = DRIVE_REMOVABLE) or IsUsbVolume(Drive);
       Volumes.Add(Volume);
       Inc(Drive, Length(Volume.Root.Path) + 1);
     end;
