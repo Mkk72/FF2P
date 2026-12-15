@@ -32,6 +32,10 @@ implementation
 uses
   System.Classes, System.StrUtils;
 
+function FindFirstFileExLong(lpFileName: PWideChar; fInfoLevelId: DWORD;
+  lpFindFileData: Pointer; fSearchOp: DWORD; lpSearchFilter: Pointer;
+  dwAdditionalFlags: DWORD): THandle; stdcall; external 'kernel32.dll' name 'FindFirstFileExW';
+
 function TWindowsSearchText.Contains(const AFile: TFileLocation; const AText: string;
   AMatchCase: Boolean; const AContext: TOperationContext): Boolean;
 var
@@ -86,6 +90,10 @@ end;
 
 function TWindowsDirectoryReader.List(const ADirectory: TFileLocation;
   const AContext: TOperationContext; out AEntries: TArray<TFileEntry>): TOperationOutcome;
+const
+  FindExInfoBasicValue = 1;
+  FindExSearchNameMatchValue = 0;
+  FindFirstLargeFetch = 2;
 var
   Path, Pattern, Name: string;
   Attributes, ErrorCode: DWORD;
@@ -103,14 +111,15 @@ begin
       Exit(TOperationOutcome.Create(osFailed, Error.Message));
   end;
 
-  Attributes := GetFileAttributesW(PWideChar(Path));
+  Attributes := GetFileAttributesW(PWideChar(ToExtendedPath(Path)));
   if Attributes = INVALID_FILE_ATTRIBUTES then
     Exit(WindowsFailure(Path, GetLastError));
   if (Attributes and FILE_ATTRIBUTE_DIRECTORY) = 0 then
     Exit(WindowsFailure(Path, ERROR_DIRECTORY));
 
-  Pattern := IncludeTrailingPathDelimiter(Path) + '*';
-  Handle := FindFirstFileW(PWideChar(Pattern), Data);
+  Pattern := ToExtendedPath(IncludeTrailingPathDelimiter(Path) + '*');
+  Handle := FindFirstFileExLong(PWideChar(Pattern), FindExInfoBasicValue, @Data,
+    FindExSearchNameMatchValue, nil, FindFirstLargeFetch);
   if Handle = INVALID_HANDLE_VALUE then
   begin
     ErrorCode := GetLastError;

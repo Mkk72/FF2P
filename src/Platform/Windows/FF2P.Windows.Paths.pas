@@ -13,6 +13,7 @@ const
 
 function LocalLocation(const APath: string): TFileLocation;
 function RequireLocalPath(const ALocation: TFileLocation): string;
+function ToExtendedPath(const APath: string): string;
 procedure RequireLeafName(const AName: string);
 procedure RequireContainedPath(const ARoot, APath: string; AAllowRoot: Boolean = False);
 function WindowsFailure(const AAction: string; AError: DWORD): TOperationOutcome;
@@ -29,6 +30,16 @@ begin
   Result.Path := APath;
 end;
 
+function ToExtendedPath(const APath: string): string;
+begin
+  Result := APath;
+  if (APath = '') or (APath.StartsWith('\\?\')) or (APath.StartsWith('\\.\')) then
+    Exit;
+  if APath.StartsWith('\\') then
+    Result := '\\?\UNC\' + Copy(APath, 3, MaxInt)
+  else if (Length(APath) >= 2) and (APath[2] = ':') then
+    Result := '\\?\' + APath;
+end;
 function RequireLocalPath(const ALocation: TFileLocation): string;
 begin
   Result := ALocation.Path;

@@ -557,6 +557,7 @@ function TWorkspaceForm.HandleModifierShortcut(const AShortcut: string;
 var
   Panel: TFilePanelPresenter;
   Frame: TFilePanelFrame;
+  Chain: Boolean;
 begin
   Result := False;
   if BookmarkEditorArea.Visible or not Assigned(FHost) then
@@ -572,9 +573,10 @@ begin
   end;
   if not Assigned(Panel) then
     Exit;
-  if FHost.FocusForKey(AShortcut) or FHost.OpenTabForKey(AShortcut) or
+  Chain := FHost.FocusForKey(AShortcut) or FHost.OpenTabForKey(AShortcut) or
     FHost.PinForKey(AShortcut) or (Assigned(FCopy) and FCopy.InvokeKey(AShortcut)) or
-    InvokeSearchKey(AShortcut) or InvokeActionKey(AShortcut) then
+    InvokeSearchKey(AShortcut) or InvokeActionKey(AShortcut);
+  if Chain then
     Exit(True);
   if AShortcut = 'Alt+Left' then
   begin
