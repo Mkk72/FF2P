@@ -103,6 +103,7 @@ type
     procedure ConfigureCopy(APresenter: TWorkspaceCopyPresenter);
     procedure ShowCopyStatus(const AText: string);
     procedure ShowFileProgress(const AProgress: TFileProgressDisplay);
+    function HandleSelectionMaskKey(AKey: Word): Boolean;
   end;
 
 var
@@ -132,6 +133,9 @@ var
 begin
   Form := TWorkspaceForm(AReference);
   case AMessage of
+    WM_KEYDOWN:
+      if Form.HandleSelectionMaskKey(Word(AKey)) then
+        Exit(0);
     WM_SYSKEYDOWN:
       if Form.SearchWithAlt(Word(AKey), AKeyData) then
         Exit(0);
@@ -486,6 +490,38 @@ procedure TWorkspaceForm.ConfigureMenuPaths(const ASkinDirectory, ASettingsDirec
 begin
   FSkinDirectory := ASkinDirectory;
   FSettingsDirectory := ASettingsDirectory;
+end;
+
+function TWorkspaceForm.HandleSelectionMaskKey(AKey: Word): Boolean;
+var
+  Shift: TShiftState;
+  Shortcut: string;
+  Panel: TFilePanelPresenter;
+begin
+  Result := False;
+  if BookmarkEditorArea.Visible or not Assigned(FHost) then
+    Exit;
+  Shift := [];
+  if GetKeyState(VK_SHIFT) < 0 then
+    Include(Shift, ssShift);
+  if GetKeyState(VK_CONTROL) < 0 then
+    Include(Shift, ssCtrl);
+  if GetKeyState(VK_MENU) < 0 then
+    Include(Shift, ssAlt);
+  if (ssCtrl in Shift) or (ssAlt in Shift) then
+    Exit;
+  if (AKey = $BB) and not (ssShift in Shift) then
+    Exit;
+  if (AKey = $BD) and (ssShift in Shift) then
+    Exit;
+  Shortcut := ShortcutName(AKey, Shift);
+  if (Shortcut <> 'Num+') and (Shortcut <> 'Num-') then
+    Exit;
+  if not Assigned(ActiveControl) then
+    Exit;
+  Panel := FHost.FilePanelForList(ActiveControl);
+  if Assigned(Panel) then
+    Result := Panel.SelectionPresenter.HandleKey(Shortcut);
 end;
 
 const
