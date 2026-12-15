@@ -1031,7 +1031,7 @@ begin
   if (AKey = $BD) and (ssShift in Shift) then
     Exit;
   Shortcut := ShortcutName(AKey, Shift);
-  if (Shortcut <> 'Num+') and (Shortcut <> 'Num-') then
+  if (Shortcut <> 'Num+') and (Shortcut <> 'Num-') and (Shortcut <> 'Num*') then
     Exit;
   Panel := nil;
   if Assigned(ActiveControl) then
