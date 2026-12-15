@@ -556,6 +556,11 @@ begin
       Result := ActivityObject.ActiveId;
     end, SplitRatios);
   WorkspaceForm.Configure(Host, TJsonSkinSource.Create);
+  ActivityObject.OnChange :=
+    procedure
+    begin
+      WorkspaceForm.RepaintPanels;
+    end;
   WorkspaceForm.ConfigureSession(TWorkspaceSessionIni.Create(
     TPath.Combine(ExtractFileDir(SettingsName), 'workspace-session.ini')));
   Navigate := BindLocation(Host, ActivityObject);
@@ -602,6 +607,7 @@ begin
     end;
   end;
   WorkspaceForm.ApplyLanguage(Language);
+  WorkspaceForm.SetAppearance(Appearance);
   SmokeDriver := nil;
   SelectionMaskDialogEnabled := not ASmoke;
   if ASmoke then

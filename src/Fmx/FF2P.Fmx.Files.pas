@@ -565,6 +565,11 @@ begin
   Saved := Canvas.SaveState;
   try
     Canvas.Fill.Kind := TBrushKind.Solid;
+    if Assigned(FPresenter) and FPresenter.IsActive and (FAppearance.HeaderActiveColor <> 0) then
+    begin
+      Canvas.Fill.Color := FAppearance.HeaderActiveColor;
+      Canvas.FillRect(Bounds, 0, 0, [], 1);
+    end;
     Canvas.Fill.Color := TAlphaColors.Black;
     Canvas.FillText(TextBounds, Column.Header, False, 1, [], TTextAlign.Leading, TTextAlign.Center);
     if Sorted then
@@ -584,7 +589,8 @@ begin
   if (Row < 0) or (Row >= Length(FDetails)) then
     Exit;
   Background := FileRowBackground(FDetails[Row].Background,
-    (Row < Length(FMarks)) and FMarks[Row], Row = FCursor, FAppearance);
+    (Row < Length(FMarks)) and FMarks[Row],
+    (Row = FCursor) and ((not Assigned(FPresenter)) or FPresenter.IsActive), FAppearance);
   if Background = 0 then
     Exit;
   Saved := Canvas.SaveState;
@@ -602,15 +608,43 @@ procedure TFilePanelFrame.GridCellDraw(Sender: TObject; const Canvas: TCanvas; c
 var
   Icon: FMX.Graphics.TBitmap;
   Layout: TTextLayout;
-  Prefix: string;
+  Prefix, Text: string;
   X, Side: Single;
+  Marked: Boolean;
+  Saved: TCanvasSaveState;
 begin
-  if (Column <> NameColumn) or (Row < 0) or (Row >= Length(FDetails)) then
+  if (Row < 0) or (Row >= Length(FDetails)) then
+    Exit;
+  Marked := (Row < Length(FMarks)) and FMarks[Row];
+  if Marked then
+  begin
+    Text := Value.ToString;
+    Saved := Canvas.SaveState;
+    try
+      Canvas.Fill.Kind := TBrushKind.Solid;
+      Canvas.Fill.Color := FileRowBackground(FDetails[Row].Background, True,
+        (Row = FCursor) and ((not Assigned(FPresenter)) or FPresenter.IsActive), FAppearance);
+      Canvas.FillRect(Bounds, 0, 0, [], 1);
+      if Text <> '' then
+      begin
+        Canvas.Fill.Color := FAppearance.SelectedTextColor;
+        Canvas.Font.Assign(DetailGrid.TextSettings.Font);
+        if FAppearance.SelectedTextBold then
+          Canvas.Font.Style := Canvas.Font.Style + [TFontStyle.fsBold]
+        else
+          Canvas.Font.Style := Canvas.Font.Style - [TFontStyle.fsBold];
+        Canvas.FillText(Bounds, Text, False, 1, [], TTextAlign.Leading, TTextAlign.Center);
+      end;
+    finally
+      Canvas.RestoreState(Saved);
+    end;
+  end;
+  if Column <> NameColumn then
     Exit;
   Icon := RowIcon(FDetails[Row]);
   if not Assigned(Icon) or Icon.IsEmpty then
     Exit;
-  if (Row < Length(FMarks)) and FMarks[Row] then
+  if Marked then
     Prefix := '+ '
   else
     Prefix := '  ';

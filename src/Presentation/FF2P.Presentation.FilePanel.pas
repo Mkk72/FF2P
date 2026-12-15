@@ -162,6 +162,7 @@ type
     procedure Refresh;
     procedure RefreshIfCurrent(const ALocation: TFileLocation);
     procedure Activate;
+    function IsActive: Boolean;
     procedure Select(AIndex: Integer);
     procedure TrackCursor(AIndex: Integer);
     procedure ConfigureSelection(const AView: ISelectionView);
@@ -996,6 +997,11 @@ end;
 procedure TFilePanelPresenter.Activate;
 begin
   FActivity.Activate(FId);
+end;
+
+function TFilePanelPresenter.IsActive: Boolean;
+begin
+  Result := Assigned(FActivity) and SameText(FActivity.ActiveFrameId, FId);
 end;
 
 procedure TFilePanelPresenter.Select(AIndex: Integer);

@@ -1,0 +1,87 @@
+object ColorSettingsForm: TColorSettingsForm
+  Caption = 'Element colors'
+  ClientWidth = 380
+  ClientHeight = 300
+  Position = OwnerFormCenter
+  Padding.Left = 8.000000000000000000
+  Padding.Top = 8.000000000000000000
+  Padding.Right = 8.000000000000000000
+  Padding.Bottom = 8.000000000000000000
+  object HintLabel: TLabel
+    Align = Top
+    Size.Height = 20.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Colors are in #AARRGGBB format.'
+  end
+  object MarkLabel: TLabel
+    Align = Top
+    Size.Height = 18.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Marked row background:'
+  end
+  object MarkColorEdit: TEdit
+    Align = Top
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+  end
+  object CursorLabel: TLabel
+    Align = Top
+    Size.Height = 18.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Cursor row background:'
+  end
+  object CursorColorEdit: TEdit
+    Align = Top
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+  end
+  object SelectedLabel: TLabel
+    Align = Top
+    Size.Height = 18.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Marked row text color:'
+  end
+  object SelectedColorEdit: TEdit
+    Align = Top
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+  end
+  object SelectedBoldCheck: TCheckBox
+    Align = Top
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Bold text for marked rows'
+  end
+  object HeaderLabel: TLabel
+    Align = Top
+    Size.Height = 18.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Active panel header color:'
+  end
+  object HeaderColorEdit: TEdit
+    Align = Top
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+  end
+  object Footer: TLayout
+    Align = Bottom
+    Size.Height = 34.000000000000000000
+    Size.PlatformDefault = False
+    object CancelButton: TButton
+      Align = Right
+      Size.Width = 86.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Cancel'
+      ModalResult = 2
+      Cancel = True
+    end
+    object OkButton: TButton
+      Align = Right
+      Size.Width = 86.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'OK'
+      ModalResult = 1
+      Default = True
+    end
+  end
+end

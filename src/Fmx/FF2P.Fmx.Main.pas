@@ -19,6 +19,7 @@ uses
   FMX.Layouts,
   FF2P.Presentation.Workspace,
   FF2P.Presentation.FilePanel,
+  FF2P.Presentation.FileView,
   FF2P.Core.Archives,
   FF2P.Presentation.CommandLine,
   FF2P.Presentation.Copy,
@@ -74,6 +75,7 @@ type
     FSyncPaths: TArray<string>;
     FSyncSuppress: TFilePanelFrame;
     FArchiveEngine: IArchiveEngine;
+    FAppearance: TFilePanelAppearance;
     FAltSearchList: TControl;
     FAltSearchPrefix: string;
     FAltSearchDirectories: Boolean;
@@ -110,6 +112,9 @@ type
     procedure ShowCommandDraft(const AText: string);
     procedure ShowCommandHistory(const AValues: TArray<string>);
     procedure ShowCommandStatus(const AText: string);
+    procedure RepaintPanels;
+    procedure SetAppearance(const AAppearance: TFilePanelAppearance);
+    procedure ShowColorSettingsDialog;
     function LoadSkin(const AFileName: string): Boolean;
     procedure ConfigureSession(const AStore: IWorkspaceSessionStore);
     function RestoreWorkspace(const ADefaultSkin, AOverrideSkin: string): Boolean;
@@ -144,12 +149,13 @@ uses
   Winapi.Windows,
   Winapi.Messages,
   Winapi.CommCtrl,
-  FF2P.Presentation.FileView,
   FF2P.Presentation.FileDrag,
   FF2P.Fmx.FileOperationDialog,
   FF2P.Fmx.DriveChooser,
   FF2P.Fmx.ArchivePackDialog,
   FF2P.Fmx.ArchiveUnpackDialog,
+  FF2P.Fmx.ColorSettingsDialog,
+  FF2P.Storage.SettingsIni,
   FF2P.Windows.Archives,
   FF2P.Presentation.Drives,
   FF2P.Windows.Volumes,
@@ -525,6 +531,49 @@ begin
     end;
   end;
   inherited;
+end;
+
+procedure TWorkspaceForm.RepaintPanels;
+var
+  Frame: TFilePanelFrame;
+begin
+  if not Assigned(FHost) then
+    Exit;
+  for Frame in FHost.FileFrames do
+    Frame.DetailGrid.Repaint;
+end;
+
+procedure TWorkspaceForm.SetAppearance(const AAppearance: TFilePanelAppearance);
+begin
+  FAppearance := AAppearance;
+end;
+
+procedure TWorkspaceForm.ShowColorSettingsDialog;
+var
+  Dialog: TColorSettingsForm;
+  NewAppearance: TFilePanelAppearance;
+  Frame: TFilePanelFrame;
+begin
+  Dialog := TColorSettingsForm.Create(Self);
+  try
+    Dialog.Attach(FAppearance);
+    if Dialog.ShowModal <> mrOk then
+      Exit;
+    NewAppearance := FAppearance;
+    if not Dialog.TryAppearance(NewAppearance) then
+    begin
+      ShowCopyStatus('Invalid color value');
+      Exit;
+    end;
+    FAppearance := NewAppearance;
+    if Assigned(FHost) then
+      for Frame in FHost.FileFrames do
+        Frame.ApplyAppearance(FAppearance);
+    if FSettingsDirectory <> '' then
+      SaveFilePanelAppearance(TPath.Combine(FSettingsDirectory, 'ff2p.ini'), FAppearance);
+  finally
+    Dialog.Free;
+  end;
 end;
 
 procedure TWorkspaceForm.UpdateDriveBars;
@@ -1152,6 +1201,7 @@ begin
     158: ToggleSyncBrowsing;
     159: ShowArchivePackDialog;
     160: ShowArchiveUnpackDialog;
+    161: ShowColorSettingsDialog;
     13:
       begin
         Panel.ReturnToFiles;

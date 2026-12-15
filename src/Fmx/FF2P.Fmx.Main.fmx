@@ -440,6 +440,11 @@ object WorkspaceForm: TWorkspaceForm
     end
     object MenuConfiguration: TMenuItem
       Text = 'Configuration'
+      object MenuColors: TMenuItem
+        Text = 'Element colors...'
+        Tag = 161
+        OnClick = WorkspaceMenuClick
+      end
       object MenuTwoPanels: TMenuItem
         Text = 'Two-panel skin'
         Tag = 21

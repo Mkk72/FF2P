@@ -84,6 +84,8 @@ function LoadCommandShell(const AFileName: string): string;
 function LoadUiLanguageCode(const AFileName: string): string;
 function LoadBookmarkMenuSettings(const AFileName: string): TBookmarkMenuSettings;
 function LoadFilePanelAppearance(const AFileName: string): TFilePanelAppearance;
+procedure SaveFilePanelAppearance(const AFileName: string;
+  const AAppearance: TFilePanelAppearance);
 procedure LoadDrivePadding(const AFileName: string; out ATop, ABottom: Integer);
 function LoadFileRowHeight(const AFileName: string): Integer;
 
@@ -653,6 +655,9 @@ begin
     EnsureSetting(Ini, FileSection, 'ColumnsPaddingBottom', IntToStr(Result.ColumnsPaddingBottom));
     EnsureSetting(Ini, FileSection, 'MarkColor', '#' + IntToHex(Result.MarkColor, 8));
     EnsureSetting(Ini, FileSection, 'CursorColor', '#' + IntToHex(Result.CursorColor, 8));
+    EnsureSetting(Ini, FileSection, 'SelectedTextColor', '#' + IntToHex(Result.SelectedTextColor, 8));
+    EnsureSetting(Ini, FileSection, 'SelectedTextBold', BoolToStr(Result.SelectedTextBold, True));
+    EnsureSetting(Ini, FileSection, 'HeaderActiveColor', '#' + IntToHex(Result.HeaderActiveColor, 8));
     if Ini.Modified then
       Ini.UpdateFile;
     Result.RowHeight := EnsureRange(Ini.ReadInteger(FileSection, 'RowHeight', Result.RowHeight), 14, 80);
@@ -660,6 +665,29 @@ begin
     Result.ColumnsPaddingBottom := EnsureRange(Ini.ReadInteger(FileSection, 'ColumnsPaddingBottom', Result.ColumnsPaddingBottom), 0, 32);
     Result.MarkColor := ReadColor(Ini, FileSection, 'MarkColor', Result.MarkColor);
     Result.CursorColor := ReadColor(Ini, FileSection, 'CursorColor', Result.CursorColor);
+    Result.SelectedTextColor := ReadColor(Ini, FileSection, 'SelectedTextColor', Result.SelectedTextColor);
+    Result.SelectedTextBold := Ini.ReadBool(FileSection, 'SelectedTextBold', Result.SelectedTextBold);
+    Result.HeaderActiveColor := ReadColor(Ini, FileSection, 'HeaderActiveColor', Result.HeaderActiveColor);
+  finally
+    Ini.Free;
+  end;
+end;
+
+procedure SaveFilePanelAppearance(const AFileName: string;
+  const AAppearance: TFilePanelAppearance);
+var
+  Ini: TMemIniFile;
+begin
+  Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
+  try
+    Ini.WriteString(FileSection, 'MarkColor', '#' + IntToHex(AAppearance.MarkColor, 8));
+    Ini.WriteString(FileSection, 'CursorColor', '#' + IntToHex(AAppearance.CursorColor, 8));
+    Ini.WriteString(FileSection, 'SelectedTextColor', '#' +
+      IntToHex(AAppearance.SelectedTextColor, 8));
+    Ini.WriteBool(FileSection, 'SelectedTextBold', AAppearance.SelectedTextBold);
+    Ini.WriteString(FileSection, 'HeaderActiveColor', '#' +
+      IntToHex(AAppearance.HeaderActiveColor, 8));
+    Ini.UpdateFile;
   finally
     Ini.Free;
   end;

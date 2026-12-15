@@ -39,14 +39,18 @@ type
 
   IPanelActivity = interface
     procedure Activate(const AFrameId: string);
+    function ActiveFrameId: string;
   end;
 
   TWorkspaceActivity = class(TInterfacedObject, IPanelActivity)
   private
     FActiveId: string;
+    FOnChange: TProc;
   public
     procedure Activate(const AFrameId: string);
+    function ActiveFrameId: string;
     property ActiveId: string read FActiveId;
+    property OnChange: TProc read FOnChange write FOnChange;
   end;
 
 function PanelSwitchDestination(const ABindings: TArray<TSkinBinding>;
@@ -123,7 +127,16 @@ end;
 
 procedure TWorkspaceActivity.Activate(const AFrameId: string);
 begin
+  if SameText(FActiveId, AFrameId) then
+    Exit;
   FActiveId := AFrameId;
+  if Assigned(FOnChange) then
+    FOnChange;
+end;
+
+function TWorkspaceActivity.ActiveFrameId: string;
+begin
+  Result := FActiveId;
 end;
 
 end.

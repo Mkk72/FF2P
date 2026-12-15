@@ -33,6 +33,9 @@ type
   TFilePanelAppearance = record
     RowHeight, ColumnsPaddingTop, ColumnsPaddingBottom: Integer;
     MarkColor, CursorColor: Cardinal;
+    SelectedTextColor: Cardinal;
+    SelectedTextBold: Boolean;
+    HeaderActiveColor: Cardinal;
   end;
 
   TFileViewSettings = record
@@ -192,6 +195,9 @@ begin
   Result.ColumnsPaddingBottom := 1;
   Result.MarkColor := $FFD8EBFF;
   Result.CursorColor := $FF9BCDF7;
+  Result.SelectedTextColor := $FFFF0000;
+  Result.SelectedTextBold := True;
+  Result.HeaderActiveColor := $FFB9D2EE;
 end;
 
 function FileRowBackground(ABase: Cardinal; AMarked, ACursor: Boolean;
