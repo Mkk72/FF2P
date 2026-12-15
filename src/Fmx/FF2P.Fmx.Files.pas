@@ -52,6 +52,8 @@ type
     ISearchResultsView, IFileColumnWidthView)
     AddressScroll: THorzScrollBox;
     AddressBar: TLayout;
+    CrumbScroll: THorzScrollBox;
+    CrumbBar: TLayout;
     AddressBackground: TRectangle;
     RefreshButton: TButton;
     ReturnToFilesButton: TButton;
@@ -155,6 +157,8 @@ type
     FDropRequest: TFileDragRequest;
     FDropDestination: TFileLocation;
     procedure StartDirectoryWatch(const APath: string);
+    procedure UpdateCrumbs(const APath: string);
+    procedure CrumbClick(Sender: TObject);
     procedure DoDrop(const AKind: TFileDragKind);
     procedure GridDragOver(Sender: TObject; const Data: TDragObject; const Point: TPointF;
       var Operation: TDragOperation);
@@ -303,9 +307,72 @@ begin
   begin
     FLastShownPath := APath;
     StartDirectoryWatch(APath);
+    UpdateCrumbs(APath);
     if Assigned(FOnDirectoryChanged) then
       FOnDirectoryChanged(APath);
   end;
+end;
+
+procedure TFilePanelFrame.CrumbClick(Sender: TObject);
+begin
+  if Assigned(FPresenter) and (Sender is TControl) and (TControl(Sender).TagString <> '') then
+    FPresenter.Navigate(TControl(Sender).TagString);
+end;
+
+procedure TFilePanelFrame.UpdateCrumbs(const APath: string);
+var
+  Cumulative, Segment: string;
+  Index, P: Integer;
+  Button: TButton;
+  Metric: TTextLayout;
+  TotalWidth: Double;
+begin
+  if not Assigned(CrumbBar) then
+    Exit;
+  CrumbBar.DeleteChildren;
+  TotalWidth := 0;
+  if (APath = '') or not Assigned(FPresenter) then
+  begin
+    CrumbBar.Width := 0;
+    Exit;
+  end;
+  Index := 1;
+  while Index <= Length(APath) do
+  begin
+    P := Index;
+    while (P <= Length(APath)) and (APath[P] <> '\') do
+      Inc(P);
+    if (P <= Length(APath)) and (APath[P] = '\') then
+    begin
+      Cumulative := Copy(APath, 1, P);
+      Segment := Copy(APath, Index, P - Index);
+      Index := P + 1;
+    end
+    else
+    begin
+      Cumulative := APath;
+      Segment := Copy(APath, Index, MaxInt);
+      Index := Length(APath) + 1;
+    end;
+    if Segment = '' then
+      Continue;
+    Button := TButton.Create(Self);
+    Button.Parent := CrumbBar;
+    Button.Align := TAlignLayout.Left;
+    Button.Text := Segment;
+    Button.TagString := Cumulative;
+    Button.OnClick := CrumbClick;
+    Metric := TTextLayoutManager.DefaultTextLayout.Create;
+    try
+      Metric.Font.Assign(Button.TextSettings.Font);
+      Metric.Text := Segment;
+      Button.Width := Metric.TextWidth + 16;
+    finally
+      Metric.Free;
+    end;
+    TotalWidth := TotalWidth + Button.Width;
+  end;
+  CrumbBar.Width := TotalWidth;
 end;
 
 procedure TFilePanelFrame.StartDirectoryWatch(const APath: string);

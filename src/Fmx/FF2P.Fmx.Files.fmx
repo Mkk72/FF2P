@@ -141,6 +141,19 @@ object FilePanelFrame: TFilePanelFrame
       end
     end
   end
+  object CrumbScroll: THorzScrollBox
+    Align = Top
+    Position.Y = 74.000000000000000000
+    Size.Height = 22.000000000000000000
+    Size.PlatformDefault = False
+    AutoHide = False
+    ShowScrollBars = False
+    object CrumbBar: TLayout
+      Size.Width = 420.000000000000000000
+      Size.Height = 22.000000000000000000
+      Size.PlatformDefault = False
+    end
+  end
   object StatusSlot: TLayout
     Align = Bottom
     Size.Height = 20.000000000000000000
