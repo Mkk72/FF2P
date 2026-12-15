@@ -84,6 +84,7 @@ type
     procedure ShowArchivePackDialog;
     procedure ShowArchiveUnpackDialog;
     procedure RefreshPanels;
+    function PeerPanelFor(AFrame: TFilePanelFrame): TFilePanelPresenter;
     function ArchiveSelectionNames(APanel: TFilePanelPresenter; out ABaseDir: string): TArray<string>;
     function EnsureArchiveEngine: IArchiveEngine;
     function HandleCommandLineKey(AKey: Word; AShift: TShiftState): Boolean;
@@ -683,12 +684,25 @@ begin
     Frame.RefreshClick(Frame.RefreshButton);
 end;
 
+function TWorkspaceForm.PeerPanelFor(AFrame: TFilePanelFrame): TFilePanelPresenter;
+var
+  Frame: TFilePanelFrame;
+begin
+  Result := nil;
+  if not Assigned(FHost) then
+    Exit;
+  for Frame in FHost.FileFrames do
+    if Frame <> AFrame then
+      Exit(FHost.FilePanelForList(Frame.DetailGrid));
+end;
+
 procedure TWorkspaceForm.ShowArchivePackDialog;
 var
   Frame: TFilePanelFrame;
   Panel: TFilePanelPresenter;
   Names: TArray<string>;
-  BaseDir: string;
+  BaseDir, DestDir: string;
+  Peer: TFilePanelPresenter;
   Index: Integer;
   Dialog: TArchivePackForm;
   Request: TArchivePackRequest;
@@ -708,7 +722,11 @@ begin
   end;
   Dialog := TArchivePackForm.Create(Self);
   try
-    Dialog.Attach(Length(Names), DefaultArchivePath(BaseDir, Names, afZip), afZip, 9);
+    DestDir := BaseDir;
+    Peer := PeerPanelFor(Frame);
+    if Assigned(Peer) and (Peer.CurrentLocation.Path <> '') then
+      DestDir := Peer.CurrentLocation.Path;
+    Dialog.Attach(Length(Names), DefaultArchivePath(DestDir, Names, afZip), afZip, 9);
     if Dialog.ShowModal = mrOk then
     begin
       if not Dialog.KeepPaths then
@@ -739,6 +757,7 @@ var
   Dialog: TArchiveUnpackForm;
   Request: TArchiveExtractRequest;
   Outcome: TOperationOutcome;
+  Peer: TFilePanelPresenter;
 begin
   if BookmarkEditorArea.Visible or not Assigned(FHost) then
     Exit;
@@ -769,6 +788,9 @@ begin
   end;
   Dialog := TArchiveUnpackForm.Create(Self);
   try
+    Peer := PeerPanelFor(Frame);
+    if Assigned(Peer) and (Peer.CurrentLocation.Path <> '') then
+      BaseDir := Peer.CurrentLocation.Path;
     Dialog.Attach(ExtractFileName(Archives[0]), BaseDir, False);
     if Dialog.ShowModal = mrOk then
     begin
