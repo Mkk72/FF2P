@@ -507,7 +507,6 @@ var
   Shift: TShiftState;
   Shortcut: string;
   Panel: TFilePanelPresenter;
-  Frame: TFilePanelFrame;
 begin
   Result := False;
   if BookmarkEditorArea.Visible or not Assigned(FHost) then
@@ -523,31 +522,16 @@ begin
     Include(Shift, ssAlt);
   if (ssCtrl in Shift) or (ssAlt in Shift) then
     Exit;
-  if AKey = VK_RETURN then
-  begin
-    if not (ssShift in Shift) then
-      Exit;
-    Shortcut := 'Shift+Enter';
-  end
-  else
-  begin
-    if (AKey = $BB) and not (ssShift in Shift) then
-      Exit;
-    if (AKey = $BD) and (ssShift in Shift) then
-      Exit;
-    Shortcut := ShortcutName(AKey, Shift);
-    if (Shortcut <> 'Num+') and (Shortcut <> 'Num-') then
-      Exit;
-  end;
+  if (AKey = $BB) and not (ssShift in Shift) then
+    Exit;
+  if (AKey = $BD) and (ssShift in Shift) then
+    Exit;
+  Shortcut := ShortcutName(AKey, Shift);
+  if (Shortcut <> 'Num+') and (Shortcut <> 'Num-') then
+    Exit;
   Panel := nil;
   if Assigned(ActiveControl) then
     Panel := FHost.FilePanelForList(ActiveControl);
-  if not Assigned(Panel) and (AKey = VK_RETURN) then
-  begin
-    Frame := FHost.ActiveFileFrame;
-    if Assigned(Frame) then
-      Panel := FHost.FilePanelForList(Frame.DetailGrid);
-  end;
   if Assigned(Panel) then
     Result := Panel.SelectionPresenter.HandleKey(Shortcut);
 end;

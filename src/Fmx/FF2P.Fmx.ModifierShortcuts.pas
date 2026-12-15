@@ -40,6 +40,9 @@ begin
   Hook := TModifierShortcutHook(AReference);
   if ((AMessage = WM_KEYUP) or (AMessage = WM_SYSKEYUP)) and (Word(AWParam) = VK_RETURN) then
     Hook.FSuppressEnter := False;
+  if ((AMessage = WM_SYSCHAR) or (AMessage = WM_CHAR)) and (Word(AWParam) = VK_RETURN) and
+    Hook.FSuppressEnter then
+    Exit(0);
   if (AMessage = WM_KEYDOWN) or (AMessage = WM_SYSKEYDOWN) then
   begin
     if Hook.HandleKeyMessage(AMessage, AWParam, ALParam) then
