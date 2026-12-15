@@ -690,6 +690,7 @@ begin
   if not Assigned(FActions) or not Assigned(FPresenter) then
     Exit;
   Binding := Default(TSkinBinding);
+  Binding.CommandId := ACommandId;
   Binding.Source := FPanelId;
   Outcome := FActions.Invoke(ACommandId, Binding, Default(TOperationContext), Output);
   ShowStatus(Outcome.MessageText);
