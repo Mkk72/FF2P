@@ -455,6 +455,20 @@
     },
     {
       "trigger": {
+        "key": "Ctrl+Shift+O"
+      },
+      "command": "files.open-with",
+      "source": "active"
+    },
+    {
+      "trigger": {
+        "key": "Ctrl+Shift+R"
+      },
+      "command": "files.run-as",
+      "source": "active"
+    },
+    {
+      "trigger": {
         "key": "Ctrl+Shift+C"
       },
       "command": "files.copy-paths",

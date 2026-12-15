@@ -28,6 +28,16 @@ object WorkspaceForm: TWorkspaceForm
         Tag = 102
         OnClick = WorkspaceMenuClick
       end
+      object MenuOpenWith: TMenuItem
+        Text = 'Open with... (Ctrl+Shift+O)'
+        Tag = 151
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuRunAs: TMenuItem
+        Text = 'Run as administrator (Ctrl+Shift+R)'
+        Tag = 152
+        OnClick = WorkspaceMenuClick
+      end
       object MenuCopy: TMenuItem
         Text = 'Copy (F5)'
         Tag = 103

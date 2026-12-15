@@ -85,6 +85,11 @@ type
     function Open(const ALocation: TFileLocation; const AContext: TOperationContext): TOperationOutcome;
   end;
 
+  IFileVerbLauncher = interface
+    function Launch(const ALocation: TFileLocation; const AVerb: string;
+      const AContext: TOperationContext): TOperationOutcome;
+  end;
+
   TVolumeInfo = record
     Root: TFileLocation;
     IsNetwork: Boolean;

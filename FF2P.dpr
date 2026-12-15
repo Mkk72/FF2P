@@ -93,6 +93,7 @@ uses
   FF2P.Presentation.SelectionMask in 'src\Presentation\FF2P.Presentation.SelectionMask.pas',
   FF2P.Presentation.FileClipboard in 'src\Presentation\FF2P.Presentation.FileClipboard.pas',
   FF2P.Presentation.PanelCommands in 'src\Presentation\FF2P.Presentation.PanelCommands.pas',
+  FF2P.Presentation.FileVerbs in 'src\Presentation\FF2P.Presentation.FileVerbs.pas',
   FF2P.Core.FileClipboard in 'src\Core\FF2P.Core.FileClipboard.pas',
   FF2P.Presentation.CopyJobs in 'src\Presentation\FF2P.Presentation.CopyJobs.pas',
   FF2P.Fmx.CopyPanels in 'src\Fmx\FF2P.Fmx.CopyPanels.pas',

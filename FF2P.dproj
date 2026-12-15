@@ -197,6 +197,7 @@
     <DCCReference Include="src\Presentation\FF2P.Presentation.SelectionMask.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.FileClipboard.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.PanelCommands.pas"/>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.FileVerbs.pas"/>
     <DCCReference Include="src\Core\FF2P.Core.FileClipboard.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.CopyJobs.pas"/>
     <DCCReference Include="src\Fmx\FF2P.Fmx.CopyPanels.pas"/>

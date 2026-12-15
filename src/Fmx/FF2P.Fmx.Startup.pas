@@ -62,6 +62,7 @@ uses
   FF2P.Core.FileClipboard,
   FF2P.Windows.NetworkPaths,
   FF2P.Presentation.PanelCommands,
+  FF2P.Presentation.FileVerbs,
   FF2P.Presentation.ClipboardSave,
   FF2P.Windows.ClipboardFiles,
   FF2P.Windows.FileClipboard,
@@ -361,6 +362,12 @@ begin
         Panel.Navigate(APath);
     end,
     UiText(ALanguage, 'panel.folder_required', 'Put the cursor on a folder')));
+  AActions.RegisterCommand(OpenWithCommandId, TFileVerbAction.Create(
+    AHost.TryCursorEntry, TShellFileVerbLauncher.Create(Settings), 'openas',
+    UiText(ALanguage, 'external.file_required', 'Place the cursor on a file')));
+  AActions.RegisterCommand(RunAsCommandId, TFileVerbAction.Create(
+    AHost.TryCursorEntry, TShellFileVerbLauncher.Create(Settings), 'runas',
+    UiText(ALanguage, 'external.file_required', 'Place the cursor on a file')));
 end;
 
 procedure WriteClipboardText(const AText: string);

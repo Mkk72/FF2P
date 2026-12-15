@@ -56,6 +56,15 @@ type
     function Open(const ALocation: TFileLocation; const AContext: TOperationContext): TOperationOutcome;
   end;
 
+  TShellFileVerbLauncher = class(TInterfacedObject, IFileVerbLauncher)
+  private
+    FSettings: TShellSettings;
+  public
+    constructor Create(const ASettings: TShellSettings);
+    function Launch(const ALocation: TFileLocation; const AVerb: string;
+      const AContext: TOperationContext): TOperationOutcome;
+  end;
+
 implementation
 
 uses
@@ -289,8 +298,55 @@ begin
   end;
 end;
 
-function TShellFileOperations.CreateShortcut(const ATarget: TFileLocation;
-  const ADestination: TFileLocation; const AName: string;
+constructor TShellFileVerbLauncher.Create(const ASettings: TShellSettings);
+begin
+  inherited Create;
+  FSettings := ASettings;
+end;
+
+function TShellFileVerbLauncher.Launch(const ALocation: TFileLocation;
+  const AVerb: string; const AContext: TOperationContext): TOperationOutcome;
+var
+  Info: TShellExecuteInfoW;
+  Path, Directory: string;
+  InitResult: HRESULT;
+  ErrorCode: DWORD;
+begin
+  if CancellationRequested(AContext) then
+    Exit(TOperationOutcome.Create(osCancelled));
+  try
+    Path := RequireLocalPath(ALocation);
+  except
+    on Error: EArgumentException do
+      Exit(TOperationOutcome.Create(osFailed, Error.Message));
+  end;
+  InitResult := CoInitializeEx(nil, COINIT_APARTMENTTHREADED);
+  if Failed(InitResult) then
+    Exit(ShellOutcome(InitResult));
+  try
+    Directory := ExtractFilePath(Path);
+    Info := Default(TShellExecuteInfoW);
+    Info.cbSize := SizeOf(Info);
+    Info.Wnd := FSettings.OwnerWindow;
+    Info.lpVerb := PWideChar(AVerb);
+    Info.lpFile := PWideChar(Path);
+    Info.lpDirectory := PWideChar(Directory);
+    Info.nShow := SW_SHOWNORMAL;
+    Info.fMask := SEE_MASK_NOASYNC;
+    if FSettings.UiMode = suHeadless then
+      Info.fMask := Info.fMask or SEE_MASK_FLAG_NO_UI;
+    if ShellExecuteExW(@Info) then
+      Exit(TOperationOutcome.Create(osSucceeded));
+    ErrorCode := GetLastError;
+    if ErrorCode = ERROR_CANCELLED then
+      Exit(TOperationOutcome.Create(osCancelled));
+    Result := WindowsFailure(Path, ErrorCode);
+  finally
+    CoUninitialize;
+  end;
+end;
+
+function TShellFileOperations.CreateShortcut(const ATarget: TFileLocation;  const ADestination: TFileLocation; const AName: string;
   const AContext: TOperationContext): TOperationOutcome;
 var
   TargetPath, LinkPath, Name: string;
