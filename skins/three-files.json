@@ -417,6 +417,27 @@
     },
     {
       "trigger": {
+        "key": "Ctrl+C"
+      },
+      "command": "files.clipboard-copy",
+      "source": "active"
+    },
+    {
+      "trigger": {
+        "key": "Ctrl+X"
+      },
+      "command": "files.clipboard-cut",
+      "source": "active"
+    },
+    {
+      "trigger": {
+        "key": "Ctrl+V"
+      },
+      "command": "files.clipboard-paste",
+      "source": "active"
+    },
+    {
+      "trigger": {
         "key": "Ctrl+Shift+C"
       },
       "command": "files.copy-paths",

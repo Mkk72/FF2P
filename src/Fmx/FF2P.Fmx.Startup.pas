@@ -58,8 +58,11 @@ uses
   FF2P.Windows.ExternalPrograms,
   FF2P.Presentation.ExternalPrograms,
   FF2P.Presentation.FileTextCopy,
+  FF2P.Presentation.FileClipboard,
+  FF2P.Core.FileClipboard,
   FF2P.Presentation.ClipboardSave,
   FF2P.Windows.ClipboardFiles,
+  FF2P.Windows.FileClipboard,
   FF2P.Fmx.ClipboardReader,
   FF2P.Presentation.CommandLine,
   FF2P.Windows.ShellSession,
@@ -239,6 +242,7 @@ var
   Spec: TFileCommandSpec;
   Prompt: IFileCommandPrompt;
   Frame: TFilePanelFrame;
+  Clipboard: IFileClipboard;
 begin
   Settings := Default(TShellSettings);
   Settings.MutationRoot := ASmokeRoot;
@@ -284,6 +288,38 @@ begin
     begin
       Copy.Invoke(ABinding);
     end));
+  Clipboard := TWindowsFileClipboard.Create;
+  AActions.RegisterCommand(ClipboardCopyCommandId, TFileClipboardCopyAction.Create(
+    AHost.SelectedEntries, Clipboard, False,
+    UiText(ALanguage, 'clipboard.no_entries', 'Select a file or folder'),
+    UiText(ALanguage, 'clipboard.copied', 'Copied to clipboard: %d')));
+  AActions.RegisterCommand(ClipboardCutCommandId, TFileClipboardCopyAction.Create(
+    AHost.SelectedEntries, Clipboard, True,
+    UiText(ALanguage, 'clipboard.no_entries', 'Select a file or folder'),
+    UiText(ALanguage, 'clipboard.cut', 'Cut to clipboard: %d')));
+  AActions.RegisterCommand(ClipboardPasteCommandId, TFileClipboardPasteAction.Create(
+    Clipboard,
+    function: string
+    begin
+      Result := AActivity.ActiveId;
+    end,
+    function: TFileLocation
+    var
+      Panel: TFilePanelPresenter;
+    begin
+      Panel := AHost.FindFilePanel(AActivity.ActiveId);
+      if Assigned(Panel) then
+        Result := Panel.CurrentLocation
+      else
+        Result := Default(TFileLocation);
+    end,
+    procedure(const ARequest: TFileDragRequest; const APanelId: string;
+      const ADestination: TFileLocation)
+    begin
+      Copy.DropFiles(ARequest, APanelId, ADestination);
+    end,
+    UiText(ALanguage, 'clipboard.paste_empty', 'The clipboard has no files'),
+    UiText(ALanguage, 'clipboard.pasted', 'Pasted: %d')));
 end;
 
 procedure WriteClipboardText(const AText: string);

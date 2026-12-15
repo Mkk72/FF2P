@@ -59,7 +59,10 @@ uses
   FF2P.Smoke.SelectionCases in 'FF2P.Smoke.SelectionCases.pas',
   FF2P.Smoke.DriveCases in 'FF2P.Smoke.DriveCases.pas',
   FF2P.Smoke.ConflictCases in 'FF2P.Smoke.ConflictCases.pas',
-  FF2P.Smoke.FileDragCases in 'FF2P.Smoke.FileDragCases.pas';
+  FF2P.Smoke.FileDragCases in 'FF2P.Smoke.FileDragCases.pas',
+  FF2P.Core.FileClipboard in '..\..\src\Core\FF2P.Core.FileClipboard.pas',
+  FF2P.Presentation.FileClipboard in '..\..\src\Presentation\FF2P.Presentation.FileClipboard.pas',
+  FF2P.Smoke.FileClipboardCases in 'FF2P.Smoke.FileClipboardCases.pas';
 
 begin
   try
@@ -75,6 +78,7 @@ begin
     RunDriveSmoke;
     RunConflictSmoke;
     RunFileDragSmoke;
+    RunFileClipboardSmoke;
     RunViewSmoke;
     RunBookmarkSmoke;
     RunCopySmoke;

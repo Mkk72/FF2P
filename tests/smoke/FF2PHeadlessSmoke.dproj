@@ -71,6 +71,9 @@
     <DCCReference Include="FF2P.Smoke.DriveCases.pas"/>
     <DCCReference Include="FF2P.Smoke.ConflictCases.pas"/>
     <DCCReference Include="FF2P.Smoke.FileDragCases.pas"/>
+    <DCCReference Include="..\..\src\Core\FF2P.Core.FileClipboard.pas"/>
+    <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.FileClipboard.pas"/>
+    <DCCReference Include="FF2P.Smoke.FileClipboardCases.pas"/>
     <BuildConfiguration Include="Debug">
       <Key>Cfg_Debug</Key>
     </BuildConfiguration>

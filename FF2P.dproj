@@ -27,6 +27,7 @@
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.ShellSession.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.ExternalPrograms.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.ShellFiles.pas"/>
+    <DCCReference Include="src\Platform\Windows\FF2P.Windows.FileClipboard.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.FileCopy.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.Conflicts.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.Skin.pas"/>
@@ -192,6 +193,8 @@
     <DCCReference Include="src\Presentation\FF2P.Presentation.TransferConflicts.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.FileDrag.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.SelectionMask.pas"/>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.FileClipboard.pas"/>
+    <DCCReference Include="src\Core\FF2P.Core.FileClipboard.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.CopyJobs.pas"/>
     <DCCReference Include="src\Fmx\FF2P.Fmx.CopyPanels.pas"/>
     <DCCReference Include="src\Fmx\FF2P.Fmx.Shortcuts.pas"/>
