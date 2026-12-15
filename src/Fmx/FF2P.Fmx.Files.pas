@@ -57,7 +57,7 @@ type
     AddressBackground: TRectangle;
     RefreshButton: TButton;
     ReturnToFilesButton: TButton;
-    AddressEdit: TEdit;
+    AddressEdit: TComboEdit;
     StatusSlot: TLayout;
     FilterEdit: TComboEdit;
     ClearFilterButton: TButton;
@@ -102,6 +102,7 @@ type
     procedure ClearFilterClick(Sender: TObject);
     procedure FilterEntered(Sender: TObject);
     procedure FilterHistoryClosed(Sender: TObject);
+    procedure AddressHistoryClosed(Sender: TObject);
     procedure FilterPresetClick(Sender: TObject);
     procedure ModeClick(Sender: TObject);
     procedure ColumnsChanged(Sender: TObject);
@@ -154,11 +155,13 @@ type
     FOnDirectoryChanged: TDirectoryChangedEvent;
     FLastShownPath: string;
     FDirectoryWatch: TWindowsDirectoryWatcher;
+    FAddressHistory: TStringList;
     FDropRequest: TFileDragRequest;
     FDropDestination: TFileLocation;
     procedure StartDirectoryWatch(const APath: string);
     procedure UpdateCrumbs(const APath: string);
     procedure CrumbClick(Sender: TObject);
+    procedure RememberAddressPath(const APath: string);
     procedure DoDrop(const AKind: TFileDragKind);
     procedure GridDragOver(Sender: TObject; const Data: TDragObject; const Point: TPointF;
       var Operation: TDragOperation);
@@ -226,6 +229,7 @@ begin
   inherited;
   FIconCache := TDictionary<string, FMX.Graphics.TBitmap>.Create;
   FCursor := -1;
+  FAddressHistory := TStringList.Create;
   FSettings := DefaultFileViewSettings;
   FDetailedNameWidth := NameColumn.Width;
   FAddressScroll := THorizontalControlRow.Create(AddressScroll, AddressBar,
@@ -252,6 +256,7 @@ var
   Icon: FMX.Graphics.TBitmap;
 begin
   FreeAndNil(FDirectoryWatch);
+  FreeAndNil(FAddressHistory);
   FreeAndNil(FAddressScroll);
   FreeAndNil(FColumnsScroll);
   FreeAndNil(FColumnWidths);
@@ -308,9 +313,42 @@ begin
     FLastShownPath := APath;
     StartDirectoryWatch(APath);
     UpdateCrumbs(APath);
+    RememberAddressPath(APath);
     if Assigned(FOnDirectoryChanged) then
       FOnDirectoryChanged(APath);
   end;
+end;
+
+procedure TFilePanelFrame.RememberAddressPath(const APath: string);
+var
+  Index: Integer;
+begin
+  if (not Assigned(FAddressHistory)) or (APath = '') then
+    Exit;
+  Index := FAddressHistory.IndexOf(APath);
+  if Index >= 0 then
+    FAddressHistory.Delete(Index);
+  FAddressHistory.Insert(0, APath);
+  while FAddressHistory.Count > 30 do
+    FAddressHistory.Delete(FAddressHistory.Count - 1);
+  if Assigned(AddressEdit) then
+  begin
+    AddressEdit.Items.BeginUpdate;
+    try
+      AddressEdit.Items.Assign(FAddressHistory);
+    finally
+      AddressEdit.Items.EndUpdate;
+    end;
+    AddressEdit.ItemIndex := -1;
+  end;
+end;
+
+procedure TFilePanelFrame.AddressHistoryClosed(Sender: TObject);
+begin
+  if Assigned(FPresenter) and (AddressEdit.ItemIndex >= 0) and
+    (AddressEdit.ItemIndex < AddressEdit.Items.Count) and
+    (AddressEdit.Text = AddressEdit.Items[AddressEdit.ItemIndex]) then
+    FPresenter.Navigate(AddressEdit.Text);
 end;
 
 procedure TFilePanelFrame.CrumbClick(Sender: TObject);
@@ -358,7 +396,6 @@ begin
       Continue;
     Button := TButton.Create(Self);
     Button.Parent := CrumbBar;
-    Button.Align := TAlignLayout.Left;
     Button.Text := Segment;
     Button.TagString := Cumulative;
     Button.OnClick := CrumbClick;
@@ -370,7 +407,10 @@ begin
     finally
       Metric.Free;
     end;
-    TotalWidth := TotalWidth + Button.Width;
+    Button.Height := CrumbBar.Height;
+    Button.Position.X := TotalWidth;
+    Button.Position.Y := 0;
+    TotalWidth := TotalWidth + Button.Width + 2;
   end;
   CrumbBar.Width := TotalWidth;
 end;
@@ -1092,6 +1132,12 @@ begin
       Key := 0;
       KeyChar := #0;
     end;
+  end
+  else if (Key = vkDown) and (ssCtrl in Shift) then
+  begin
+    AddressEdit.DropDown;
+    Key := 0;
+    KeyChar := #0;
   end;
 end;
 

@@ -131,13 +131,13 @@ object FilePanelFrame: TFilePanelFrame
         OnClosePopup = FilterHistoryClosed
         OnKeyDown = FilterKeyDown
       end
-      object AddressEdit: TEdit
+      object AddressEdit: TComboEdit
         Align = Client
         Tag = 96
-        TextPrompt = 'Folder path'
         OnApplyStyleLookup = AddressStyleApplied
         OnEnter = PanelEntered
         OnKeyDown = AddressKeyDown
+        OnClosePopup = AddressHistoryClosed
       end
     end
   end
