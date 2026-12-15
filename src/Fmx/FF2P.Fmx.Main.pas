@@ -138,7 +138,9 @@ begin
       if Form.HandleSelectionMaskKey(Word(AKey)) then
         Exit(0);
     WM_SYSKEYDOWN:
-      if Form.SearchWithAlt(Word(AKey), AKeyData) then
+      if Form.HandleSelectionMaskKey(Word(AKey)) then
+        Exit(0)
+      else if Form.SearchWithAlt(Word(AKey), AKeyData) then
         Exit(0);
     WM_SYSKEYUP, WM_KEYUP:
       if AKey = VK_MENU then
@@ -509,15 +511,27 @@ begin
     Include(Shift, ssCtrl);
   if GetKeyState(VK_MENU) < 0 then
     Include(Shift, ssAlt);
-  if (ssCtrl in Shift) or (ssAlt in Shift) then
+  if ssCtrl in Shift then
     Exit;
-  if (AKey = $BB) and not (ssShift in Shift) then
-    Exit;
-  if (AKey = $BD) and (ssShift in Shift) then
-    Exit;
-  Shortcut := ShortcutName(AKey, Shift);
-  if (Shortcut <> 'Num+') and (Shortcut <> 'Num-') then
-    Exit;
+  if ssAlt in Shift then
+  begin
+    // Alt+Shift+Enter arrives as WM_SYSKEYDOWN; handle it before the Alt quick search.
+    if (AKey <> VK_RETURN) or not (ssShift in Shift) then
+      Exit;
+    Shortcut := ShortcutName(AKey, Shift);
+    if Shortcut <> 'Alt+Shift+Enter' then
+      Exit;
+  end
+  else
+  begin
+    if (AKey = $BB) and not (ssShift in Shift) then
+      Exit;
+    if (AKey = $BD) and (ssShift in Shift) then
+      Exit;
+    Shortcut := ShortcutName(AKey, Shift);
+    if (Shortcut <> 'Num+') and (Shortcut <> 'Num-') then
+      Exit;
+  end;
   if not Assigned(ActiveControl) then
     Exit;
   Panel := FHost.FilePanelForList(ActiveControl);
