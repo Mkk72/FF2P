@@ -1,0 +1,131 @@
+unit FF2P.Fmx.ArchivePackDialog;
+
+interface
+
+uses
+  System.Classes,
+  System.UITypes,
+  FMX.Types,
+  FMX.Controls,
+  FMX.Controls.Presentation,
+  FMX.Forms,
+  FMX.Layouts,
+  FMX.ListBox,
+  FMX.StdCtrls,
+  FMX.Edit,
+  FF2P.Core.Archives;
+
+type
+  TArchivePackForm = class(TForm)
+    PromptLabel: TLabel;
+    ArchiveEdit: TEdit;
+    FormatLabel: TLabel;
+    FormatCombo: TComboBox;
+    LevelLabel: TLabel;
+    LevelCombo: TComboBox;
+    PathsCheck: TCheckBox;
+    RecursiveCheck: TCheckBox;
+    DeleteCheck: TCheckBox;
+    Footer: TLayout;
+    OkButton: TButton;
+    CancelButton: TButton;
+    procedure FormatComboChange(Sender: TObject);
+    procedure ArchiveEditChange(Sender: TObject);
+  private
+    function GetArchiveFormat: TArchiveFormat;
+    function GetCompression: Integer;
+    function GetArchivePath: string;
+    function GetRecursive: Boolean;
+    function GetKeepPaths: Boolean;
+    function GetDeleteSources: Boolean;
+  public
+    procedure Attach(const ACount: Integer; const AArchivePath: string;
+      AFormat: TArchiveFormat; ACompression: Integer);
+    property ArchivePath: string read GetArchivePath;
+    property ArchiveFormat: TArchiveFormat read GetArchiveFormat;
+    property Compression: Integer read GetCompression;
+    property Recursive: Boolean read GetRecursive;
+    property KeepPaths: Boolean read GetKeepPaths;
+    property DeleteSources: Boolean read GetDeleteSources;
+  end;
+
+implementation
+
+uses
+  System.Math,
+  System.SysUtils;
+
+{$R *.fmx}
+
+procedure TArchivePackForm.Attach(const ACount: Integer; const AArchivePath: string;
+  AFormat: TArchiveFormat; ACompression: Integer);
+var
+  Names: TArray<string>;
+  Index: Integer;
+begin
+  PromptLabel.Text := Format('Pack %d item(s) to archive:', [ACount]);
+  FormatCombo.Items.Clear;
+  Names := ArchiveFormatNames;
+  for Index := 0 to High(Names) do
+    FormatCombo.Items.Add(Names[Index]);
+  FormatCombo.ItemIndex := Ord(AFormat);
+  LevelCombo.Items.Clear;
+  for Index := 0 to 9 do
+    LevelCombo.Items.Add(IntToStr(Index));
+  LevelCombo.ItemIndex := Max(0, Min(9, ACompression));
+  ArchiveEdit.Text := AArchivePath;
+  PathsCheck.IsChecked := True;
+  RecursiveCheck.IsChecked := True;
+  DeleteCheck.IsChecked := False;
+end;
+
+function TArchivePackForm.GetArchiveFormat: TArchiveFormat;
+begin
+  if (FormatCombo.ItemIndex < 0) or (FormatCombo.ItemIndex > Ord(High(TArchiveFormat))) then
+    Result := afZip
+  else
+    Result := TArchiveFormat(FormatCombo.ItemIndex);
+end;
+
+function TArchivePackForm.GetCompression: Integer;
+begin
+  Result := Max(0, Min(9, LevelCombo.ItemIndex));
+end;
+
+function TArchivePackForm.GetArchivePath: string;
+begin
+  Result := ArchiveEdit.Text;
+end;
+
+function TArchivePackForm.GetRecursive: Boolean;
+begin
+  Result := RecursiveCheck.IsChecked;
+end;
+
+function TArchivePackForm.GetKeepPaths: Boolean;
+begin
+  Result := PathsCheck.IsChecked;
+end;
+
+function TArchivePackForm.GetDeleteSources: Boolean;
+begin
+  Result := DeleteCheck.IsChecked;
+end;
+
+procedure TArchivePackForm.FormatComboChange(Sender: TObject);
+var
+  Extension: string;
+begin
+  if ArchiveEdit.Text = '' then
+    Exit;
+  Extension := LowerCase(ExtractFileExt(ArchiveEdit.Text));
+  if (Extension = '.zip') or (Extension = '.rar') or (Extension = '.7z') or
+    (Extension = '.tar') or (Extension = '.tgz') or (Extension = '') then
+    ArchiveEdit.Text := ChangeFileExt(ArchiveEdit.Text, '.' + ArchiveFormatExtension(GetArchiveFormat));
+end;
+
+procedure TArchivePackForm.ArchiveEditChange(Sender: TObject);
+begin
+end;
+
+end.

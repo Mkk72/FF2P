@@ -1,0 +1,134 @@
+unit FF2P.Core.Archives;
+
+interface
+
+uses
+  System.SysUtils,
+  FF2P.Core.FilePorts,
+  FF2P.Core.Operations;
+
+type
+  TArchiveFormat = (afZip, afRar, af7z, afTar, afTgz);
+
+  TArchivePackRequest = record
+    ArchivePath: string;
+    BaseDirectory: string;
+    Items: TArray<string>;
+    Format: TArchiveFormat;
+    Compression: Integer;
+    Recursive: Boolean;
+    DeleteSources: Boolean;
+  end;
+
+  TArchiveExtractRequest = record
+    ArchivePath: string;
+    Destination: string;
+    Overwrite: Boolean;
+    EachToOwnFolder: Boolean;
+  end;
+
+  IArchiveEngine = interface
+    function Pack(const ARequest: TArchivePackRequest): TOperationOutcome;
+    function Extract(const ARequest: TArchiveExtractRequest): TOperationOutcome;
+  end;
+
+function ArchiveFormatNames: TArray<string>;
+function ArchiveFormatExtension(AFormat: TArchiveFormat): string;
+function ArchiveFormatFromExtension(const AFileName: string): TArchiveFormat;
+function ArchiveBaseName(const ANames: TArray<string>): string;
+function DefaultArchivePath(const ADirectory: string; const ANames: TArray<string>;
+  AFormat: TArchiveFormat): string;
+function BuildPackRequest(const ABaseDirectory, AArchivePath: string;
+  const AItems: TArray<string>; AFormat: TArchiveFormat; ACompression: Integer;
+  ARecursive, ADeleteSources: Boolean): TArchivePackRequest;
+function BuildExtractRequest(const AArchivePath, ADestination: string;
+  AOverwrite, AEachToOwnFolder: Boolean): TArchiveExtractRequest;
+function IsArchiveFile(const AFileName: string): Boolean;
+
+implementation
+
+const
+  FormatNames: array[TArchiveFormat] of string = ('ZIP', 'RAR', 'TAR', '7ZIP', 'TGZ');
+  FormatExtensions: array[TArchiveFormat] of string = ('zip', 'rar', 'tar', '7z', 'tgz');
+
+function ArchiveFormatNames: TArray<string>;
+var
+  Format: TArchiveFormat;
+  Index: Integer;
+begin
+  SetLength(Result, Ord(High(TArchiveFormat)) + 1);
+  Index := 0;
+  for Format := Low(TArchiveFormat) to High(TArchiveFormat) do
+  begin
+    Result[Index] := FormatNames[Format];
+    Inc(Index);
+  end;
+end;
+
+function ArchiveFormatExtension(AFormat: TArchiveFormat): string;
+begin
+  Result := FormatExtensions[AFormat];
+end;
+
+function ArchiveFormatFromExtension(const AFileName: string): TArchiveFormat;
+var
+  Extension: string;
+  Format: TArchiveFormat;
+begin
+  Extension := LowerCase(ExtractFileExt(AFileName));
+  for Format := Low(TArchiveFormat) to High(TArchiveFormat) do
+    if Extension = '.' + FormatExtensions[Format] then
+      Exit(Format);
+  Result := afZip;
+end;
+
+function IsArchiveFile(const AFileName: string): Boolean;
+var
+  Extension: string;
+begin
+  Extension := LowerCase(ExtractFileExt(AFileName));
+  Result := (Extension = '.zip') or (Extension = '.rar') or (Extension = '.7z') or
+    (Extension = '.tar') or (Extension = '.gz') or (Extension = '.tgz');
+end;
+
+function ArchiveBaseName(const ANames: TArray<string>): string;
+begin
+  if Length(ANames) = 0 then
+    Exit('Archive');
+  Result := ExtractFileName(ExcludeTrailingPathDelimiter(ANames[0]));
+  if Result = '' then
+    Result := 'Archive';
+end;
+
+function DefaultArchivePath(const ADirectory: string; const ANames: TArray<string>;
+  AFormat: TArchiveFormat): string;
+begin
+  Result := IncludeTrailingPathDelimiter(ADirectory) + ArchiveBaseName(ANames) + '.' +
+    ArchiveFormatExtension(AFormat);
+end;
+
+function BuildPackRequest(const ABaseDirectory, AArchivePath: string;
+  const AItems: TArray<string>; AFormat: TArchiveFormat; ACompression: Integer;
+  ARecursive, ADeleteSources: Boolean): TArchivePackRequest;
+begin
+  Result := Default(TArchivePackRequest);
+  Result.ArchivePath := AArchivePath;
+  Result.BaseDirectory := ABaseDirectory;
+  Result.Items := AItems;
+  Result.Format := AFormat;
+  Result.Compression := ACompression;
+  Result.Recursive := ARecursive;
+  Result.DeleteSources := ADeleteSources;
+end;
+
+function BuildExtractRequest(const AArchivePath, ADestination: string;
+  AOverwrite, AEachToOwnFolder: Boolean): TArchiveExtractRequest;
+begin
+  Result := Default(TArchiveExtractRequest);
+  Result.ArchivePath := AArchivePath;
+  Result.Destination := ADestination;
+  Result.Overwrite := AOverwrite;
+  Result.EachToOwnFolder := AEachToOwnFolder;
+end;
+
+end.

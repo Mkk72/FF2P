@@ -19,6 +19,7 @@ uses
   FMX.Layouts,
   FF2P.Presentation.Workspace,
   FF2P.Presentation.FilePanel,
+  FF2P.Core.Archives,
   FF2P.Presentation.CommandLine,
   FF2P.Presentation.Copy,
   FF2P.Presentation.Search,
@@ -72,6 +73,7 @@ type
     FSyncFrames: TArray<TFilePanelFrame>;
     FSyncPaths: TArray<string>;
     FSyncSuppress: TFilePanelFrame;
+    FArchiveEngine: IArchiveEngine;
     FAltSearchList: TControl;
     FAltSearchPrefix: string;
     FAltSearchDirectories: Boolean;
@@ -79,6 +81,11 @@ type
     procedure HandleDirectoryChanged(AFrame: TFilePanelFrame; const APath: string);
     procedure SyncPeerPanel(AFrame: TFilePanelFrame; const AOldPath, ANewPath: string);
     procedure ToggleSyncBrowsing;
+    procedure ShowArchivePackDialog;
+    procedure ShowArchiveUnpackDialog;
+    procedure RefreshPanels;
+    function ArchiveSelectionNames(APanel: TFilePanelPresenter; out ABaseDir: string): TArray<string>;
+    function EnsureArchiveEngine: IArchiveEngine;
     function HandleCommandLineKey(AKey: Word; AShift: TShiftState): Boolean;
     procedure RunMenuAction(AAction: NativeInt);
     procedure RunMenuShortcut(const AShortcut: string);
@@ -131,6 +138,7 @@ implementation
 
 uses
   System.IOUtils,
+  System.StrUtils,
   FMX.Platform.Win,
   Winapi.Windows,
   Winapi.Messages,
@@ -139,8 +147,12 @@ uses
   FF2P.Presentation.FileDrag,
   FF2P.Fmx.FileOperationDialog,
   FF2P.Fmx.DriveChooser,
+  FF2P.Fmx.ArchivePackDialog,
+  FF2P.Fmx.ArchiveUnpackDialog,
+  FF2P.Windows.Archives,
   FF2P.Presentation.Drives,
   FF2P.Windows.Volumes,
+  FF2P.Core.Operations,
   FF2P.Core.FilePorts;
 
 {$R *.fmx}
@@ -625,6 +637,165 @@ begin
     ShowCopyStatus('Synchronized browsing: off');
 end;
 
+function TWorkspaceForm.EnsureArchiveEngine: IArchiveEngine;
+begin
+  if not Assigned(FArchiveEngine) then
+    FArchiveEngine := TWindowsArchiveEngine.Create(ExtractFilePath(ParamStr(0)));
+  Result := FArchiveEngine;
+end;
+
+function TWorkspaceForm.ArchiveSelectionNames(APanel: TFilePanelPresenter;
+  out ABaseDir: string): TArray<string>;
+var
+  Locations: TArray<TFileLocation>;
+  Index: Integer;
+  Base, Path: string;
+begin
+  Result := nil;
+  ABaseDir := '';
+  if not Assigned(APanel) then
+    Exit;
+  Locations := APanel.SelectedLocations;
+  if Length(Locations) = 0 then
+    Exit;
+  Base := ExcludeTrailingPathDelimiter(APanel.CurrentLocation.Path);
+  ABaseDir := Base;
+  SetLength(Result, Length(Locations));
+  for Index := 0 to High(Locations) do
+  begin
+    Path := ExcludeTrailingPathDelimiter(Locations[Index].Path);
+    if SameText(Path, Base) then
+      Result[Index] := ExtractFileName(Path)
+    else if StartsText(IncludeTrailingPathDelimiter(Base), Path) then
+      Result[Index] := Copy(Path, Length(Base) + 2, MaxInt)
+    else
+      Result[Index] := ExtractFileName(Path);
+  end;
+end;
+
+procedure TWorkspaceForm.RefreshPanels;
+var
+  Frame: TFilePanelFrame;
+begin
+  if not Assigned(FHost) then
+    Exit;
+  for Frame in FHost.FileFrames do
+    Frame.RefreshClick(Frame.RefreshButton);
+end;
+
+procedure TWorkspaceForm.ShowArchivePackDialog;
+var
+  Frame: TFilePanelFrame;
+  Panel: TFilePanelPresenter;
+  Names: TArray<string>;
+  BaseDir: string;
+  Index: Integer;
+  Dialog: TArchivePackForm;
+  Request: TArchivePackRequest;
+  Outcome: TOperationOutcome;
+begin
+  if BookmarkEditorArea.Visible or not Assigned(FHost) then
+    Exit;
+  Frame := FHost.ActiveFileFrame;
+  if not Assigned(Frame) then
+    Exit;
+  Panel := FHost.FilePanelForList(Frame.DetailGrid);
+  Names := ArchiveSelectionNames(Panel, BaseDir);
+  if Length(Names) = 0 then
+  begin
+    ShowCopyStatus('Select files to pack');
+    Exit;
+  end;
+  Dialog := TArchivePackForm.Create(Self);
+  try
+    Dialog.Attach(Length(Names), DefaultArchivePath(BaseDir, Names, afZip), afZip, 9);
+    if Dialog.ShowModal = mrOk then
+    begin
+      if not Dialog.KeepPaths then
+        for Index := 0 to High(Names) do
+          Names[Index] := ExtractFileName(ExcludeTrailingPathDelimiter(Names[Index]));
+      Request := BuildPackRequest(BaseDir, Dialog.ArchivePath, Names, Dialog.ArchiveFormat,
+        Dialog.Compression, Dialog.Recursive, Dialog.DeleteSources);
+      Outcome := EnsureArchiveEngine.Pack(Request);
+      if Outcome.Status = osSucceeded then
+        ShowCopyStatus('Archive created: ' + Dialog.ArchivePath)
+      else
+        ShowCopyStatus(Outcome.MessageText);
+      RefreshPanels;
+    end;
+  finally
+    Dialog.Free;
+  end;
+end;
+
+procedure TWorkspaceForm.ShowArchiveUnpackDialog;
+var
+  Frame: TFilePanelFrame;
+  Panel: TFilePanelPresenter;
+  Locations: TArray<TFileLocation>;
+  Archives: TArray<string>;
+  Index, Errors: Integer;
+  BaseDir, LastMessage: string;
+  Dialog: TArchiveUnpackForm;
+  Request: TArchiveExtractRequest;
+  Outcome: TOperationOutcome;
+begin
+  if BookmarkEditorArea.Visible or not Assigned(FHost) then
+    Exit;
+  Frame := FHost.ActiveFileFrame;
+  if not Assigned(Frame) then
+    Exit;
+  Panel := FHost.FilePanelForList(Frame.DetailGrid);
+  if not Assigned(Panel) then
+    Exit;
+  BaseDir := Panel.CurrentLocation.Path;
+  Locations := Panel.SelectedLocations;
+  if Length(Locations) = 0 then
+  begin
+    ShowCopyStatus('Select an archive to unpack');
+    Exit;
+  end;
+  SetLength(Archives, 0);
+  for Index := 0 to High(Locations) do
+    if IsArchiveFile(Locations[Index].Path) then
+    begin
+      SetLength(Archives, Length(Archives) + 1);
+      Archives[High(Archives)] := Locations[Index].Path;
+    end;
+  if Length(Archives) = 0 then
+  begin
+    ShowCopyStatus('No archive files selected');
+    Exit;
+  end;
+  Dialog := TArchiveUnpackForm.Create(Self);
+  try
+    Dialog.Attach(ExtractFileName(Archives[0]), BaseDir, False);
+    if Dialog.ShowModal = mrOk then
+    begin
+      Errors := 0;
+      LastMessage := '';
+      for Index := 0 to High(Archives) do
+      begin
+        Request := BuildExtractRequest(Archives[Index], Dialog.Destination,
+          Dialog.Overwrite, Dialog.EachToOwnFolder);
+        Outcome := EnsureArchiveEngine.Extract(Request);
+        if Outcome.Status <> osSucceeded then
+        begin
+          Inc(Errors);
+          LastMessage := Outcome.MessageText;
+        end;
+      end;
+      if Errors = 0 then
+        ShowCopyStatus('Archive unpacked')
+      else
+        ShowCopyStatus(LastMessage);
+      RefreshPanels;
+    end;
+  finally
+    Dialog.Free;
+  end;
+end;
+
 procedure TWorkspaceForm.ConfigureMenuPaths(const ASkinDirectory, ASettingsDirectory: string);
 begin
   FSkinDirectory := ASkinDirectory;
@@ -715,6 +886,16 @@ begin
   else if AShortcut = 'Alt+F2' then
   begin
     ShowDriveList('peer');
+    Exit(True);
+  end
+  else if AShortcut = 'Alt+F5' then
+  begin
+    ShowArchivePackDialog;
+    Exit(True);
+  end
+  else if AShortcut = 'Alt+F9' then
+  begin
+    ShowArchiveUnpackDialog;
     Exit(True);
   end
   else
@@ -947,6 +1128,8 @@ begin
     156: MoveDrive(1);
     157: MoveDrive(-1);
     158: ToggleSyncBrowsing;
+    159: ShowArchivePackDialog;
+    160: ShowArchiveUnpackDialog;
     13:
       begin
         Panel.ReturnToFiles;

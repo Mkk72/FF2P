@@ -29,7 +29,9 @@
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.ShellFiles.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.FileClipboard.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.NetworkPaths.pas"/>
-    <DCCReference Include="src\Platform\Windows\FF2P.Windows.Volumes.pas"/>    <DCCReference Include="src\Platform\Windows\FF2P.Windows.FileCopy.pas"/>
+    <DCCReference Include="src\Platform\Windows\FF2P.Windows.Volumes.pas"/>
+    <DCCReference Include="src\Core\FF2P.Core.Archives.pas"/>
+    <DCCReference Include="src\Platform\Windows\FF2P.Windows.Archives.pas"/>    <DCCReference Include="src\Platform\Windows\FF2P.Windows.FileCopy.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.Conflicts.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.Skin.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.ExternalPrograms.pas"/>
@@ -80,6 +82,14 @@
     </DCCReference>
     <DCCReference Include="src\Fmx\FF2P.Fmx.DriveChooser.pas">
       <Form>DriveChooserForm</Form>
+      <FormType>fmx</FormType>
+    </DCCReference>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.ArchivePackDialog.pas">
+      <Form>ArchivePackForm</Form>
+      <FormType>fmx</FormType>
+    </DCCReference>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.ArchiveUnpackDialog.pas">
+      <Form>ArchiveUnpackForm</Form>
       <FormType>fmx</FormType>
     </DCCReference>
     <DCCReference Include="src\Fmx\FF2P.Fmx.FileDrag.pas"/>

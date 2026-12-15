@@ -13,6 +13,16 @@ object WorkspaceForm: TWorkspaceForm
     Size.PlatformDefault = False
     object MenuFiles: TMenuItem
       Text = 'Files'
+      object MenuPack: TMenuItem
+        Text = 'Pack files... (Alt+F5)'
+        Tag = 159
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuUnpack: TMenuItem
+        Text = 'Unpack files... (Alt+F9)'
+        Tag = 160
+        OnClick = WorkspaceMenuClick
+      end
       object MenuOpen: TMenuItem
         Text = 'Open'
         Tag = 1
