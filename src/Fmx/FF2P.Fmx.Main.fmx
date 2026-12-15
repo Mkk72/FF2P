@@ -53,11 +53,6 @@ object WorkspaceForm: TWorkspaceForm
         Tag = 157
         OnClick = WorkspaceMenuClick
       end
-      object MenuSyncBrowsing: TMenuItem
-        Text = 'Synchronize browsing'
-        Tag = 158
-        OnClick = WorkspaceMenuClick
-      end
       object MenuCopy: TMenuItem
         Text = 'Copy (F5)'
         Tag = 103
@@ -311,6 +306,11 @@ object WorkspaceForm: TWorkspaceForm
       object MenuBookmarks: TMenuItem
         Text = 'Edit bookmarks'
         Tag = 6
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuSyncBrowsing: TMenuItem
+        Text = 'Synchronize browsing'
+        Tag = 158
         OnClick = WorkspaceMenuClick
       end
     end
