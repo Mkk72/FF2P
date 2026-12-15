@@ -144,6 +144,10 @@ begin
     Check((PanelSwitchDestination(Profile, 'Tab', 'b', ['a', 'b', 'c']) = 'c') and
       (PanelSwitchDestination(Profile, 'Shift+Tab', 'a', ['a', 'b', 'c']) = 'c'),
       'workspace shortcuts wrap in skin order');
+    AModel.Replace(AEntries, False);
+    AModel.SetCursor(0);
+    Check(Presenter.HandleCommand('selection.mark-name') and AModel.Marks[0] and AModel.Marks[3] and
+      not AModel.Marks[1], 'typed command selects entries with the same base name');
   finally
     Presenter.Free;
   end;

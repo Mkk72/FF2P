@@ -180,6 +180,36 @@ object WorkspaceForm: TWorkspaceForm
         Tag = 119
         OnClick = WorkspaceMenuClick
       end
+      object MenuMarkName: TMenuItem
+        Text = 'Select by name'
+        Tag = 140
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuClearName: TMenuItem
+        Text = 'Clear by name'
+        Tag = 141
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuMarkFullName: TMenuItem
+        Text = 'Select by full name'
+        Tag = 142
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuClearFullName: TMenuItem
+        Text = 'Clear by full name'
+        Tag = 143
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuMarkPath: TMenuItem
+        Text = 'Select by path'
+        Tag = 144
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuClearPath: TMenuItem
+        Text = 'Clear by path'
+        Tag = 145
+        OnClick = WorkspaceMenuClick
+      end
       object MenuSaveMarks: TMenuItem
         Text = 'Save selection'
         Tag = 120

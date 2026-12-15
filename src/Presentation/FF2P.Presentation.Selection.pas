@@ -50,6 +50,7 @@ type
     procedure Configure(const ABindings: TArray<TSkinBinding>);
     procedure Refresh;
     function HandleKey(const AKey: string): Boolean;
+    function HandleCommand(const ACommandId: string): Boolean;
     procedure HandleMouse(const AGesture: string; AIndex: Integer);
     procedure ApplyMask(const AMask: string; AScope: TSelectionScope);
     procedure CancelMask;
@@ -242,6 +243,27 @@ end;
 function TSelectionPresenter.HandleKey(const AKey: string): Boolean;
 begin
   Result := Handle(AKey, FModel.Cursor, False);
+end;
+
+function TSelectionPresenter.HandleCommand(const ACommandId: string): Boolean;
+var
+  Command: TSelectionCommand;
+begin
+  Result := False;
+  if not FCommands.TryFind(ACommandId, Command) then
+    Exit;
+  if Command.NeedsMask then
+  begin
+    FPending := Command.Action;
+    FMaskClearing := SameText(ACommandId, 'selection.clear-mask');
+    FView.ShowMaskPrompt(True);
+  end
+  else
+  begin
+    Command.Action(FModel, FModel.Cursor, '', ssAllItems);
+    Refresh;
+  end;
+  Result := True;
 end;
 
 procedure TSelectionPresenter.HandleMouse(const AGesture: string; AIndex: Integer);
