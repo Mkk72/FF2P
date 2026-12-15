@@ -750,7 +750,7 @@ var
   Frame: TFilePanelFrame;
   Panel: TFilePanelPresenter;
   Names: TArray<string>;
-  BaseDir, DestDir: string;
+  BaseDir, DestDir, ArchivePath: string;
   Peer: TFilePanelPresenter;
   Index: Integer;
   Dialog: TArchivePackForm;
@@ -781,11 +781,15 @@ begin
       if not Dialog.KeepPaths then
         for Index := 0 to High(Names) do
           Names[Index] := ExtractFileName(ExcludeTrailingPathDelimiter(Names[Index]));
-      Request := BuildPackRequest(BaseDir, Dialog.ArchivePath, Names, Dialog.ArchiveFormat,
-        Dialog.Compression, Dialog.Recursive, Dialog.DeleteSources);
+      ArchivePath := Dialog.ArchivePath;
+      if Dialog.Sfx and (Dialog.ArchiveFormat = af7z) then
+        ArchivePath := ChangeFileExt(ArchivePath, '.exe');
+      Request := BuildPackRequest(BaseDir, ArchivePath, Names, Dialog.ArchiveFormat,
+        Dialog.Compression, Dialog.Recursive, Dialog.DeleteSources, Dialog.Password,
+        Dialog.VolumeSize, Dialog.Sfx);
       Outcome := EnsureArchiveEngine.Pack(Request);
       if Outcome.Status = osSucceeded then
-        ShowCopyStatus('Archive created: ' + Dialog.ArchivePath)
+        ShowCopyStatus('Archive created: ' + ArchivePath)
       else
         ShowCopyStatus(Outcome.MessageText);
       RefreshPanels;
@@ -848,7 +852,7 @@ begin
       for Index := 0 to High(Archives) do
       begin
         Request := BuildExtractRequest(Archives[Index], Dialog.Destination,
-          Dialog.Overwrite, Dialog.EachToOwnFolder);
+          Dialog.Overwrite, Dialog.EachToOwnFolder, Dialog.Mask);
         Outcome := EnsureArchiveEngine.Extract(Request);
         if Outcome.Status <> osSucceeded then
         begin

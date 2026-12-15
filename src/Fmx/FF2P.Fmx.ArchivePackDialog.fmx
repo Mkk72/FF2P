@@ -1,7 +1,7 @@
 object ArchivePackForm: TArchivePackForm
   Caption = 'Pack files'
   ClientWidth = 460
-  ClientHeight = 310
+  ClientHeight = 460
   Position = OwnerFormCenter
   Padding.Left = 8.000000000000000000
   Padding.Top = 8.000000000000000000
@@ -59,6 +59,36 @@ object ArchivePackForm: TArchivePackForm
     Size.Height = 24.000000000000000000
     Size.PlatformDefault = False
     Text = 'Delete source files after packing'
+  end
+  object PasswordLabel: TLabel
+    Align = Top
+    Size.Height = 20.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Password (empty = none):'
+  end
+  object PasswordEdit: TEdit
+    Align = Top
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    Password = True
+  end
+  object VolumeLabel: TLabel
+    Align = Top
+    Size.Height = 20.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Split into volumes of this size, MB (0 = off):'
+  end
+  object VolumeEdit: TEdit
+    Align = Top
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    Text = '0'
+  end
+  object SfxCheck: TCheckBox
+    Align = Top
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Self-extracting archive (7ZIP only)'
   end
   object Footer: TLayout
     Align = Bottom

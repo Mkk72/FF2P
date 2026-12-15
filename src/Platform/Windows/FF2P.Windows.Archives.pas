@@ -114,6 +114,10 @@ begin
         Params := 'a -y -m' + IntToStr(Max(0, Min(5, ARequest.Compression * 5 div 9))) + ' ';
         if ARequest.Recursive then
           Params := Params + '-r ';
+        if ARequest.Password <> '' then
+          Params := Params + '-p' + ARequest.Password + ' ';
+        if ARequest.VolumeSize > 0 then
+          Params := Params + '-v' + IntToStr(ARequest.VolumeSize) + 'm ';
         Params := Params + '"' + ARequest.ArchivePath + '" @"' + ListPath + '"';
         if not RunTool(Tool, Params, ARequest.BaseDirectory, ExitCode) then
           Exit(TOperationOutcome.Create(osFailed, 'Could not start ' + Tool));
@@ -172,6 +176,12 @@ begin
         try
           Params := 'a ' + FormatSwitch + ' -mx=' +
             IntToStr(Max(0, Min(9, ARequest.Compression))) + ' -y -scsUTF-8 ';
+          if (ARequest.Format = af7z) and ARequest.Sfx then
+            Params := Params + '-sfx"' + ExtractFilePath(Tool) + '7z.sfx" ';
+          if ARequest.Password <> '' then
+            Params := Params + '-p' + ARequest.Password + ' ';
+          if ARequest.VolumeSize > 0 then
+            Params := Params + '-v' + IntToStr(ARequest.VolumeSize) + 'm ';
           if not ARequest.Recursive then
             Params := Params + '-r- ';
           Params := Params + '"' + ARequest.ArchivePath + '" @"' + ListPath + '"';
@@ -228,10 +238,14 @@ begin
       if not TFile.Exists(Tool) then
         Exit(TOperationOutcome.Create(osFailed, 'RAR tool not found: ' + Tool));
       Params := 'x -y ';
-      if not ARequest.Overwrite then
-        Params := Params + '-o- ';
-      Params := Params + '"' + ARequest.ArchivePath + '" "' +
-        IncludeTrailingPathDelimiter(Destination) + '"';
+      case ARequest.Overwrite of
+        aoSkip: Params := Params + '-o- ';
+        aoOverwrite, aoRename: Params := Params + '-o+ ';
+      end;
+      Params := Params + '"' + ARequest.ArchivePath + '"';
+      if (ARequest.Mask <> '') and (ARequest.Mask <> '*.*') then
+        Params := Params + ' "' + ARequest.Mask + '"';
+      Params := Params + ' "' + IncludeTrailingPathDelimiter(Destination) + '"';
       if not RunTool(Tool, Params, ExtractFileDir(ARequest.ArchivePath), ExitCode) then
         Exit(TOperationOutcome.Create(osFailed, 'Could not start ' + Tool));
       if ExitCode > 1 then
@@ -244,9 +258,13 @@ begin
       if not TFile.Exists(Tool) then
         Exit(TOperationOutcome.Create(osFailed, '7-Zip tool not found: ' + Tool));
       Params := 'x -y ';
-      if not ARequest.Overwrite then
-        Params := Params + '-aos ';
+      case ARequest.Overwrite of
+        aoSkip: Params := Params + '-aos ';
+        aoRename: Params := Params + '-aou ';
+      end;
       Params := Params + '-o"' + Destination + '" "' + ARequest.ArchivePath + '"';
+      if (ARequest.Mask <> '') and (ARequest.Mask <> '*.*') then
+        Params := Params + ' "' + ARequest.Mask + '"';
       if not RunTool(Tool, Params, ExtractFileDir(ARequest.ArchivePath), ExitCode) then
         Exit(TOperationOutcome.Create(osFailed, 'Could not start ' + Tool));
       if ExitCode > 1 then

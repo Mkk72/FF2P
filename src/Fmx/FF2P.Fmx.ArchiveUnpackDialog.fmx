@@ -1,7 +1,7 @@
 object ArchiveUnpackForm: TArchiveUnpackForm
   Caption = 'Unpack files'
   ClientWidth = 460
-  ClientHeight = 220
+  ClientHeight = 270
   Position = OwnerFormCenter
   Padding.Left = 8.000000000000000000
   Padding.Top = 8.000000000000000000
@@ -18,11 +18,28 @@ object ArchiveUnpackForm: TArchiveUnpackForm
     Size.Height = 24.000000000000000000
     Size.PlatformDefault = False
   end
-  object OverwriteCheck: TCheckBox
+  object MaskLabel: TLabel
+    Align = Top
+    Size.Height = 20.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Extract files by mask:'
+  end
+  object MaskEdit: TEdit
     Align = Top
     Size.Height = 24.000000000000000000
     Size.PlatformDefault = False
-    Text = 'Overwrite existing files'
+    Text = '*.*'
+  end
+  object OverwriteLabel: TLabel
+    Align = Top
+    Size.Height = 20.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Existing files:'
+  end
+  object OverwriteCombo: TComboBox
+    Align = Top
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
   end
   object SeparateCheck: TCheckBox
     Align = Top

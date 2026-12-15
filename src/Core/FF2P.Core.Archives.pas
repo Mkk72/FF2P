@@ -9,6 +9,7 @@ uses
 
 type
   TArchiveFormat = (afZip, afRar, af7z, afTar, afTgz);
+  TArchiveOverwrite = (aoOverwrite, aoSkip, aoRename);
 
   TArchivePackRequest = record
     ArchivePath: string;
@@ -18,13 +19,17 @@ type
     Compression: Integer;
     Recursive: Boolean;
     DeleteSources: Boolean;
+    Password: string;
+    VolumeSize: Integer;
+    Sfx: Boolean;
   end;
 
   TArchiveExtractRequest = record
     ArchivePath: string;
     Destination: string;
-    Overwrite: Boolean;
+    Overwrite: TArchiveOverwrite;
     EachToOwnFolder: Boolean;
+    Mask: string;
   end;
 
   IArchiveEngine = interface
@@ -40,9 +45,11 @@ function DefaultArchivePath(const ADirectory: string; const ANames: TArray<strin
   AFormat: TArchiveFormat): string;
 function BuildPackRequest(const ABaseDirectory, AArchivePath: string;
   const AItems: TArray<string>; AFormat: TArchiveFormat; ACompression: Integer;
-  ARecursive, ADeleteSources: Boolean): TArchivePackRequest;
+  ARecursive, ADeleteSources: Boolean; const APassword: string = '';
+  AVolumeSize: Integer = 0; ASfx: Boolean = False): TArchivePackRequest;
 function BuildExtractRequest(const AArchivePath, ADestination: string;
-  AOverwrite, AEachToOwnFolder: Boolean): TArchiveExtractRequest;
+  AOverwrite: TArchiveOverwrite; AEachToOwnFolder: Boolean;
+  const AMask: string = ''): TArchiveExtractRequest;
 function IsArchiveFile(const AFileName: string): Boolean;
 
 implementation
@@ -109,7 +116,8 @@ end;
 
 function BuildPackRequest(const ABaseDirectory, AArchivePath: string;
   const AItems: TArray<string>; AFormat: TArchiveFormat; ACompression: Integer;
-  ARecursive, ADeleteSources: Boolean): TArchivePackRequest;
+  ARecursive, ADeleteSources: Boolean; const APassword: string;
+  AVolumeSize: Integer; ASfx: Boolean): TArchivePackRequest;
 begin
   Result := Default(TArchivePackRequest);
   Result.ArchivePath := AArchivePath;
@@ -119,16 +127,21 @@ begin
   Result.Compression := ACompression;
   Result.Recursive := ARecursive;
   Result.DeleteSources := ADeleteSources;
+  Result.Password := APassword;
+  Result.VolumeSize := AVolumeSize;
+  Result.Sfx := ASfx;
 end;
 
 function BuildExtractRequest(const AArchivePath, ADestination: string;
-  AOverwrite, AEachToOwnFolder: Boolean): TArchiveExtractRequest;
+  AOverwrite: TArchiveOverwrite; AEachToOwnFolder: Boolean;
+  const AMask: string): TArchiveExtractRequest;
 begin
   Result := Default(TArchiveExtractRequest);
   Result.ArchivePath := AArchivePath;
   Result.Destination := ADestination;
   Result.Overwrite := AOverwrite;
   Result.EachToOwnFolder := AEachToOwnFolder;
+  Result.Mask := AMask;
 end;
 
 end.

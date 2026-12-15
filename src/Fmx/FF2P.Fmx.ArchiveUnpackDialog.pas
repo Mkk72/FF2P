@@ -10,31 +10,39 @@ uses
   FMX.Controls.Presentation,
   FMX.Forms,
   FMX.Layouts,
+  FMX.ListBox,
   FMX.StdCtrls,
-  FMX.Edit;
+  FMX.Edit,
+  FF2P.Core.Archives;
 
 type
   TArchiveUnpackForm = class(TForm)
     PromptLabel: TLabel;
     DestinationEdit: TEdit;
-    OverwriteCheck: TCheckBox;
+    MaskLabel: TLabel;
+    MaskEdit: TEdit;
+    OverwriteLabel: TLabel;
+    OverwriteCombo: TComboBox;
     SeparateCheck: TCheckBox;
     Footer: TLayout;
     OkButton: TButton;
     CancelButton: TButton;
     function GetDestination: string;
-    function GetOverwrite: Boolean;
+    function GetOverwrite: TArchiveOverwrite;
     function GetSeparate: Boolean;
+    function GetMask: string;
   public
     procedure Attach(const AArchiveName, ADestination: string; AEachToOwnFolder: Boolean);
     property Destination: string read GetDestination;
-    property Overwrite: Boolean read GetOverwrite;
+    property Overwrite: TArchiveOverwrite read GetOverwrite;
     property EachToOwnFolder: Boolean read GetSeparate;
+    property Mask: string read GetMask;
   end;
 
 implementation
 
 uses
+  System.Math,
   System.SysUtils;
 
 {$R *.fmx}
@@ -44,7 +52,12 @@ procedure TArchiveUnpackForm.Attach(const AArchiveName, ADestination: string;
 begin
   PromptLabel.Text := 'Extract ' + AArchiveName + ' to:';
   DestinationEdit.Text := ADestination;
-  OverwriteCheck.IsChecked := True;
+  MaskEdit.Text := '*.*';
+  OverwriteCombo.Items.Clear;
+  OverwriteCombo.Items.Add('Overwrite existing files');
+  OverwriteCombo.Items.Add('Skip existing files');
+  OverwriteCombo.Items.Add('Rename extracted files');
+  OverwriteCombo.ItemIndex := 0;
   SeparateCheck.IsChecked := AEachToOwnFolder;
 end;
 
@@ -53,14 +66,19 @@ begin
   Result := DestinationEdit.Text;
 end;
 
-function TArchiveUnpackForm.GetOverwrite: Boolean;
+function TArchiveUnpackForm.GetOverwrite: TArchiveOverwrite;
 begin
-  Result := OverwriteCheck.IsChecked;
+  Result := TArchiveOverwrite(Max(0, Min(Ord(High(TArchiveOverwrite)), OverwriteCombo.ItemIndex)));
 end;
 
 function TArchiveUnpackForm.GetSeparate: Boolean;
 begin
   Result := SeparateCheck.IsChecked;
+end;
+
+function TArchiveUnpackForm.GetMask: string;
+begin
+  Result := Trim(MaskEdit.Text);
 end;
 
 end.

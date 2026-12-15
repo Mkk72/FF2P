@@ -26,6 +26,11 @@ type
     PathsCheck: TCheckBox;
     RecursiveCheck: TCheckBox;
     DeleteCheck: TCheckBox;
+    PasswordLabel: TLabel;
+    PasswordEdit: TEdit;
+    VolumeLabel: TLabel;
+    VolumeEdit: TEdit;
+    SfxCheck: TCheckBox;
     Footer: TLayout;
     OkButton: TButton;
     CancelButton: TButton;
@@ -38,6 +43,9 @@ type
     function GetRecursive: Boolean;
     function GetKeepPaths: Boolean;
     function GetDeleteSources: Boolean;
+    function GetPassword: string;
+    function GetVolumeSize: Integer;
+    function GetSfx: Boolean;
   public
     procedure Attach(const ACount: Integer; const AArchivePath: string;
       AFormat: TArchiveFormat; ACompression: Integer);
@@ -47,6 +55,9 @@ type
     property Recursive: Boolean read GetRecursive;
     property KeepPaths: Boolean read GetKeepPaths;
     property DeleteSources: Boolean read GetDeleteSources;
+    property Password: string read GetPassword;
+    property VolumeSize: Integer read GetVolumeSize;
+    property Sfx: Boolean read GetSfx;
   end;
 
 implementation
@@ -77,6 +88,9 @@ begin
   PathsCheck.IsChecked := True;
   RecursiveCheck.IsChecked := True;
   DeleteCheck.IsChecked := False;
+  PasswordEdit.Text := '';
+  VolumeEdit.Text := '0';
+  SfxCheck.IsChecked := False;
 end;
 
 function TArchivePackForm.GetArchiveFormat: TArchiveFormat;
@@ -112,6 +126,23 @@ begin
   Result := DeleteCheck.IsChecked;
 end;
 
+function TArchivePackForm.GetPassword: string;
+begin
+  Result := PasswordEdit.Text;
+end;
+
+function TArchivePackForm.GetVolumeSize: Integer;
+begin
+  Result := StrToIntDef(Trim(VolumeEdit.Text), 0);
+  if Result < 0 then
+    Result := 0;
+end;
+
+function TArchivePackForm.GetSfx: Boolean;
+begin
+  Result := SfxCheck.IsChecked;
+end;
+
 procedure TArchivePackForm.FormatComboChange(Sender: TObject);
 var
   Extension: string;
@@ -120,8 +151,10 @@ begin
     Exit;
   Extension := LowerCase(ExtractFileExt(ArchiveEdit.Text));
   if (Extension = '.zip') or (Extension = '.rar') or (Extension = '.7z') or
-    (Extension = '.tar') or (Extension = '.tgz') or (Extension = '') then
-    ArchiveEdit.Text := ChangeFileExt(ArchiveEdit.Text, '.' + ArchiveFormatExtension(GetArchiveFormat));
+    (Extension = '.tar') or (Extension = '.tgz') or (Extension = '') or
+    (Extension = '.exe') then
+    ArchiveEdit.Text := ChangeFileExt(ArchiveEdit.Text, '.' +
+      ArchiveFormatExtension(GetArchiveFormat));
 end;
 
 procedure TArchivePackForm.ArchiveEditChange(Sender: TObject);
