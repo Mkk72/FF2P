@@ -74,6 +74,9 @@ begin
     if not (ssCtrl in AShift) and not (ssAlt in AShift) and not (ssShift in AShift) then
       Exit('Num-');
   end;
+  if (AKey = $38) and (ssShift in AShift) and not (ssCtrl in AShift) and
+    not (ssAlt in AShift) then
+    Exit('Num*');
   for NamedKey in NamedKeys do
     if AKey = NamedKey.Code then
       Exit(ModifierPrefix(AShift) + NamedKey.Name);

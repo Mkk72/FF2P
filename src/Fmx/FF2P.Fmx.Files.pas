@@ -160,6 +160,7 @@ type
     FDirectoryWatch: TWindowsDirectoryWatcher;
     FAddressHistory: TStringList;
     FOnOpenPlace: TPlaceChosenEvent;
+    FLastEscapeTick: Cardinal;
     FDropRequest: TFileDragRequest;
     FDropDestination: TFileLocation;
     procedure StartDirectoryWatch(const APath: string);
@@ -1247,6 +1248,19 @@ procedure TFilePanelFrame.ListKeyDown(Sender: TObject; var Key: Word; var KeyCha
 begin
   if not Assigned(FPresenter) then
     Exit;
+  if (Key = vkEscape) and (Shift = []) then
+  begin
+    if (FLastEscapeTick <> 0) and (GetTickCount - FLastEscapeTick <= 600) then
+    begin
+      FLastEscapeTick := 0;
+      FPresenter.SelectionPresenter.HandleCommand('selection.clear-all');
+      Key := 0;
+      KeyChar := #0;
+      Exit;
+    end;
+    FLastEscapeTick := GetTickCount;
+    Exit;
+  end;
   if (Key = vkBack) and (Shift = []) then
     FPresenter.NavigateUp
   else if Key = vkReturn then
