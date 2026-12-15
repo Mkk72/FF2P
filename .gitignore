@@ -30,3 +30,6 @@ ff2p-*.log
 /scratch/
 *~dsk
 fix-permissions.cmd
+
+smoke-out.txt
+smoke-err.txt
