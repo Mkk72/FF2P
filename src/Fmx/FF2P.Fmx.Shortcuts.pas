@@ -79,7 +79,11 @@ begin
     Exit('Num*');
   for NamedKey in NamedKeys do
     if AKey = NamedKey.Code then
+    begin
+      if (AKey = vkMultiply) and (AShift = [ssShift]) then
+        Exit('Num*');
       Exit(ModifierPrefix(AShift) + NamedKey.Name);
+    end;
   if not TPlatformServices.Current.SupportsPlatformService(IFMXMenuService, Service) then
     Exit('');
 

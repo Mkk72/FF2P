@@ -1261,6 +1261,13 @@ begin
     FLastEscapeTick := GetTickCount;
     Exit;
   end;
+  if (KeyChar = '*') and (not (ssCtrl in Shift)) and (not (ssAlt in Shift)) then
+  begin
+    FPresenter.SelectionPresenter.HandleKey('Num*');
+    Key := 0;
+    KeyChar := #0;
+    Exit;
+  end;
   if (Key = vkBack) and (Shift = []) then
     FPresenter.NavigateUp
   else if Key = vkReturn then
