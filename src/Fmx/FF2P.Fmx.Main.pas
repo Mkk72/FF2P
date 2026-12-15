@@ -21,6 +21,7 @@ uses
   FF2P.Presentation.FilePanel,
   FF2P.Presentation.FileView,
   FF2P.Core.Archives,
+  FF2P.Core.Operations,
   FF2P.Presentation.CommandLine,
   FF2P.Presentation.Copy,
   FF2P.Presentation.Search,
@@ -75,6 +76,7 @@ type
     FSyncPaths: TArray<string>;
     FSyncSuppress: TFilePanelFrame;
     FArchiveEngine: IArchiveEngine;
+    FArchiveBusy: Boolean;
     FAppearance: TFilePanelAppearance;
     FAltSearchList: TControl;
     FAltSearchPrefix: string;
@@ -85,6 +87,10 @@ type
     procedure ToggleSyncBrowsing;
     procedure ShowArchivePackDialog;
     procedure ShowArchiveUnpackDialog;
+    procedure RunArchiveOperation(const ADescription, ASuccessText: string;
+      const AOperation: TFunc<TOperationOutcome>);
+    function ExtractArchives(const AArchives: TArray<string>;
+      const ATemplate: TArchiveExtractRequest): TOperationOutcome;
     procedure RefreshPanels;
     function PeerPanelFor(AFrame: TFilePanelFrame): TFilePanelPresenter;
     function ArchiveSelectionNames(APanel: TFilePanelPresenter; out ABaseDir: string): TArray<string>;
@@ -159,7 +165,6 @@ uses
   FF2P.Windows.Archives,
   FF2P.Presentation.Drives,
   FF2P.Windows.Volumes,
-  FF2P.Core.Operations,
   FF2P.Core.FilePorts;
 
 {$R *.fmx}
@@ -745,6 +750,61 @@ begin
       Exit(FHost.FilePanelForList(Frame.DetailGrid));
 end;
 
+procedure TWorkspaceForm.RunArchiveOperation(const ADescription, ASuccessText: string;
+  const AOperation: TFunc<TOperationOutcome>);
+var
+  Outcome: TOperationOutcome;
+begin
+  if FArchiveBusy then
+  begin
+    ShowCopyStatus('Archive operation is already running');
+    Exit;
+  end;
+  FArchiveBusy := True;
+  ShowCopyStatus(ADescription);
+  TThread.CreateAnonymousThread(
+    procedure
+    begin
+      try
+        Outcome := AOperation();
+      except
+        on E: Exception do
+          Outcome := TOperationOutcome.Create(osFailed, E.Message);
+      end;
+      TThread.Queue(nil,
+        procedure
+        begin
+          FArchiveBusy := False;
+          if csDestroying in ComponentState then
+            Exit;
+          if Outcome.Status = osSucceeded then
+            ShowCopyStatus(ASuccessText)
+          else
+            ShowCopyStatus(Outcome.MessageText);
+          RefreshPanels;
+        end);
+    end).Start;
+end;
+
+function TWorkspaceForm.ExtractArchives(const AArchives: TArray<string>;
+  const ATemplate: TArchiveExtractRequest): TOperationOutcome;
+var
+  Index: Integer;
+  Request: TArchiveExtractRequest;
+  Engine: IArchiveEngine;
+begin
+  Engine := EnsureArchiveEngine;
+  for Index := 0 to High(AArchives) do
+  begin
+    Request := ATemplate;
+    Request.ArchivePath := AArchives[Index];
+    Result := Engine.Extract(Request);
+    if Result.Status <> osSucceeded then
+      Exit;
+  end;
+  Result := TOperationOutcome.Create(osSucceeded);
+end;
+
 procedure TWorkspaceForm.ShowArchivePackDialog;
 var
   Frame: TFilePanelFrame;
@@ -755,7 +815,6 @@ var
   Index: Integer;
   Dialog: TArchivePackForm;
   Request: TArchivePackRequest;
-  Outcome: TOperationOutcome;
 begin
   if BookmarkEditorArea.Visible or not Assigned(FHost) then
     Exit;
@@ -787,12 +846,12 @@ begin
       Request := BuildPackRequest(BaseDir, ArchivePath, Names, Dialog.ArchiveFormat,
         Dialog.Compression, Dialog.Recursive, Dialog.DeleteSources, Dialog.Password,
         Dialog.VolumeSize, Dialog.Sfx);
-      Outcome := EnsureArchiveEngine.Pack(Request);
-      if Outcome.Status = osSucceeded then
-        ShowCopyStatus('Archive created: ' + ArchivePath)
-      else
-        ShowCopyStatus(Outcome.MessageText);
-      RefreshPanels;
+      RunArchiveOperation('Archiving ' + ExtractFileName(ArchivePath) + '...',
+        'Archive created: ' + ArchivePath,
+        function: TOperationOutcome
+        begin
+          Result := EnsureArchiveEngine.Pack(Request);
+        end);
     end;
   finally
     Dialog.Free;
@@ -805,11 +864,10 @@ var
   Panel: TFilePanelPresenter;
   Locations: TArray<TFileLocation>;
   Archives: TArray<string>;
-  Index, Errors: Integer;
-  BaseDir, LastMessage: string;
+  Index: Integer;
+  BaseDir: string;
   Dialog: TArchiveUnpackForm;
   Request: TArchiveExtractRequest;
-  Outcome: TOperationOutcome;
   Peer: TFilePanelPresenter;
 begin
   if BookmarkEditorArea.Visible or not Assigned(FHost) then
@@ -847,24 +905,14 @@ begin
     Dialog.Attach(ExtractFileName(Archives[0]), BaseDir, False);
     if Dialog.ShowModal = mrOk then
     begin
-      Errors := 0;
-      LastMessage := '';
-      for Index := 0 to High(Archives) do
-      begin
-        Request := BuildExtractRequest(Archives[Index], Dialog.Destination,
-          Dialog.Overwrite, Dialog.EachToOwnFolder, Dialog.Mask);
-        Outcome := EnsureArchiveEngine.Extract(Request);
-        if Outcome.Status <> osSucceeded then
+      Request := BuildExtractRequest(Archives[0], Dialog.Destination, Dialog.Overwrite,
+        Dialog.EachToOwnFolder, Dialog.Mask);
+      RunArchiveOperation('Extracting ' + ExtractFileName(Archives[0]) + '...',
+        'Archive unpacked',
+        function: TOperationOutcome
         begin
-          Inc(Errors);
-          LastMessage := Outcome.MessageText;
-        end;
-      end;
-      if Errors = 0 then
-        ShowCopyStatus('Archive unpacked')
-      else
-        ShowCopyStatus(LastMessage);
-      RefreshPanels;
+          Result := ExtractArchives(Archives, Request);
+        end);
     end;
   finally
     Dialog.Free;
