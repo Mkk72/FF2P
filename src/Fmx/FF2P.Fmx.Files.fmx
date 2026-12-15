@@ -151,6 +151,51 @@ object FilePanelFrame: TFilePanelFrame
       Text = 'Save clipboard to current folder'
       OnClick = SaveClipboardClick
     end
+    object ContextCopyItem: TMenuItem
+      Text = 'Copy to clipboard (Ctrl+C)'
+      Tag = 0
+      OnClick = ContextCommandClick
+    end
+    object ContextCutItem: TMenuItem
+      Text = 'Cut to clipboard (Ctrl+X)'
+      Tag = 1
+      OnClick = ContextCommandClick
+    end
+    object ContextPasteItem: TMenuItem
+      Text = 'Paste from clipboard (Ctrl+V)'
+      Tag = 2
+      OnClick = ContextCommandClick
+    end
+    object ContextUncItem: TMenuItem
+      Text = 'Copy UNC paths (Ctrl+Shift+U)'
+      Tag = 3
+      OnClick = ContextCommandClick
+    end
+    object ContextDetailsItem: TMenuItem
+      Text = 'Copy file details (Ctrl+Shift+E)'
+      Tag = 4
+      OnClick = ContextCommandClick
+    end
+    object ContextDetailsNoHeaderItem: TMenuItem
+      Text = 'Copy file details without header (Ctrl+Shift+F)'
+      Tag = 5
+      OnClick = ContextCommandClick
+    end
+    object ContextCopyHereItem: TMenuItem
+      Text = 'Copy here (Shift+F5)'
+      Tag = 6
+      OnClick = ContextCommandClick
+    end
+    object ContextNewTextItem: TMenuItem
+      Text = 'New text file (Shift+F4)'
+      Tag = 7
+      OnClick = ContextCommandClick
+    end
+    object ContextShortcutItem: TMenuItem
+      Text = 'Create shortcut (Ctrl+Shift+F5)'
+      Tag = 8
+      OnClick = ContextCommandClick
+    end
     object ContextOpenWithItem: TMenuItem
       Text = 'Open with... (Ctrl+Shift+O)'
       OnClick = ContextOpenWithClick
