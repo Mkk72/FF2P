@@ -69,6 +69,7 @@
       <FormType>fmx</FormType>
       <DesignClass>TFrame</DesignClass>
     </DCCReference>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.ModifierShortcuts.pas"/>
     <DCCReference Include="src\Fmx\FF2P.Fmx.FileConflictDialog.pas">
       <Form>FileConflictForm</Form>
       <FormType>fmx</FormType>

@@ -7,6 +7,7 @@ uses
   System.SysUtils,
   System.UITypes,
   FF2P.Fmx.Shortcuts,
+  FF2P.Fmx.ModifierShortcuts,
   FMX.Types,
   FMX.Controls,
   FMX.Controls.Presentation,
@@ -64,6 +65,7 @@ type
     FMenuLanguage: IUiLanguage;
     FSkinDirectory, FSettingsDirectory: string;
     FAltSearchWindow: NativeUInt;
+    FModifierHook: TModifierShortcutHook;
     FAltSearchList: TControl;
     FAltSearchPrefix: string;
     FAltSearchDirectories: Boolean;
@@ -105,6 +107,8 @@ type
     procedure ShowCopyStatus(const AText: string);
     procedure ShowFileProgress(const AProgress: TFileProgressDisplay);
     function HandleSelectionMaskKey(AKey: Word; AAlt: Boolean): Boolean;
+    function HandleModifierShortcut(const AShortcut: string;
+      AShift: TShiftState): Boolean;
   end;
 
 var
@@ -177,6 +181,8 @@ begin
   Window := WindowHandleToPlatform(Handle).Wnd;
   if SetWindowSubclass(Window, WorkspaceAltSearch, UINT_PTR(Self), DWORD_PTR(Self)) then
     FAltSearchWindow := Window;
+  FreeAndNil(FModifierHook);
+  FModifierHook := TModifierShortcutHook.Create(Window, HandleModifierShortcut);
 end;
 
 destructor TWorkspaceForm.Destroy;
@@ -185,6 +191,7 @@ begin
     CommandLineEdit.CloseDropDown;
   if FAltSearchWindow <> 0 then
     RemoveWindowSubclass(FAltSearchWindow, WorkspaceAltSearch, UINT_PTR(Self));
+  FreeAndNil(FModifierHook);
   FileProgressTimer.Enabled := False;
   FCommandBar.Free;
   FreeAndNil(FCommandLine);
@@ -514,39 +521,14 @@ begin
     Include(Shift, ssAlt);
   if AAlt then
     Include(Shift, ssAlt);
-  if ssCtrl in Shift then
+  if (ssCtrl in Shift) or (ssAlt in Shift) then
     Exit;
   if AKey = VK_RETURN then
   begin
-    // Enter with modifiers arrives as WM_SYSKEYDOWN when Alt is held.
     if not (ssShift in Shift) then
       Exit;
-    if ssAlt in Shift then
-      Shortcut := 'Alt+Shift+Enter'
-    else
-      Shortcut := 'Shift+Enter';
+    Shortcut := 'Shift+Enter';
   end
-  else if (AKey = VK_LEFT) or (AKey = VK_RIGHT) then
-  begin
-    if Shift = [ssAlt] then
-    begin
-      if AKey = VK_LEFT then
-        Shortcut := 'Alt+Left'
-      else
-        Shortcut := 'Alt+Right';
-    end
-    else if Shift = [ssCtrl] then
-    begin
-      if AKey = VK_LEFT then
-        Shortcut := 'Ctrl+Left'
-      else
-        Shortcut := 'Ctrl+Right';
-    end
-    else
-      Exit;
-  end
-  else if ssAlt in Shift then
-    Exit
   else
   begin
     if (AKey = $BB) and not (ssShift in Shift) then
@@ -560,35 +542,58 @@ begin
   Panel := nil;
   if Assigned(ActiveControl) then
     Panel := FHost.FilePanelForList(ActiveControl);
-  if not Assigned(Panel) and ((AKey = VK_RETURN) or (AKey = VK_LEFT) or (AKey = VK_RIGHT)) then
+  if not Assigned(Panel) and (AKey = VK_RETURN) then
   begin
     Frame := FHost.ActiveFileFrame;
     if Assigned(Frame) then
       Panel := FHost.FilePanelForList(Frame.DetailGrid);
   end;
   if Assigned(Panel) then
+    Result := Panel.SelectionPresenter.HandleKey(Shortcut);
+end;
+
+function TWorkspaceForm.HandleModifierShortcut(const AShortcut: string;
+  AShift: TShiftState): Boolean;
+var
+  Panel: TFilePanelPresenter;
+  Frame: TFilePanelFrame;
+begin
+  Result := False;
+  if BookmarkEditorArea.Visible or not Assigned(FHost) then
+    Exit;
+  Panel := nil;
+  if Assigned(ActiveControl) then
+    Panel := FHost.FilePanelForList(ActiveControl);
+  if not Assigned(Panel) and (ssAlt in AShift) then
   begin
-    if Shortcut = 'Alt+Left' then
-    begin
-      if Panel.CanNavigateBack then
-      begin
-        Panel.NavigateBack;
-        Result := True;
-      end;
-    end
-    else if Shortcut = 'Alt+Right' then
-    begin
-      if Panel.CanNavigateForward then
-      begin
-        Panel.NavigateForward;
-        Result := True;
-      end;
-    end
-    else if (Shortcut = 'Ctrl+Left') or (Shortcut = 'Ctrl+Right') then
-      Result := InvokeActionKey(Shortcut)
-    else
-      Result := Panel.SelectionPresenter.HandleKey(Shortcut);
+    Frame := FHost.ActiveFileFrame;
+    if Assigned(Frame) then
+      Panel := FHost.FilePanelForList(Frame.DetailGrid);
   end;
+  if not Assigned(Panel) then
+    Exit;
+  if FHost.FocusForKey(AShortcut) or FHost.OpenTabForKey(AShortcut) or
+    FHost.PinForKey(AShortcut) or (Assigned(FCopy) and FCopy.InvokeKey(AShortcut)) or
+    InvokeSearchKey(AShortcut) or InvokeActionKey(AShortcut) then
+    Exit(True);
+  if AShortcut = 'Alt+Left' then
+  begin
+    if Panel.CanNavigateBack then
+    begin
+      Panel.NavigateBack;
+      Exit(True);
+    end;
+  end
+  else if AShortcut = 'Alt+Right' then
+  begin
+    if Panel.CanNavigateForward then
+    begin
+      Panel.NavigateForward;
+      Exit(True);
+    end;
+  end
+  else
+    Result := Panel.SelectionPresenter.HandleKey(AShortcut);
 end;
 
 const

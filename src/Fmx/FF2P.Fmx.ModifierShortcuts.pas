@@ -1,0 +1,102 @@
+unit FF2P.Fmx.ModifierShortcuts;
+
+interface
+
+uses
+  System.Classes,
+  System.SysUtils,
+  Winapi.Windows;
+
+type
+  TModifierShortcutHandler = reference to function(const AShortcut: string;
+    AShift: TShiftState): Boolean;
+
+  TModifierShortcutHook = class
+  private
+    FWindow: HWND;
+    FHandler: TModifierShortcutHandler;
+    function HandleKeyMessage(AMessage: UINT; AWParam: WPARAM; ALParam: LPARAM): Boolean;
+  public
+    constructor Create(AWindow: HWND; const AHandler: TModifierShortcutHandler);
+    destructor Destroy; override;
+  end;
+
+implementation
+
+uses
+  Winapi.CommCtrl,
+  Winapi.Messages,
+  FF2P.Fmx.Shortcuts;
+
+const
+  AltKeyContext = $20000000;
+
+function ModifierSubclassProc(AWindow: HWND; AMessage: UINT; AWParam: WPARAM;
+  ALParam: LPARAM; AId: UINT_PTR; AReference: DWORD_PTR): LRESULT; stdcall;
+var
+  Hook: TModifierShortcutHook;
+begin
+  Hook := TModifierShortcutHook(AReference);
+  if (AMessage = WM_KEYDOWN) or (AMessage = WM_SYSKEYDOWN) then
+  begin
+    if Hook.HandleKeyMessage(AMessage, AWParam, ALParam) then
+      Exit(0);
+  end
+  else if AMessage = WM_NCDESTROY then
+  begin
+    RemoveWindowSubclass(AWindow, ModifierSubclassProc, AId);
+    Hook.FWindow := 0;
+  end;
+  Result := DefSubclassProc(AWindow, AMessage, AWParam, ALParam);
+end;
+
+constructor TModifierShortcutHook.Create(AWindow: HWND;
+  const AHandler: TModifierShortcutHandler);
+begin
+  inherited Create;
+  FHandler := AHandler;
+  if (AWindow <> 0) and SetWindowSubclass(AWindow, ModifierSubclassProc,
+    UINT_PTR(Self), DWORD_PTR(Self)) then
+    FWindow := AWindow;
+end;
+
+destructor TModifierShortcutHook.Destroy;
+begin
+  if FWindow <> 0 then
+    RemoveWindowSubclass(FWindow, ModifierSubclassProc, UINT_PTR(Self));
+  inherited;
+end;
+
+function TModifierShortcutHook.HandleKeyMessage(AMessage: UINT; AWParam: WPARAM;
+  ALParam: LPARAM): Boolean;
+var
+  Key: Word;
+  Shift: TShiftState;
+  Shortcut: string;
+begin
+  Result := False;
+  Key := Word(AWParam);
+  if Key = 0 then
+    Exit;
+  if Key in [VK_CONTROL, VK_LCONTROL, VK_RCONTROL, VK_MENU, VK_LMENU, VK_RMENU,
+    VK_SHIFT, VK_LSHIFT, VK_RSHIFT, VK_LWIN, VK_RWIN] then
+    Exit;
+  Shift := [];
+  if GetKeyState(VK_SHIFT) < 0 then
+    Include(Shift, ssShift);
+  if GetKeyState(VK_CONTROL) < 0 then
+    Include(Shift, ssCtrl);
+  if GetKeyState(VK_MENU) < 0 then
+    Include(Shift, ssAlt);
+  if (AMessage = WM_SYSKEYDOWN) and ((ALParam and AltKeyContext) <> 0) then
+    Include(Shift, ssAlt);
+  if not ((ssCtrl in Shift) or (ssAlt in Shift)) then
+    Exit;
+  Shortcut := ShortcutName(Key, Shift);
+  if Shortcut = '' then
+    Exit;
+  if Assigned(FHandler) then
+    Result := FHandler(Shortcut, Shift);
+end;
+
+end.

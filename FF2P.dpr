@@ -41,6 +41,7 @@ uses
   FF2P.Fmx.TemplatePicker in 'src\Fmx\FF2P.Fmx.TemplatePicker.pas' {TemplatePickerFrame: TFrame},
   FF2P.Fmx.FilterPresets in 'src\Fmx\FF2P.Fmx.FilterPresets.pas' {FilterPresetsForm},
   FF2P.Fmx.Files in 'src\Fmx\FF2P.Fmx.Files.pas' {FilePanelFrame: TFrame},
+  FF2P.Fmx.ModifierShortcuts in 'src\Fmx\FF2P.Fmx.ModifierShortcuts.pas',
   FF2P.Core.Bookmarks in 'src\Core\FF2P.Core.Bookmarks.pas',
   FF2P.Storage.BookmarkJson in 'src\Storage\FF2P.Storage.BookmarkJson.pas',
   FF2P.Presentation.Bookmarks in 'src\Presentation\FF2P.Presentation.Bookmarks.pas',
