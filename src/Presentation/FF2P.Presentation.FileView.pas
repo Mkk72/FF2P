@@ -110,6 +110,7 @@ function DefaultFileViewSettings: TFileViewSettings;
 function VisibleEntries(const AEntries: TArray<TFileEntry>;
   const ASettings: TFileViewSettings; const ARevealPath: string = ''): TArray<TFileEntry>;
 function FileSizeText(ASize: Int64): string;
+function FileSizeUnitText(ASize: Int64): string;
 function FileSummaryText(const AEntries: TArray<TFileEntry>; const AMarks: TArray<Boolean>): string;
 function FileDisplayName(const AEntry: TFileEntry): string;
 procedure ValidateRowColors(const ARules: TArray<TRowColorRule>);
@@ -380,6 +381,26 @@ begin
     Insert(' ', Result, Index);
     Dec(Index, 3);
   end;
+end;
+
+function FileSizeUnitText(ASize: Int64): string;
+const
+  Units: array[0..4] of string = ('B', 'KB', 'MB', 'GB', 'TB');
+var
+  Value: Double;
+  Index: Integer;
+begin
+  Value := ASize;
+  Index := 0;
+  while (Value >= 1024) and (Index < High(Units)) do
+  begin
+    Value := Value / 1024;
+    Inc(Index);
+  end;
+  if Index = 0 then
+    Result := Format('%.0f %s', [Value, Units[Index]])
+  else
+    Result := Format('%.2f %s', [Value, Units[Index]]);
 end;
 
 function FileSummaryText(const AEntries: TArray<TFileEntry>; const AMarks: TArray<Boolean>): string;

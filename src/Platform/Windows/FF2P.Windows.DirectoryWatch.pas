@@ -22,6 +22,32 @@ type
 
 implementation
 
+function DirectorySignature(const APath: string): string;
+var
+  Lines: TStringList;
+  Search: TSearchRec;
+begin
+  Result := '';
+  Lines := TStringList.Create;
+  try
+    Lines.Sorted := True;
+    if System.SysUtils.FindFirst(IncludeTrailingPathDelimiter(APath) + '*', faAnyFile, Search) = 0 then
+    try
+      repeat
+        if (Search.Name = '.') or (Search.Name = '..') then
+          Continue;
+        Lines.Add(LowerCase(Search.Name) + #9 + IntToStr(Search.Size) + #9 +
+          IntToStr(Search.Time) + #9 + IntToStr(Search.Attr));
+      until System.SysUtils.FindNext(Search) <> 0;
+    finally
+      System.SysUtils.FindClose(Search);
+    end;
+    Result := Lines.Text;
+  finally
+    Lines.Free;
+  end;
+end;
+
 procedure WatchLoop(const APath: string; const AStopEvent: THandle;
   const ACallback: TDirectoryWatchCallback);
 var
@@ -29,6 +55,8 @@ var
   ChangeEvent: THandle;
   Handles: array[0..1] of THandle;
   Wait: DWORD;
+  LastSignature, Signature: string;
+  HasSignature: Boolean;
 begin
   Flags := FILE_NOTIFY_CHANGE_FILE_NAME or FILE_NOTIFY_CHANGE_DIR_NAME or
     FILE_NOTIFY_CHANGE_ATTRIBUTES or FILE_NOTIFY_CHANGE_SIZE or
@@ -38,6 +66,8 @@ begin
     Exit;
   Handles[0] := AStopEvent;
   Handles[1] := ChangeEvent;
+  HasSignature := False;
+  LastSignature := '';
   try
     while True do
     begin
@@ -47,8 +77,14 @@ begin
       if Wait = WAIT_OBJECT_0 + 1 then
       begin
         Sleep(200);
-        if Assigned(ACallback) then
-          ACallback();
+        Signature := DirectorySignature(APath);
+        if (not HasSignature) or (Signature <> LastSignature) then
+        begin
+          HasSignature := True;
+          LastSignature := Signature;
+          if Assigned(ACallback) then
+            ACallback();
+        end;
         if not FindNextChangeNotification(ChangeEvent) then
           Break;
       end;

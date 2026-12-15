@@ -1194,8 +1194,8 @@ begin
     if Drives[Index].LabelText <> '' then
       Items[Index] := Items[Index] + ' ' + Drives[Index].LabelText;
     if Drives[Index].TotalBytes > 0 then
-      Items[Index] := Items[Index] + ' — ' + FileSizeText(Drives[Index].FreeBytes) +
-        ' free of ' + FileSizeText(Drives[Index].TotalBytes);
+      Items[Index] := Items[Index] + ' - ' + FileSizeUnitText(Drives[Index].FreeBytes) +
+        ' free of ' + FileSizeUnitText(Drives[Index].TotalBytes);
   end;
   Chooser := TDriveChooserForm.Create(Self);
   try
