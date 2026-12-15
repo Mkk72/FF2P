@@ -528,12 +528,22 @@ begin
   end
   else if (AKey = VK_LEFT) or (AKey = VK_RIGHT) then
   begin
-    if Shift <> [ssAlt] then
-      Exit;
-    if AKey = VK_LEFT then
-      Shortcut := 'Alt+Left'
+    if Shift = [ssAlt] then
+    begin
+      if AKey = VK_LEFT then
+        Shortcut := 'Alt+Left'
+      else
+        Shortcut := 'Alt+Right';
+    end
+    else if Shift = [ssCtrl] then
+    begin
+      if AKey = VK_LEFT then
+        Shortcut := 'Ctrl+Left'
+      else
+        Shortcut := 'Ctrl+Right';
+    end
     else
-      Shortcut := 'Alt+Right';
+      Exit;
   end
   else if ssAlt in Shift then
     Exit
@@ -574,6 +584,8 @@ begin
         Result := True;
       end;
     end
+    else if (Shortcut = 'Ctrl+Left') or (Shortcut = 'Ctrl+Right') then
+      Result := InvokeActionKey(Shortcut)
     else
       Result := Panel.SelectionPresenter.HandleKey(Shortcut);
   end;
