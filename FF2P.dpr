@@ -77,6 +77,7 @@ uses
   FF2P.Fmx.FileOperationDialog in 'src\Fmx\FF2P.Fmx.FileOperationDialog.pas' {FileOperationForm},
   FF2P.Fmx.FileConflictDialog in 'src\Fmx\FF2P.Fmx.FileConflictDialog.pas' {FileConflictForm},
   FF2P.Fmx.SelectionMaskDialog in 'src\Fmx\FF2P.Fmx.SelectionMaskDialog.pas' {SelectionMaskForm},
+  FF2P.Fmx.DriveChooser in 'src\Fmx\FF2P.Fmx.DriveChooser.pas' {DriveChooserForm},
   FF2P.Fmx.SearchDialog in 'src\Fmx\FF2P.Fmx.SearchDialog.pas' {SearchForm},
   FF2P.Presentation.TemplatePicker in 'src\Presentation\FF2P.Presentation.TemplatePicker.pas',
   FF2P.Presentation.Search in 'src\Presentation\FF2P.Presentation.Search.pas',

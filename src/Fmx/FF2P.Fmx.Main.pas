@@ -67,9 +67,6 @@ type
     FSkinDirectory, FSettingsDirectory: string;
     FAltSearchWindow: NativeUInt;
     FModifierHook: TModifierShortcutHook;
-    FDriveMenu: TPopupMenu;
-    FDriveRoots: TArray<string>;
-    FDriveTarget: TFilePanelPresenter;
     FAltSearchList: TControl;
     FAltSearchPrefix: string;
     FAltSearchDirectories: Boolean;
@@ -78,7 +75,6 @@ type
     procedure RunMenuShortcut(const AShortcut: string);
     procedure RunSelectionCommand(const ACommandId: string);
     procedure ShowDriveList(const ASource: string);
-    procedure DriveMenuItemClick(Sender: TObject);
     procedure MoveDrive(ADelta: Integer);
     function SearchWithAlt(AKey: Word; AKeyData: NativeInt): Boolean;
     procedure ResetAltSearch;
@@ -133,6 +129,7 @@ uses
   FF2P.Presentation.FileDrag,
   FF2P.Fmx.Files,
   FF2P.Fmx.FileOperationDialog,
+  FF2P.Fmx.DriveChooser,
   FF2P.Windows.Volumes,
   FF2P.Core.FilePorts;
 
@@ -197,10 +194,9 @@ begin
   if Assigned(CommandLineEdit) and CommandLineEdit.DroppedDown then
     CommandLineEdit.CloseDropDown;
   if FAltSearchWindow <> 0 then
-    RemoveWindowSubclass(FAltSearchWindow, WorkspaceAltSearch, UINT_PTR(Self));
+    RemoveWindowSubclass(FAltSearchWindow, WorkspaceAltSearch, UIntPtr(Self));
   FreeAndNil(FModifierHook);
   FileProgressTimer.Enabled := False;
-  FreeAndNil(FDriveMenu);
   FCommandBar.Free;
   FreeAndNil(FCommandLine);
   FCopy.Free;
@@ -677,24 +673,15 @@ begin
     Panel.SelectionPresenter.HandleCommand(ACommandId);
 end;
 
-procedure TWorkspaceForm.DriveMenuItemClick(Sender: TObject);
-var
-  Index: Integer;
-begin
-  Index := TMenuItem(Sender).Tag;
-  if Assigned(FDriveTarget) and (Index >= Low(FDriveRoots)) and (Index <= High(FDriveRoots)) then
-    FDriveTarget.Navigate(FDriveRoots[Index]);
-end;
-
 procedure TWorkspaceForm.ShowDriveList(const ASource: string);
 var
   Drives: TArray<TDriveEntry>;
   Frame: TFilePanelFrame;
   Panel, Peer: TFilePanelPresenter;
   Index: Integer;
-  Item: TMenuItem;
-  ActiveId, PeerId, Id, Text: string;
-  Ids: TArray<string>;
+  ActiveId, PeerId, Id: string;
+  Ids, Roots: TArray<string>;
+  Chooser: TDriveChooserForm;
 begin
   if BookmarkEditorArea.Visible or not Assigned(FHost) then
     Exit;
@@ -722,27 +709,17 @@ begin
   end;
   if not EnumerateDrives(Drives) or (Length(Drives) = 0) then
     Exit;
-  FDriveTarget := Panel;
-  SetLength(FDriveRoots, Length(Drives));
-  if not Assigned(FDriveMenu) then
-    FDriveMenu := TPopupMenu.Create(Self);
-  FDriveMenu.Clear;
+  SetLength(Roots, Length(Drives));
   for Index := 0 to High(Drives) do
-  begin
-    FDriveRoots[Index] := Drives[Index].Root;
-    Text := Drives[Index].Root;
-    if Drives[Index].LabelText <> '' then
-      Text := Text + ' ' + Drives[Index].LabelText;
-    if Drives[Index].TotalBytes > 0 then
-      Text := Text + ' — ' + FileSizeText(Drives[Index].FreeBytes) + ' free of ' +
-        FileSizeText(Drives[Index].TotalBytes);
-    Item := TMenuItem.Create(FDriveMenu);
-    Item.Text := Text;
-    Item.Tag := Index;
-    Item.OnClick := DriveMenuItemClick;
-    FDriveMenu.AddObject(Item);
+    Roots[Index] := Drives[Index].Root;
+  Chooser := TDriveChooserForm.Create(Self);
+  try
+    Chooser.Attach('Drives', Roots, Panel.CurrentLocation.Path);
+    if (Chooser.ShowModal = mrOk) and (Chooser.Selected <> '') then
+      Panel.Navigate(Chooser.Selected);
+  finally
+    Chooser.Free;
   end;
-  FDriveMenu.Popup(Screen.MousePos.X, Screen.MousePos.Y);
 end;
 
 procedure TWorkspaceForm.MoveDrive(ADelta: Integer);
