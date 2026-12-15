@@ -791,6 +791,7 @@ var
   Request: ICancellationSource;
   Marks: TArray<Boolean>;
   Index: Integer;
+  HasMarks: Boolean;
 begin
   if not Assigned(FSizeJobs) then
     Exit;
@@ -801,6 +802,19 @@ begin
   FMeasurePending := 0;
   FMeasureTotal := 0;
   Marks := FSelection.Marks;
+  HasMarks := False;
+  for Index := 0 to High(Marks) do
+    if Marks[Index] then
+    begin
+      HasMarks := True;
+      Break;
+    end;
+  if not HasMarks and (FSelection.Cursor >= 0) then
+  begin
+    SetLength(Marks, Length(FVisible));
+    if FSelection.Cursor < Length(Marks) then
+      Marks[FSelection.Cursor] := True;
+  end;
   for Index := 0 to High(FVisible) do
     if (Index < Length(Marks)) and Marks[Index] and (FVisible[Index].Name <> '..') then
     begin

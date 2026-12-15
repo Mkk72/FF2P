@@ -19,6 +19,9 @@ __recovery/
 # Local backup scripts (may contain archive passwords)
 /*.bat
 
+# Temporary diagnostic logs
+ff2p-*.log
+
 # IDE state and language server cache
 *.dsk
 *.dsv

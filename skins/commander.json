@@ -427,6 +427,13 @@
     },
     {
       "trigger": {
+        "key": "Shift+Enter"
+      },
+      "command": "selection.measure-selection",
+      "source": "active"
+    },
+    {
+      "trigger": {
         "key": "Ctrl+Shift+C"
       },
       "command": "files.copy-paths",

@@ -104,7 +104,7 @@ type
     procedure ConfigureCopy(APresenter: TWorkspaceCopyPresenter);
     procedure ShowCopyStatus(const AText: string);
     procedure ShowFileProgress(const AProgress: TFileProgressDisplay);
-    function HandleSelectionMaskKey(AKey: Word): Boolean;
+    function HandleSelectionMaskKey(AKey: Word; AAlt: Boolean): Boolean;
   end;
 
 var
@@ -135,10 +135,10 @@ begin
   Form := TWorkspaceForm(AReference);
   case AMessage of
     WM_KEYDOWN:
-      if Form.HandleSelectionMaskKey(Word(AKey)) then
+      if Form.HandleSelectionMaskKey(Word(AKey), False) then
         Exit(0);
     WM_SYSKEYDOWN:
-      if Form.HandleSelectionMaskKey(Word(AKey)) then
+      if Form.HandleSelectionMaskKey(Word(AKey), (AKeyData and $20000000) <> 0) then
         Exit(0)
       else if Form.SearchWithAlt(Word(AKey), AKeyData) then
         Exit(0);
@@ -495,11 +495,12 @@ begin
   FSettingsDirectory := ASettingsDirectory;
 end;
 
-function TWorkspaceForm.HandleSelectionMaskKey(AKey: Word): Boolean;
+function TWorkspaceForm.HandleSelectionMaskKey(AKey: Word; AAlt: Boolean): Boolean;
 var
   Shift: TShiftState;
   Shortcut: string;
   Panel: TFilePanelPresenter;
+  Frame: TFilePanelFrame;
 begin
   Result := False;
   if BookmarkEditorArea.Visible or not Assigned(FHost) then
@@ -511,17 +512,22 @@ begin
     Include(Shift, ssCtrl);
   if GetKeyState(VK_MENU) < 0 then
     Include(Shift, ssAlt);
+  if AAlt then
+    Include(Shift, ssAlt);
   if ssCtrl in Shift then
     Exit;
-  if ssAlt in Shift then
+  if AKey = VK_RETURN then
   begin
-    // Alt+Shift+Enter arrives as WM_SYSKEYDOWN; handle it before the Alt quick search.
-    if (AKey <> VK_RETURN) or not (ssShift in Shift) then
+    // Enter with modifiers arrives as WM_SYSKEYDOWN when Alt is held.
+    if not (ssShift in Shift) then
       Exit;
-    Shortcut := ShortcutName(AKey, Shift);
-    if Shortcut <> 'Alt+Shift+Enter' then
-      Exit;
+    if ssAlt in Shift then
+      Shortcut := 'Alt+Shift+Enter'
+    else
+      Shortcut := 'Shift+Enter';
   end
+  else if ssAlt in Shift then
+    Exit
   else
   begin
     if (AKey = $BB) and not (ssShift in Shift) then
@@ -532,9 +538,15 @@ begin
     if (Shortcut <> 'Num+') and (Shortcut <> 'Num-') then
       Exit;
   end;
-  if not Assigned(ActiveControl) then
-    Exit;
-  Panel := FHost.FilePanelForList(ActiveControl);
+  Panel := nil;
+  if Assigned(ActiveControl) then
+    Panel := FHost.FilePanelForList(ActiveControl);
+  if not Assigned(Panel) and (AKey = VK_RETURN) then
+  begin
+    Frame := FHost.ActiveFileFrame;
+    if Assigned(Frame) then
+      Panel := FHost.FilePanelForList(Frame.DetailGrid);
+  end;
   if Assigned(Panel) then
     Result := Panel.SelectionPresenter.HandleKey(Shortcut);
 end;
@@ -571,7 +583,7 @@ begin
   if Item.Tag = MeasureSizeMenuTag then
   begin
     if not BookmarkEditorArea.Visible then
-      RunMenuShortcut('Alt+Shift+Enter');
+      RunMenuShortcut('Shift+Enter');
   end
   else if (Item.Tag >= Low(MenuCommands)) and (Item.Tag <= High(MenuCommands)) then
   begin

@@ -211,7 +211,7 @@ object WorkspaceForm: TWorkspaceForm
         OnClick = WorkspaceMenuClick
       end
       object MenuCalculateSize: TMenuItem
-        Text = 'Calculate selected size (Alt+Shift+Enter)'
+        Text = 'Calculate selected size (Shift+Enter)'
         Tag = 146
         OnClick = WorkspaceMenuClick
       end
