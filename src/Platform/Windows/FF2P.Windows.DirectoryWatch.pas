@@ -10,23 +10,10 @@ uses
 type
   TDirectoryWatchCallback = reference to procedure;
 
-  TDirectoryWatchThread = class(TThread)
-  private
-    FPath: string;
-    FCallback: TDirectoryWatchCallback;
-    FStopEvent: THandle;
-    FChangeEvent: THandle;
-    procedure StopWatching;
-  protected
-    procedure Execute; override;
-  public
-    constructor Create(const APath: string; const ACallback: TDirectoryWatchCallback);
-    destructor Destroy; override;
-  end;
-
   TWindowsDirectoryWatcher = class
   private
-    FThread: TDirectoryWatchThread;
+    FThread: TThread;
+    FStopEvent: THandle;
   public
     destructor Destroy; override;
     procedure Watch(const APath: string; const ACallback: TDirectoryWatchCallback);
@@ -35,48 +22,24 @@ type
 
 implementation
 
-constructor TDirectoryWatchThread.Create(const APath: string;
+procedure WatchLoop(const APath: string; const AStopEvent: THandle;
   const ACallback: TDirectoryWatchCallback);
-begin
-  inherited Create(True);
-  FPath := APath;
-  FCallback := ACallback;
-  FStopEvent := CreateEvent(nil, True, False, nil);
-  Start;
-end;
-
-procedure TDirectoryWatchThread.StopWatching;
-begin
-  Terminate;
-  if FStopEvent <> 0 then
-    SetEvent(FStopEvent);
-end;
-
-destructor TDirectoryWatchThread.Destroy;
-begin
-  StopWatching;
-  WaitFor;
-  if FStopEvent <> 0 then
-    CloseHandle(FStopEvent);
-  inherited;
-end;
-
-procedure TDirectoryWatchThread.Execute;
 var
+  Flags: DWORD;
+  ChangeEvent: THandle;
   Handles: array[0..1] of THandle;
   Wait: DWORD;
-  Flags: DWORD;
 begin
   Flags := FILE_NOTIFY_CHANGE_FILE_NAME or FILE_NOTIFY_CHANGE_DIR_NAME or
     FILE_NOTIFY_CHANGE_ATTRIBUTES or FILE_NOTIFY_CHANGE_SIZE or
     FILE_NOTIFY_CHANGE_LAST_WRITE;
-  FChangeEvent := FindFirstChangeNotificationW(PWideChar(FPath), False, Flags);
-  if FChangeEvent = INVALID_HANDLE_VALUE then
+  ChangeEvent := FindFirstChangeNotificationW(PWideChar(APath), False, Flags);
+  if ChangeEvent = INVALID_HANDLE_VALUE then
     Exit;
-  Handles[0] := FStopEvent;
-  Handles[1] := FChangeEvent;
+  Handles[0] := AStopEvent;
+  Handles[1] := ChangeEvent;
   try
-    while not Terminated do
+    while True do
     begin
       Wait := WaitForMultipleObjects(2, @Handles[0], False, INFINITE);
       if Wait = WAIT_OBJECT_0 then
@@ -84,34 +47,62 @@ begin
       if Wait = WAIT_OBJECT_0 + 1 then
       begin
         Sleep(200);
-        if Assigned(FCallback) then
-          FCallback();
-        if not FindNextChangeNotification(FChangeEvent) then
+        if Assigned(ACallback) then
+          ACallback();
+        if not FindNextChangeNotification(ChangeEvent) then
           Break;
       end;
     end;
   finally
-    FindCloseChangeNotification(FChangeEvent);
+    FindCloseChangeNotification(ChangeEvent);
   end;
 end;
 
 destructor TWindowsDirectoryWatcher.Destroy;
 begin
-  FreeAndNil(FThread);
+  Stop;
   inherited;
 end;
 
 procedure TWindowsDirectoryWatcher.Watch(const APath: string;
   const ACallback: TDirectoryWatchCallback);
+var
+  WatchPath: string;
+  WatchCallback: TDirectoryWatchCallback;
+  StopEvent: THandle;
 begin
   Stop;
-  if (APath <> '') and Assigned(ACallback) then
-    FThread := TDirectoryWatchThread.Create(APath, ACallback);
+  if (APath = '') or not Assigned(ACallback) then
+    Exit;
+  WatchPath := APath;
+  WatchCallback := ACallback;
+  StopEvent := CreateEvent(nil, True, False, nil);
+  if StopEvent = 0 then
+    Exit;
+  FStopEvent := StopEvent;
+  FThread := TThread.CreateAnonymousThread(
+    procedure
+    begin
+      WatchLoop(WatchPath, StopEvent, WatchCallback);
+    end);
+  FThread.FreeOnTerminate := False;
+  FThread.Start;
 end;
 
 procedure TWindowsDirectoryWatcher.Stop;
 begin
-  FreeAndNil(FThread);
+  if FStopEvent <> 0 then
+    SetEvent(FStopEvent);
+  if Assigned(FThread) then
+  begin
+    FThread.WaitFor;
+    FreeAndNil(FThread);
+  end;
+  if FStopEvent <> 0 then
+  begin
+    CloseHandle(FStopEvent);
+    FStopEvent := 0;
+  end;
 end;
 
 end.
