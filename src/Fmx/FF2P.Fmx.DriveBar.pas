@@ -31,10 +31,12 @@ type
     procedure DriveClick(Sender: TObject);
     procedure RefreshClick(Sender: TObject);
     procedure ScrollResized(Sender: TObject);
+    procedure DriveTimerTick(Sender: TObject);
   private
     FPresenter: TDriveBarPresenter;
     FScroll: THorizontalStripScroll;
     FButtons: TObjectList<TDriveButtonFrame>;
+    FTimer: TTimer;
     FPaddingTop, FPaddingBottom: Integer;
   public
     destructor Destroy; override;
@@ -62,10 +64,19 @@ implementation
 
 destructor TDriveBarFrame.Destroy;
 begin
+  if Assigned(FTimer) then
+    FTimer.Enabled := False;
+  FreeAndNil(FTimer);
   FreeAndNil(FScroll);
   FButtons.Free;
   FPresenter.Free;
   inherited;
+end;
+
+procedure TDriveBarFrame.DriveTimerTick(Sender: TObject);
+begin
+  if Assigned(FPresenter) then
+    FPresenter.RefreshIfChanged;
 end;
 
 procedure TDriveBarFrame.Attach(APresenter: TDriveBarPresenter; APaddingTop, APaddingBottom: Integer);
@@ -78,6 +89,11 @@ begin
   FButtons := TObjectList<TDriveButtonFrame>.Create;
   FScroll := THorizontalStripScroll.Create(DriveScroll, DriveButtons);
   FPresenter.Refresh;
+  FreeAndNil(FTimer);
+  FTimer := TTimer.Create(Self);
+  FTimer.Interval := 2000;
+  FTimer.OnTimer := DriveTimerTick;
+  FTimer.Enabled := True;
 end;
 
 procedure TDriveBarFrame.ShowDrives(const AItems: TArray<TDriveItem>);

@@ -33,6 +33,7 @@ type
     constructor Create(const AFrameId: string; const AView: IDriveBarView;
       const AReader: IVolumeReader; const AOpenLocation: TSkinOpenLocation);
     procedure Refresh;
+    procedure RefreshIfChanged;
     procedure OpenDrive(AIndex: Integer);
   end;
 
@@ -114,6 +115,29 @@ begin
   FItems := Items;
   FView.ShowDrives(FItems);
   FView.ShowDriveStatus('');
+end;
+
+procedure TDriveBarPresenter.RefreshIfChanged;
+var
+  Volumes: TArray<TVolumeInfo>;
+  Outcome: TOperationOutcome;
+  Index: Integer;
+  Same: Boolean;
+begin
+  Outcome := FReader.ListVolumes(Volumes);
+  if Outcome.Status <> osSucceeded then
+    Exit;
+  Same := Length(FItems) = Length(Volumes) + 1;
+  if Same then
+    for Index := 0 to High(Volumes) do
+      if not SameText(FItems[Index].Path, Volumes[Index].Root.Path) then
+      begin
+        Same := False;
+        Break;
+      end;
+  if Same then
+    Exit;
+  Refresh;
 end;
 
 procedure TDriveBarPresenter.OpenDrive(AIndex: Integer);
