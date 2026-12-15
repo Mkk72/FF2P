@@ -1037,7 +1037,12 @@ begin
   if Assigned(ActiveControl) then
     Panel := FHost.FilePanelForList(ActiveControl);
   if Assigned(Panel) then
-    Result := Panel.SelectionPresenter.HandleKey(Shortcut);
+  begin
+    if Shortcut = 'Num*' then
+      Result := Panel.SelectionPresenter.HandleCommand('selection.invert-all')
+    else
+      Result := Panel.SelectionPresenter.HandleKey(Shortcut);
+  end;
 end;
 
 function TWorkspaceForm.HandleModifierShortcut(const AShortcut: string;
