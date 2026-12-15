@@ -1155,7 +1155,7 @@ var
   Panel, Peer: TFilePanelPresenter;
   Index: Integer;
   ActiveId, PeerId, Id: string;
-  Ids, Roots: TArray<string>;
+  Ids, Roots, Items: TArray<string>;
   Chooser: TDriveChooserForm;
 begin
   if BookmarkEditorArea.Visible or not Assigned(FHost) then
@@ -1187,9 +1187,19 @@ begin
   SetLength(Roots, Length(Drives));
   for Index := 0 to High(Drives) do
     Roots[Index] := Drives[Index].Root;
+  SetLength(Items, Length(Drives));
+  for Index := 0 to High(Drives) do
+  begin
+    Items[Index] := Drives[Index].Root;
+    if Drives[Index].LabelText <> '' then
+      Items[Index] := Items[Index] + ' ' + Drives[Index].LabelText;
+    if Drives[Index].TotalBytes > 0 then
+      Items[Index] := Items[Index] + ' — ' + FileSizeText(Drives[Index].FreeBytes) +
+        ' free of ' + FileSizeText(Drives[Index].TotalBytes);
+  end;
   Chooser := TDriveChooserForm.Create(Self);
   try
-    Chooser.Attach('Drives', Roots, Panel.CurrentLocation.Path);
+    Chooser.Attach('Drives', Items, Roots, Panel.CurrentLocation.Path);
     if (Chooser.ShowModal = mrOk) and (Chooser.Selected <> '') then
       Panel.Navigate(Chooser.Selected);
   finally

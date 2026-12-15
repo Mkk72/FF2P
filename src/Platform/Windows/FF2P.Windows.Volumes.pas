@@ -29,6 +29,10 @@ var
   Volumes: TArray<TVolumeInfo>;
   Outcome: TOperationOutcome;
   Index: Integer;
+  Root: string;
+  LabelBuffer: array[0..MAX_PATH] of WideChar;
+  FreeAvailable, Total: Int64;
+  MaxComponentLength, FileSystemFlags: DWORD;
 begin
   ADrives := nil;
   Reader := TWindowsVolumeReader.Create;
@@ -39,7 +43,19 @@ begin
   for Index := 0 to High(Volumes) do
   begin
     ADrives[Index] := Default(TDriveEntry);
-    ADrives[Index].Root := Volumes[Index].Root.Path;
+    Root := Volumes[Index].Root.Path;
+    ADrives[Index].Root := Root;
+    FillChar(LabelBuffer, SizeOf(LabelBuffer), 0);
+    if GetVolumeInformationW(PWideChar(Root), @LabelBuffer[0], Length(LabelBuffer), nil,
+      MaxComponentLength, FileSystemFlags, nil, 0) then
+      ADrives[Index].LabelText := string(PWideChar(@LabelBuffer[0]));
+    FreeAvailable := 0;
+    Total := 0;
+    if GetDiskFreeSpaceExW(PWideChar(Root), @FreeAvailable, @Total, nil) then
+    begin
+      ADrives[Index].FreeBytes := FreeAvailable;
+      ADrives[Index].TotalBytes := Total;
+    end;
   end;
   Result := True;
 end;

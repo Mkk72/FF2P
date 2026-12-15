@@ -22,10 +22,11 @@ type
     procedure DriveListChange(Sender: TObject);
     procedure DriveListDblClick(Sender: TObject);
   private
+    FValues: TArray<string>;
     function GetSelected: string;
   public
-    procedure Attach(const ACaption: string; const AItems: TArray<string>;
-      const AInitial: string);
+    procedure Attach(const ACaption: string; const AItems, AValues: TArray<string>;
+      const AInitialValue: string);
     property Selected: string read GetSelected;
   end;
 
@@ -36,12 +37,13 @@ uses
 
 {$R *.fmx}
 
-procedure TDriveChooserForm.Attach(const ACaption: string; const AItems: TArray<string>;
-  const AInitial: string);
+procedure TDriveChooserForm.Attach(const ACaption: string; const AItems, AValues: TArray<string>;
+  const AInitialValue: string);
 var
   Index: Integer;
 begin
   Caption := ACaption;
+  FValues := AValues;
   DriveList.Items.BeginUpdate;
   try
     DriveList.Items.Clear;
@@ -51,8 +53,8 @@ begin
     DriveList.Items.EndUpdate;
   end;
   DriveList.ItemIndex := -1;
-  for Index := 0 to High(AItems) do
-    if SameText(AItems[Index], AInitial) then
+  for Index := 0 to High(AValues) do
+    if SameText(AValues[Index], AInitialValue) then
     begin
       DriveList.ItemIndex := Index;
       Break;
@@ -64,8 +66,8 @@ end;
 
 function TDriveChooserForm.GetSelected: string;
 begin
-  if (DriveList.ItemIndex >= 0) and (DriveList.ItemIndex < DriveList.Items.Count) then
-    Result := DriveList.Items[DriveList.ItemIndex]
+  if (DriveList.ItemIndex >= 0) and (DriveList.ItemIndex < Length(FValues)) then
+    Result := FValues[DriveList.ItemIndex]
   else
     Result := '';
 end;
