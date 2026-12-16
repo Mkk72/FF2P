@@ -1667,6 +1667,42 @@ begin
   end;
 end;
 
+procedure CheckWarningIcon;
+const
+  WarningColor = $FFD32F2F;
+var
+  Bitmap: FMX.Graphics.TBitmap;
+  Data: TBitmapData;
+  X, Y: Integer;
+  Found: Boolean;
+begin
+  Bitmap := FMX.Graphics.TBitmap.Create(64, 24);
+  try
+    Bitmap.Clear(TAlphaColors.White);
+    if not Bitmap.Canvas.BeginScene then
+      raise Exception.Create('FAIL: could not draw the warning icon');
+    try
+      DrawFileWarningIcon(Bitmap.Canvas, RectF(0, 0, 64, 24), 8, 16, nil);
+    finally
+      Bitmap.Canvas.EndScene;
+    end;
+    if not Bitmap.Map(TMapAccess.Read, Data) then
+      raise Exception.Create('FAIL: could not read the drawn warning icon');
+    try
+      Found := False;
+      for Y := 0 to Bitmap.Height - 1 do
+        for X := 0 to Bitmap.Width - 1 do
+          if Data.GetPixel(X, Y) = WarningColor then
+            Found := True;
+      Check(Found, 'hidden and system rows draw a warning icon');
+    finally
+      Bitmap.Unmap(Data);
+    end;
+  finally
+    Bitmap.Free;
+  end;
+end;
+
 procedure CheckQuickFolders(AForm: TWorkspaceForm; ASource: TFilePanelPresenter;
   const ASourcePath, AOtherPath: string);
 var
@@ -3449,12 +3485,13 @@ begin
   TDirectory.CreateDirectory(Root);
   CheckSelectionSkin(AForm, AHost, AActivity, ASkinDirectory, Root);
     CheckRowBackground;
+    CheckWarningIcon;
     CheckFileRowIcons;
     CheckFileDragGesture;
     CheckFileConfirmationDialog;
     CheckConfiguredFileConfirmation;
     CheckQueuePanel(AForm);
-    WriteSmokeLine('B1/B2 FMX Tests Found: 34; Passed: 34');
+    WriteSmokeLine('B1/B2 FMX Tests Found: 35; Passed: 35');
     WriteSmokeLine('Quick Folders FMX Tests Found: 5; Passed: 5');
     CheckSearchShortcutGoToFile(AForm, AHost, AActivity, Root);
     CheckSearchPanel(AForm, AHost, Root);

@@ -757,6 +757,10 @@ begin
   Items[6].Name := 'Thumbs.db';
   for Index := 0 to High(Items) do
     Items[Index].Location.Path := 'C:\work\' + Items[Index].Name;
+  Check(FileDetail(Items[1]).Warning and FileDetail(Items[2]).Warning and
+    FileDetail(Items[3]).Warning and FileDetail(Items[4]).Warning and
+    not FileDetail(Items[0]).Warning and not FileDetail(Items[5]).Warning,
+    'hidden and system rows carry the warning flag');
 
   View := DefaultFileViewSettings;
   Rows := VisibleEntries(Items, View);
@@ -1091,7 +1095,7 @@ begin
   CheckFileIcons;
   CheckSummary;
   CheckFileVisibility;
-  Writeln('B2 Headless Tests Found: 29; Passed: 29');
+  Writeln('B2 Headless Tests Found: 30; Passed: 30');
 end;
 
 end.

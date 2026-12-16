@@ -212,6 +212,9 @@ type
     property OnOpenPlace: TPlaceChosenEvent read FOnOpenPlace write FOnOpenPlace;
   end;
 
+procedure DrawFileWarningIcon(const ACanvas: TCanvas; const ABounds: TRectF;
+  ALeft, ASide: Single; AFont: TFont);
+
 var
   DirectoryWatchEnabled: Boolean = True;
 
@@ -835,9 +838,6 @@ begin
   end;
   if Column <> NameColumn then
     Exit;
-  Icon := RowIcon(FDetails[Row]);
-  if not Assigned(Icon) or Icon.IsEmpty then
-    Exit;
   if Marked then
     Prefix := '+ '
   else
@@ -852,9 +852,41 @@ begin
     Layout.Free;
   end;
   Side := 16;
+  if FDetails[Row].Warning then
+  begin
+    DrawFileWarningIcon(Canvas, Bounds, X, Side, DetailGrid.TextSettings.Font);
+    Exit;
+  end;
+  Icon := RowIcon(FDetails[Row]);
+  if not Assigned(Icon) or Icon.IsEmpty then
+    Exit;
   Canvas.DrawBitmap(Icon, TRectF.Create(0, 0, Icon.Width, Icon.Height),
     RectF(X, Bounds.Top + (Bounds.Height - Side) / 2,
       X + Side, Bounds.Top + (Bounds.Height + Side) / 2), 1);
+end;
+
+procedure DrawFileWarningIcon(const ACanvas: TCanvas; const ABounds: TRectF;
+  ALeft, ASide: Single; AFont: TFont);
+var
+  Badge: TRectF;
+  Saved: TCanvasSaveState;
+begin
+  Badge := RectF(ALeft, ABounds.Top + (ABounds.Height - ASide) / 2,
+    ALeft + ASide, ABounds.Top + (ABounds.Height + ASide) / 2);
+  Saved := ACanvas.SaveState;
+  try
+    ACanvas.Fill.Kind := TBrushKind.Solid;
+    ACanvas.Fill.Color := $FFD32F2F;
+    ACanvas.FillRect(Badge, 2.5, 2.5, AllCorners, 1);
+    ACanvas.Fill.Color := TAlphaColors.White;
+    if Assigned(AFont) then
+      ACanvas.Font.Assign(AFont);
+    ACanvas.Font.Size := 11;
+    ACanvas.Font.Style := [TFontStyle.fsBold];
+    ACanvas.FillText(Badge, '!', False, 1, [], TTextAlign.Center, TTextAlign.Center);
+  finally
+    ACanvas.RestoreState(Saved);
+  end;
 end;
 
 function TFilePanelFrame.RowIcon(const ARow: TFileDetailRow): FMX.Graphics.TBitmap;
