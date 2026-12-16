@@ -7,6 +7,12 @@ type
     function Text(const AKey, AFallback: string): string;
   end;
 
+  TLanguageOption = record
+    Code, Name: string;
+  end;
+
+  TLanguageOptions = TArray<TLanguageOption>;
+
 function UiText(const ALanguage: IUiLanguage; const AKey, AFallback: string): string;
 
 implementation

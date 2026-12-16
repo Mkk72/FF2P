@@ -107,6 +107,16 @@
       <Form>SettingsForm</Form>
       <FormType>fmx</FormType>
     </DCCReference>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.SettingsNavItem.pas">
+      <Form>SettingsNavItem</Form>
+      <FormType>fmx</FormType>
+      <DesignClass>TFrame</DesignClass>
+    </DCCReference>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.SettingsNavGroup.pas">
+      <Form>SettingsNavGroup</Form>
+      <FormType>fmx</FormType>
+      <DesignClass>TFrame</DesignClass>
+    </DCCReference>
     <DCCReference Include="src\Fmx\FF2P.Fmx.PathHistoryDialog.pas">
       <Form>PathHistoryForm</Form>
       <FormType>fmx</FormType>

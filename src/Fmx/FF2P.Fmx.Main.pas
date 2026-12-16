@@ -144,6 +144,8 @@ type
     procedure ShowColorSettingsDialog;
     procedure ShowViewSettingsDialog;
     procedure ShowSettingsDialog;
+    procedure ApplyFileViewSettings(const ASettings: TFileViewSettings);
+    procedure ApplyPanelAppearance(const AAppearance: TFilePanelAppearance);
     function LoadSkin(const AFileName: string): Boolean;
     procedure ConfigureSession(const AStore: IWorkspaceSessionStore);
     function RestoreWorkspace(const ADefaultSkin, AOverrideSkin: string): Boolean;
@@ -189,6 +191,8 @@ uses
   FF2P.Fmx.ColorSettingsDialog,
   FF2P.Fmx.ViewSettingsDialog,
   FF2P.Fmx.SettingsDialog,
+  FF2P.Presentation.Settings,
+  FF2P.Storage.LanguageIni,
   FF2P.Storage.SettingsIni,
   FF2P.Windows.Archives,
   FF2P.Presentation.Drives,
@@ -750,20 +754,98 @@ begin
   ShowSettingsDialog;
 end;
 
+procedure TWorkspaceForm.ApplyFileViewSettings(const ASettings: TFileViewSettings);
+var
+  Id: string;
+  Panel: TFilePanelPresenter;
+  Updated: TFileViewSettings;
+begin
+  if not Assigned(FHost) then
+    Exit;
+  for Id in FHost.FilePanelIds do
+  begin
+    Panel := FHost.FindFilePanel(Id);
+    if not Assigned(Panel) then
+      Continue;
+    Updated := Panel.ViewSettings;
+    Updated.ShowHidden := ASettings.ShowHidden;
+    Updated.ShowSystem := ASettings.ShowSystem;
+    Updated.Detailed := ASettings.Detailed;
+    Updated.Hidden := ASettings.Hidden;
+    Updated.HideFileIcons := ASettings.HideFileIcons;
+    Updated.HideFolderIcons := ASettings.HideFolderIcons;
+    Updated.IgnoreEnabled := ASettings.IgnoreEnabled;
+    Updated.IgnoreMasks := Copy(ASettings.IgnoreMasks);
+    Panel.ChangeView(Updated);
+  end;
+end;
+
+procedure TWorkspaceForm.ApplyPanelAppearance(const AAppearance: TFilePanelAppearance);
+var
+  Frame: TFilePanelFrame;
+begin
+  FAppearance := AAppearance;
+  if Assigned(FHost) then
+    for Frame in FHost.FileFrames do
+      Frame.ApplyAppearance(FAppearance);
+end;
+
 procedure TWorkspaceForm.ShowSettingsDialog;
 var
   Dialog: TSettingsForm;
+  Panel: TFilePanelPresenter;
+  Bindings: TSettingsBindings;
+  SettingsFile, LanguageDir: string;
 begin
+  SettingsFile := '';
+  if FSettingsDirectory <> '' then
+    SettingsFile := TPath.Combine(FSettingsDirectory, 'ff2p.ini');
+  LanguageDir := TPath.Combine(ExtractFilePath(ParamStr(0)), 'languages');
+  Bindings := Default(TSettingsBindings);
+  Bindings.Bars := FBars;
+  Panel := ActiveFilePanel;
+  if Assigned(Panel) then
+    Bindings.FileView := Panel.ViewSettings
+  else
+    Bindings.FileView := DefaultFileViewSettings;
+  Bindings.Appearance := FAppearance;
+  if SettingsFile <> '' then
+    Bindings.LanguageCode := LoadUiLanguageCode(SettingsFile)
+  else
+    Bindings.LanguageCode := 'en';
+  Bindings.LanguageOptions := UiLanguageOptions(LanguageDir);
+  Bindings.OnBarsChanged :=
+    procedure(ANewBars: TWorkspaceBars)
+    begin
+      SetWorkspaceBars(ANewBars);
+      if FSettingsDirectory <> '' then
+        SaveWorkspaceBars(TPath.Combine(FSettingsDirectory, 'ff2p.ini'), FBars);
+    end;
+  Bindings.OnFileViewChanged :=
+    procedure(ANewView: TFileViewSettings)
+    begin
+      ApplyFileViewSettings(ANewView);
+    end;
+  Bindings.OnAppearanceChanged :=
+    procedure(ANewAppearance: TFilePanelAppearance)
+    begin
+      ApplyPanelAppearance(ANewAppearance);
+      if FSettingsDirectory <> '' then
+        SaveFilePanelAppearance(TPath.Combine(FSettingsDirectory, 'ff2p.ini'),
+          FAppearance);
+    end;
   Dialog := TSettingsForm.Create(Self);
   try
     Dialog.ApplyLanguage(FMenuLanguage);
-    Dialog.Attach(FBars,
-      procedure(ANewBars: TWorkspaceBars)
+    Bindings.OnLanguageChanged :=
+      procedure(ACode: string)
       begin
-        SetWorkspaceBars(ANewBars);
-        if FSettingsDirectory <> '' then
-          SaveWorkspaceBars(TPath.Combine(FSettingsDirectory, 'ff2p.ini'), FBars);
-      end);
+        if SettingsFile <> '' then
+          SaveUiLanguageCode(SettingsFile, ACode);
+        ApplyLanguage(LoadUiLanguage(LanguageDir, ACode));
+        Dialog.ApplyLanguage(FMenuLanguage);
+      end;
+    Dialog.Attach(Bindings);
     Dialog.ShowModal;
   finally
     Dialog.Free;

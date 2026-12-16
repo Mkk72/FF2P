@@ -70,6 +70,7 @@ uses
   FF2P.Windows.Navigation,
   FF2P.Core.FileSelection,
   FF2P.Presentation.FileView,
+  FF2P.Presentation.Settings,
   FF2P.Fmx.Shortcuts,
   FF2P.Presentation.Bookmarks,
   FF2P.Fmx.BookmarkTree,
@@ -2309,7 +2310,11 @@ var
   Item: TMenuItem;
   Dialog: TSettingsForm;
   Initial, Applied: TWorkspaceBars;
-  Changes: Integer;
+  Bindings: TSettingsBindings;
+  AppliedView: TFileViewSettings;
+  AppliedAppearance: TFilePanelAppearance;
+  AppliedLanguage: string;
+  Changes, ViewChanges, ColorChanges, LanguageChanges: Integer;
 begin
   Item := TMenuItem(AForm.FindComponent('MenuSettings'));
   Check(Assigned(Item) and Assigned(Item.OnClick),
@@ -2317,16 +2322,50 @@ begin
   Initial := [wbButtons, wbBookmarks, wbCommandLine];
   Applied := [];
   Changes := 0;
+  ViewChanges := 0;
+  ColorChanges := 0;
+  LanguageChanges := 0;
+  AppliedLanguage := '';
+  Bindings := Default(TSettingsBindings);
+  Bindings.Bars := Initial;
+  Bindings.FileView := DefaultFileViewSettings;
+  Bindings.FileView.IgnoreMasks := ['*.log'];
+  Bindings.Appearance := DefaultFilePanelAppearance;
+  Bindings.LanguageCode := 'en';
+  SetLength(Bindings.LanguageOptions, 2);
+  Bindings.LanguageOptions[0].Code := 'en';
+  Bindings.LanguageOptions[0].Name := 'English';
+  Bindings.LanguageOptions[1].Code := 'ru';
+  Bindings.LanguageOptions[1].Name := 'Русский';
+  Bindings.OnBarsChanged :=
+    procedure(ANewBars: TWorkspaceBars)
+    begin
+      Applied := ANewBars;
+      Inc(Changes);
+    end;
+  Bindings.OnFileViewChanged :=
+    procedure(ANewView: TFileViewSettings)
+    begin
+      AppliedView := ANewView;
+      Inc(ViewChanges);
+    end;
+  Bindings.OnAppearanceChanged :=
+    procedure(ANewAppearance: TFilePanelAppearance)
+    begin
+      AppliedAppearance := ANewAppearance;
+      Inc(ColorChanges);
+    end;
+  Bindings.OnLanguageChanged :=
+    procedure(ACode: string)
+    begin
+      AppliedLanguage := ACode;
+      Inc(LanguageChanges);
+    end;
   Dialog := TSettingsForm.Create(nil);
   try
     Dialog.ApplyLanguage(nil);
-    Dialog.Attach(Initial,
-      procedure(ANewBars: TWorkspaceBars)
-      begin
-        Applied := ANewBars;
-        Inc(Changes);
-      end);
-    Check((Dialog.SectionsList.Items.Count = 26) and (Dialog.SectionsList.ItemIndex = 0),
+    Dialog.Attach(Bindings);
+    Check(Dialog.SectionCount = 26,
       'settings dialog lists all Total Commander sections');
     Check((Dialog.HeaderLabel.Text = 'View window') and Dialog.ViewBarsPage.Visible and
       Dialog.ButtonsCheck.IsChecked and not Dialog.DrivesCheck.IsChecked and
@@ -2335,15 +2374,14 @@ begin
       'settings dialog opens the view page with current panel bars');
     Dialog.SearchEdit.Text := 'colors';
     Dialog.SearchChange(Dialog.SearchEdit);
-    Check((Dialog.SectionsList.Items.Count = 1) and Dialog.PlaceholderLabel.Visible and
-      not Dialog.ViewBarsPage.Visible and not Dialog.ResetButton.Enabled,
-      'settings search filters sections and shows the empty-page placeholder');
+    Check((Dialog.SectionCount = 1) and Dialog.ColorsPage.Visible and
+      not Dialog.PlaceholderLabel.Visible and Dialog.ResetButton.Enabled,
+      'settings search filters sections and opens the colors page');
     Dialog.SearchEdit.Text := '';
     Dialog.SearchChange(Dialog.SearchEdit);
-    Check(Dialog.SectionsList.Items.Count = 26,
+    Check(Dialog.SectionCount = 26,
       'clearing settings search restores all sections');
-    Dialog.SectionsList.ItemIndex := 0;
-    Dialog.SectionChange(Dialog.SectionsList);
+    Dialog.SelectSectionIndex(0);
     Check(Dialog.ViewBarsPage.Visible and Dialog.ResetButton.Enabled,
       'selecting the view section returns to its page');
     Dialog.DrivesCheck.IsChecked := True;
@@ -2354,15 +2392,43 @@ begin
     Check((Changes = 2) and (Applied = DefaultWorkspaceBars) and
       Dialog.DrivesCheck.IsChecked and Dialog.PathCheck.IsChecked,
       'reset applies and saves default settings immediately');
+    Dialog.SelectSectionIndex(1);
+    Dialog.HiddenCheck.IsChecked := True;
+    Dialog.FilePanelsChange(Dialog.HiddenCheck);
+    Check(Dialog.FilePanelsPage.Visible and (ViewChanges = 1) and
+      AppliedView.ShowHidden and AppliedView.Detailed and
+      (Length(AppliedView.IgnoreMasks) = 1),
+      'file panels page applies display options immediately');
+    Dialog.SelectSectionIndex(20);
+    Dialog.IgnoreMasksEdit.Text := '*.tmp; *.bak';
+    Dialog.IgnoreChange(Dialog.IgnoreMasksEdit);
+    Check(Dialog.IgnoreListPage.Visible and (ViewChanges = 2) and
+      AppliedView.ShowHidden and (Length(AppliedView.IgnoreMasks) = 2),
+      'ignore list page saves masks and keeps other view settings');
+    Dialog.SelectSectionIndex(4);
+    Dialog.MarkColorEdit.Text := '#FF112233';
+    Dialog.ColorsChange(Dialog.MarkColorEdit);
+    Dialog.MarkColorEdit.Text := 'bad';
+    Dialog.ColorsChange(Dialog.MarkColorEdit);
+    Check(Dialog.ColorsPage.Visible and (ColorChanges = 1) and
+      (AppliedAppearance.MarkColor = $FF112233),
+      'colors page applies valid colors and ignores invalid values');
+    Dialog.SelectSectionIndex(10);
+    Dialog.LanguageCombo.ItemIndex := 1;
+    Dialog.LanguageChange(Dialog.LanguageCombo);
+    Check(Dialog.LanguagePage.Visible and (LanguageChanges = 1) and
+      (AppliedLanguage = 'ru'),
+      'language page reports the selected language immediately');
     Dialog.ApplyLanguage(LoadUiLanguage(
       TPath.Combine(ExtractFileDir(ParamStr(0)), 'languages'), 'ru'));
     Check((Dialog.Caption <> 'Settings') and
-      (Dialog.CloseButton.Text <> 'Close') and (Dialog.SectionsList.Items.Count = 26),
+      (Dialog.CloseButton.Text <> 'Close') and (Dialog.BrandSubtitle.Text <> 'Settings') and
+      (Dialog.SectionCount = 26),
       'settings dialog applies the Russian language');
   finally
     Dialog.Free;
   end;
-  WriteSmokeLine('Settings FMX Tests Found: 9; Passed: 9');
+  WriteSmokeLine('Settings FMX Tests Found: 13; Passed: 13');
 end;
 
 procedure CheckSelectionSkin(AForm: TWorkspaceForm; AHost: TFrameHost; AActivity: TWorkspaceActivity;

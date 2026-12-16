@@ -1,0 +1,33 @@
+object SettingsNavGroup: TSettingsNavGroup
+  HitTest = False
+  Size.Width = 260.000000000000000000
+  Size.Height = 34.000000000000000000
+  Size.PlatformDefault = False
+  Margins.Top = 6.000000000000000000
+  Margins.Bottom = 2.000000000000000000
+  object CaptionLabel: TLabel
+    Align = Top
+    HitTest = False
+    Size.Height = 22.000000000000000000
+    Size.PlatformDefault = False
+    Margins.Left = 18.000000000000000000
+    Margins.Top = 6.000000000000000000
+    Margins.Right = 14.000000000000000000
+    StyledSettings = [Family, Style]
+    TextSettings.Font.Size = 11.000000000000000000
+    TextSettings.FontColor = xFF8FAAD4
+    TextSettings.VertAlign = Center
+    Text = 'Group'
+  end
+  object Divider: TRectangle
+    Align = Bottom
+    HitTest = False
+    Size.Height = 1.000000000000000000
+    Size.PlatformDefault = False
+    Margins.Left = 14.000000000000000000
+    Margins.Right = 14.000000000000000000
+    Margins.Bottom = 2.000000000000000000
+    Fill.Color = xFF2C3F61
+    Stroke.Kind = None
+  end
+end

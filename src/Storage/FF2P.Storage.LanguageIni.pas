@@ -6,6 +6,7 @@ uses
   FF2P.Presentation.Language;
 
 function LoadUiLanguage(const ADirectory, ACode: string): IUiLanguage;
+function UiLanguageOptions(const ADirectory: string): TLanguageOptions;
 
 implementation
 
@@ -79,6 +80,25 @@ end;
 function LoadUiLanguage(const ADirectory, ACode: string): IUiLanguage;
 begin
   Result := TIniUiLanguage.Create(ADirectory, ACode);
+end;
+
+function UiLanguageOptions(const ADirectory: string): TLanguageOptions;
+var
+  FileName, Code: string;
+  Option: TLanguageOption;
+begin
+  Result := nil;
+  if not TDirectory.Exists(ADirectory) then
+    Exit;
+  for FileName in TDirectory.GetFiles(ADirectory, '*.ini') do
+  begin
+    Code := TPath.GetFileNameWithoutExtension(FileName);
+    if not TRegEx.IsMatch(Code, '\A[A-Za-z0-9][A-Za-z0-9-]{0,31}\z') then
+      Continue;
+    Option.Code := Code;
+    Option.Name := LoadUiLanguage(ADirectory, Code).Text('language.name', Code);
+    Result := Result + [Option];
+  end;
 end;
 
 end.

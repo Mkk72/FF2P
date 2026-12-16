@@ -1,0 +1,35 @@
+object SettingsNavItem: TSettingsNavItem
+  HitTest = True
+  Size.Width = 260.000000000000000000
+  Size.Height = 42.000000000000000000
+  Size.PlatformDefault = False
+  Margins.Left = 10.000000000000000000
+  Margins.Top = 3.000000000000000000
+  Margins.Right = 10.000000000000000000
+  Margins.Bottom = 3.000000000000000000
+  OnMouseEnter = ItemMouseEnter
+  OnMouseLeave = ItemMouseLeave
+  object Card: TRectangle
+    Align = Client
+    HitTest = False
+    XRadius = 9.000000000000000000
+    YRadius = 9.000000000000000000
+    Fill.Color = xFFF4F7FC
+    Stroke.Kind = None
+    object CaptionLabel: TLabel
+      Align = Client
+      HitTest = False
+      Margins.Left = 14.000000000000000000
+      Margins.Top = 2.000000000000000000
+      Margins.Right = 14.000000000000000000
+      Margins.Bottom = 2.000000000000000000
+      StyledSettings = [Family, Style]
+      TextSettings.Font.Size = 13.000000000000000000
+      TextSettings.FontColor = xFF1F2D48
+      TextSettings.HorzAlign = Center
+      TextSettings.VertAlign = Center
+      TextSettings.WordWrap = True
+      Text = 'Section'
+    end
+  end
+end

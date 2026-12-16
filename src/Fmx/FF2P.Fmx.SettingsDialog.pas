@@ -5,6 +5,7 @@ interface
 uses
   System.Classes,
   System.SysUtils,
+  System.Types,
   System.UITypes,
   FMX.Types,
   FMX.Controls,
@@ -12,37 +13,104 @@ uses
   FMX.Forms,
   FMX.Layouts,
   FMX.ListBox,
+  FMX.Objects,
   FMX.StdCtrls,
   FMX.Edit,
+  FF2P.Fmx.SettingsNavItem,
+  FF2P.Fmx.SettingsNavGroup,
+  FF2P.Presentation.FileView,
   FF2P.Presentation.Language,
   FF2P.Presentation.Settings,
   FF2P.Presentation.Workspace;
 
 type
-  TSettingsForm = class(TForm, ISettingsView, IBarsSettingsView)
+  TSettingsForm = class(TForm, ISettingsView, IBarsSettingsView,
+    IFilePanelsSettingsView, IIgnoreListSettingsView, IColorsSettingsView,
+    ILanguageSettingsView)
+    Background: TRectangle;
+    ContentLayout: TLayout;
+    Sidebar: TRectangle;
+    BrandLabel: TLabel;
+    BrandSubtitle: TLabel;
     SearchEdit: TEdit;
-    SectionsList: TListBox;
+    SectionsScroll: TVertScrollBox;
+    MainArea: TLayout;
     HeaderLabel: TLabel;
     DescriptionLabel: TLabel;
-    PlaceholderLabel: TLabel;
+    PageCard: TRectangle;
     PageHost: TLayout;
     ViewBarsPage: TLayout;
-    BarsLabel: TLabel;
+    ViewPanelsGroup: TLabel;
+    ViewPanelsDivider: TRectangle;
     ButtonsCheck: TCheckBox;
     DrivesCheck: TCheckBox;
     BookmarksCheck: TCheckBox;
     QuickFoldersCheck: TCheckBox;
+    ViewRowsGroup: TLabel;
+    ViewRowsDivider: TRectangle;
     PathCheck: TCheckBox;
     StatusCheck: TCheckBox;
     CommandLineCheck: TCheckBox;
     FKeysCheck: TCheckBox;
+    FilePanelsPage: TLayout;
+    FileDisplayGroup: TLabel;
+    FileDisplayDivider: TRectangle;
+    HiddenCheck: TCheckBox;
+    SystemCheck: TCheckBox;
+    DetailedCheck: TCheckBox;
+    ColumnsGroup: TLabel;
+    ColumnsDivider: TRectangle;
+    TypeColumnCheck: TCheckBox;
+    SizeColumnCheck: TCheckBox;
+    DateColumnCheck: TCheckBox;
+    IconsGroup: TLabel;
+    IconsDivider: TRectangle;
+    FileIconsCheck: TCheckBox;
+    FolderIconsCheck: TCheckBox;
+    IgnoreListPage: TLayout;
+    IgnoreGroup: TLabel;
+    IgnoreDivider: TRectangle;
+    IgnoreEnabledCheck: TCheckBox;
+    IgnoreMasksLabel: TLabel;
+    IgnoreMasksEdit: TEdit;
+    IgnoreHint: TLabel;
+    ColorsPage: TLayout;
+    ColorsGroup: TLabel;
+    ColorsDivider: TRectangle;
+    MarkRow: TLayout;
+    ColorMarkLabel: TLabel;
+    MarkColorEdit: TEdit;
+    MarkColorPreview: TRectangle;
+    CursorRow: TLayout;
+    ColorCursorLabel: TLabel;
+    CursorColorEdit: TEdit;
+    CursorColorPreview: TRectangle;
+    SelectedRow: TLayout;
+    ColorSelectedLabel: TLabel;
+    SelectedColorEdit: TEdit;
+    SelectedColorPreview: TRectangle;
+    SelectedBoldCheck: TCheckBox;
+    HeaderRow: TLayout;
+    ColorHeaderLabel: TLabel;
+    HeaderColorEdit: TEdit;
+    HeaderColorPreview: TRectangle;
+    ColorHint: TLabel;
+    LanguagePage: TLayout;
+    LanguageGroup: TLabel;
+    LanguageDivider: TRectangle;
+    LanguageCombo: TComboBox;
+    LanguageHint: TLabel;
+    PlaceholderLabel: TLabel;
     Footer: TLayout;
     HelpButton: TButton;
     ResetButton: TButton;
     CloseButton: TButton;
     procedure SearchChange(Sender: TObject);
-    procedure SectionChange(Sender: TObject);
     procedure BarsChange(Sender: TObject);
+    procedure FilePanelsChange(Sender: TObject);
+    procedure IgnoreChange(Sender: TObject);
+    procedure ColorsChange(Sender: TObject);
+    procedure LanguageChange(Sender: TObject);
     procedure ResetClick(Sender: TObject);
     procedure CloseClick(Sender: TObject);
     procedure HelpClick(Sender: TObject);
@@ -51,17 +119,43 @@ type
     FPresenter: TSettingsPresenter;
     FPages: TArray<ISettingsPage>;
     FVisibleIds: TArray<string>;
-    FUpdatingList, FUpdatingBars: Boolean;
+    FVisibleGroupTitles: TArray<string>;
+    FNavItems: TArray<TSettingsNavItem>;
+    FNavNodes: TArray<TFmxObject>;
+    FUpdatingPage: Boolean;
+    FActiveSectionId: string;
+    FFileViewShown: TFileViewSettings;
+    FColorShown: TFilePanelAppearance;
+    FLanguageCodes: TArray<string>;
+    FFileViewState: TFileViewSettingsState;
+    procedure SectionItemClick(Sender: TObject);
+    procedure ClearNavItems;
+    function SameSections(const AItems: TSettingsSectionItems): Boolean;
+    function PageLinks: TArray<TControl>;
+    function PageIds: TArray<string>;
+    procedure UpdateColorPreviews;
+    procedure UpdateColorPreview(const AText: string; APreview: TRectangle);
+    procedure NotifyPageChanged;
   public
     destructor Destroy; override;
+    function SectionCount: Integer;
+    procedure SelectSectionIndex(AIndex: Integer);
     procedure ApplyLanguage(const ALanguage: IUiLanguage);
-    procedure Attach(const AInitialBars: TWorkspaceBars;
-      const AOnBarsChanged: TProc<TWorkspaceBars>);
+    procedure Attach(const ABindings: TSettingsBindings);
     procedure ShowSections(const AItems: TSettingsSectionItems; const AActiveId: string);
     procedure ShowSection(const ATitle, ADescription, APlaceholder: string; AAvailable: Boolean);
     procedure SetResetEnabled(AEnabled: Boolean);
     procedure ShowBars(const ABars: TWorkspaceBars);
     function SelectedBars: TWorkspaceBars;
+    procedure ShowFilePanels(const ASettings: TFileViewSettings);
+    function SelectedFilePanels: TFileViewSettings;
+    procedure ShowIgnoreList(AEnabled: Boolean; const AMasks: string);
+    function SelectedIgnoreEnabled: Boolean;
+    function SelectedIgnoreMasks: string;
+    procedure ShowColors(const AAppearance: TFilePanelAppearance);
+    function TrySelectedColors(out AAppearance: TFilePanelAppearance): Boolean;
+    procedure ShowLanguage(const AOptions: TLanguageOptions; const ACode: string);
+    function SelectedLanguageCode: string;
   end;
 
 implementation
@@ -73,7 +167,9 @@ uses
 
 destructor TSettingsForm.Destroy;
 begin
+  ClearNavItems;
   FreeAndNil(FPresenter);
+  FreeAndNil(FFileViewState);
   inherited;
 end;
 
@@ -81,29 +177,78 @@ procedure TSettingsForm.ApplyLanguage(const ALanguage: IUiLanguage);
 begin
   FLanguage := ALanguage;
   Caption := UiText(FLanguage, 'settings.caption', 'Settings');
+  BrandLabel.Text := 'FF2P';
+  BrandSubtitle.Text := Caption;
   SearchEdit.TextPrompt := UiText(FLanguage, 'settings.search', 'Search settings');
   HelpButton.Text := UiText(FLanguage, 'settings.help', 'Help');
   ResetButton.Text := UiText(FLanguage, 'settings.reset', 'Reset section');
   CloseButton.Text := UiText(FLanguage, 'settings.close', 'Close');
-  BarsLabel.Text := UiText(FLanguage, 'viewsettings.bars', 'Panel bars');
+  ViewPanelsGroup.Text := UiText(FLanguage, 'settings.group.panel_bars', 'Panel bars');
   ButtonsCheck.Text := UiText(FLanguage, 'viewsettings.bar_buttons', 'Action buttons');
   DrivesCheck.Text := UiText(FLanguage, 'viewsettings.bar_drives', 'Drives');
   BookmarksCheck.Text := UiText(FLanguage, 'viewsettings.bar_bookmarks', 'Bookmarks');
   QuickFoldersCheck.Text := UiText(FLanguage, 'viewsettings.bar_quickfolders', 'Quick folders');
+  ViewRowsGroup.Text := UiText(FLanguage, 'settings.group.window_rows', 'Window rows');
   PathCheck.Text := UiText(FLanguage, 'viewsettings.bar_path', 'Path bar');
   StatusCheck.Text := UiText(FLanguage, 'viewsettings.bar_status', 'Status bar');
   CommandLineCheck.Text := UiText(FLanguage, 'viewsettings.bar_commandline', 'Command line');
   FKeysCheck.Text := UiText(FLanguage, 'viewsettings.bar_fkeys', 'Function keys');
+  FileDisplayGroup.Text := UiText(FLanguage, 'settings.group.file_display', 'File display');
+  HiddenCheck.Text := UiText(FLanguage, 'viewsettings.hidden', 'Show hidden files');
+  SystemCheck.Text := UiText(FLanguage, 'viewsettings.system', 'Show system files');
+  DetailedCheck.Text := UiText(FLanguage, 'settings.filepanels.detailed',
+    'Detailed list with columns');
+  ColumnsGroup.Text := UiText(FLanguage, 'settings.group.columns', 'Columns');
+  TypeColumnCheck.Text := UiText(FLanguage, 'settings.filepanels.type', 'Type column');
+  SizeColumnCheck.Text := UiText(FLanguage, 'settings.filepanels.size', 'Size column');
+  DateColumnCheck.Text := UiText(FLanguage, 'settings.filepanels.date', 'Date column');
+  IconsGroup.Text := UiText(FLanguage, 'settings.group.icons', 'Icons');
+  FileIconsCheck.Text := UiText(FLanguage, 'settings.filepanels.file_icons', 'Show file icons');
+  FolderIconsCheck.Text := UiText(FLanguage, 'settings.filepanels.folder_icons',
+    'Show folder icons');
+  IgnoreGroup.Text := UiText(FLanguage, 'settings.group.ignore_list', 'Ignore list');
+  IgnoreEnabledCheck.Text := UiText(FLanguage, 'viewsettings.ignore_enabled',
+    'Enable ignore list');
+  IgnoreMasksLabel.Text := UiText(FLanguage, 'viewsettings.ignore_masks',
+    'Ignore masks (separated by semicolon):');
+  IgnoreHint.Text := UiText(FLanguage, 'settings.ignore.hint',
+    'Masks and paths separated by semicolons. Changes apply to all panels immediately.');
+  ColorsGroup.Text := UiText(FLanguage, 'settings.group.colors', 'Element colors');
+  ColorMarkLabel.Text := UiText(FLanguage, 'settings.colors.mark', 'Marked row background');
+  ColorCursorLabel.Text := UiText(FLanguage, 'settings.colors.cursor', 'Cursor row background');
+  ColorSelectedLabel.Text := UiText(FLanguage, 'settings.colors.selected',
+    'Marked row text color');
+  SelectedBoldCheck.Text := UiText(FLanguage, 'settings.colors.bold',
+    'Bold text for marked rows');
+  ColorHeaderLabel.Text := UiText(FLanguage, 'settings.colors.header',
+    'Active panel header color');
+  ColorHint.Text := UiText(FLanguage, 'settings.colors.hint',
+    'Colors use #AARRGGBB (or #RRGGBB). Changes apply immediately.');
+  LanguageGroup.Text := UiText(FLanguage, 'settings.group.language', 'Interface language');
+  LanguageHint.Text := UiText(FLanguage, 'settings.language.hint',
+    'The selected language is applied immediately.');
+  PlaceholderLabel.Text := UiText(FLanguage, 'settings.placeholder',
+    'This section is not implemented yet.');
   if Assigned(FPresenter) then
     FPresenter.ApplyLanguage(FLanguage);
 end;
 
-procedure TSettingsForm.Attach(const AInitialBars: TWorkspaceBars;
-  const AOnBarsChanged: TProc<TWorkspaceBars>);
+procedure TSettingsForm.Attach(const ABindings: TSettingsBindings);
 begin
   FreeAndNil(FPresenter);
-  SetLength(FPages, 1);
-  FPages[0] := TViewWindowSettingsPage.Create(Self, AInitialBars, AOnBarsChanged);
+  FreeAndNil(FFileViewState);
+  FFileViewState := TFileViewSettingsState.Create(ABindings.FileView);
+  SetLength(FPages, 5);
+  FPages[0] := TViewWindowSettingsPage.Create(Self, ABindings.Bars,
+    ABindings.OnBarsChanged);
+  FPages[1] := TFilePanelsSettingsPage.Create(Self, FFileViewState,
+    ABindings.OnFileViewChanged);
+  FPages[2] := TIgnoreListSettingsPage.Create(Self, FFileViewState,
+    ABindings.OnFileViewChanged);
+  FPages[3] := TColorsSettingsPage.Create(Self, ABindings.Appearance,
+    ABindings.OnAppearanceChanged);
+  FPages[4] := TLanguageSettingsPage.Create(Self, ABindings.LanguageOptions,
+    ABindings.LanguageCode, ABindings.OnLanguageChanged);
   FPresenter := TSettingsPresenter.Create(Self, FLanguage, FPages);
   FPresenter.Initialize;
 end;
@@ -114,56 +259,169 @@ begin
     FPresenter.Search(SearchEdit.Text);
 end;
 
-procedure TSettingsForm.SectionChange(Sender: TObject);
+procedure TSettingsForm.BarsChange(Sender: TObject);
 begin
-  if FUpdatingList or not Assigned(FPresenter) then
+  NotifyPageChanged;
+end;
+
+procedure TSettingsForm.FilePanelsChange(Sender: TObject);
+begin
+  NotifyPageChanged;
+end;
+
+procedure TSettingsForm.IgnoreChange(Sender: TObject);
+begin
+  NotifyPageChanged;
+end;
+
+procedure TSettingsForm.ColorsChange(Sender: TObject);
+begin
+  if FUpdatingPage then
     Exit;
-  if (SectionsList.ItemIndex >= 0) and (SectionsList.ItemIndex < Length(FVisibleIds)) then
-    FPresenter.SelectSection(FVisibleIds[SectionsList.ItemIndex]);
+  UpdateColorPreviews;
+  NotifyPageChanged;
+end;
+
+procedure TSettingsForm.LanguageChange(Sender: TObject);
+begin
+  NotifyPageChanged;
+end;
+
+procedure TSettingsForm.NotifyPageChanged;
+begin
+  if FUpdatingPage or not Assigned(FPresenter) then
+    Exit;
+  FPresenter.ChangeActivePage;
+end;
+
+procedure TSettingsForm.SectionItemClick(Sender: TObject);
+begin
+  SelectSectionIndex(TSettingsNavItem(Sender).Tag);
+end;
+
+procedure TSettingsForm.SelectSectionIndex(AIndex: Integer);
+begin
+  if Assigned(FPresenter) and (AIndex >= 0) and (AIndex < Length(FVisibleIds)) then
+    FPresenter.SelectSection(FVisibleIds[AIndex]);
+end;
+
+function TSettingsForm.SectionCount: Integer;
+begin
+  Result := Length(FNavItems);
+end;
+
+procedure TSettingsForm.ClearNavItems;
+var
+  Index: Integer;
+begin
+  for Index := High(FNavNodes) downto 0 do
+    FreeAndNil(FNavNodes[Index]);
+  SetLength(FNavNodes, 0);
+  SetLength(FNavItems, 0);
+  SetLength(FVisibleIds, 0);
+  SetLength(FVisibleGroupTitles, 0);
+end;
+
+function TSettingsForm.SameSections(const AItems: TSettingsSectionItems): Boolean;
+var
+  Index: Integer;
+begin
+  Result := Length(AItems) = Length(FNavItems);
+  if not Result then
+    Exit;
+  for Index := 0 to High(AItems) do
+    if (AItems[Index].Id <> FVisibleIds[Index]) or
+       (AItems[Index].Title <> FNavItems[Index].Title) or
+       (AItems[Index].GroupTitle <> FVisibleGroupTitles[Index]) then
+      Exit(False);
+end;
+
+function TSettingsForm.PageLinks: TArray<TControl>;
+begin
+  Result := [ViewBarsPage, FilePanelsPage, IgnoreListPage, ColorsPage, LanguagePage];
+end;
+
+function TSettingsForm.PageIds: TArray<string>;
+begin
+  Result := [SettingsViewWindowSectionId, SettingsFilePanelsSectionId,
+    SettingsIgnoreListSectionId, SettingsColorsSectionId, SettingsLanguageSectionId];
 end;
 
 procedure TSettingsForm.ShowSections(const AItems: TSettingsSectionItems;
   const AActiveId: string);
 var
-  Index, ActiveIndex: Integer;
+  Index: Integer;
   Item: TSettingsSectionItem;
+  NavItem: TSettingsNavItem;
+  GroupFrame: TSettingsNavGroup;
+  LastGroup: string;
 begin
-  FUpdatingList := True;
-  try
+  FActiveSectionId := AActiveId;
+  if not SameSections(AItems) then
+  begin
+    ClearNavItems;
     SetLength(FVisibleIds, Length(AItems));
-    SectionsList.Items.BeginUpdate;
-    try
-      SectionsList.Items.Clear;
-      for Index := 0 to High(AItems) do
+    SetLength(FVisibleGroupTitles, Length(AItems));
+    LastGroup := #0;
+    for Index := 0 to High(AItems) do
+    begin
+      Item := AItems[Index];
+      FVisibleIds[Index] := Item.Id;
+      FVisibleGroupTitles[Index] := Item.GroupTitle;
+      if (Item.GroupTitle <> '') and (Item.GroupTitle <> LastGroup) then
       begin
-        Item := AItems[Index];
-        FVisibleIds[Index] := Item.Id;
-        SectionsList.Items.Add(Item.Title);
+        GroupFrame := TSettingsNavGroup.Create(nil);
+        GroupFrame.Parent := SectionsScroll;
+        GroupFrame.Align := TAlignLayout.Top;
+        GroupFrame.ShowGroup(Item.GroupTitle);
+        SetLength(FNavNodes, Length(FNavNodes) + 1);
+        FNavNodes[High(FNavNodes)] := GroupFrame;
+        LastGroup := Item.GroupTitle;
       end;
-    finally
-      SectionsList.Items.EndUpdate;
+      NavItem := TSettingsNavItem.Create(nil);
+      NavItem.Parent := SectionsScroll;
+      NavItem.Align := TAlignLayout.Top;
+      NavItem.Tag := Index;
+      NavItem.ShowItem(Item.Title, Item.Id = AActiveId);
+      NavItem.OnClick := SectionItemClick;
+      SetLength(FNavNodes, Length(FNavNodes) + 1);
+      FNavNodes[High(FNavNodes)] := NavItem;
+      SetLength(FNavItems, Length(FNavItems) + 1);
+      FNavItems[High(FNavItems)] := NavItem;
     end;
-    ActiveIndex := -1;
-    for Index := 0 to High(FVisibleIds) do
-      if FVisibleIds[Index] = AActiveId then
-      begin
-        ActiveIndex := Index;
-        Break;
-      end;
-    SectionsList.ItemIndex := ActiveIndex;
-  finally
-    FUpdatingList := False;
+    SectionsScroll.ViewportPosition := PointF(0, 0);
   end;
+  for Index := 0 to High(FNavItems) do
+    FNavItems[Index].SetActive(FVisibleIds[Index] = AActiveId);
 end;
 
 procedure TSettingsForm.ShowSection(const ATitle, ADescription, APlaceholder: string;
   AAvailable: Boolean);
+var
+  Links: TArray<TControl>;
+  Ids: TArray<string>;
+  Page: TControl;
+  Index: Integer;
+  Found: Boolean;
 begin
   HeaderLabel.Text := ATitle;
   DescriptionLabel.Text := ADescription;
   PlaceholderLabel.Text := APlaceholder;
-  ViewBarsPage.Visible := AAvailable;
-  PlaceholderLabel.Visible := not AAvailable;
+  Links := PageLinks;
+  Ids := PageIds;
+  for Index := 0 to High(Links) do
+    Links[Index].Visible := False;
+  Found := False;
+  if AAvailable then
+    for Index := 0 to High(Links) do
+      if Ids[Index] = FActiveSectionId then
+      begin
+        Page := Links[Index];
+        Page.Visible := True;
+        Found := True;
+        Break;
+      end;
+  PlaceholderLabel.Visible := not Found;
 end;
 
 procedure TSettingsForm.SetResetEnabled(AEnabled: Boolean);
@@ -173,7 +431,7 @@ end;
 
 procedure TSettingsForm.ShowBars(const ABars: TWorkspaceBars);
 begin
-  FUpdatingBars := True;
+  FUpdatingPage := True;
   try
     ButtonsCheck.IsChecked := WorkspaceBarVisible(ABars, wbButtons);
     DrivesCheck.IsChecked := WorkspaceBarVisible(ABars, wbDrives);
@@ -184,7 +442,7 @@ begin
     CommandLineCheck.IsChecked := WorkspaceBarVisible(ABars, wbCommandLine);
     FKeysCheck.IsChecked := WorkspaceBarVisible(ABars, wbFKeys);
   finally
-    FUpdatingBars := False;
+    FUpdatingPage := False;
   end;
 end;
 
@@ -209,11 +467,159 @@ begin
     Include(Result, wbFKeys);
 end;
 
-procedure TSettingsForm.BarsChange(Sender: TObject);
+procedure TSettingsForm.ShowFilePanels(const ASettings: TFileViewSettings);
 begin
-  if FUpdatingBars or not Assigned(FPresenter) then
+  FFileViewShown := ASettings;
+  FUpdatingPage := True;
+  try
+    HiddenCheck.IsChecked := ASettings.ShowHidden;
+    SystemCheck.IsChecked := ASettings.ShowSystem;
+    DetailedCheck.IsChecked := ASettings.Detailed;
+    TypeColumnCheck.IsChecked := not (dcExtension in ASettings.Hidden);
+    SizeColumnCheck.IsChecked := not (dcSize in ASettings.Hidden);
+    DateColumnCheck.IsChecked := not (dcModified in ASettings.Hidden);
+    FileIconsCheck.IsChecked := not ASettings.HideFileIcons;
+    FolderIconsCheck.IsChecked := not ASettings.HideFolderIcons;
+  finally
+    FUpdatingPage := False;
+  end;
+end;
+
+function TSettingsForm.SelectedFilePanels: TFileViewSettings;
+begin
+  Result := FFileViewShown;
+  Result.ShowHidden := HiddenCheck.IsChecked;
+  Result.ShowSystem := SystemCheck.IsChecked;
+  Result.Detailed := DetailedCheck.IsChecked;
+  if TypeColumnCheck.IsChecked then
+    Exclude(Result.Hidden, dcExtension)
+  else
+    Include(Result.Hidden, dcExtension);
+  if SizeColumnCheck.IsChecked then
+    Exclude(Result.Hidden, dcSize)
+  else
+    Include(Result.Hidden, dcSize);
+  if DateColumnCheck.IsChecked then
+    Exclude(Result.Hidden, dcModified)
+  else
+    Include(Result.Hidden, dcModified);
+  Result.HideFileIcons := not FileIconsCheck.IsChecked;
+  Result.HideFolderIcons := not FolderIconsCheck.IsChecked;
+end;
+
+procedure TSettingsForm.ShowIgnoreList(AEnabled: Boolean; const AMasks: string);
+begin
+  FUpdatingPage := True;
+  try
+    IgnoreEnabledCheck.IsChecked := AEnabled;
+    IgnoreMasksEdit.Text := AMasks;
+  finally
+    FUpdatingPage := False;
+  end;
+end;
+
+function TSettingsForm.SelectedIgnoreEnabled: Boolean;
+begin
+  Result := IgnoreEnabledCheck.IsChecked;
+end;
+
+function TSettingsForm.SelectedIgnoreMasks: string;
+begin
+  Result := IgnoreMasksEdit.Text;
+end;
+
+procedure TSettingsForm.UpdateColorPreview(const AText: string; APreview: TRectangle);
+var
+  Color: Cardinal;
+begin
+  if TryParseHexColor(AText, Color) then
+    APreview.Fill.Color := TAlphaColor(Color);
+end;
+
+procedure TSettingsForm.UpdateColorPreviews;
+begin
+  UpdateColorPreview(MarkColorEdit.Text, MarkColorPreview);
+  UpdateColorPreview(CursorColorEdit.Text, CursorColorPreview);
+  UpdateColorPreview(SelectedColorEdit.Text, SelectedColorPreview);
+  UpdateColorPreview(HeaderColorEdit.Text, HeaderColorPreview);
+end;
+
+procedure TSettingsForm.ShowColors(const AAppearance: TFilePanelAppearance);
+begin
+  FColorShown := AAppearance;
+  FUpdatingPage := True;
+  try
+    MarkColorEdit.Text := HexColorText(AAppearance.MarkColor);
+    CursorColorEdit.Text := HexColorText(AAppearance.CursorColor);
+    SelectedColorEdit.Text := HexColorText(AAppearance.SelectedTextColor);
+    HeaderColorEdit.Text := HexColorText(AAppearance.HeaderActiveColor);
+    SelectedBoldCheck.IsChecked := AAppearance.SelectedTextBold;
+    MarkColorPreview.Fill.Color := TAlphaColor(AAppearance.MarkColor);
+    CursorColorPreview.Fill.Color := TAlphaColor(AAppearance.CursorColor);
+    SelectedColorPreview.Fill.Color := TAlphaColor(AAppearance.SelectedTextColor);
+    HeaderColorPreview.Fill.Color := TAlphaColor(AAppearance.HeaderActiveColor);
+  finally
+    FUpdatingPage := False;
+  end;
+end;
+
+function TSettingsForm.TrySelectedColors(out AAppearance: TFilePanelAppearance): Boolean;
+var
+  MarkColor, CursorColor, SelectedColor, HeaderColor: Cardinal;
+begin
+  AAppearance := FColorShown;
+  Result := False;
+  if not TryParseHexColor(MarkColorEdit.Text, MarkColor) then
     Exit;
-  FPresenter.ChangeActivePage;
+  if not TryParseHexColor(CursorColorEdit.Text, CursorColor) then
+    Exit;
+  if not TryParseHexColor(SelectedColorEdit.Text, SelectedColor) then
+    Exit;
+  if not TryParseHexColor(HeaderColorEdit.Text, HeaderColor) then
+    Exit;
+  AAppearance.MarkColor := MarkColor;
+  AAppearance.CursorColor := CursorColor;
+  AAppearance.SelectedTextColor := SelectedColor;
+  AAppearance.HeaderActiveColor := HeaderColor;
+  AAppearance.SelectedTextBold := SelectedBoldCheck.IsChecked;
+  Result := True;
+end;
+
+procedure TSettingsForm.ShowLanguage(const AOptions: TLanguageOptions;
+  const ACode: string);
+var
+  Option: TLanguageOption;
+  Index, ActiveIndex: Integer;
+begin
+  FUpdatingPage := True;
+  try
+    LanguageCombo.Items.Clear;
+    SetLength(FLanguageCodes, Length(AOptions));
+    ActiveIndex := 0;
+    for Index := 0 to High(AOptions) do
+    begin
+      Option := AOptions[Index];
+      FLanguageCodes[Index] := Option.Code;
+      LanguageCombo.Items.Add(Option.Name);
+      if SameText(Option.Code, ACode) then
+        ActiveIndex := Index;
+    end;
+    if Length(AOptions) > 0 then
+      LanguageCombo.ItemIndex := ActiveIndex
+    else
+      LanguageCombo.ItemIndex := -1;
+  finally
+    FUpdatingPage := False;
+  end;
+end;
+
+function TSettingsForm.SelectedLanguageCode: string;
+begin
+  if (LanguageCombo.ItemIndex >= 0) and
+     (LanguageCombo.ItemIndex < Length(FLanguageCodes)) then
+    Result := FLanguageCodes[LanguageCombo.ItemIndex]
+  else
+    Result := '';
 end;
 
 procedure TSettingsForm.ResetClick(Sender: TObject);

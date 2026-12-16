@@ -1,159 +1,663 @@
 object SettingsForm: TSettingsForm
   Caption = 'Settings'
-  ClientWidth = 720
-  ClientHeight = 520
+  ClientWidth = 960
+  ClientHeight = 660
   Position = OwnerFormCenter
-  Padding.Left = 10.000000000000000000
-  Padding.Top = 10.000000000000000000
-  Padding.Right = 10.000000000000000000
-  Padding.Bottom = 10.000000000000000000
-  object ContentLayout: TLayout
+  object Background: TRectangle
     Align = Client
-    object Sidebar: TLayout
-      Align = Left
-      Size.Width = 220.000000000000000000
-      Size.PlatformDefault = False
-      object SearchEdit: TEdit
-        Align = Top
-        Size.Height = 28.000000000000000000
-        Size.PlatformDefault = False
-        TextPrompt = 'Search settings'
-        OnChange = SearchChange
-      end
-      object SectionsList: TListBox
-        Align = Client
-        OnChange = SectionChange
-      end
-    end
-    object MainArea: TLayout
+    Fill.Color = xFFF3F5F9
+    Stroke.Kind = None
+    object ContentLayout: TLayout
       Align = Client
-      Padding.Left = 14.000000000000000000
-      Padding.Right = 4.000000000000000000
-      object HeaderLabel: TLabel
-        Align = Top
-        Size.Height = 30.000000000000000000
+      object Sidebar: TRectangle
+        Align = Left
+        Size.Width = 270.000000000000000000
         Size.PlatformDefault = False
-        Text = 'View window'
-      end
-      object DescriptionLabel: TLabel
-        Align = Top
-        Size.Height = 42.000000000000000000
-        Size.PlatformDefault = False
-        Text = 'Components of the main window and panel bars.'
-        TextSettings.WordWrap = True
-      end
-      object PageHost: TLayout
-        Align = Client
-        object ViewBarsPage: TLayout
-          Align = Client
-          object BarsLabel: TLabel
-            Align = Top
-            Size.Height = 26.000000000000000000
-            Size.PlatformDefault = False
-            Text = 'Panel bars'
-          end
-          object ButtonsCheck: TCheckBox
-            Align = Top
-            Size.Height = 26.000000000000000000
-            Size.PlatformDefault = False
-            Text = 'Action buttons'
-            IsChecked = True
-            OnChange = BarsChange
-          end
-          object DrivesCheck: TCheckBox
-            Align = Top
-            Size.Height = 26.000000000000000000
-            Size.PlatformDefault = False
-            Text = 'Drives'
-            IsChecked = True
-            OnChange = BarsChange
-          end
-          object BookmarksCheck: TCheckBox
-            Align = Top
-            Size.Height = 26.000000000000000000
-            Size.PlatformDefault = False
-            Text = 'Bookmarks'
-            IsChecked = True
-            OnChange = BarsChange
-          end
-          object QuickFoldersCheck: TCheckBox
-            Align = Top
-            Size.Height = 26.000000000000000000
-            Size.PlatformDefault = False
-            Text = 'Quick folders'
-            IsChecked = True
-            OnChange = BarsChange
-          end
-          object PathCheck: TCheckBox
-            Align = Top
-            Size.Height = 26.000000000000000000
-            Size.PlatformDefault = False
-            Text = 'Path bar'
-            IsChecked = True
-            OnChange = BarsChange
-          end
-          object StatusCheck: TCheckBox
-            Align = Top
-            Size.Height = 26.000000000000000000
-            Size.PlatformDefault = False
-            Text = 'Status bar'
-            IsChecked = True
-            OnChange = BarsChange
-          end
-          object CommandLineCheck: TCheckBox
-            Align = Top
-            Size.Height = 26.000000000000000000
-            Size.PlatformDefault = False
-            Text = 'Command line'
-            IsChecked = True
-            OnChange = BarsChange
-          end
-          object FKeysCheck: TCheckBox
-            Align = Top
-            Size.Height = 26.000000000000000000
-            Size.PlatformDefault = False
-            Text = 'Function keys'
-            IsChecked = True
-            OnChange = BarsChange
-          end
-        end
-        object PlaceholderLabel: TLabel
+        Fill.Color = xFF17253F
+        Stroke.Kind = None
+        object BrandLabel: TLabel
           Align = Top
-          Size.Height = 30.000000000000000000
+          Size.Height = 42.000000000000000000
           Size.PlatformDefault = False
-          Text = 'This section is not implemented yet.'
-          TextSettings.WordWrap = True
-          Visible = False
+          Margins.Left = 20.000000000000000000
+          Margins.Top = 20.000000000000000000
+          Margins.Right = 20.000000000000000000
+          StyledSettings = [Family, Style]
+          TextSettings.Font.Size = 28.000000000000000000
+          TextSettings.Font.Style = [fsBold]
+          TextSettings.FontColor = xFFFFFFFF
+          TextSettings.VertAlign = Center
+          Text = 'FF2P'
+        end
+        object BrandSubtitle: TLabel
+          Align = Top
+          Size.Height = 22.000000000000000000
+          Size.PlatformDefault = False
+          Margins.Left = 22.000000000000000000
+          Margins.Right = 20.000000000000000000
+          StyledSettings = [Family, Style]
+          TextSettings.Font.Size = 12.000000000000000000
+          TextSettings.FontColor = xFFB8C6DC
+          TextSettings.VertAlign = Center
+          Text = 'Settings'
+        end
+        object SearchEdit: TEdit
+          Align = Top
+          Size.Height = 36.000000000000000000
+          Size.PlatformDefault = False
+          Margins.Left = 14.000000000000000000
+          Margins.Top = 18.000000000000000000
+          Margins.Right = 14.000000000000000000
+          TextPrompt = 'Search settings'
+          OnChange = SearchChange
+        end
+        object SectionsScroll: TVertScrollBox
+          Align = Client
+          Margins.Top = 12.000000000000000000
+          Margins.Bottom = 10.000000000000000000
         end
       end
-    end
-  end
-  object Footer: TLayout
-    Align = Bottom
-    Size.Height = 38.000000000000000000
-    Size.PlatformDefault = False
-    object HelpButton: TButton
-      Align = Left
-      Size.Width = 90.000000000000000000
-      Size.PlatformDefault = False
-      Text = 'Help'
-      OnClick = HelpClick
-    end
-    object ResetButton: TButton
-      Align = Right
-      Size.Width = 120.000000000000000000
-      Size.PlatformDefault = False
-      Text = 'Reset section'
-      OnClick = ResetClick
-    end
-    object CloseButton: TButton
-      Align = Right
-      Size.Width = 90.000000000000000000
-      Size.PlatformDefault = False
-      Text = 'Close'
-      Default = True
-      Cancel = True
-      OnClick = CloseClick
+      object MainArea: TLayout
+        Align = Client
+        Padding.Left = 30.000000000000000000
+        Padding.Top = 24.000000000000000000
+        Padding.Right = 28.000000000000000000
+        Padding.Bottom = 16.000000000000000000
+        object HeaderLabel: TLabel
+          Align = Top
+          Size.Height = 40.000000000000000000
+          Size.PlatformDefault = False
+          StyledSettings = [Family, Style]
+          TextSettings.Font.Size = 24.000000000000000000
+          TextSettings.Font.Style = [fsBold]
+          TextSettings.FontColor = xFF2563EB
+          TextSettings.VertAlign = Center
+          Text = 'View window'
+        end
+        object DescriptionLabel: TLabel
+          Align = Top
+          Size.Height = 40.000000000000000000
+          Size.PlatformDefault = False
+          StyledSettings = [Family, Style]
+          TextSettings.Font.Size = 12.000000000000000000
+          TextSettings.FontColor = xFF5B687A
+          TextSettings.WordWrap = True
+          Text = 'Components of the main window and panel bars.'
+        end
+        object Footer: TLayout
+          Align = Bottom
+          Size.Height = 44.000000000000000000
+          Size.PlatformDefault = False
+          object HelpButton: TButton
+            Align = Left
+            Size.Width = 104.000000000000000000
+            Size.PlatformDefault = False
+            Text = 'Help'
+            OnClick = HelpClick
+          end
+          object CloseButton: TButton
+            Align = Right
+            Size.Width = 104.000000000000000000
+            Size.PlatformDefault = False
+            Text = 'Close'
+            Default = True
+            Cancel = True
+            OnClick = CloseClick
+          end
+          object ResetButton: TButton
+            Align = Right
+            Size.Width = 148.000000000000000000
+            Size.PlatformDefault = False
+            Margins.Right = 10.000000000000000000
+            Text = 'Reset section'
+            OnClick = ResetClick
+          end
+        end
+        object PageCard: TRectangle
+          Align = Client
+          Margins.Top = 10.000000000000000000
+          Margins.Bottom = 14.000000000000000000
+          Padding.Left = 22.000000000000000000
+          Padding.Top = 18.000000000000000000
+          Padding.Right = 22.000000000000000000
+          Padding.Bottom = 18.000000000000000000
+          XRadius = 12.000000000000000000
+          YRadius = 12.000000000000000000
+          Fill.Color = claWhite
+          Stroke.Color = xFFE1E7EF
+          object PageHost: TLayout
+            Align = Client
+            object ViewBarsPage: TLayout
+              Align = Client
+              object ViewPanelsGroup: TLabel
+                Align = Top
+                Size.Height = 26.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.Font.Style = [fsBold]
+                TextSettings.FontColor = xFF2563EB
+                TextSettings.VertAlign = Center
+                Text = 'Panel bars'
+              end
+              object ViewPanelsDivider: TRectangle
+                Align = Top
+                Size.Height = 1.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 2.000000000000000000
+                Margins.Bottom = 8.000000000000000000
+                Fill.Color = xFFE7ECF3
+                Stroke.Kind = None
+              end
+              object ButtonsCheck: TCheckBox
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Action buttons'
+                IsChecked = True
+                OnChange = BarsChange
+              end
+              object DrivesCheck: TCheckBox
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Drives'
+                IsChecked = True
+                OnChange = BarsChange
+              end
+              object BookmarksCheck: TCheckBox
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Bookmarks'
+                IsChecked = True
+                OnChange = BarsChange
+              end
+              object QuickFoldersCheck: TCheckBox
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Quick folders'
+                IsChecked = True
+                OnChange = BarsChange
+              end
+              object ViewRowsGroup: TLabel
+                Align = Top
+                Size.Height = 26.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 14.000000000000000000
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.Font.Style = [fsBold]
+                TextSettings.FontColor = xFF2563EB
+                TextSettings.VertAlign = Center
+                Text = 'Window rows'
+              end
+              object ViewRowsDivider: TRectangle
+                Align = Top
+                Size.Height = 1.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 2.000000000000000000
+                Margins.Bottom = 8.000000000000000000
+                Fill.Color = xFFE7ECF3
+                Stroke.Kind = None
+              end
+              object PathCheck: TCheckBox
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Path bar'
+                IsChecked = True
+                OnChange = BarsChange
+              end
+              object StatusCheck: TCheckBox
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Status bar'
+                IsChecked = True
+                OnChange = BarsChange
+              end
+              object CommandLineCheck: TCheckBox
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Command line'
+                IsChecked = True
+                OnChange = BarsChange
+              end
+              object FKeysCheck: TCheckBox
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Function keys'
+                IsChecked = True
+                OnChange = BarsChange
+              end
+            end
+            object FilePanelsPage: TLayout
+              Align = Client
+              Visible = False
+              object FileDisplayGroup: TLabel
+                Align = Top
+                Size.Height = 26.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.Font.Style = [fsBold]
+                TextSettings.FontColor = xFF2563EB
+                TextSettings.VertAlign = Center
+                Text = 'File display'
+              end
+              object FileDisplayDivider: TRectangle
+                Align = Top
+                Size.Height = 1.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 2.000000000000000000
+                Margins.Bottom = 8.000000000000000000
+                Fill.Color = xFFE7ECF3
+                Stroke.Kind = None
+              end
+              object HiddenCheck: TCheckBox
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Show hidden files'
+                OnChange = FilePanelsChange
+              end
+              object SystemCheck: TCheckBox
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Show system files'
+                OnChange = FilePanelsChange
+              end
+              object DetailedCheck: TCheckBox
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Detailed list with columns'
+                IsChecked = True
+                OnChange = FilePanelsChange
+              end
+              object ColumnsGroup: TLabel
+                Align = Top
+                Size.Height = 26.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 14.000000000000000000
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.Font.Style = [fsBold]
+                TextSettings.FontColor = xFF2563EB
+                TextSettings.VertAlign = Center
+                Text = 'Columns'
+              end
+              object ColumnsDivider: TRectangle
+                Align = Top
+                Size.Height = 1.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 2.000000000000000000
+                Margins.Bottom = 8.000000000000000000
+                Fill.Color = xFFE7ECF3
+                Stroke.Kind = None
+              end
+              object TypeColumnCheck: TCheckBox
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Type column'
+                IsChecked = True
+                OnChange = FilePanelsChange
+              end
+              object SizeColumnCheck: TCheckBox
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Size column'
+                IsChecked = True
+                OnChange = FilePanelsChange
+              end
+              object DateColumnCheck: TCheckBox
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Date column'
+                IsChecked = True
+                OnChange = FilePanelsChange
+              end
+              object IconsGroup: TLabel
+                Align = Top
+                Size.Height = 26.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 14.000000000000000000
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.Font.Style = [fsBold]
+                TextSettings.FontColor = xFF2563EB
+                TextSettings.VertAlign = Center
+                Text = 'Icons'
+              end
+              object IconsDivider: TRectangle
+                Align = Top
+                Size.Height = 1.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 2.000000000000000000
+                Margins.Bottom = 8.000000000000000000
+                Fill.Color = xFFE7ECF3
+                Stroke.Kind = None
+              end
+              object FileIconsCheck: TCheckBox
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Show file icons'
+                IsChecked = True
+                OnChange = FilePanelsChange
+              end
+              object FolderIconsCheck: TCheckBox
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Show folder icons'
+                IsChecked = True
+                OnChange = FilePanelsChange
+              end
+            end
+            object IgnoreListPage: TLayout
+              Align = Client
+              Visible = False
+              object IgnoreGroup: TLabel
+                Align = Top
+                Size.Height = 26.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.Font.Style = [fsBold]
+                TextSettings.FontColor = xFF2563EB
+                TextSettings.VertAlign = Center
+                Text = 'Ignore list'
+              end
+              object IgnoreDivider: TRectangle
+                Align = Top
+                Size.Height = 1.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 2.000000000000000000
+                Margins.Bottom = 8.000000000000000000
+                Fill.Color = xFFE7ECF3
+                Stroke.Kind = None
+              end
+              object IgnoreEnabledCheck: TCheckBox
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Enable ignore list'
+                IsChecked = True
+                OnChange = IgnoreChange
+              end
+              object IgnoreMasksLabel: TLabel
+                Align = Top
+                Size.Height = 24.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 10.000000000000000000
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 12.000000000000000000
+                TextSettings.FontColor = xFF1F2D48
+                TextSettings.VertAlign = Center
+                Text = 'Ignore masks (separated by semicolon):'
+              end
+              object IgnoreMasksEdit: TEdit
+                Align = Top
+                Size.Height = 34.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 4.000000000000000000
+                OnChange = IgnoreChange
+              end
+              object IgnoreHint: TLabel
+                Align = Top
+                Size.Height = 40.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 10.000000000000000000
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.FontColor = xFF6B7788
+                TextSettings.WordWrap = True
+                Text = 'Masks and paths separated by semicolons. Changes apply to all panels immediately.'
+              end
+            end
+            object ColorsPage: TLayout
+              Align = Client
+              Visible = False
+              object ColorsGroup: TLabel
+                Align = Top
+                Size.Height = 26.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.Font.Style = [fsBold]
+                TextSettings.FontColor = xFF2563EB
+                TextSettings.VertAlign = Center
+                Text = 'Element colors'
+              end
+              object ColorsDivider: TRectangle
+                Align = Top
+                Size.Height = 1.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 2.000000000000000000
+                Margins.Bottom = 8.000000000000000000
+                Fill.Color = xFFE7ECF3
+                Stroke.Kind = None
+              end
+              object MarkRow: TLayout
+                Align = Top
+                Size.Height = 38.000000000000000000
+                Size.PlatformDefault = False
+                object ColorMarkLabel: TLabel
+                  Align = Client
+                  StyledSettings = [Family, Style]
+                  TextSettings.Font.Size = 12.000000000000000000
+                  TextSettings.FontColor = xFF1F2D48
+                  TextSettings.VertAlign = Center
+                  Text = 'Marked row background'
+                end
+                object MarkColorEdit: TEdit
+                  Align = Right
+                  Size.Width = 122.000000000000000000
+                  Size.PlatformDefault = False
+                  Margins.Top = 3.000000000000000000
+                  Margins.Bottom = 3.000000000000000000
+                  OnChange = ColorsChange
+                end
+                object MarkColorPreview: TRectangle
+                  Align = Right
+                  Size.Width = 26.000000000000000000
+                  Size.PlatformDefault = False
+                  Margins.Top = 7.000000000000000000
+                  Margins.Right = 8.000000000000000000
+                  Margins.Bottom = 7.000000000000000000
+                  XRadius = 4.000000000000000000
+                  YRadius = 4.000000000000000000
+                  Fill.Color = xFFD8EBFF
+                  Stroke.Color = xFFD0D8E2
+                end
+              end
+              object CursorRow: TLayout
+                Align = Top
+                Size.Height = 38.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 4.000000000000000000
+                object ColorCursorLabel: TLabel
+                  Align = Client
+                  StyledSettings = [Family, Style]
+                  TextSettings.Font.Size = 12.000000000000000000
+                  TextSettings.FontColor = xFF1F2D48
+                  TextSettings.VertAlign = Center
+                  Text = 'Cursor row background'
+                end
+                object CursorColorEdit: TEdit
+                  Align = Right
+                  Size.Width = 122.000000000000000000
+                  Size.PlatformDefault = False
+                  Margins.Top = 3.000000000000000000
+                  Margins.Bottom = 3.000000000000000000
+                  OnChange = ColorsChange
+                end
+                object CursorColorPreview: TRectangle
+                  Align = Right
+                  Size.Width = 26.000000000000000000
+                  Size.PlatformDefault = False
+                  Margins.Top = 7.000000000000000000
+                  Margins.Right = 8.000000000000000000
+                  Margins.Bottom = 7.000000000000000000
+                  XRadius = 4.000000000000000000
+                  YRadius = 4.000000000000000000
+                  Fill.Color = xFF9BCDF7
+                  Stroke.Color = xFFD0D8E2
+                end
+              end
+              object SelectedRow: TLayout
+                Align = Top
+                Size.Height = 38.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 4.000000000000000000
+                object ColorSelectedLabel: TLabel
+                  Align = Client
+                  StyledSettings = [Family, Style]
+                  TextSettings.Font.Size = 12.000000000000000000
+                  TextSettings.FontColor = xFF1F2D48
+                  TextSettings.VertAlign = Center
+                  Text = 'Marked row text color'
+                end
+                object SelectedColorEdit: TEdit
+                  Align = Right
+                  Size.Width = 122.000000000000000000
+                  Size.PlatformDefault = False
+                  Margins.Top = 3.000000000000000000
+                  Margins.Bottom = 3.000000000000000000
+                  OnChange = ColorsChange
+                end
+                object SelectedColorPreview: TRectangle
+                  Align = Right
+                  Size.Width = 26.000000000000000000
+                  Size.PlatformDefault = False
+                  Margins.Top = 7.000000000000000000
+                  Margins.Right = 8.000000000000000000
+                  Margins.Bottom = 7.000000000000000000
+                  XRadius = 4.000000000000000000
+                  YRadius = 4.000000000000000000
+                  Fill.Color = xFFFF0000
+                  Stroke.Color = xFFD0D8E2
+                end
+              end
+              object SelectedBoldCheck: TCheckBox
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 2.000000000000000000
+                Text = 'Bold text for marked rows'
+                IsChecked = True
+                OnChange = ColorsChange
+              end
+              object HeaderRow: TLayout
+                Align = Top
+                Size.Height = 38.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 6.000000000000000000
+                object ColorHeaderLabel: TLabel
+                  Align = Client
+                  StyledSettings = [Family, Style]
+                  TextSettings.Font.Size = 12.000000000000000000
+                  TextSettings.FontColor = xFF1F2D48
+                  TextSettings.VertAlign = Center
+                  Text = 'Active panel header color'
+                end
+                object HeaderColorEdit: TEdit
+                  Align = Right
+                  Size.Width = 122.000000000000000000
+                  Size.PlatformDefault = False
+                  Margins.Top = 3.000000000000000000
+                  Margins.Bottom = 3.000000000000000000
+                  OnChange = ColorsChange
+                end
+                object HeaderColorPreview: TRectangle
+                  Align = Right
+                  Size.Width = 26.000000000000000000
+                  Size.PlatformDefault = False
+                  Margins.Top = 7.000000000000000000
+                  Margins.Right = 8.000000000000000000
+                  Margins.Bottom = 7.000000000000000000
+                  XRadius = 4.000000000000000000
+                  YRadius = 4.000000000000000000
+                  Fill.Color = xFFB9D2EE
+                  Stroke.Color = xFFD0D8E2
+                end
+              end
+              object ColorHint: TLabel
+                Align = Top
+                Size.Height = 36.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 10.000000000000000000
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.FontColor = xFF6B7788
+                TextSettings.WordWrap = True
+                Text = 'Colors use #AARRGGBB (or #RRGGBB). Changes apply immediately.'
+              end
+            end
+            object LanguagePage: TLayout
+              Align = Client
+              Visible = False
+              object LanguageGroup: TLabel
+                Align = Top
+                Size.Height = 26.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.Font.Style = [fsBold]
+                TextSettings.FontColor = xFF2563EB
+                TextSettings.VertAlign = Center
+                Text = 'Interface language'
+              end
+              object LanguageDivider: TRectangle
+                Align = Top
+                Size.Height = 1.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 2.000000000000000000
+                Margins.Bottom = 8.000000000000000000
+                Fill.Color = xFFE7ECF3
+                Stroke.Kind = None
+              end
+              object LanguageCombo: TComboBox
+                Align = Top
+                Size.Height = 34.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 4.000000000000000000
+                OnChange = LanguageChange
+              end
+              object LanguageHint: TLabel
+                Align = Top
+                Size.Height = 32.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 10.000000000000000000
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.FontColor = xFF6B7788
+                TextSettings.WordWrap = True
+                Text = 'The selected language is applied immediately.'
+              end
+            end
+            object PlaceholderLabel: TLabel
+              Align = Top
+              Size.Height = 34.000000000000000000
+              Size.PlatformDefault = False
+              StyledSettings = [Family, Style]
+              TextSettings.FontColor = xFF5B687A
+              TextSettings.WordWrap = True
+              Text = 'This section is not implemented yet.'
+              Visible = False
+            end
+          end
+        end
+      end
     end
   end
 end

@@ -4,21 +4,28 @@ interface
 
 uses
   System.SysUtils,
+  FF2P.Presentation.FileView,
   FF2P.Presentation.Language,
   FF2P.Presentation.Workspace;
 
 const
   SettingsViewWindowSectionId = 'view-window';
+  SettingsFilePanelsSectionId = 'file-panels';
+  SettingsIgnoreListSectionId = 'ignore-list';
+  SettingsColorsSectionId = 'colors';
+  SettingsLanguageSectionId = 'language';
 
 type
   TSettingsSectionDef = record
     Id: string;
     TitleKey, TitleDefault: string;
     DescriptionKey, DescriptionDefault: string;
+    GroupKey, GroupDefault: string;
   end;
 
   TSettingsSectionItem = record
     Id, Title, Description: string;
+    GroupKey, GroupTitle: string;
     Available: Boolean;
   end;
 
@@ -35,11 +42,44 @@ type
     function SelectedBars: TWorkspaceBars;
   end;
 
+  IFilePanelsSettingsView = interface
+    procedure ShowFilePanels(const ASettings: TFileViewSettings);
+    function SelectedFilePanels: TFileViewSettings;
+  end;
+
+  IIgnoreListSettingsView = interface
+    procedure ShowIgnoreList(AEnabled: Boolean; const AMasks: string);
+    function SelectedIgnoreEnabled: Boolean;
+    function SelectedIgnoreMasks: string;
+  end;
+
+  IColorsSettingsView = interface
+    procedure ShowColors(const AAppearance: TFilePanelAppearance);
+    function TrySelectedColors(out AAppearance: TFilePanelAppearance): Boolean;
+  end;
+
+  ILanguageSettingsView = interface
+    procedure ShowLanguage(const AOptions: TLanguageOptions; const ACode: string);
+    function SelectedLanguageCode: string;
+  end;
+
   ISettingsPage = interface
     function SectionId: string;
     procedure Load;
     procedure Reset;
     procedure Changed;
+  end;
+
+  TSettingsBindings = record
+    Bars: TWorkspaceBars;
+    FileView: TFileViewSettings;
+    Appearance: TFilePanelAppearance;
+    LanguageCode: string;
+    LanguageOptions: TLanguageOptions;
+    OnBarsChanged: TProc<TWorkspaceBars>;
+    OnFileViewChanged: TProc<TFileViewSettings>;
+    OnAppearanceChanged: TProc<TFilePanelAppearance>;
+    OnLanguageChanged: TProc<string>;
   end;
 
   TViewWindowSettingsPage = class(TInterfacedObject, ISettingsPage)
@@ -56,6 +96,77 @@ type
     procedure Reset;
     procedure Changed;
     property Bars: TWorkspaceBars read FBars;
+  end;
+
+  TFileViewSettingsState = class
+  private
+    FSettings: TFileViewSettings;
+  public
+    constructor Create(const AInitial: TFileViewSettings);
+    property Settings: TFileViewSettings read FSettings write FSettings;
+  end;
+
+  TFilePanelsSettingsPage = class(TInterfacedObject, ISettingsPage)
+  private
+    FView: IFilePanelsSettingsView;
+    FState: TFileViewSettingsState;
+    FOnChanged: TProc<TFileViewSettings>;
+    procedure Store(const ASettings: TFileViewSettings);
+  public
+    constructor Create(const AView: IFilePanelsSettingsView;
+      const AState: TFileViewSettingsState; const AOnChanged: TProc<TFileViewSettings>);
+    function SectionId: string;
+    procedure Load;
+    procedure Reset;
+    procedure Changed;
+  end;
+
+  TIgnoreListSettingsPage = class(TInterfacedObject, ISettingsPage)
+  private
+    FView: IIgnoreListSettingsView;
+    FState: TFileViewSettingsState;
+    FOnChanged: TProc<TFileViewSettings>;
+    procedure Store(const ASettings: TFileViewSettings);
+  public
+    constructor Create(const AView: IIgnoreListSettingsView;
+      const AState: TFileViewSettingsState; const AOnChanged: TProc<TFileViewSettings>);
+    function SectionId: string;
+    procedure Load;
+    procedure Reset;
+    procedure Changed;
+  end;
+
+  TColorsSettingsPage = class(TInterfacedObject, ISettingsPage)
+  private
+    FView: IColorsSettingsView;
+    FAppearance: TFilePanelAppearance;
+    FOnChanged: TProc<TFilePanelAppearance>;
+    procedure Store(const AAppearance: TFilePanelAppearance);
+  public
+    constructor Create(const AView: IColorsSettingsView;
+      const AInitial: TFilePanelAppearance;
+      const AOnChanged: TProc<TFilePanelAppearance>);
+    function SectionId: string;
+    procedure Load;
+    procedure Reset;
+    procedure Changed;
+  end;
+
+  TLanguageSettingsPage = class(TInterfacedObject, ISettingsPage)
+  private
+    FView: ILanguageSettingsView;
+    FOptions: TLanguageOptions;
+    FCode: string;
+    FOnChanged: TProc<string>;
+    procedure Store(const ACode: string);
+  public
+    constructor Create(const AView: ILanguageSettingsView;
+      const AOptions: TLanguageOptions; const ACode: string;
+      const AOnChanged: TProc<string>);
+    function SectionId: string;
+    procedure Load;
+    procedure Reset;
+    procedure Changed;
   end;
 
   TSettingsPresenter = class
@@ -97,9 +208,22 @@ begin
   Result.TitleDefault := ATitleDefault;
   Result.DescriptionKey := ADescriptionKey;
   Result.DescriptionDefault := ADescriptionDefault;
+  Result.GroupKey := '';
+  Result.GroupDefault := '';
 end;
 
 function SettingsSectionDefs: TArray<TSettingsSectionDef>;
+const
+  GroupKeys: array[0..2] of string = (
+    'settings.group.interface', 'settings.group.operations', 'settings.group.tools');
+  GroupDefaults: array[0..2] of string = (
+    'Interface', 'Operations', 'Tools and network');
+  SectionGroups: array[0..25] of Integer = (
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    1, 1, 1, 1, 1,
+    2, 2, 2, 2, 2, 2, 2, 2, 2, 2);
+var
+  Index: Integer;
 begin
   Result := [
     MakeSection('view-window', 'settings.section.view.title', 'View window',
@@ -155,6 +279,11 @@ begin
     MakeSection('misc', 'settings.section.misc.title', 'Miscellaneous',
       'settings.section.misc.desc', 'Confirmations, key bindings and sounds.')
   ];
+  for Index := 0 to High(Result) do
+  begin
+    Result[Index].GroupKey := GroupKeys[SectionGroups[Index]];
+    Result[Index].GroupDefault := GroupDefaults[SectionGroups[Index]];
+  end;
 end;
 
 function FilterSettingsSections(const AItems: TSettingsSectionItems;
@@ -213,6 +342,240 @@ begin
   Store(FView.SelectedBars);
 end;
 
+function SameFilePanels(const ALeft, ARight: TFileViewSettings): Boolean;
+begin
+  Result := (ALeft.ShowHidden = ARight.ShowHidden) and
+    (ALeft.ShowSystem = ARight.ShowSystem) and
+    (ALeft.Detailed = ARight.Detailed) and
+    (ALeft.Hidden = ARight.Hidden) and
+    (ALeft.HideFileIcons = ARight.HideFileIcons) and
+    (ALeft.HideFolderIcons = ARight.HideFolderIcons);
+end;
+
+constructor TFileViewSettingsState.Create(const AInitial: TFileViewSettings);
+begin
+  inherited Create;
+  FSettings := AInitial;
+end;
+
+constructor TFilePanelsSettingsPage.Create(const AView: IFilePanelsSettingsView;
+  const AState: TFileViewSettingsState; const AOnChanged: TProc<TFileViewSettings>);
+begin
+  inherited Create;
+  FView := AView;
+  FState := AState;
+  FOnChanged := AOnChanged;
+end;
+
+function TFilePanelsSettingsPage.SectionId: string;
+begin
+  Result := SettingsFilePanelsSectionId;
+end;
+
+procedure TFilePanelsSettingsPage.Store(const ASettings: TFileViewSettings);
+begin
+  if SameFilePanels(FState.Settings, ASettings) then
+    Exit;
+  FState.Settings := ASettings;
+  if Assigned(FOnChanged) then
+    FOnChanged(FState.Settings);
+end;
+
+procedure TFilePanelsSettingsPage.Load;
+begin
+  FView.ShowFilePanels(FState.Settings);
+end;
+
+procedure TFilePanelsSettingsPage.Reset;
+var
+  Defaults, Updated: TFileViewSettings;
+begin
+  Defaults := DefaultFileViewSettings;
+  Updated := FState.Settings;
+  Updated.ShowHidden := Defaults.ShowHidden;
+  Updated.ShowSystem := Defaults.ShowSystem;
+  Updated.Detailed := Defaults.Detailed;
+  Updated.Hidden := Defaults.Hidden;
+  Updated.HideFileIcons := Defaults.HideFileIcons;
+  Updated.HideFolderIcons := Defaults.HideFolderIcons;
+  FState.Settings := Updated;
+  FView.ShowFilePanels(FState.Settings);
+  if Assigned(FOnChanged) then
+    FOnChanged(FState.Settings);
+end;
+
+procedure TFilePanelsSettingsPage.Changed;
+begin
+  Store(FView.SelectedFilePanels);
+end;
+
+constructor TIgnoreListSettingsPage.Create(const AView: IIgnoreListSettingsView;
+  const AState: TFileViewSettingsState; const AOnChanged: TProc<TFileViewSettings>);
+begin
+  inherited Create;
+  FView := AView;
+  FState := AState;
+  FOnChanged := AOnChanged;
+end;
+
+function TIgnoreListSettingsPage.SectionId: string;
+begin
+  Result := SettingsIgnoreListSectionId;
+end;
+
+procedure TIgnoreListSettingsPage.Store(const ASettings: TFileViewSettings);
+begin
+  if (FState.Settings.IgnoreEnabled = ASettings.IgnoreEnabled) and
+     (IgnoreMasksText(FState.Settings) = IgnoreMasksText(ASettings)) then
+    Exit;
+  FState.Settings := ASettings;
+  if Assigned(FOnChanged) then
+    FOnChanged(FState.Settings);
+end;
+
+procedure TIgnoreListSettingsPage.Load;
+begin
+  FView.ShowIgnoreList(FState.Settings.IgnoreEnabled,
+    IgnoreMasksText(FState.Settings));
+end;
+
+procedure TIgnoreListSettingsPage.Reset;
+var
+  Defaults, Updated: TFileViewSettings;
+begin
+  Defaults := DefaultFileViewSettings;
+  Updated := FState.Settings;
+  Updated.IgnoreEnabled := Defaults.IgnoreEnabled;
+  Updated.IgnoreMasks := nil;
+  FState.Settings := Updated;
+  FView.ShowIgnoreList(FState.Settings.IgnoreEnabled,
+    IgnoreMasksText(FState.Settings));
+  if Assigned(FOnChanged) then
+    FOnChanged(FState.Settings);
+end;
+
+procedure TIgnoreListSettingsPage.Changed;
+var
+  Updated: TFileViewSettings;
+begin
+  Updated := FState.Settings;
+  Updated.IgnoreEnabled := FView.SelectedIgnoreEnabled;
+  Updated.IgnoreMasks := ParseIgnoreMasks(FView.SelectedIgnoreMasks);
+  Store(Updated);
+end;
+
+function SamePanelAppearance(const ALeft, ARight: TFilePanelAppearance): Boolean;
+begin
+  Result := (ALeft.RowHeight = ARight.RowHeight) and
+    (ALeft.ColumnsPaddingTop = ARight.ColumnsPaddingTop) and
+    (ALeft.ColumnsPaddingBottom = ARight.ColumnsPaddingBottom) and
+    (ALeft.MarkColor = ARight.MarkColor) and
+    (ALeft.CursorColor = ARight.CursorColor) and
+    (ALeft.SelectedTextColor = ARight.SelectedTextColor) and
+    (ALeft.SelectedTextBold = ARight.SelectedTextBold) and
+    (ALeft.HeaderActiveColor = ARight.HeaderActiveColor);
+end;
+
+constructor TColorsSettingsPage.Create(const AView: IColorsSettingsView;
+  const AInitial: TFilePanelAppearance;
+  const AOnChanged: TProc<TFilePanelAppearance>);
+begin
+  inherited Create;
+  FView := AView;
+  FAppearance := AInitial;
+  FOnChanged := AOnChanged;
+end;
+
+function TColorsSettingsPage.SectionId: string;
+begin
+  Result := SettingsColorsSectionId;
+end;
+
+procedure TColorsSettingsPage.Store(const AAppearance: TFilePanelAppearance);
+begin
+  if SamePanelAppearance(FAppearance, AAppearance) then
+    Exit;
+  FAppearance := AAppearance;
+  if Assigned(FOnChanged) then
+    FOnChanged(FAppearance);
+end;
+
+procedure TColorsSettingsPage.Load;
+begin
+  FView.ShowColors(FAppearance);
+end;
+
+procedure TColorsSettingsPage.Reset;
+begin
+  FAppearance := DefaultFilePanelAppearance;
+  FView.ShowColors(FAppearance);
+  if Assigned(FOnChanged) then
+    FOnChanged(FAppearance);
+end;
+
+procedure TColorsSettingsPage.Changed;
+var
+  Updated: TFilePanelAppearance;
+begin
+  if FView.TrySelectedColors(Updated) then
+    Store(Updated);
+end;
+
+constructor TLanguageSettingsPage.Create(const AView: ILanguageSettingsView;
+  const AOptions: TLanguageOptions; const ACode: string;
+  const AOnChanged: TProc<string>);
+begin
+  inherited Create;
+  FView := AView;
+  FOptions := Copy(AOptions);
+  FCode := ACode;
+  FOnChanged := AOnChanged;
+end;
+
+function TLanguageSettingsPage.SectionId: string;
+begin
+  Result := SettingsLanguageSectionId;
+end;
+
+procedure TLanguageSettingsPage.Store(const ACode: string);
+begin
+  if (ACode = '') or (ACode = FCode) then
+    Exit;
+  FCode := ACode;
+  if Assigned(FOnChanged) then
+    FOnChanged(FCode);
+end;
+
+procedure TLanguageSettingsPage.Load;
+begin
+  FView.ShowLanguage(FOptions, FCode);
+end;
+
+procedure TLanguageSettingsPage.Reset;
+var
+  DefaultCode: string;
+  Option: TLanguageOption;
+begin
+  DefaultCode := '';
+  for Option in FOptions do
+    if SameText(Option.Code, 'en') then
+    begin
+      DefaultCode := Option.Code;
+      Break;
+    end;
+  if (DefaultCode = '') and (Length(FOptions) > 0) then
+    DefaultCode := FOptions[0].Code;
+  FCode := DefaultCode;
+  FView.ShowLanguage(FOptions, FCode);
+  if Assigned(FOnChanged) then
+    FOnChanged(FCode);
+end;
+
+procedure TLanguageSettingsPage.Changed;
+begin
+  Store(FView.SelectedLanguageCode);
+end;
+
 constructor TSettingsPresenter.Create(const AView: ISettingsView;
   const ALanguage: IUiLanguage; const APages: TArray<ISettingsPage>);
 begin
@@ -240,6 +603,8 @@ begin
   Result.Id := ADef.Id;
   Result.Title := UiText(FLanguage, ADef.TitleKey, ADef.TitleDefault);
   Result.Description := UiText(FLanguage, ADef.DescriptionKey, ADef.DescriptionDefault);
+  Result.GroupKey := ADef.GroupKey;
+  Result.GroupTitle := UiText(FLanguage, ADef.GroupKey, ADef.GroupDefault);
   Result.Available := Assigned(FindPage(ADef.Id));
 end;
 

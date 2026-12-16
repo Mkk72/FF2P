@@ -103,6 +103,8 @@ function RememberFileMask(const AHistory: TArray<string>; const AMask: string; A
 procedure FileHeaderTextBounds(const ABounds: TRectF; ASorted: Boolean;
   out ACaption, AIndicator: TRectF);
 function DefaultFilePanelAppearance: TFilePanelAppearance;
+function HexColorText(AColor: Cardinal): string;
+function TryParseHexColor(const AText: string; out AColor: Cardinal): Boolean;
 function FileRowBackground(ABase: Cardinal; AMarked, ACursor: Boolean;
   const AAppearance: TFilePanelAppearance): Cardinal;
 function FileSortDirection(const ASettings: TFileViewSettings; AColumn: TFileSort;
@@ -212,6 +214,24 @@ begin
   Result.SelectedTextColor := $FFFF0000;
   Result.SelectedTextBold := True;
   Result.HeaderActiveColor := $FFB9D2EE;
+end;
+
+function HexColorText(AColor: Cardinal): string;
+begin
+  Result := '#' + IntToHex(AColor, 8);
+end;
+
+function TryParseHexColor(const AText: string; out AColor: Cardinal): Boolean;
+var
+  Text: string;
+begin
+  AColor := 0;
+  Text := Trim(AText);
+  if (Text <> '') and (Text[1] = '#') then
+    Delete(Text, 1, 1);
+  if Length(Text) = 6 then
+    Text := 'FF' + Text;
+  Result := (Length(Text) = 8) and TryStrToUInt('$' + Text, AColor);
 end;
 
 function FileRowBackground(ABase: Cardinal; AMarked, ACursor: Boolean;

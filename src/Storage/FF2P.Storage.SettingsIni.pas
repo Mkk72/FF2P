@@ -82,6 +82,7 @@ procedure SaveIniAtomically(AIni: TMemIniFile; const AFileName: string);
 procedure LoadExternalProgramPaths(const AFileName: string; out AViewer, AEditor: string);
 function LoadCommandShell(const AFileName: string): string;
 function LoadUiLanguageCode(const AFileName: string): string;
+procedure SaveUiLanguageCode(const AFileName, ACode: string);
 function LoadBookmarkMenuSettings(const AFileName: string): TBookmarkMenuSettings;
 function LoadFilePanelAppearance(const AFileName: string): TFilePanelAppearance;
 procedure SaveFilePanelAppearance(const AFileName: string;
@@ -782,6 +783,21 @@ begin
       Ini.UpdateFile;
     end;
     Result := Ini.ReadString('UI', 'Language', 'en').Trim;
+  finally
+    Ini.Free;
+  end;
+end;
+
+procedure SaveUiLanguageCode(const AFileName, ACode: string);
+var
+  Ini: TMemIniFile;
+begin
+  if (AFileName = '') or (ACode = '') then
+    Exit;
+  Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
+  try
+    Ini.WriteString('UI', 'Language', ACode);
+    Ini.UpdateFile;
   finally
     Ini.Free;
   end;
