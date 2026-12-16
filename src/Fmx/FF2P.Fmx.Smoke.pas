@@ -17,6 +17,8 @@ uses
   System.Rtti,
   FF2P.Fmx.Files,
   FF2P.Fmx.FileOperationDialog,
+  FF2P.Fmx.QueuePanel,
+  FF2P.Presentation.JobManager,
   FF2P.Fmx.SearchDialog,
   FF2P.Fmx.FilterPresets,
   FF2P.Fmx.TemplatePicker,
@@ -57,6 +59,7 @@ uses
   FF2P.Presentation.FolderTabs,
   FF2P.Core.Bookmarks,
   FF2P.Core.FilePorts,
+  FF2P.Core.FileCommands,
   FF2P.Core.Operations,
   FF2P.Core.FileSearch,
   FF2P.Presentation.Search,
@@ -85,6 +88,22 @@ type
   end;
 
   TFileModalResponse = (fmRun, fmCancel, fmDecline, fmQueueKey, fmBackground);
+
+  TQueuePanelControlFixture = class(TInterfacedObject, IQueuePanelControl)
+  public
+    Files: TArray<TQueueFileSnapshot>;
+    Jobs: TArray<TFileJobSnapshot>;
+    Totals: TQueueTransferTotals;
+    PausedId, ResumedId, CancelledId: Integer;
+    LastRemoved: TArray<Integer>;
+    function JobSnapshots: TArray<TFileJobSnapshot>;
+    function QueueFiles: TArray<TQueueFileSnapshot>;
+    function TransferTotals: TQueueTransferTotals;
+    function PauseJob(AId: Integer): Boolean;
+    function ResumeJob(AId: Integer): Boolean;
+    function CancelJob(AId: Integer): Boolean;
+    function RemoveQueuedFiles(const ARowIds: TArray<Integer>): Boolean;
+  end;
 
   TFileOperationModalDriver = class(TComponent)
   private
@@ -208,7 +227,7 @@ begin
     fmRun: TClickableButton(FDialog.RunButton).Click;
     fmCancel: TClickableButton(FDialog.CancelButton).Click;
     fmDecline: TClickableButton(FDialog.DeclineButton).Click;
-    fmBackground: TClickableButton(FDialog.BackgroundButton).Click;
+    fmBackground: TClickableButton(FDialog.QueueButton).Click;
     fmQueueKey:
       begin
         Key := vkF2;
@@ -530,7 +549,8 @@ var
   InvalidType: TSkinDefinition;
 begin
   AForm.ApplyLanguage(LoadUiLanguage(TPath.Combine(ExtractFileDir(ParamStr(0)), 'languages'), 'ru'));
-  Check(AForm.CancelOperationButton.Text = #$041E#$0442#$043C#$0435#$043D#$0430,
+  Check(AForm.QueueFrame.PauseButton.Text =
+    #$041F#$0430#$0443#$0437#$0430,
     'workspace applies packaged Russian translation');
   AForm.ApplyLanguage(nil);
   if not AForm.LoadSkin(TPath.Combine(ASkinDirectory, 'commander.json')) then
@@ -1116,7 +1136,7 @@ begin
   Check(WaitForOperationStatus(AForm, 'Move complete') and SameText(ADriver.InitialValue, Target) and
     not TFile.Exists(SourceFile) and not TFile.Exists(TargetFile) and TFile.Exists(MovePath) and
     (TFile.ReadAllText(MovePath, TEncoding.ASCII) = ExpectedText) and WaitForEmptyFilePanel(SourcePanel),
-    'Background in the modal F6 dialog moves to the edited path and refreshes the source');
+    'the queue button in the modal F6 dialog moves to the edited path and refreshes the source');
 end;
 
 function WaitForNamedRow(APanel: TFilePanelPresenter; ARow: Integer; const APath: string;
@@ -1630,7 +1650,7 @@ var
   Request: TFileConfirmation;
   Decision: TFileDecision;
   Response: TModalResult;
-  Transfer, DefaultDecline: Boolean;
+  Transfer, DefaultDecline, PermanentQuestion: Boolean;
 begin
   Request := Default(TFileConfirmation);
   Request.Kind := fpTransfer;
@@ -1647,12 +1667,19 @@ begin
       KeyChar: WideChar;
     begin
       Transfer := Dialog.NameEdit.Visible and (Dialog.NameEdit.Text = 'D:\original') and
-        Dialog.BackgroundButton.Visible and Dialog.QueueButton.Visible;
+        Dialog.QueueButton.Visible and
+        Dialog.ConflictLabel.Visible and Dialog.ConflictCombo.Visible and
+        (Dialog.ConflictCombo.Items.Count = 4) and (Dialog.ConflictCombo.ItemIndex = 0);
       DefaultDecline := Dialog.DeclineButton.Visible and Dialog.DeclineButton.Default and
         not Dialog.RunButton.Default and not Dialog.NameEdit.Visible and
-        not Dialog.QueueButton.Visible and not Dialog.BackgroundButton.Visible;
+        not Dialog.QueueButton.Visible and
+        not Dialog.ConflictCombo.Visible;
+      PermanentQuestion := Dialog.Description.Text =
+        'Delete permanently (without Recycle Bin): fixture.txt?';
       if Dialog.NameEdit.Visible then
         Dialog.NameEdit.Text := 'D:\edited path';
+      if Response = mrYes then
+        Dialog.ConflictCombo.ItemIndex := 2;
       if Response = mrRetry then
       begin
         Key := vkF2;
@@ -1664,16 +1691,14 @@ begin
     end);
 
   Decision := Prompt.Confirm(Request);
-  Check(Transfer and (Decision.Mode = tmForeground) and (Decision.Value = 'D:\edited path'),
+  Check(Transfer and (Decision.Mode = tmForeground) and (Decision.Value = 'D:\edited path') and
+    (Decision.ConflictPolicy = cpKeepBoth),
     'copy confirmation starts with the peer path and returns the edited destination');
-  Response := mrYes;
-  Decision := Prompt.Confirm(Request);
-  Check((Decision.Mode = tmBackground) and (Decision.Value = 'D:\edited path'),
-    'copy confirmation accepts background mode with the edited destination');
   Response := mrRetry;
   Decision := Prompt.Confirm(Request);
-  Check((Decision.Mode = tmQueue) and (Decision.Value = 'D:\edited path'),
-    'F2 queues the transfer with the edited destination');
+  Check((Decision.Mode = tmQueue) and (Decision.Value = 'D:\edited path') and
+    (Decision.ConflictPolicy = cpKeepBoth),
+    'the queue button and F2 queue the transfer with the edited destination');
   Response := mrCancel;
   Decision := Prompt.Confirm(Request);
   Check(Decision.Mode = tmCancel, 'the cancel result leaves the transfer cancelled');
@@ -1684,9 +1709,282 @@ begin
   Request.ItemName := 'fixture.txt';
   Response := mrNo;
   Decision := Prompt.Confirm(Request);
-  Check(DefaultDecline and (Decision.Mode = tmCancel),
+  Check(DefaultDecline and (Decision.Mode = tmCancel) and not PermanentQuestion,
     'delete defaults to No and offers no background or queue actions');
+  Request.CommandId := DeletePermanentCommandId;
+  Request.Caption := 'Delete permanently';
+  Request.PermanentDelete := True;
+  Decision := Prompt.Confirm(Request);
+  Check(DefaultDecline and PermanentQuestion and (Decision.Mode = tmCancel),
+    'permanent delete asks to confirm deletion without the Recycle Bin');
   Writeln('Configured File Confirmation Tests Found: 5; Passed: 5');
+end;
+
+function TQueuePanelControlFixture.JobSnapshots: TArray<TFileJobSnapshot>;
+begin
+  Result := Jobs;
+end;
+
+function TQueuePanelControlFixture.QueueFiles: TArray<TQueueFileSnapshot>;
+begin
+  Result := Files;
+end;
+
+function TQueuePanelControlFixture.TransferTotals: TQueueTransferTotals;
+begin
+  Result := Totals;
+end;
+
+function TQueuePanelControlFixture.PauseJob(AId: Integer): Boolean;
+var
+  Index: Integer;
+begin
+  PausedId := AId;
+  Result := False;
+  for Index := 0 to High(Jobs) do
+    if (Jobs[Index].Id = AId) and (Jobs[Index].State = jsRunning) and Jobs[Index].Pausable then
+    begin
+      Jobs[Index].State := jsPaused;
+      Result := True;
+    end;
+  for Index := 0 to High(Files) do
+    if Files[Index].JobId = AId then
+      Files[Index].State := jsPaused;
+end;
+
+function TQueuePanelControlFixture.ResumeJob(AId: Integer): Boolean;
+var
+  Index: Integer;
+begin
+  ResumedId := AId;
+  Result := False;
+  for Index := 0 to High(Jobs) do
+    if (Jobs[Index].Id = AId) and (Jobs[Index].State = jsPaused) then
+    begin
+      Jobs[Index].State := jsRunning;
+      Result := True;
+    end;
+  for Index := 0 to High(Files) do
+    if Files[Index].JobId = AId then
+      Files[Index].State := jsRunning;
+end;
+
+function TQueuePanelControlFixture.CancelJob(AId: Integer): Boolean;
+var
+  Index, Target: Integer;
+begin
+  CancelledId := AId;
+  Result := False;
+  for Index := 0 to High(Jobs) do
+    if Jobs[Index].Id = AId then
+    begin
+      for Target := Index to High(Jobs) - 1 do
+        Jobs[Target] := Jobs[Target + 1];
+      SetLength(Jobs, Length(Jobs) - 1);
+      Result := True;
+      Break;
+    end;
+  for Index := High(Files) downto 0 do
+    if Files[Index].JobId = AId then
+    begin
+      for Target := Index to High(Files) - 1 do
+        Files[Target] := Files[Target + 1];
+      SetLength(Files, Length(Files) - 1);
+    end;
+end;
+
+function TQueuePanelControlFixture.RemoveQueuedFiles(const ARowIds: TArray<Integer>): Boolean;
+var
+  Index, Target, IdIndex: Integer;
+  Remove: Boolean;
+begin
+  LastRemoved := ARowIds;
+  Result := False;
+  for Index := High(Files) downto 0 do
+  begin
+    Remove := False;
+    for IdIndex := 0 to High(ARowIds) do
+      if Files[Index].RowId = ARowIds[IdIndex] then
+      begin
+        Remove := True;
+        Break;
+      end;
+    if not Remove then
+      Continue;
+    for Target := Index to High(Files) - 1 do
+      Files[Target] := Files[Target + 1];
+    SetLength(Files, Length(Files) - 1);
+    Result := True;
+  end;
+end;
+
+function QueuePanelFile(ARowId, AJobId: Integer; const ADirectory, AName: string;
+  ASize: Int64; AActive, ARemovable: Boolean; AState: TFileJobState): TQueueFileSnapshot;
+begin
+  Result := Default(TQueueFileSnapshot);
+  Result.RowId := ARowId;
+  Result.JobId := AJobId;
+  Result.Directory := ADirectory;
+  Result.SourcePath := ADirectory + '\' + AName;
+  Result.Name := AName;
+  Result.SizeBytes := ASize;
+  Result.Active := AActive;
+  Result.Removable := ARemovable;
+  Result.State := AState;
+end;
+
+procedure CheckQueuePanel(AForm: TWorkspaceForm);
+var
+  Frame: TQueuePanelFrame;
+  Control: IQueuePanelControl;
+  ControlObj: TQueuePanelControlFixture;
+  Active: TFileJobSnapshot;
+  LongDirectory: string;
+  Key: Word;
+  KeyChar: WideChar;
+  SaveVisible, TimerWasEnabled: Boolean;
+  HostFrame: TQueuePanelFrame;
+begin
+  HostFrame := AForm.QueueFrame;
+  Check((AForm.QueuePanelArea <> nil) and (AForm.QueuePanelArea.Align = TAlignLayout.Left) and
+    (AForm.QueuePanelArea.ChildrenCount = 1) and Assigned(HostFrame) and
+    HostFrame.RefreshTimer.Enabled,
+    'main form hosts the queue panel on the left below the menu');
+  SaveVisible := HostFrame.Visible;
+  TimerWasEnabled := HostFrame.RefreshTimer.Enabled;
+  HostFrame.RefreshTimer.Enabled := False;
+  AForm.SetQueuePanelVisible(True);
+  Application.ProcessMessages;
+  Check((Abs(AForm.QueuePanelArea.Position.X) < 1) and
+    (Abs(AForm.QueuePanelArea.Position.Y) < 1) and
+    (Abs(AForm.WorkspaceMenu.Height + AForm.WorkArea.Height -
+      AForm.ClientHeight) < 1) and
+    (Abs(AForm.QueuePanelArea.Height - AForm.WorkArea.Height) < 1) and
+    (Abs(AForm.ContentArea.Position.X - AForm.QueuePanelArea.Width) < 1),
+    'queue panel fills the left side from the menu to the bottom beside the file workspace');
+  if not SaveVisible then
+    AForm.SetQueuePanelVisible(False)
+  else
+    AForm.SetQueuePanelVisible(True);
+  HostFrame.RefreshTimer.Enabled := TimerWasEnabled;
+
+  ControlObj := TQueuePanelControlFixture.Create;
+  Control := ControlObj;
+  Active := Default(TFileJobSnapshot);
+  Active.Id := 1;
+  Active.Caption := 'Copy';
+  Active.Running := 'Copying...';
+  Active.Background := True;
+  Active.ItemName := 'a.bin';
+  LongDirectory := 'C:\very long directory name that definitely overflows the path column\subfolder';
+  Active.CurrentFile := LongDirectory + '\a.bin';
+  Active.State := jsRunning;
+  Active.Pausable := True;
+  Active.Processed := 2;
+  Active.Total := 4;
+  Active.Succeeded := 2;
+  Active.WorkCompleted := 250;
+  Active.WorkTotal := 1000;
+  Active.CurrentWorkCompleted := 50;
+  Active.CurrentWorkTotal := 100;
+  Active.SpeedBytesPerSecond := 1000;
+  ControlObj.Jobs := [Active];
+  ControlObj.Files := [
+    QueuePanelFile(1, 1, LongDirectory, 'a.bin', 1000, True, False, jsRunning),
+    QueuePanelFile(2, 2, 'C:\src', 'b.bin', 2048, False, True, jsQueued),
+    QueuePanelFile(3, 2, 'C:\src', 'c.bin', 1536, False, True, jsQueued)
+  ];
+  ControlObj.Totals.TransferredFiles := 0;
+  ControlObj.Totals.TransferredBytes := 0;
+  Frame := TQueuePanelFrame.Create(nil);
+  try
+    Frame.Attach(Control, nil);
+    Check(Assigned(Frame.QueueGrid.OnDrawColumnBackground) and
+      Assigned(Frame.QueueGrid.OnMouseDown) and Assigned(Frame.QueueGrid.OnMouseMove) and
+      Assigned(Frame.QueueGrid.OnKeyDown) and
+      Assigned(Frame.PauseButton.OnClick) and Assigned(Frame.ResumeButton.OnClick) and
+      Assigned(Frame.CancelButton.OnClick),
+      'queue panel grid supports mouse, keyboard, custom selection drawing and command buttons');
+    Check((Frame.QueueGrid.ColumnCount = 3) and (Frame.PathColumn.Header = 'Path') and
+      (Frame.NameColumn.Header = 'Name') and (Frame.SizeColumn.Header = 'Size') and
+      Frame.QueueGrid.ShowHint and Frame.RefreshTimer.Enabled,
+      'queue panel shows Path, Name and Size columns with hints and refresh timer');
+    Check(Frame.Visible and (Frame.QueueGrid.RowCount = 3) and
+      (Frame.QueueGrid.Cells[0, 0] = LongDirectory) and
+      (Frame.QueueGrid.Cells[1, 1] = 'b.bin') and
+      (Frame.QueueGrid.Cells[2, 2] = '1.5 KB') and (Frame.QueueGrid.Row = 0),
+      'queue grid renders queued files with path, name and formatted size');
+    Check(Frame.PauseButton.Enabled and not Frame.ResumeButton.Enabled and
+      Frame.CancelButton.Enabled, 'running queue enables pause and cancel only');
+    Check(Frame.CurrentFileProgress.Visible and
+      (Abs(Frame.CurrentFileProgress.Value - 50) < 0.01) and
+      Frame.TotalProgress.Visible and (Abs(Frame.TotalProgress.Value - 25) < 0.01) and
+      Frame.CurrentFileLabel.Text.Contains('a.bin'),
+      'current file and total progress bars sit above the summary');
+    Check(Frame.SummaryLabel.Text =
+      'Selected: 0 (0 B)   Transferred: 2 (250 B)   Remaining: 3 (4.4 KB)   ETA: 00:00:05',
+      'queue summary shows selected, transferred, remaining and predicted time');
+    Check(Frame.JobStatusLabel.Visible and
+      (Frame.JobStatusLabel.Text =
+       'Copying...   2 processed, 2 left (2 done, 0 skipped, 0 failed)   0.0 MB/s'),
+      'queue panel shows job status, processed counters and speed');
+    Check((Frame.CellHint(0, 0) = LongDirectory) and (Frame.CellHint(1, 0) = '') and
+      (Frame.CellHint(2, 0) = ''),
+      'column hint returns the full text only when the cell is clipped');
+
+    Key := vkDown;
+    KeyChar := #0;
+    Frame.GridKeyDown(Frame.QueueGrid, Key, KeyChar, []);
+    Check((Frame.QueueGrid.Row = 1) and
+      Frame.SummaryLabel.Text.Contains('Selected: 1 (2.0 KB)'),
+      'keyboard down selects a queue row and updates selected totals');
+    Key := vkDelete;
+    Frame.GridKeyDown(Frame.QueueGrid, Key, KeyChar, []);
+    Check((Length(ControlObj.LastRemoved) = 0) and (Frame.QueueGrid.RowCount = 3),
+      'delete is ignored while the queue is running');
+
+    Frame.PauseClick(nil);
+    Check((ControlObj.PausedId = 1) and not Frame.PauseButton.Enabled and
+      Frame.ResumeButton.Enabled and Frame.CancelButton.Enabled and
+      Frame.SummaryLabel.Text.Contains('Selected: 1'),
+      'pause button pauses the copy and keeps the selection');
+    Key := vkDelete;
+    Frame.GridKeyDown(Frame.QueueGrid, Key, KeyChar, []);
+    Check((Length(ControlObj.LastRemoved) = 1) and (ControlObj.LastRemoved[0] = 2) and
+      (Frame.QueueGrid.RowCount = 2) and
+      Frame.SummaryLabel.Text.Contains('Selected: 0'),
+      'delete removes the selected queued file while paused');
+    Key := vkDown;
+    Frame.GridKeyDown(Frame.QueueGrid, Key, KeyChar, [ssShift]);
+    Check(Frame.SummaryLabel.Text.Contains('Selected: 2 (2.5 KB)'),
+      'shift down extends the queue selection from the cursor row');
+    Key := Ord('A');
+    Frame.GridKeyDown(Frame.QueueGrid, Key, KeyChar, [ssCtrl]);
+    Key := vkEscape;
+    Frame.GridKeyDown(Frame.QueueGrid, Key, KeyChar, []);
+    Check(Frame.SummaryLabel.Text.Contains('Selected: 0'),
+      'escape clears the queue selection');
+
+    Frame.ResumeClick(nil);
+    Check((ControlObj.ResumedId = 1) and Frame.PauseButton.Enabled and
+      not Frame.ResumeButton.Enabled, 'resume button restarts the paused copy');
+    Frame.CancelClick(nil);
+    Check((ControlObj.CancelledId = 1) and not Frame.CancelButton.Enabled and
+      not Frame.TotalProgress.Visible and not Frame.CurrentFileProgress.Visible and
+      not Frame.JobStatusLabel.Visible,
+      'cancel button stops the active job and hides its progress bars');
+    ControlObj.Files := nil;
+    ControlObj.Jobs := nil;
+    Frame.Refresh;
+    Check(not Frame.Visible and
+      (Frame.SummaryLabel.Text =
+       'Selected: 0 (0 B)   Transferred: 0 (0 B)   Remaining: 0 (0 B)   ETA: --'),
+      'empty queue hides the panel and resets the summary');
+  finally
+    Frame.Free;
+    Control := nil;
+  end;
+  WriteSmokeLine('Queue Panel FMX Tests Found: 19; Passed: 19');
 end;
 
 procedure CheckFileDragGesture;
@@ -2984,6 +3282,7 @@ begin
     CheckFileDragGesture;
     CheckFileConfirmationDialog;
     CheckConfiguredFileConfirmation;
+    CheckQueuePanel(AForm);
     WriteSmokeLine('B1/B2 FMX Tests Found: 34; Passed: 34');
     WriteSmokeLine('Quick Folders FMX Tests Found: 5; Passed: 5');
     CheckSearchShortcutGoToFile(AForm, AHost, AActivity, Root);

@@ -15,7 +15,8 @@ uses
   FF2P.Presentation.Skin,
   FF2P.Presentation.Workspace,
   FF2P.Presentation.TransferConflicts,
-  FF2P.Presentation.FileDrag;
+  FF2P.Presentation.FileDrag,
+  FF2P.Presentation.JobManager;
 
 type
   TCopyPanelSnapshot = record
@@ -44,6 +45,7 @@ type
 
   TFileConfirmation = record
     Kind: TFilePromptKind;
+    PermanentDelete: Boolean;
     CommandId, Caption, InitialValue, ItemName, SourceDirectory: string;
     Files, Folders: Integer;
     KnownBytes: Int64;
@@ -60,6 +62,7 @@ type
     Recursive: Boolean;
     SetModified: Boolean;
     ModifiedAt: TDateTime;
+    ConflictPolicy: TConflictPolicy;
   end;
 
   IFileNamePrompt = interface
@@ -73,30 +76,38 @@ type
   TFileCommandSpec = record
     Id, Caption, Running: string;
     PromptKind: TFilePromptKind;
-    NeedsTarget, NeedsSelection, CursorOnly, RefreshSource: Boolean;
+    NeedsTarget, NeedsSelection, CursorOnly, RefreshSource, Pausable, Direct,
+      PermanentDelete: Boolean;
   end;
 
   TFileJob = record
+    Id: Integer;
     Spec: TFileCommandSpec;
     SourceId, TargetId: string;
     Request: TFileCommandContext;
+    SourceSizes: TArray<Int64>;
+    SourceIsDirectories: TArray<Boolean>;
+    SourceRowIds: TArray<Integer>;
   end;
 
   TFileProgressSnapshot = record
     WorkCompleted, WorkTotal: Int64;
+    CurrentWorkCompleted, CurrentWorkTotal: Int64;
+    CurrentFile: string;
     Processed, Total, Succeeded, Skipped, Failed: Integer;
   end;
 
   IFileJobProgress = interface
     function WorkSink: IOperationProgress;
     function ItemSink: IOperationItemProgress;
+    function FileSink: IOperationFileProgress;
     function Snapshot: TFileProgressSnapshot;
   end;
 
   TFileProgressDisplay = record
     Text: string;
     Percent: Single;
-    HasPercent, Running: Boolean;
+    HasPercent, Running, Paused, Pausable: Boolean;
   end;
 
   IFileOperationProgressView = interface
@@ -119,17 +130,23 @@ type
     FPrompt: IFileCommandPrompt;
     FConflictPrompt: IFileConflictPrompt;
     FMetadata: IConflictMetadata;
-    FRequest, FLifetime: ICancellationSource;
+    FRequest: IPausableCancellation;
+    FLifetime: ICancellationSource;
     FProgress: IFileJobProgress;
     FProgressView: IFileOperationProgressView;
     FLastBatchStatus, FFirstBatchIssue: string;
     FBatchTotal: Integer;
     FBatchOutcomes: array[TOperationStatus] of Integer;
-    FQueue: TQueue<TFileJob>;
+    FQueue: TList<TFileJob>;
+    FNextJobId, FNextRowId, FActiveJobId: Integer;
+    FActiveJob: TFileJob;
+    FBatchTransferredFiles: Integer;
+    FBatchTransferredBytes: Int64;
     FProgressWatch: TStopwatch;
     FLastWork, FLastMs: Int64;
     FSpeed: Double;
     function BatchSummary: string;
+    procedure PrepareJobSources(var AJob: TFileJob; const AEntries: TArray<TFileEntry>);
     procedure Start(const AJob: TFileJob);
     procedure Complete(const AOutcome: TOperationOutcome; const AJob: TFileJob);
   public
@@ -143,46 +160,84 @@ type
     procedure Invoke(const ABinding: TSkinBinding);
     procedure PollProgress;
     procedure CancelCurrent;
+    procedure PauseCurrent;
+    procedure ResumeCurrent;
+    function Paused: Boolean;
+    function ActivePausable: Boolean;
+    function JobSnapshots: TArray<TFileJobSnapshot>;
+    function QueueFiles: TArray<TQueueFileSnapshot>;
+    function TransferTotals: TQueueTransferTotals;
+    function PauseJob(AId: Integer): Boolean;
+    function ResumeJob(AId: Integer): Boolean;
+    function CancelJob(AId: Integer): Boolean;
+    function MoveJob(AId: Integer; ADelta: Integer): Boolean;
+    function RemoveQueuedFiles(const ARowIds: TArray<Integer>): Boolean;
     procedure DropFiles(const ARequest: TFileDragRequest;
       const ATargetPanelId: string; const ADestination: TFileLocation);
   end;
 
+  TWorkspaceQueueControl = class(TInterfacedObject, IQueuePanelControl)
+  private
+    FPresenter: TWorkspaceCopyPresenter;
+  public
+    constructor Create(APresenter: TWorkspaceCopyPresenter);
+    function JobSnapshots: TArray<TFileJobSnapshot>;
+    function QueueFiles: TArray<TQueueFileSnapshot>;
+    function TransferTotals: TQueueTransferTotals;
+    function PauseJob(AId: Integer): Boolean;
+    function ResumeJob(AId: Integer): Boolean;
+    function CancelJob(AId: Integer): Boolean;
+    function RemoveQueuedFiles(const ARowIds: TArray<Integer>): Boolean;
+  end;
+
+function CreateQueueControl(APresenter: TWorkspaceCopyPresenter): IQueuePanelControl;
+
 const
-  FileCommandSpecs: array[0..9] of TFileCommandSpec = (
+  FileCommandSpecs: array[0..10] of TFileCommandSpec = (
     (Id: CopyFilesCommandId; Caption: 'Copy'; Running: 'Copying...'; PromptKind: fpTransfer; NeedsTarget: True; NeedsSelection: True;
-      CursorOnly: False; RefreshSource: False),
+      CursorOnly: False; RefreshSource: False; Pausable: True; Direct: False; PermanentDelete: False),
     (Id: MoveFilesCommandId; Caption: 'Move'; Running: 'Moving...'; PromptKind: fpTransfer; NeedsTarget: True; NeedsSelection: True;
-      CursorOnly: False; RefreshSource: True),
+      CursorOnly: False; RefreshSource: True; Pausable: False; Direct: False; PermanentDelete: False),
     (Id: DeleteFilesCommandId; Caption: 'Delete'; Running: 'Deleting...'; PromptKind: fpDelete; NeedsTarget: False; NeedsSelection: True;
-      CursorOnly: False; RefreshSource: True),
+      CursorOnly: False; RefreshSource: True; Pausable: False; Direct: False; PermanentDelete: False),
+    (Id: DeletePermanentCommandId; Caption: 'Delete permanently'; Running: 'Deleting permanently...'; PromptKind: fpDelete; NeedsTarget: False; NeedsSelection: True;
+      CursorOnly: False; RefreshSource: True; Pausable: False; Direct: False; PermanentDelete: True),
     (Id: RenameFileCommandId; Caption: 'Rename'; Running: 'Renaming...'; PromptKind: fpName; NeedsTarget: False; NeedsSelection: True;
-      CursorOnly: True; RefreshSource: True),
+      CursorOnly: True; RefreshSource: True; Pausable: False; Direct: False; PermanentDelete: False),
     (Id: CreateDirectoryCommandId; Caption: 'Create folder'; Running: 'Creating a folder...'; PromptKind: fpName; NeedsTarget: False; NeedsSelection: False;
-      CursorOnly: False; RefreshSource: True),
+      CursorOnly: False; RefreshSource: True; Pausable: False; Direct: False; PermanentDelete: False),
     (Id: CreateTextFileCommandId; Caption: 'Create text file'; Running: 'Creating a text file...'; PromptKind: fpName; NeedsTarget: False; NeedsSelection: False;
-      CursorOnly: False; RefreshSource: True),
+      CursorOnly: False; RefreshSource: True; Pausable: False; Direct: False; PermanentDelete: False),
     (Id: CreateShortcutCommandId; Caption: 'Create shortcut'; Running: 'Creating a shortcut...'; PromptKind: fpTransfer; NeedsTarget: True; NeedsSelection: True;
-      CursorOnly: False; RefreshSource: False),
+      CursorOnly: False; RefreshSource: False; Pausable: False; Direct: False; PermanentDelete: False),
     (Id: ShowPropertiesCommandId; Caption: 'Properties'; Running: 'Opening properties...'; PromptKind: fpTransfer; NeedsTarget: False; NeedsSelection: True;
-      CursorOnly: False; RefreshSource: False),
+      CursorOnly: False; RefreshSource: False; Pausable: False; Direct: True; PermanentDelete: False),
     (Id: SetAttributesCommandId; Caption: 'Attributes'; Running: 'Updating attributes...'; PromptKind: fpAttributes; NeedsTarget: False; NeedsSelection: True;
-      CursorOnly: False; RefreshSource: True),
+      CursorOnly: False; RefreshSource: True; Pausable: False; Direct: False; PermanentDelete: False),
     (Id: CopySameCommandId; Caption: 'Copy here'; Running: 'Copying...'; PromptKind: fpName; NeedsTarget: False; NeedsSelection: True;
-      CursorOnly: False; RefreshSource: False));
+      CursorOnly: False; RefreshSource: False; Pausable: False; Direct: False; PermanentDelete: False));
 
 implementation
 
+function JobKnownBytes(const AJob: TFileJob): Int64; forward;
+
 type
   TFileJobProgress = class(TInterfacedObject, IFileJobProgress,
-    IOperationProgress, IOperationItemProgress)
+    IOperationProgress, IOperationItemProgress, IOperationFileProgress)
   private
     FSnapshot: TFileProgressSnapshot;
+    FFileMode: Boolean;
+    FBaseCompleted, FBaseTotal: Int64;
+    FCurrentCompleted, FCurrentTotal: Int64;
+    FCurrentFile: string;
   public
     function WorkSink: IOperationProgress;
     function ItemSink: IOperationItemProgress;
+    function FileSink: IOperationFileProgress;
     function Snapshot: TFileProgressSnapshot;
     procedure Report(ACompleted, ATotal: Int64);
     procedure ReportItems(AProcessed, ATotal, ASucceeded, ASkipped, AFailed: Integer);
+    procedure ReportFile(const AName: string; ACompleted, ATotal: Int64);
   end;
 
 function TFileJobProgress.WorkSink: IOperationProgress;
@@ -191,6 +246,11 @@ begin
 end;
 
 function TFileJobProgress.ItemSink: IOperationItemProgress;
+begin
+  Result := Self;
+end;
+
+function TFileJobProgress.FileSink: IOperationFileProgress;
 begin
   Result := Self;
 end;
@@ -209,8 +269,11 @@ procedure TFileJobProgress.Report(ACompleted, ATotal: Int64);
 begin
   TMonitor.Enter(Self);
   try
-    FSnapshot.WorkCompleted := ACompleted;
-    FSnapshot.WorkTotal := ATotal;
+    if not FFileMode then
+    begin
+      FSnapshot.WorkCompleted := ACompleted;
+      FSnapshot.WorkTotal := ATotal;
+    end;
   finally
     TMonitor.Exit(Self);
   end;
@@ -225,6 +288,32 @@ begin
     FSnapshot.Succeeded := ASucceeded;
     FSnapshot.Skipped := ASkipped;
     FSnapshot.Failed := AFailed;
+  finally
+    TMonitor.Exit(Self);
+  end;
+end;
+
+procedure TFileJobProgress.ReportFile(const AName: string; ACompleted, ATotal: Int64);
+begin
+  TMonitor.Enter(Self);
+  try
+    FFileMode := True;
+    if (FCurrentFile = '') or (not SameText(FCurrentFile, AName)) then
+    begin
+      if FCurrentFile <> '' then
+      begin
+        Inc(FBaseCompleted, FCurrentCompleted);
+        Inc(FBaseTotal, FCurrentTotal);
+      end;
+      FCurrentFile := AName;
+    end;
+    FCurrentCompleted := ACompleted;
+    FCurrentTotal := ATotal;
+    FSnapshot.CurrentFile := FCurrentFile;
+    FSnapshot.CurrentWorkCompleted := FCurrentCompleted;
+    FSnapshot.CurrentWorkTotal := FCurrentTotal;
+    FSnapshot.WorkCompleted := FBaseCompleted + FCurrentCompleted;
+    FSnapshot.WorkTotal := FBaseTotal + FCurrentTotal;
   finally
     TMonitor.Exit(Self);
   end;
@@ -264,7 +353,9 @@ begin
   FMetadata := AMetadata;
   FProgressView := AProgressView;
   FLifetime := TCancellationSource.Create;
-  FQueue := TQueue<TFileJob>.Create;
+  FQueue := TList<TFileJob>.Create;
+  FNextJobId := 0;
+  FActiveJobId := 0;
 end;
 
 destructor TWorkspaceCopyPresenter.Destroy;
@@ -301,6 +392,7 @@ var
 begin
   Result := Default(TFileConfirmation);
   Result.Kind := ASpec.PromptKind;
+  Result.PermanentDelete := ASpec.PermanentDelete;
   Result.CommandId := ASpec.Id;
   Result.Caption := ASpec.Caption;
   Result.Attributes := ASource.CursorEntry.Attributes;
@@ -340,6 +432,50 @@ begin
     end;
 end;
 
+procedure TWorkspaceCopyPresenter.PrepareJobSources(var AJob: TFileJob;
+  const AEntries: TArray<TFileEntry>);
+var
+  Sources: TArray<TFileLocation>;
+  Entry: TFileEntry;
+  Index, EntryIndex: Integer;
+  Size: Int64;
+  IsDirectory, Found: Boolean;
+begin
+  Sources := AJob.Request.CopyRequest.Sources;
+  SetLength(AJob.SourceSizes, Length(Sources));
+  SetLength(AJob.SourceIsDirectories, Length(Sources));
+  SetLength(AJob.SourceRowIds, Length(Sources));
+  for Index := 0 to High(Sources) do
+  begin
+    Size := -1;
+    IsDirectory := False;
+    Found := False;
+    for EntryIndex := 0 to High(AEntries) do
+    begin
+      Entry := AEntries[EntryIndex];
+      if SameText(ExcludeTrailingPathDelimiter(Entry.Location.Path),
+        ExcludeTrailingPathDelimiter(Sources[Index].Path)) then
+      begin
+        IsDirectory := Entry.IsDirectory;
+        if not IsDirectory then
+          Size := Entry.SizeBytes;
+        Found := True;
+        Break;
+      end;
+    end;
+    AJob.SourceSizes[Index] := Size;
+    AJob.SourceIsDirectories[Index] := IsDirectory;
+    Inc(FNextRowId);
+    AJob.SourceRowIds[Index] := FNextRowId;
+    if not Found then
+    begin
+      AJob.SourceSizes[Index] := -1;
+      AJob.SourceIsDirectories[Index] := TDirectory.Exists(Sources[Index].Path);
+    end;
+  end;
+  AJob.Request.ConfigureSources(Sources);
+end;
+
 procedure TWorkspaceCopyPresenter.Invoke(const ABinding: TSkinBinding);
 var
   Active, Name: string;
@@ -351,6 +487,7 @@ var
   ReplaceConfirmed: Boolean;
   RenameConfirmed: Boolean;
   Kept: TArray<TFileLocation>;
+  ItemPolicies, KeptPolicies: TArray<TConflictPolicy>;
   ApplyAll: Boolean;
   SavedAction, ConflictAction: TConflictAction;
   ConflictDecision: TConflictDecision;
@@ -410,7 +547,7 @@ begin
   if not Assigned(FPrompt) then
     Exit;
   Confirmation := DescribeFileCommand(Job.Spec, Source, Target.Directory.Path);
-  if SameText(ABinding.Key, 'drop') or (Job.Spec.Id = ShowPropertiesCommandId) then
+  if SameText(ABinding.Key, 'drop') or Job.Spec.Direct then
   begin
     Decision := Default(TFileDecision);
     Decision.Mode := tmForeground;
@@ -421,7 +558,8 @@ begin
   if Decision.Mode = tmCancel then
     Exit;
 
-  if Assigned(FRequest) and ((Job.Spec.PromptKind <> fpTransfer) or (Decision.Mode <> tmQueue)) then
+  if Assigned(FRequest) and ((Decision.Mode = tmForeground) or
+    not ((Job.Spec.PromptKind = fpTransfer) and Job.Spec.NeedsTarget)) then
   begin
     FView.ShowCopyStatus('A file operation is already in progress');
     Exit;
@@ -445,10 +583,12 @@ begin
 
   ReplaceConfirmed := False;
   RenameConfirmed := False;
+  ItemPolicies := nil;
   if Assigned(FConflictPrompt) and Assigned(FMetadata) and Job.Spec.NeedsTarget and
     (Decision.Mode = tmForeground) then
   begin
     Kept := nil;
+    KeptPolicies := nil;
     ApplyAll := False;
     SavedAction := caCancel;
     for SourceLocation in Source.Selected do
@@ -459,6 +599,7 @@ begin
       if not FMetadata.TryDescribe(SourceLocation, Destination, Conflict) then
       begin
         Kept := Kept + [SourceLocation];
+        KeptPolicies := KeptPolicies + [Decision.ConflictPolicy];
         Continue;
       end;
       if ApplyAll then
@@ -478,10 +619,10 @@ begin
         FView.ShowCopyStatus('The transfer was cancelled');
         Exit;
       end;
-      ConflictAction := TConflictResolver.Applied(Conflict, ConflictAction);
       if ConflictAction = caSkip then
         Continue;
       Kept := Kept + [SourceLocation];
+      KeptPolicies := KeptPolicies + [ConflictActionToPolicy(ConflictAction)];
       if ConflictAction = caReplace then
         ReplaceConfirmed := True
       else if ConflictAction = caRename then
@@ -493,16 +634,22 @@ begin
       Exit;
     end;
     Source.Selected := Kept;
+    ItemPolicies := KeptPolicies;
   end;
 
   Job.Request := TFileCommandContext.Capture(Source.Directory, Target.Directory, Source.Selected,
-    Name, Decision.Mode <> tmForeground, ReplaceConfirmed, RenameConfirmed, Decision.Attributes);
+    Name, Decision.Mode <> tmForeground, ReplaceConfirmed,
+    RenameConfirmed, Decision.Attributes);
+  Job.Request.ConfigureConflicts(Decision.ConflictPolicy, ItemPolicies);
   if Job.Spec.Id = SetAttributesCommandId then
     Job.Request.ConfigureAttributes(Decision.AttributeChanges, Decision.Recursive,
       Decision.SetModified, Decision.ModifiedAt);
+  PrepareJobSources(Job, Source.SelectedEntries);
+  Inc(FNextJobId);
+  Job.Id := FNextJobId;
   if Assigned(FRequest) then
   begin
-    FQueue.Enqueue(Job);
+    FQueue.Add(Job);
     Inc(FBatchTotal);
     PollProgress;
     Exit;
@@ -510,6 +657,8 @@ begin
   FLastBatchStatus := '';
   FFirstBatchIssue := '';
   FBatchTotal := 1;
+  FBatchTransferredFiles := 0;
+  FBatchTransferredBytes := 0;
   FillChar(FBatchOutcomes, SizeOf(FBatchOutcomes), 0);
   Start(Job);
 end;
@@ -520,6 +669,8 @@ var
   Lifetime: ICancellationSource;
 begin
   Job := AJob;
+  FActiveJobId := Job.Id;
+  FActiveJob := Job;
   Lifetime := FLifetime;
   FRequest := TCancellationSource.Create;
   FProgress := TFileJobProgress.Create;
@@ -527,7 +678,8 @@ begin
   FLastWork := 0;
   FLastMs := 0;
   FSpeed := 0;
-  FView.ShowCopyStatus(Job.Spec.Running);
+  if not Job.Request.Background then
+    FView.ShowCopyStatus('');
   PollProgress;
   try
     FJobs.Submit(Job.Spec.Id, Job.Request, FRequest,
@@ -561,8 +713,18 @@ end;
 procedure TWorkspaceCopyPresenter.Complete(const AOutcome: TOperationOutcome; const AJob: TFileJob);
 var
   MessageText: string;
+  NextJob: TFileJob;
+  ProgressSnapshot: TFileProgressSnapshot;
 begin
+  if Assigned(FProgress) then
+  begin
+    ProgressSnapshot := FProgress.Snapshot;
+    Inc(FBatchTransferredFiles, ProgressSnapshot.Succeeded);
+    Inc(FBatchTransferredBytes, ProgressSnapshot.WorkCompleted);
+  end;
   FRequest := nil;
+  FActiveJobId := 0;
+  FActiveJob := Default(TFileJob);
   MessageText := AJob.Spec.Caption + OutcomeText[AOutcome.Status];
   if AOutcome.MessageText <> '' then
     MessageText := MessageText + '  ' + AOutcome.MessageText;
@@ -583,8 +745,10 @@ begin
   end;
   if FQueue.Count > 0 then
   begin
+    NextJob := FQueue[0];
+    FQueue.Delete(0);
     FLastBatchStatus := MessageText;
-    Start(FQueue.Dequeue);
+    Start(NextJob);
   end
   else
     FLastBatchStatus := '';
@@ -595,22 +759,12 @@ var
   Snapshot: TFileProgressSnapshot;
   Display: TFileProgressDisplay;
   Elapsed: Int64;
+  TotalWork: Int64;
 begin
-  if not Assigned(FProgress) or not Assigned(FProgressView) then
+  if not Assigned(FProgress) then
     Exit;
   Snapshot := FProgress.Snapshot;
-  Display := Default(TFileProgressDisplay);
-  Display.Running := Assigned(FRequest);
-  Display.HasPercent := Display.Running and (Snapshot.WorkTotal > 0);
-  if Display.HasPercent then
-    Display.Percent := 100 * Snapshot.WorkCompleted / Snapshot.WorkTotal;
-  if Snapshot.Total > 0 then
-    Display.Text := Format('%d processed, %d left (%d done, %d skipped, %d failed)',
-      [Snapshot.Processed, Snapshot.Total - Snapshot.Processed, Snapshot.Succeeded,
-       Snapshot.Skipped, Snapshot.Failed]);
-  if FQueue.Count > 0 then
-    Display.Text := Display.Text + Format('   Queue: %d waiting', [FQueue.Count]);
-  if Display.Running and FProgressWatch.IsRunning then
+  if Assigned(FRequest) and FProgressWatch.IsRunning then
   begin
     Elapsed := FProgressWatch.ElapsedMilliseconds;
     if Elapsed - FLastMs >= 500 then
@@ -620,9 +774,29 @@ begin
       FLastWork := Snapshot.WorkCompleted;
       FLastMs := Elapsed;
     end;
-    if FSpeed > 0 then
-      Display.Text := Display.Text + Format('   %.1f MB/s', [FSpeed / 1048576]);
   end;
+  if not Assigned(FProgressView) then
+    Exit;
+  Display := Default(TFileProgressDisplay);
+  Display.Running := Assigned(FRequest);
+  Display.Paused := Display.Running and FRequest.IsPaused;
+  Display.Pausable := ActivePausable;
+  TotalWork := Snapshot.WorkTotal;
+  if (FActiveJobId <> 0) and (JobKnownBytes(FActiveJob) > TotalWork) then
+    TotalWork := JobKnownBytes(FActiveJob);
+  Display.HasPercent := Display.Running and (TotalWork > 0);
+  if Display.HasPercent then
+    Display.Percent := 100 * Snapshot.WorkCompleted / TotalWork;
+  if Snapshot.Total > 0 then
+    Display.Text := Format('%d processed, %d left (%d done, %d skipped, %d failed)',
+      [Snapshot.Processed, Snapshot.Total - Snapshot.Processed, Snapshot.Succeeded,
+       Snapshot.Skipped, Snapshot.Failed]);
+  if Display.Paused then
+    Display.Text := Display.Text + '   Paused';
+  if FQueue.Count > 0 then
+    Display.Text := Display.Text + Format('   Queue: %d waiting', [FQueue.Count]);
+  if Display.Running and (FSpeed > 0) then
+    Display.Text := Display.Text + '   ' + FormatByteRate(FSpeed);
   if Display.Running and (FLastBatchStatus <> '') then
     Display.Text := Display.Text + '   ' + FLastBatchStatus;
   FProgressView.ShowFileProgress(Display);
@@ -632,6 +806,334 @@ procedure TWorkspaceCopyPresenter.CancelCurrent;
 begin
   if Assigned(FRequest) then
     FRequest.Cancel;
+end;
+
+procedure TWorkspaceCopyPresenter.PauseCurrent;
+begin
+  if ActivePausable and Assigned(FRequest) then
+    FRequest.Pause;
+end;
+
+procedure TWorkspaceCopyPresenter.ResumeCurrent;
+begin
+  if Assigned(FRequest) then
+    FRequest.Resume;
+end;
+
+function TWorkspaceCopyPresenter.Paused: Boolean;
+begin
+  Result := Assigned(FRequest) and FRequest.IsPaused;
+end;
+
+function TWorkspaceCopyPresenter.ActivePausable: Boolean;
+begin
+  Result := Assigned(FRequest) and (FActiveJobId <> 0) and FActiveJob.Spec.Pausable;
+end;
+
+function JobItemName(const AJob: TFileJob): string;
+var
+  Sources: TArray<TFileLocation>;
+begin
+  Sources := AJob.Request.CopyRequest.Sources;
+  if Length(Sources) = 1 then
+    Result := ExtractFileName(ExcludeTrailingPathDelimiter(Sources[0].Path))
+  else if Length(Sources) > 1 then
+    Result := Format('%d items', [Length(Sources)])
+  else
+    Result := ExtractFileName(ExcludeTrailingPathDelimiter(AJob.Request.SourceDirectory.Path));
+end;
+
+function JobKnownBytes(const AJob: TFileJob): Int64;
+var
+  Size: Int64;
+begin
+  Result := 0;
+  for Size in AJob.SourceSizes do
+  begin
+    if Size < 0 then
+      Exit(0);
+    Inc(Result, Size);
+  end;
+end;
+
+function JobSourceAt(const AJob: TFileJob; AIndex: Integer): TFileLocation;
+var
+  Sources: TArray<TFileLocation>;
+begin
+  Sources := AJob.Request.CopyRequest.Sources;
+  if (AIndex >= 0) and (AIndex < Length(Sources)) then
+    Result := Sources[AIndex]
+  else
+    Result := Default(TFileLocation);
+end;
+
+function BuildQueueFile(const AJob: TFileJob; AIndex: Integer;
+  AState: TFileJobState; AActive, ARemovable: Boolean): TQueueFileSnapshot;
+var
+  SourcePath, Trimmed: string;
+begin
+  Result := Default(TQueueFileSnapshot);
+  SourcePath := JobSourceAt(AJob, AIndex).Path;
+  Trimmed := ExcludeTrailingPathDelimiter(SourcePath);
+  Result.RowId := 0;
+  if AIndex < Length(AJob.SourceRowIds) then
+    Result.RowId := AJob.SourceRowIds[AIndex];
+  Result.JobId := AJob.Id;
+  Result.SourcePath := SourcePath;
+  Result.Directory := ExtractFileDir(Trimmed);
+  Result.Name := ExtractFileName(Trimmed);
+  Result.IsDirectory := (AIndex < Length(AJob.SourceIsDirectories)) and AJob.SourceIsDirectories[AIndex];
+  if (not Result.IsDirectory) and (AIndex < Length(AJob.SourceSizes)) then
+    Result.SizeBytes := AJob.SourceSizes[AIndex]
+  else
+    Result.SizeBytes := -1;
+  Result.State := AState;
+  Result.Active := AActive;
+  Result.Removable := ARemovable;
+end;
+
+function TWorkspaceCopyPresenter.JobSnapshots: TArray<TFileJobSnapshot>;
+var
+  Snapshot: TFileJobSnapshot;
+  Progress: TFileProgressSnapshot;
+  Job: TFileJob;
+  KnownTotal: Int64;
+  CurrentIndex: Integer;
+  CurrentSource: TFileLocation;
+begin
+  Result := nil;
+  if (FActiveJobId <> 0) and Assigned(FRequest) then
+  begin
+    Snapshot := Default(TFileJobSnapshot);
+    Snapshot.Id := FActiveJobId;
+    Snapshot.Caption := FActiveJob.Spec.Caption;
+    Snapshot.Running := FActiveJob.Spec.Running;
+    Snapshot.Background := FActiveJob.Request.Background;
+    Snapshot.ItemName := JobItemName(FActiveJob);
+    Snapshot.TargetPath := FActiveJob.Request.DestinationDirectory.Path;
+    if FRequest.IsPaused then
+      Snapshot.State := jsPaused
+    else
+      Snapshot.State := jsRunning;
+    Snapshot.Pausable := FActiveJob.Spec.Pausable;
+    if Assigned(FProgress) then
+    begin
+      Progress := FProgress.Snapshot;
+      Snapshot.Processed := Progress.Processed;
+      Snapshot.Total := Progress.Total;
+      Snapshot.Succeeded := Progress.Succeeded;
+      Snapshot.Skipped := Progress.Skipped;
+      Snapshot.Failed := Progress.Failed;
+      Snapshot.WorkCompleted := Progress.WorkCompleted;
+      Snapshot.WorkTotal := Progress.WorkTotal;
+      Snapshot.CurrentFile := Progress.CurrentFile;
+      Snapshot.CurrentWorkCompleted := Progress.CurrentWorkCompleted;
+      Snapshot.CurrentWorkTotal := Progress.CurrentWorkTotal;
+      KnownTotal := JobKnownBytes(FActiveJob);
+      if KnownTotal > Snapshot.WorkTotal then
+        Snapshot.WorkTotal := KnownTotal;
+      if Snapshot.CurrentFile = '' then
+      begin
+        CurrentIndex := Progress.Processed;
+        CurrentSource := JobSourceAt(FActiveJob, CurrentIndex);
+        Snapshot.CurrentFile := CurrentSource.Path;
+      end;
+      Snapshot.HasPercent := Snapshot.WorkTotal > 0;
+      if Snapshot.HasPercent then
+        Snapshot.Percent := 100 * Snapshot.WorkCompleted / Snapshot.WorkTotal;
+    end;
+    Snapshot.SpeedBytesPerSecond := FSpeed;
+    Result := Result + [Snapshot];
+  end;
+  for Job in FQueue do
+  begin
+    Snapshot := Default(TFileJobSnapshot);
+    Snapshot.Id := Job.Id;
+    Snapshot.Caption := Job.Spec.Caption;
+    Snapshot.Running := Job.Spec.Running;
+    Snapshot.Background := Job.Request.Background;
+    Snapshot.ItemName := JobItemName(Job);
+    Snapshot.TargetPath := Job.Request.DestinationDirectory.Path;
+    Snapshot.State := jsQueued;
+    Snapshot.Pausable := Job.Spec.Pausable;
+    Result := Result + [Snapshot];
+  end;
+end;
+
+function TWorkspaceCopyPresenter.QueueFiles: TArray<TQueueFileSnapshot>;
+var
+  Index: Integer;
+  Job: TFileJob;
+  Sources: TArray<TFileLocation>;
+  Processed: Integer;
+  State: TFileJobState;
+begin
+  Result := nil;
+  if (FActiveJobId <> 0) and Assigned(FRequest) and FActiveJob.Request.Background then
+  begin
+    Processed := 0;
+    if Assigned(FProgress) then
+      Processed := FProgress.Snapshot.Processed;
+    if FRequest.IsPaused then
+      State := jsPaused
+    else
+      State := jsRunning;
+    Sources := FActiveJob.Request.CopyRequest.Sources;
+    for Index := 0 to High(Sources) do
+    begin
+      if Index < Processed then
+        Continue;
+      Result := Result + [BuildQueueFile(FActiveJob, Index, State, True, False)];
+    end;
+  end;
+  for Job in FQueue do
+  begin
+    Sources := Job.Request.CopyRequest.Sources;
+    for Index := 0 to High(Sources) do
+      Result := Result + [BuildQueueFile(Job, Index, jsQueued, False, True)];
+  end;
+end;
+
+function TWorkspaceCopyPresenter.TransferTotals: TQueueTransferTotals;
+begin
+  Result := Default(TQueueTransferTotals);
+  Result.TransferredFiles := FBatchTransferredFiles;
+  Result.TransferredBytes := FBatchTransferredBytes;
+end;
+
+function TWorkspaceCopyPresenter.PauseJob(AId: Integer): Boolean;
+begin
+  Result := False;
+  if (AId = 0) or (AId <> FActiveJobId) or not Assigned(FRequest) then
+    Exit;
+  if not FActiveJob.Spec.Pausable then
+    Exit;
+  FRequest.Pause;
+  Result := True;
+end;
+
+function TWorkspaceCopyPresenter.ResumeJob(AId: Integer): Boolean;
+begin
+  Result := False;
+  if (AId = 0) or (AId <> FActiveJobId) or not Assigned(FRequest) then
+    Exit;
+  FRequest.Resume;
+  Result := True;
+end;
+
+function TWorkspaceCopyPresenter.CancelJob(AId: Integer): Boolean;
+var
+  Index: Integer;
+begin
+  Result := False;
+  if AId = 0 then
+    Exit;
+  if (AId = FActiveJobId) and Assigned(FRequest) then
+  begin
+    FRequest.Cancel;
+    Exit(True);
+  end;
+  for Index := 0 to FQueue.Count - 1 do
+    if FQueue[Index].Id = AId then
+    begin
+      FQueue.Delete(Index);
+      Inc(FBatchOutcomes[osCancelled]);
+      PollProgress;
+      Exit(True);
+    end;
+end;
+
+function TWorkspaceCopyPresenter.MoveJob(AId: Integer; ADelta: Integer): Boolean;
+var
+  Index, NewIndex: Integer;
+  Job: TFileJob;
+begin
+  Result := False;
+  if (AId = 0) or (ADelta = 0) then
+    Exit;
+  for Index := 0 to FQueue.Count - 1 do
+    if FQueue[Index].Id = AId then
+    begin
+      NewIndex := Index + ADelta;
+      if NewIndex < 0 then
+        NewIndex := 0;
+      if NewIndex >= FQueue.Count then
+        NewIndex := FQueue.Count - 1;
+      if NewIndex = Index then
+        Exit;
+      Job := FQueue[Index];
+      FQueue.Delete(Index);
+      FQueue.Insert(NewIndex, Job);
+      PollProgress;
+      Exit(True);
+    end;
+end;
+
+function TWorkspaceCopyPresenter.RemoveQueuedFiles(const ARowIds: TArray<Integer>): Boolean;
+var
+  JobIndex, Index, IdIndex: Integer;
+  Job: TFileJob;
+  Sources: TArray<TFileLocation>;
+  KeepLocations: TArray<TFileLocation>;
+  KeepSizes: TArray<Int64>;
+  KeepDirectories: TArray<Boolean>;
+  KeepRowIds: TArray<Integer>;
+  Removed, Changed: Boolean;
+begin
+  Result := False;
+  if (not Paused) or (Length(ARowIds) = 0) then
+    Exit;
+  for JobIndex := FQueue.Count - 1 downto 0 do
+  begin
+    Job := FQueue[JobIndex];
+    Sources := Job.Request.CopyRequest.Sources;
+    KeepLocations := nil;
+    KeepSizes := nil;
+    KeepDirectories := nil;
+    KeepRowIds := nil;
+    Changed := False;
+    for Index := 0 to High(Sources) do
+    begin
+      Removed := False;
+      if Index < Length(Job.SourceRowIds) then
+        for IdIndex := 0 to High(ARowIds) do
+          if Job.SourceRowIds[Index] = ARowIds[IdIndex] then
+          begin
+            Removed := True;
+            Break;
+          end;
+      if Removed then
+      begin
+        Changed := True;
+        Continue;
+      end;
+      KeepLocations := KeepLocations + [Sources[Index]];
+      if Index < Length(Job.SourceSizes) then
+        KeepSizes := KeepSizes + [Job.SourceSizes[Index]];
+      if Index < Length(Job.SourceIsDirectories) then
+        KeepDirectories := KeepDirectories + [Job.SourceIsDirectories[Index]];
+      if Index < Length(Job.SourceRowIds) then
+        KeepRowIds := KeepRowIds + [Job.SourceRowIds[Index]];
+    end;
+    if not Changed then
+      Continue;
+    Result := True;
+    if Length(KeepLocations) = 0 then
+    begin
+      FQueue.Delete(JobIndex);
+      Inc(FBatchOutcomes[osCancelled]);
+    end
+    else
+    begin
+      Job.Request.ConfigureSources(KeepLocations);
+      Job.SourceSizes := KeepSizes;
+      Job.SourceIsDirectories := KeepDirectories;
+      Job.SourceRowIds := KeepRowIds;
+      FQueue[JobIndex] := Job;
+    end;
+  end;
+  if Result then
+    PollProgress;
 end;
 
 procedure TWorkspaceCopyPresenter.DropFiles(const ARequest: TFileDragRequest;
@@ -678,11 +1180,62 @@ begin
   end;
   Job.Request := TFileCommandContext.Capture(SourceDirectory, ADestination, ARequest.Sources,
     '', False);
+  PrepareJobSources(Job, nil);
+  Inc(FNextJobId);
+  Job.Id := FNextJobId;
   FLastBatchStatus := '';
   FFirstBatchIssue := '';
   FBatchTotal := 1;
+  FBatchTransferredFiles := 0;
+  FBatchTransferredBytes := 0;
   FillChar(FBatchOutcomes, SizeOf(FBatchOutcomes), 0);
   Start(Job);
+end;
+
+constructor TWorkspaceQueueControl.Create(APresenter: TWorkspaceCopyPresenter);
+begin
+  inherited Create;
+  FPresenter := APresenter;
+end;
+
+function TWorkspaceQueueControl.JobSnapshots: TArray<TFileJobSnapshot>;
+begin
+  Result := FPresenter.JobSnapshots;
+end;
+
+function TWorkspaceQueueControl.QueueFiles: TArray<TQueueFileSnapshot>;
+begin
+  Result := FPresenter.QueueFiles;
+end;
+
+function TWorkspaceQueueControl.TransferTotals: TQueueTransferTotals;
+begin
+  Result := FPresenter.TransferTotals;
+end;
+
+function TWorkspaceQueueControl.PauseJob(AId: Integer): Boolean;
+begin
+  Result := FPresenter.PauseJob(AId);
+end;
+
+function TWorkspaceQueueControl.ResumeJob(AId: Integer): Boolean;
+begin
+  Result := FPresenter.ResumeJob(AId);
+end;
+
+function TWorkspaceQueueControl.CancelJob(AId: Integer): Boolean;
+begin
+  Result := FPresenter.CancelJob(AId);
+end;
+
+function TWorkspaceQueueControl.RemoveQueuedFiles(const ARowIds: TArray<Integer>): Boolean;
+begin
+  Result := FPresenter.RemoveQueuedFiles(ARowIds);
+end;
+
+function CreateQueueControl(APresenter: TWorkspaceCopyPresenter): IQueuePanelControl;
+begin
+  Result := TWorkspaceQueueControl.Create(APresenter);
 end;
 
 end.

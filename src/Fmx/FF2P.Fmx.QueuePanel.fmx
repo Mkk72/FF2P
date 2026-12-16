@@ -1,0 +1,131 @@
+object QueuePanelFrame: TQueuePanelFrame
+  Align = Client
+  Size.Width = 400.000000000000000000
+  Size.Height = 600.000000000000000000
+  Size.PlatformDefault = False
+  object QueueHeader: TLayout
+    Align = Top
+    Size.Height = 30.000000000000000000
+    Size.PlatformDefault = False
+    Padding.Left = 6.000000000000000000
+    Padding.Top = 2.000000000000000000
+    Padding.Right = 6.000000000000000000
+    Padding.Bottom = 2.000000000000000000
+    object QueueTitleLabel: TLabel
+      Align = Left
+      Size.Width = 118.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Queue'
+      TextSettings.WordWrap = False
+    end
+    object CancelButton: TButton
+      Align = Right
+      Size.Width = 66.000000000000000000
+      Size.Height = 26.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Cancel'
+      OnClick = CancelClick
+    end
+    object ResumeButton: TButton
+      Align = Right
+      Size.Width = 82.000000000000000000
+      Size.Height = 26.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Resume'
+      OnClick = ResumeClick
+    end
+    object PauseButton: TButton
+      Align = Right
+      Size.Width = 66.000000000000000000
+      Size.Height = 26.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Pause'
+      OnClick = PauseClick
+    end
+  end
+  object SummaryPanel: TLayout
+    Align = Bottom
+    Size.Height = 68.000000000000000000
+    Size.PlatformDefault = False
+    Padding.Left = 6.000000000000000000
+    Padding.Top = 4.000000000000000000
+    Padding.Right = 6.000000000000000000
+    Padding.Bottom = 4.000000000000000000
+    object SummaryLabel: TLabel
+      Align = Client
+      Size.PlatformDefault = False
+      Text = 'Selected: 0 (0 B)   Transferred: 0 (0 B)   Remaining: 0 (0 B)   ETA: --'
+      TextSettings.WordWrap = True
+    end
+  end
+  object ProgressPanel: TLayout
+    Align = Bottom
+    Size.Height = 88.000000000000000000
+    Size.PlatformDefault = False
+    Padding.Left = 6.000000000000000000
+    Padding.Top = 2.000000000000000000
+    Padding.Right = 6.000000000000000000
+    Padding.Bottom = 2.000000000000000000
+    object CurrentFileLabel: TLabel
+      Align = Top
+      Size.Height = 18.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Current file'
+      TextSettings.WordWrap = False
+    end
+    object CurrentFileProgress: TProgressBar
+      Align = Top
+      Size.Height = 8.000000000000000000
+      Size.PlatformDefault = False
+      Visible = False
+      Max = 100.000000000000000000
+    end
+    object TotalProgressLabel: TLabel
+      Align = Top
+      Size.Height = 18.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Total copying'
+      TextSettings.WordWrap = False
+    end
+    object TotalProgress: TProgressBar
+      Align = Top
+      Size.Height = 8.000000000000000000
+      Size.PlatformDefault = False
+      Visible = False
+      Max = 100.000000000000000000
+    end
+    object JobStatusLabel: TLabel
+      Align = Top
+      Size.Height = 36.000000000000000000
+      Size.PlatformDefault = False
+      Text = ''
+      TextSettings.WordWrap = True
+    end
+  end
+  object QueueGrid: TStringGrid
+    Align = Client
+    ReadOnly = True
+    RowCount = 0
+    Options = [AlternatingRowBackground, ColumnResize, ColLines, RowSelect, AlwaysShowSelection, Header]
+    RowHeight = 20.000000000000000000
+    ShowHint = True
+    OnDrawColumnBackground = GridBackground
+    object PathColumn: TStringColumn
+      Header = 'Path'
+      Width = 190.000000000000000000
+    end
+    object NameColumn: TStringColumn
+      Header = 'Name'
+      Width = 112.000000000000000000
+    end
+    object SizeColumn: TStringColumn
+      Header = 'Size'
+      Width = 76.000000000000000000
+    end
+  end
+  object RefreshTimer: TTimer
+    Enabled = False
+    Interval = 200
+    OnTimer = TimerTick
+  end
+end

@@ -32,6 +32,7 @@ uses
   FF2P.Presentation.FileView,
   FF2P.Presentation.Bookmarks,
   FF2P.Presentation.Copy,
+  FF2P.Presentation.JobManager,
   FF2P.Presentation.TransferConflicts,
   FF2P.Windows.Conflicts,
   FF2P.Fmx.FileConflictDialog,
@@ -79,6 +80,7 @@ uses
   FF2P.Fmx.SelectionMaskDialog,
   FF2P.Fmx.SearchDialog,
   FF2P.Fmx.Main,
+  FF2P.Fmx.QueuePanel,
   FF2P.Fmx.Smoke,
   FF2P.Smoke.Temp;
 
@@ -242,6 +244,7 @@ var
   Registry: TCommandRegistry<TFileCommandContext, TNoOutput>;
   Dispatcher: ICommandDispatcher<TFileCommandContext, TNoOutput>;
   Copy: TWorkspaceCopyPresenter;
+  QueuePanel: TQueuePanelFrame;
   Spec: TFileCommandSpec;
   Prompt: IFileCommandPrompt;
   Frame: TFilePanelFrame;
@@ -257,9 +260,11 @@ begin
 
   Registry := TCommandRegistry<TFileCommandContext, TNoOutput>.Create;
   Dispatcher := Registry;
-  Registry.RegisterCommand(CopyFilesCommandId, TCopyFiles.Create(TCopyFileEx.Create(Settings)));
+  Registry.RegisterCommand(CopyFilesCommandId, TCopyFiles.Create(
+    TFileCopyRouter.Create(TShellFileOperations.Create(Settings), TCopyFileEx.Create(Settings))));
   Registry.RegisterCommand(MoveFilesCommandId, TMoveFiles.Create(TShellFileOperations.Create(Settings)));
   Registry.RegisterCommand(DeleteFilesCommandId, TDeleteFiles.Create(TShellFileOperations.Create(Settings)));
+  Registry.RegisterCommand(DeletePermanentCommandId, TDeleteFiles.Create(TShellFileOperations.Create(Settings), ddPermanent));
   Registry.RegisterCommand(RenameFileCommandId, TRenameFile.Create(TShellFileOperations.Create(Settings)));
   Registry.RegisterCommand(CreateDirectoryCommandId, TCreateDirectory.Create(TShellFileOperations.Create(Settings)));
   Registry.RegisterCommand(CreateTextFileCommandId, TCreateTextFile.Create(TShellFileOperations.Create(Settings)));
@@ -275,9 +280,12 @@ begin
   else
     Prompt := TFileCommandPrompt.Create(AForm, ALanguage, nil, AHost.TryCursorEntry);
   Copy := TWorkspaceCopyPresenter.Create(AForm, TWorkspaceCopyPanels.Create(AHost, AActivity),
-    TCopyJobs.Create(Dispatcher), Prompt, AForm,
+    TCopyJobs.Create(Dispatcher), Prompt, nil,
     TFileConflictPrompt.Create(Application.MainForm, ALanguage), TWindowsConflictMetadata.Create);
   AForm.ConfigureCopy(Copy);
+  QueuePanel := TQueuePanelFrame.Create(AForm);
+  AForm.ConfigureQueuePanel(QueuePanel);
+  QueuePanel.Attach(CreateQueueControl(Copy), ALanguage);
   for Frame in AHost.FileFrames do
     Frame.OnDropFiles :=
       procedure(const ARequest: TFileDragRequest; const ATargetPanelId: string;

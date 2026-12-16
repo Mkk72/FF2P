@@ -21,6 +21,7 @@ uses
   FF2P.Storage.SettingsIni,
   FF2P.Windows.Paths,
   FF2P.Windows.FileSources,
+  FF2P.Windows.FileCopy,
   FF2P.Windows.ShellFiles,
   FF2P.Windows.ShellProgress,
   FF2P.Windows.ShellSession,
@@ -101,12 +102,15 @@ type
     function IsCancellationRequested: Boolean;
   end;
 
-  TProgressRecorder = class(TInterfacedObject, IOperationProgress, IOperationItemProgress)
+  TProgressRecorder = class(TInterfacedObject, IOperationProgress, IOperationItemProgress,
+    IOperationFileProgress)
   public
     Received: Boolean;
-    Processed, Total, SuccessCount: Integer;
+    Processed, Total, SuccessCount, SkippedCount, FailedCount, FilesReported: Integer;
+    LastFile: string;
     procedure ReportItems(AProcessed, ATotal, ASucceeded, ASkipped, AFailed: Integer);
     procedure Report(ACompleted, ATotal: Int64);
+    procedure ReportFile(const AName: string; ACompleted, ATotal: Int64);
   end;
 
 procedure TRecordedSearchProgress.Visit(const APath: string);
@@ -168,6 +172,14 @@ begin
   Processed := AProcessed;
   Total := ATotal;
   SuccessCount := ASucceeded;
+  SkippedCount := ASkipped;
+  FailedCount := AFailed;
+end;
+
+procedure TProgressRecorder.ReportFile(const AName: string; ACompleted, ATotal: Int64);
+begin
+  Inc(FilesReported);
+  LastFile := AName;
 end;
 
 function TCancelled.IsCancellationRequested: Boolean;
@@ -352,6 +364,80 @@ begin
     'shell open returns failure for missing file');
 end;
 
+procedure CheckBackgroundDirectoryCopy(const ATempRoot: string);
+var
+  Settings: TShellSettings;
+  Context: TOperationContext;
+  Operations: TCopyFileEx;
+  Copier: IFileCopy;
+  Progress: TProgressRecorder;
+  SourceRoot, TargetRoot, Folder, Nested, EmptyDir, Single, Root, Deep, Empty,
+    SingleTarget, RenamedRoot: string;
+  Request: TCopyRequest;
+  Outcome: TOperationOutcome;
+begin
+  Settings := Default(TShellSettings);
+  Settings.UiMode := suInteractive;
+  Settings.MutationRoot := ATempRoot;
+  Operations := TCopyFileEx.Create(Settings);
+  Copier := Operations;
+  SourceRoot := TPath.Combine(ATempRoot, 'dir copy source');
+  TargetRoot := TPath.Combine(ATempRoot, 'dir copy target');
+  TDirectory.CreateDirectory(SourceRoot);
+  TDirectory.CreateDirectory(TargetRoot);
+  Folder := TPath.Combine(SourceRoot, 'Folder');
+  Nested := TPath.Combine(Folder, 'sub');
+  EmptyDir := TPath.Combine(Folder, 'empty');
+  TDirectory.CreateDirectory(Nested);
+  TDirectory.CreateDirectory(EmptyDir);
+  TFile.WriteAllText(TPath.Combine(Folder, 'root.txt'), 'root', TEncoding.ASCII);
+  TFile.WriteAllText(TPath.Combine(Nested, 'deep.txt'), 'deep', TEncoding.ASCII);
+  Single := TPath.Combine(SourceRoot, 'single.txt');
+  TFile.WriteAllText(Single, 'single', TEncoding.ASCII);
+
+  Request := Default(TCopyRequest);
+  Request.Sources := [LocalLocation(Folder), LocalLocation(Single)];
+  Request.Destination := LocalLocation(TargetRoot);
+  Progress := TProgressRecorder.Create;
+  Context := Default(TOperationContext);
+  Context.ItemProgress := Progress;
+  Context.FileProgress := Progress;
+  Context.ConflictPolicy := cpKeepBoth;
+  Outcome := Copier.Copy(Request, Context);
+  Root := TPath.Combine(TargetRoot, 'Folder');
+  Deep := TPath.Combine(Root, 'sub\deep.txt');
+  Empty := TPath.Combine(Root, 'empty');
+  SingleTarget := TPath.Combine(TargetRoot, 'single.txt');
+  CheckStatus(Outcome, osSucceeded, 'background copy copies a folder and a file from one selection');
+  Check(TFile.Exists(TPath.Combine(Root, 'root.txt')) and TFile.Exists(Deep) and
+    TDirectory.Exists(Empty) and TFile.Exists(SingleTarget) and
+    (TFile.ReadAllText(Deep, TEncoding.ASCII) = 'deep'),
+    'recursive folder copy preserves nested files and empty folders alongside selected files');
+  Check((Progress.Processed = 2) and (Progress.Total = 2) and
+    (Progress.SuccessCount = 2) and (Progress.FailedCount = 0) and
+    (Progress.FilesReported >= 2),
+    'folder counts as one top-level item and reports nested file progress');
+
+  Outcome := Copier.Copy(Request, Context);
+  RenamedRoot := TPath.Combine(TargetRoot, 'Folder (2)');
+  CheckStatus(Outcome, osSucceeded, 'background folder conflict keeps both');
+  Check(TDirectory.Exists(RenamedRoot) and
+    TFile.Exists(TPath.Combine(RenamedRoot, 'sub\deep.txt')) and
+    (TFile.ReadAllText(TPath.Combine(Root, 'root.txt'), TEncoding.ASCII) = 'root'),
+    'keep both copies a colliding folder under a new name');
+
+  Request.Sources := [LocalLocation(Folder)];
+  Progress := TProgressRecorder.Create;
+  Context.ItemProgress := Progress;
+  Context.FileProgress := Progress;
+  Context.ConflictPolicy := cpSkip;
+  Outcome := Copier.Copy(Request, Context);
+  Check((Outcome.Status = osPartial) and Outcome.MessageText.Contains('Skipped: 1') and
+    (Progress.SkippedCount = 1) and not TDirectory.Exists(TPath.Combine(TargetRoot, 'Folder (3)')),
+    'skip policy skips an existing folder without copying');
+  Writeln('Background Directory Copy Tests Found: 5; Passed: 5');
+end;
+
 procedure CheckBackgroundCollisions(const ATempRoot: string);
 var
   Settings: TShellSettings;
@@ -410,6 +496,244 @@ begin
   Check(not TFile.Exists(Source) and PreservesBoth(MoveRoot),
     'background move preserves the existing target and removes the source after the renamed move');
   Writeln('Background Collision Tests Found: 4; Passed: 4');
+end;
+
+type
+  TFakeCopier = class(TInterfacedObject, IFileCopy)
+  public
+    Calls: Integer;
+    function Copy(const ARequest: TCopyRequest;
+      const AContext: TOperationContext): TOperationOutcome;
+  end;
+
+function TFakeCopier.Copy(const ARequest: TCopyRequest;
+  const AContext: TOperationContext): TOperationOutcome;
+begin
+  Inc(Calls);
+  Result := TOperationOutcome.Create(osSucceeded);
+end;
+
+procedure CheckCopyRouter;
+var
+  Foreground, Background: TFakeCopier;
+  Router: IFileCopy;
+  Request: TCopyRequest;
+  Context: TOperationContext;
+begin
+  Foreground := TFakeCopier.Create;
+  Background := TFakeCopier.Create;
+  Router := TFileCopyRouter.Create(Foreground, Background);
+  Request := Default(TCopyRequest);
+  Context := Default(TOperationContext);
+  Router.Copy(Request, Context);
+  Check((Foreground.Calls = 1) and (Background.Calls = 0),
+    'foreground copy uses the interactive Windows shell copier');
+  Context.SuppressProgressUi := True;
+  Router.Copy(Request, Context);
+  Check((Foreground.Calls = 1) and (Background.Calls = 1),
+    'queued copy suppresses the Windows dialog and uses the background copier');
+  Context.SuppressProgressUi := False;
+  Context.Unattended := True;
+  Router.Copy(Request, Context);
+  Check((Foreground.Calls = 1) and (Background.Calls = 2),
+    'unattended copy uses the background copier');
+  Router := nil;
+  Writeln('File Copy Router Tests Found: 3; Passed: 3');
+end;
+
+procedure CheckFileCopyConflictPolicies(const ATempRoot: string);
+var
+  Settings: TShellSettings;
+  Operations: TCopyFileEx;
+  Copier: IFileCopy;
+  Context: TOperationContext;
+  Progress: TProgressRecorder;
+  SourceRoot, TargetRoot, Source, Target, Alternate, Third: string;
+  Request: TCopyRequest;
+  Outcome: TOperationOutcome;
+begin
+  Settings := Default(TShellSettings);
+  Settings.UiMode := suInteractive;
+  Settings.MutationRoot := ATempRoot;
+  Operations := TCopyFileEx.Create(Settings);
+  Copier := Operations;
+  SourceRoot := TPath.Combine(ATempRoot, 'policy copy source');
+  TargetRoot := TPath.Combine(ATempRoot, 'policy copy target');
+  TDirectory.CreateDirectory(SourceRoot);
+  TDirectory.CreateDirectory(TargetRoot);
+  Source := TPath.Combine(SourceRoot, 'report.txt');
+  Target := TPath.Combine(TargetRoot, 'report.txt');
+  Alternate := TPath.Combine(TargetRoot, 'report (2).txt');
+  Third := TPath.Combine(TargetRoot, 'report (3).txt');
+  TFile.WriteAllText(Source, 'incoming', TEncoding.ASCII);
+  TFile.WriteAllText(Target, 'original', TEncoding.ASCII);
+  Request := Default(TCopyRequest);
+  Request.Sources := [LocalLocation(Source)];
+  Request.Destination := LocalLocation(TargetRoot);
+
+  Context := Default(TOperationContext);
+  CheckStatus(Copier.Copy(Request, Context), osSucceeded, 'copy conflict keep both succeeds');
+  Check((TFile.ReadAllText(Target, TEncoding.ASCII) = 'original') and
+    TFile.Exists(Alternate) and (TFile.ReadAllText(Alternate, TEncoding.ASCII) = 'incoming') and
+    TFile.Exists(Source), 'copy conflict keep both preserves both files and the source');
+  CheckStatus(Copier.Copy(Request, Context), osSucceeded, 'copy conflict takes a new free name');
+  Check(TFile.Exists(Third) and (TFile.ReadAllText(Third, TEncoding.ASCII) = 'incoming'),
+    'repeated copy conflict skips taken renamed names');
+  TFile.WriteAllText(Source, 'replacement', TEncoding.ASCII);
+
+  Context.ConflictPolicy := cpReplace;
+  CheckStatus(Copier.Copy(Request, Context), osSucceeded, 'copy conflict replace policy succeeds');
+  Check((TFile.ReadAllText(Target, TEncoding.ASCII) = 'replacement') and TFile.Exists(Source),
+    'replace policy overwrites the destination and keeps the copied source');
+  TFile.WriteAllText(Source, 'blocked', TEncoding.ASCII);
+  TFile.WriteAllText(Target, 'kept', TEncoding.ASCII);
+  Context.ConflictPolicy := cpSkip;
+  Progress := TProgressRecorder.Create;
+  Context.ItemProgress := Progress;
+  Outcome := Copier.Copy(Request, Context);
+  CheckStatus(Outcome, osPartial, 'copy conflict skip returns a partial summary');
+  Check(Outcome.MessageText.Contains('Skipped: 1') and
+    (TFile.ReadAllText(Target, TEncoding.ASCII) = 'kept') and
+    (TFile.ReadAllText(Source, TEncoding.ASCII) = 'blocked') and
+    (Progress.SkippedCount = 1) and (Progress.Total = 1),
+    'skip policy leaves both files and reports skipped items separately');
+  Context.ItemProgress := nil;
+
+  TFile.WriteAllText(Source, 'old source', TEncoding.ASCII);
+  TFile.SetLastWriteTime(Source, Now - 2);
+  TFile.SetLastWriteTime(Target, Now - 1);
+  Context.ConflictPolicy := cpReplaceOlder;
+  Outcome := Copier.Copy(Request, Context);
+  CheckStatus(Outcome, osPartial, 'replace older skips an older source');
+  Check((TFile.ReadAllText(Target, TEncoding.ASCII) = 'kept') and TFile.Exists(Source),
+    'older source is preserved after skipping replacement');
+  TFile.WriteAllText(Source, 'new source', TEncoding.ASCII);
+  TFile.SetLastWriteTime(Source, Now);
+  CheckStatus(Copier.Copy(Request, Context), osSucceeded, 'replace older copies a newer source');
+  Check(TFile.ReadAllText(Target, TEncoding.ASCII) = 'new source',
+    'newer source replaces the older destination');
+
+  TFile.WriteAllText(Source, 'item override', TEncoding.ASCII);
+  TFile.WriteAllText(Target, 'job limit', TEncoding.ASCII);
+  Context.ConflictPolicy := cpSkip;
+  Context.ItemPolicies := [cpReplace];
+  CheckStatus(Copier.Copy(Request, Context), osSucceeded, 'item conflict policy overrides job policy');
+  Check(TFile.ReadAllText(Target, TEncoding.ASCII) = 'item override',
+    'item conflict policy replaces while job policy would skip');
+  Context.ItemPolicies := nil;
+
+  Source := TPath.Combine(SourceRoot, 'mix.txt');
+  Target := TPath.Combine(TargetRoot, 'mix.txt');
+  TFile.WriteAllText(Source, 'file content', TEncoding.ASCII);
+  TDirectory.CreateDirectory(Target);
+  Request.Sources := [LocalLocation(Source)];
+  Context.ConflictPolicy := cpReplace;
+  Outcome := Copier.Copy(Request, Context);
+  CheckStatus(Outcome, osPartial, 'replace policy refuses a file over a folder');
+  Check(TDirectory.Exists(Target) and TFile.Exists(Source),
+    'file and folder stay intact when copy replace is refused');
+  Context.ConflictPolicy := cpKeepBoth;
+  CheckStatus(Copier.Copy(Request, Context), osSucceeded, 'keep both copies beside a colliding folder');
+  Check(TFile.Exists(TPath.Combine(TargetRoot, 'mix (2).txt')),
+    'file colliding with a folder is copied under a renamed name');
+  Writeln('File Copy Conflict Tests Found: 18; Passed: 18');
+end;
+
+procedure CheckShellConflictPolicies(const ATempRoot: string);
+var
+  Settings: TShellSettings;
+  Operations: TShellFileOperations;
+  Mover: IFileMove;
+  Copier: IFileCopy;
+  Context: TOperationContext;
+  SourceRoot, TargetRoot, Source, Target: string;
+  Request: TCopyRequest;
+  Outcome: TOperationOutcome;
+begin
+  Settings := Default(TShellSettings);
+  Settings.UiMode := suInteractive;
+  Settings.MutationRoot := ATempRoot;
+  Operations := TShellFileOperations.Create(Settings);
+  Mover := Operations;
+  Copier := Operations;
+  SourceRoot := TPath.Combine(ATempRoot, 'policy shell source');
+  TargetRoot := TPath.Combine(ATempRoot, 'policy shell target');
+  TDirectory.CreateDirectory(SourceRoot);
+  TDirectory.CreateDirectory(TargetRoot);
+  Source := TPath.Combine(SourceRoot, 'move.txt');
+  Target := TPath.Combine(TargetRoot, 'move.txt');
+  TFile.WriteAllText(Source, 'incoming', TEncoding.ASCII);
+  TFile.WriteAllText(Target, 'original', TEncoding.ASCII);
+  Context := Default(TOperationContext);
+  Context.Unattended := True;
+  Context.ConflictPolicy := cpSkip;
+  Outcome := Mover.Move([LocalLocation(Source)], LocalLocation(TargetRoot), Context);
+  CheckStatus(Outcome, osPartial, 'background move skip returns a partial summary');
+  Check(Outcome.MessageText.Contains('Skipped: 1') and TFile.Exists(Source) and
+    (TFile.ReadAllText(Target, TEncoding.ASCII) = 'original'),
+    'background move skip keeps the source and the existing target');
+  Context.ConflictPolicy := cpReplace;
+  CheckStatus(Mover.Move([LocalLocation(Source)], LocalLocation(TargetRoot), Context),
+    osSucceeded, 'background move replace policy succeeds');
+  Check(not TFile.Exists(Source) and (TFile.ReadAllText(Target, TEncoding.ASCII) = 'incoming'),
+    'background move replace overwrites the target and removes the source');
+
+  TFile.WriteAllText(Source, 'older', TEncoding.ASCII);
+  TFile.SetLastWriteTime(Source, Now - 2);
+  TFile.SetLastWriteTime(Target, Now - 1);
+  Context.ConflictPolicy := cpReplaceOlder;
+  Outcome := Mover.Move([LocalLocation(Source)], LocalLocation(TargetRoot), Context);
+  CheckStatus(Outcome, osPartial, 'background move replace older skips an older source');
+  Check(TFile.Exists(Source) and (TFile.ReadAllText(Target, TEncoding.ASCII) = 'incoming'),
+    'skipped move keeps the source and the existing target');
+  TFile.WriteAllText(Source, 'newer', TEncoding.ASCII);
+  TFile.SetLastWriteTime(Source, Now);
+  CheckStatus(Mover.Move([LocalLocation(Source)], LocalLocation(TargetRoot), Context),
+    osSucceeded, 'background move replace older moves a newer source');
+  Check(not TFile.Exists(Source) and (TFile.ReadAllText(Target, TEncoding.ASCII) = 'newer'),
+    'newer source replaces the older target on move');
+
+  TFile.WriteAllText(Source, 'copy incoming', TEncoding.ASCII);
+  TFile.WriteAllText(Target, 'copy original', TEncoding.ASCII);
+  Request := Default(TCopyRequest);
+  Request.Sources := [LocalLocation(Source)];
+  Request.Destination := LocalLocation(TargetRoot);
+  Context.ConflictPolicy := cpReplace;
+  CheckStatus(Copier.Copy(Request, Context), osSucceeded, 'background shell copy replace succeeds');
+  Check(TFile.Exists(Source) and (TFile.ReadAllText(Target, TEncoding.ASCII) = 'copy incoming'),
+    'shell copy replace overwrites the target and keeps the source');
+  Context.ConflictPolicy := cpKeepBoth;
+  CheckStatus(Copier.Copy(Request, Context), osSucceeded, 'background shell copy keep both succeeds');
+  Check(TFile.Exists(TPath.Combine(TargetRoot, 'move (2).txt')),
+    'shell copy keep both writes a renamed copy');
+
+  Source := TPath.Combine(SourceRoot, 'blocked.txt');
+  Target := TPath.Combine(TargetRoot, 'blocked.txt');
+  TFile.WriteAllText(Source, 'file', TEncoding.ASCII);
+  TDirectory.CreateDirectory(Target);
+  Context := Default(TOperationContext);
+  Context.Unattended := True;
+  Context.ConflictPolicy := cpReplace;
+  Outcome := Mover.Move([LocalLocation(Source)], LocalLocation(TargetRoot), Context);
+  CheckStatus(Outcome, osPartial, 'move replace refuses a file over a folder');
+  Check(TFile.Exists(Source) and TDirectory.Exists(Target),
+    'file and folder stay intact when move replace is refused');
+
+  TFile.Delete(Source);
+  Source := TPath.Combine(SourceRoot, 'foreground.txt');
+  Target := TPath.Combine(TargetRoot, 'foreground.txt');
+  TFile.WriteAllText(Source, 'foreground incoming', TEncoding.ASCII);
+  TFile.WriteAllText(Target, 'foreground original', TEncoding.ASCII);
+  Context := Default(TOperationContext);
+  Context.SuppressProgressUi := True;
+  Context.ConflictPolicy := cpKeepBoth;
+  Context.ItemPolicies := [cpReplace];
+  CheckStatus(Mover.Move([LocalLocation(Source)], LocalLocation(TargetRoot), Context),
+    osSucceeded, 'foreground item policy move succeeds without a prompt');
+  Check(not TFile.Exists(Source) and
+    (TFile.ReadAllText(Target, TEncoding.ASCII) = 'foreground incoming'),
+    'foreground item policy replaces the target during an interactive move');
+  Writeln('Shell Conflict Policy Tests Found: 16; Passed: 16');
 end;
 
 procedure CheckGroupFileCommands(const ATempRoot: string);
@@ -848,7 +1172,11 @@ begin
   try
     CheckDirectoryAndVolumes(Root);
     CheckShellOperations(Root);
+    CheckCopyRouter;
+    CheckBackgroundDirectoryCopy(Root);
     CheckBackgroundCollisions(Root);
+    CheckFileCopyConflictPolicies(Root);
+    CheckShellConflictPolicies(Root);
     CheckGroupFileCommands(Root);
     CheckMutationScope(Root);
     CheckFileSearch(Root);

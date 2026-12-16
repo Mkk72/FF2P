@@ -566,81 +566,68 @@ object WorkspaceForm: TWorkspaceForm
       end
     end
   end
-  object BottomCommandArea: TLayout
-    Align = Bottom
-    Size.Height = 62.000000000000000000
-    Size.PlatformDefault = False
-    object CommandLineArea: TLayout
-      Align = Top
-      Size.Height = 30.000000000000000000
-      Size.PlatformDefault = False
-      Padding.Left = 8.000000000000000000
-      Padding.Right = 8.000000000000000000
-      Padding.Top = 2.000000000000000000
-      Padding.Bottom = 2.000000000000000000
-      object CommandLineLabel: TLabel
-        Align = Left
-        Size.Width = 76.000000000000000000
-        Size.PlatformDefault = False
-        Text = 'PowerShell'
-      end
-      object CommandLineEdit: TComboEdit
-        Align = Client
-        DropDownKind = Custom
-      end
-    end
-    object CommandBarArea: TLayout
-      Align = Bottom
-      Size.Height = 32.000000000000000000
-      Size.PlatformDefault = False
-    end
-  end
-  object StatusLabel: TLabel
-    Align = Bottom
-    Margins.Left = 10.000000000000000000
-    Size.Height = 24.000000000000000000
-    Size.PlatformDefault = False
-    Visible = False
-    TextSettings.WordWrap = False
-  end
-  object ProgressRow: TLayout
-    Align = Bottom
-    Size.Height = 24.000000000000000000
-    Size.PlatformDefault = False
-    Visible = False
-    object FileProgressBar: TProgressBar
+  object WorkArea: TLayout
+    Align = Client
+    object QueuePanelArea: TLayout
       Align = Left
-      Size.Width = 142.000000000000000000
+      Size.Width = 420.000000000000000000
+      Size.PlatformDefault = False
+    end
+    object ContentArea: TLayout
+      Align = Client
+    object BottomCommandArea: TLayout
+      Align = Bottom
+      Size.Height = 62.000000000000000000
+      Size.PlatformDefault = False
+      object CommandLineArea: TLayout
+        Align = Top
+        Size.Height = 30.000000000000000000
+        Size.PlatformDefault = False
+        Padding.Left = 8.000000000000000000
+        Padding.Right = 8.000000000000000000
+        Padding.Top = 2.000000000000000000
+        Padding.Bottom = 2.000000000000000000
+        object CommandLineLabel: TLabel
+          Align = Left
+          Size.Width = 76.000000000000000000
+          Size.PlatformDefault = False
+          Text = 'PowerShell'
+        end
+        object CommandLineEdit: TComboEdit
+          Align = Client
+          DropDownKind = Custom
+        end
+      end
+      object CommandBarArea: TLayout
+        Align = Bottom
+        Size.Height = 32.000000000000000000
+        Size.PlatformDefault = False
+      end
+    end
+    object StatusLabel: TLabel
+      Align = Bottom
+      Margins.Left = 10.000000000000000000
+      Size.Height = 24.000000000000000000
       Size.PlatformDefault = False
       Visible = False
-    end
-    object CancelOperationButton: TButton
-      Align = Right
-      Size.Width = 72.000000000000000000
-      Size.PlatformDefault = False
-      Text = 'Cancel'
-      OnClick = CancelOperationClick
-    end
-    object FileProgressLabel: TLabel
-      Align = Client
-      Margins.Left = 8.000000000000000000
       TextSettings.WordWrap = False
+    end
+    object WorkspaceArea: TLayout
+      Align = Client
+      Padding.Left = 8.000000000000000000
+      Padding.Right = 8.000000000000000000
+      Padding.Top = 8.000000000000000000
+      Padding.Bottom = 8.000000000000000000
+    end
+    object BookmarkEditorArea: TLayout
+      Align = Client
+      Visible = False
+    end
     end
   end
   object FileProgressTimer: TTimer
     Enabled = False
     Interval = 150
     OnTimer = FileProgressTick
-  end
-  object WorkspaceArea: TLayout
-    Align = Client
-    Padding.Left = 8.000000000000000000
-    Padding.Right = 8.000000000000000000
-    Padding.Top = 8.000000000000000000
-    Padding.Bottom = 8.000000000000000000
-  end
-  object BookmarkEditorArea: TLayout
-    Align = Client
-    Visible = False
   end
 end

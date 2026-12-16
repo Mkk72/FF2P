@@ -13,8 +13,10 @@ uses
   FMX.Controls.Presentation,
   FMX.StdCtrls,
   FMX.Edit,
+  FMX.ListBox,
   FF2P.Core.FilePorts,
   FF2P.Core.FileCommands,
+  FF2P.Core.Operations,
   FF2P.Presentation.Copy,
   FF2P.Presentation.Language;
 
@@ -25,11 +27,12 @@ type
   TFileOperationForm = class(TForm)
     Description: TLabel;
     SummaryLabel: TLabel;
+    ConflictLabel: TLabel;
+    ConflictCombo: TComboBox;
     DeclineButton: TButton;
     NameEdit: TEdit;
     AddressEdit: TEdit;
     RunButton: TButton;
-    BackgroundButton: TButton;
     QueueButton: TButton;
     CancelButton: TButton;
     ReadOnlyCheck: TCheckBox;
@@ -134,7 +137,6 @@ begin
     Dialog.AddressEdit.Visible := not AFolder;
     if AFolder then
       Dialog.Description.Text := 'Folder name';
-    Dialog.BackgroundButton.Visible := False;
     Dialog.QueueButton.Visible := False;
     Dialog.RunButton.Text := 'Apply';
     Result := Dialog.ShowModal = mrOk;
@@ -335,7 +337,6 @@ end;
 procedure TFileCommandPrompt.ApplyLanguage(ADialog: TFileOperationForm);
 begin
   ADialog.CancelButton.Text := UiText(FLanguage, 'common.cancel', 'Cancel');
-  ADialog.BackgroundButton.Text := UiText(FLanguage, 'operation.background', 'Background');
   ADialog.QueueButton.Text := UiText(FLanguage, 'operation.add_to_queue', 'Add to queue');
   ADialog.RunButton.Text := UiText(FLanguage, 'operation.start', 'Start');
   ADialog.DeclineButton.Text := UiText(FLanguage, 'common.no', 'No');
@@ -353,6 +354,12 @@ begin
     'in source (active) panel (1)');
   ADialog.LoadTargetButton.Text := UiText(FLanguage, 'attributes.load_target',
     'in target panel (2)');
+  ADialog.ConflictLabel.Text := UiText(FLanguage, 'conflict.policy', 'On conflict:');
+  ADialog.ConflictCombo.Items.Clear;
+  ADialog.ConflictCombo.Items.Add(UiText(FLanguage, 'conflict.keep_both', 'Keep both'));
+  ADialog.ConflictCombo.Items.Add(UiText(FLanguage, 'conflict.replace', 'Replace'));
+  ADialog.ConflictCombo.Items.Add(UiText(FLanguage, 'conflict.skip', 'Skip'));
+  ADialog.ConflictCombo.Items.Add(UiText(FLanguage, 'conflict.replace_older', 'Replace older'));
 end;
 
 function TFileCommandPrompt.AskName(const ACaption, AInitial: string; out AName: string): Boolean;
@@ -368,7 +375,6 @@ begin
     Dialog.NameEdit.Text := AInitial;
     Dialog.NameEdit.SelectAll;
     Dialog.RunButton.Text := UiText(FLanguage, 'common.ok', 'OK');
-    Dialog.BackgroundButton.Visible := False;
     Dialog.QueueButton.Visible := False;
     if FShowDialog(Dialog) <> mrOk then
       Exit(False);
@@ -400,8 +406,10 @@ begin
     Dialog.NameEdit.Visible := (not IsDelete) and (ARequest.Kind <> fpAttributes);
     Dialog.NameEdit.Text := ARequest.InitialValue;
     Dialog.NameEdit.SelectAll;
-    Dialog.BackgroundButton.Visible := IsTransfer;
     Dialog.QueueButton.Visible := IsTransfer;
+    Dialog.ConflictLabel.Visible := IsTransfer;
+    Dialog.ConflictCombo.Visible := IsTransfer;
+    Dialog.ConflictCombo.ItemIndex := 0;
     Dialog.DeclineButton.Visible := IsDelete;
     Dialog.RunButton.Default := not IsDelete;
     Dialog.DeclineButton.Default := IsDelete;
@@ -456,7 +464,6 @@ begin
       end;
       Dialog.ClientHeight := 380;
       Dialog.RunButton.Position.Y := 336;
-      Dialog.BackgroundButton.Position.Y := 336;
       Dialog.QueueButton.Position.Y := 336;
       Dialog.CancelButton.Position.Y := 336;
       Dialog.DeclineButton.Position.Y := 336;
@@ -467,8 +474,13 @@ begin
         '%d files, %d folders, %d known bytes'), [ARequest.Files, ARequest.Folders, ARequest.KnownBytes]);
     if IsDelete then
     begin
-      Dialog.Description.Text := Format(UiText(FLanguage, 'operation.recycle_question',
-        'Move to Recycle Bin: %s?'), [Items]);
+      if ARequest.PermanentDelete then
+        Dialog.Description.Text := Format(UiText(FLanguage,
+          'operation.delete_permanent_question',
+          'Delete permanently (without Recycle Bin): %s?'), [Items])
+      else
+        Dialog.Description.Text := Format(UiText(FLanguage, 'operation.recycle_question',
+          'Move to Recycle Bin: %s?'), [Items]);
       Dialog.RunButton.Text := UiText(FLanguage, 'common.yes', 'Yes');
       Dialog.ActiveControl := Dialog.DeclineButton;
     end
@@ -492,6 +504,11 @@ begin
       mrRetry: Result.Mode := tmQueue;
     end;
     Result.Value := Dialog.NameEdit.Text;
+    if IsTransfer and (Dialog.ConflictCombo.ItemIndex >= 0) and
+      (Dialog.ConflictCombo.ItemIndex <= Ord(High(TConflictPolicy))) then
+      Result.ConflictPolicy := TConflictPolicy(Dialog.ConflictCombo.ItemIndex)
+    else
+      Result.ConflictPolicy := cpKeepBoth;
     if ARequest.Kind = fpAttributes then
     begin
       Result.Attributes := [];

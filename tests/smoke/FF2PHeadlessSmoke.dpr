@@ -30,6 +30,7 @@ uses
   FF2P.Presentation.Cancellation in '..\..\src\Presentation\FF2P.Presentation.Cancellation.pas',
   FF2P.Presentation.Drives in '..\..\src\Presentation\FF2P.Presentation.Drives.pas',
   FF2P.Presentation.TransferConflicts in '..\..\src\Presentation\FF2P.Presentation.TransferConflicts.pas',
+  FF2P.Presentation.JobManager in '..\..\src\Presentation\FF2P.Presentation.JobManager.pas',
   FF2P.Presentation.FileDrag in '..\..\src\Presentation\FF2P.Presentation.FileDrag.pas',
   FF2P.Core.FileSelection in '..\..\src\Core\FF2P.Core.FileSelection.pas',
   FF2P.Presentation.Selection in '..\..\src\Presentation\FF2P.Presentation.Selection.pas',
@@ -59,7 +60,10 @@ uses
   FF2P.Smoke.SelectionCases in 'FF2P.Smoke.SelectionCases.pas',
   FF2P.Smoke.DriveCases in 'FF2P.Smoke.DriveCases.pas',
   FF2P.Smoke.ConflictCases in 'FF2P.Smoke.ConflictCases.pas',
+  FF2P.Smoke.JobManagerCases in 'FF2P.Smoke.JobManagerCases.pas',
   FF2P.Smoke.FileDragCases in 'FF2P.Smoke.FileDragCases.pas',
+  FF2P.Windows.Conflicts in '..\..\src\Platform\Windows\FF2P.Windows.Conflicts.pas',
+  FF2P.Windows.FileCopy in '..\..\src\Platform\Windows\FF2P.Windows.FileCopy.pas',
   FF2P.Core.FileClipboard in '..\..\src\Core\FF2P.Core.FileClipboard.pas',
   FF2P.Presentation.FileClipboard in '..\..\src\Presentation\FF2P.Presentation.FileClipboard.pas',
   FF2P.Smoke.FileClipboardCases in 'FF2P.Smoke.FileClipboardCases.pas';
@@ -77,6 +81,7 @@ begin
     RunPanelSmoke;
     RunDriveSmoke;
     RunConflictSmoke;
+    RunJobManagerSmoke;
     RunFileDragSmoke;
     RunFileClipboardSmoke;
     RunViewSmoke;

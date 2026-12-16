@@ -22,6 +22,7 @@ type
     DestinationModified: TDateTime;
     SourceIsDirectory: Boolean;
     DestinationIsDirectory: Boolean;
+    SameLocation: Boolean;
   end;
 
   IConflictMetadata = interface
@@ -38,12 +39,17 @@ type
     function Resolve(const AConflict: TTransferConflict): TConflictDecision;
   end;
 
+  TPathExistsProbe = reference to function(const APath: string): Boolean;
+
   TConflictResolver = class
   public
     class function IsOlder(const AConflict: TTransferConflict): Boolean; static;
+    class function CanReplace(const AConflict: TTransferConflict): Boolean; static;
     class function Suggest(const AConflict: TTransferConflict): TConflictAction; static;
     class function Applied(const AConflict: TTransferConflict;
       const AAction: TConflictAction): TConflictAction; static;
+    class function ApplyPolicy(const AConflict: TTransferConflict;
+      const APolicy: TConflictPolicy): TConflictAction; static;
     class function NeedsPrompt(const AConflict: TTransferConflict): Boolean; static;
   end;
 
@@ -51,6 +57,12 @@ function DefaultConflictAction: TConflictAction;
 function ConflictActionCaption(const AAction: TConflictAction): string;
 function ConflictKindText(const AConflict: TTransferConflict): string;
 function ConflictKindKey(const AKind: TConflictKind): string;
+function ConflictPolicyCaption(const APolicy: TConflictPolicy): string;
+function ConflictPolicyKey(const APolicy: TConflictPolicy): string;
+function ConflictActionToPolicy(const AAction: TConflictAction): TConflictPolicy;
+function ConflictPolicyToAction(const APolicy: TConflictPolicy): TConflictAction;
+function UniqueConflictPath(const APath: string; AIsDirectory: Boolean;
+  const AExists: TPathExistsProbe): string;
 
 implementation
 
@@ -63,6 +75,12 @@ end;
 class function TConflictResolver.IsOlder(const AConflict: TTransferConflict): Boolean;
 begin
   Result := AConflict.SourceModified < AConflict.DestinationModified;
+end;
+
+class function TConflictResolver.CanReplace(const AConflict: TTransferConflict): Boolean;
+begin
+  Result := (AConflict.Kind in [ckSameFile, ckCaseOnly]) and not AConflict.SameLocation and
+    not AConflict.SourceIsDirectory and not AConflict.DestinationIsDirectory;
 end;
 
 class function TConflictResolver.Suggest(const AConflict: TTransferConflict): TConflictAction;
@@ -86,6 +104,29 @@ begin
     Result := AAction;
 end;
 
+class function TConflictResolver.ApplyPolicy(const AConflict: TTransferConflict;
+  const APolicy: TConflictPolicy): TConflictAction;
+begin
+  if not NeedsPrompt(AConflict) then
+    Exit(caReplace);
+  case APolicy of
+    cpReplace:
+      if CanReplace(AConflict) then
+        Result := caReplace
+      else
+        Result := caSkip;
+    cpSkip:
+      Result := caSkip;
+    cpReplaceOlder:
+      if not CanReplace(AConflict) then
+        Result := caSkip
+      else
+        Result := Applied(AConflict, caReplaceOlder);
+  else
+    Result := caRename;
+  end;
+end;
+
 class function TConflictResolver.NeedsPrompt(const AConflict: TTransferConflict): Boolean;
 begin
   Result := AConflict.Kind <> ckNone;
@@ -97,7 +138,7 @@ begin
     caReplace: Result := 'Replace';
     caSkip: Result := 'Skip';
     caReplaceOlder: Result := 'Replace older';
-    caRename: Result := 'Rename';
+    caRename: Result := 'Keep both';
     caCancel: Result := 'Cancel';
   else
     Result := '';
@@ -125,6 +166,99 @@ begin
   else
     Result := 'conflict.same_name';
   end;
+end;
+
+function ConflictPolicyCaption(const APolicy: TConflictPolicy): string;
+begin
+  case APolicy of
+    cpReplace: Result := 'Replace';
+    cpSkip: Result := 'Skip';
+    cpReplaceOlder: Result := 'Replace older';
+  else
+    Result := 'Keep both';
+  end;
+end;
+
+function ConflictPolicyKey(const APolicy: TConflictPolicy): string;
+begin
+  case APolicy of
+    cpReplace: Result := 'conflict.replace';
+    cpSkip: Result := 'conflict.skip';
+    cpReplaceOlder: Result := 'conflict.replace_older';
+  else
+    Result := 'conflict.keep_both';
+  end;
+end;
+
+function ConflictActionToPolicy(const AAction: TConflictAction): TConflictPolicy;
+begin
+  case AAction of
+    caReplace: Result := cpReplace;
+    caSkip: Result := cpSkip;
+    caReplaceOlder: Result := cpReplaceOlder;
+  else
+    Result := cpKeepBoth;
+  end;
+end;
+
+function ConflictPolicyToAction(const APolicy: TConflictPolicy): TConflictAction;
+begin
+  case APolicy of
+    cpReplace: Result := caReplace;
+    cpSkip: Result := caSkip;
+    cpReplaceOlder: Result := caReplaceOlder;
+  else
+    Result := caRename;
+  end;
+end;
+
+procedure SplitRenameName(const AName: string; AIsDirectory: Boolean;
+  out ABase, AExtension: string);
+var
+  Dot: Integer;
+begin
+  if AIsDirectory then
+  begin
+    ABase := AName;
+    AExtension := '';
+    Exit;
+  end;
+  Dot := LastDelimiter('.', AName);
+  if (Dot <= 1) or (Dot = Length(AName)) then
+  begin
+    ABase := AName;
+    AExtension := '';
+  end
+  else
+  begin
+    ABase := Copy(AName, 1, Dot - 1);
+    AExtension := Copy(AName, Dot, MaxInt);
+  end;
+end;
+
+function UniqueConflictPath(const APath: string; AIsDirectory: Boolean;
+  const AExists: TPathExistsProbe): string;
+const
+  MaxAttempts = 10000;
+var
+  Directory, Name, Base, Extension, Candidate: string;
+  Index: Integer;
+begin
+  Directory := ExtractFileDir(APath);
+  Name := ExtractFileName(APath);
+  SplitRenameName(Name, AIsDirectory, Base, Extension);
+  Result := APath;
+  if not Assigned(AExists) then
+    Exit;
+  for Index := 2 to MaxAttempts do
+  begin
+    Candidate := Base + ' (' + IntToStr(Index) + ')' + Extension;
+    if Directory <> '' then
+      Candidate := IncludeTrailingPathDelimiter(Directory) + Candidate;
+    if not AExists(Candidate) then
+      Exit(Candidate);
+  end;
+  Result := Candidate;
 end;
 
 end.

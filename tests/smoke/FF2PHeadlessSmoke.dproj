@@ -58,6 +58,7 @@
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Bookmarks.pas"/>
     <DCCReference Include="FF2P.Smoke.PanelCases.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Copy.pas"/>
+    <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.JobManager.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.TemplatePicker.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Search.pas"/>
     <DCCReference Include="..\..\src\Storage\FF2P.Storage.SearchTemplates.pas"/>
@@ -67,9 +68,12 @@
     <DCCReference Include="FF2P.Smoke.SelectionCases.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Drives.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.TransferConflicts.pas"/>
+    <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.Conflicts.pas"/>
+    <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.FileCopy.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.FileDrag.pas"/>
     <DCCReference Include="FF2P.Smoke.DriveCases.pas"/>
     <DCCReference Include="FF2P.Smoke.ConflictCases.pas"/>
+    <DCCReference Include="FF2P.Smoke.JobManagerCases.pas"/>
     <DCCReference Include="FF2P.Smoke.FileDragCases.pas"/>
     <DCCReference Include="..\..\src\Core\FF2P.Core.FileClipboard.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.FileClipboard.pas"/>

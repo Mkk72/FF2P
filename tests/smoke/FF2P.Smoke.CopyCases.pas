@@ -9,7 +9,10 @@ uses
   FF2P.Core.FileCommandContext,
   FF2P.Core.Operations,
   FF2P.Presentation.Copy,
-  FF2P.Presentation.Skin;
+  FF2P.Presentation.Cancellation,
+  FF2P.Presentation.JobManager,
+  FF2P.Presentation.Skin,
+  FF2P.Presentation.TransferConflicts;
 
 procedure RunCopySmoke;
 
@@ -38,6 +41,13 @@ type
     procedure ShowCopyStatus(const AText: string);
   end;
 
+  TProgressViewFixture = class(TInterfacedObject, IFileOperationProgressView)
+  public
+    Last: TFileProgressDisplay;
+    Calls: Integer;
+    procedure ShowFileProgress(const AProgress: TFileProgressDisplay);
+  end;
+
   TJobFixture = class(TInterfacedObject, ICopyJobs)
   public
     Submissions: Integer;
@@ -45,6 +55,7 @@ type
     Request: TFileCommandContext;
     Cancellation: IOperationCancellation;
     Completion: TCopyCompletion;
+    Progress: IFileJobProgress;
     procedure Submit(const ACommandId: string; const ARequest: TFileCommandContext;
       const ACancellation: IOperationCancellation; const ACompleted: TCopyCompletion;
     const AProgress: IFileJobProgress);
@@ -52,16 +63,53 @@ type
 
   TPromptFixture = class(TInterfacedObject, IFileCommandPrompt)
   public
+    Calls: Integer;
     Mode: TTransferMode;
+    Policy: TConflictPolicy;
     Last: TFileConfirmation;
     Destination: string;
     function Confirm(const ARequest: TFileConfirmation): TFileDecision;
   end;
 
+  TConflictPromptFixture = class(TInterfacedObject, IFileConflictPrompt)
+  public
+    Calls: Integer;
+    Decision: TConflictDecision;
+    function Resolve(const AConflict: TTransferConflict): TConflictDecision;
+  end;
+
+  TConflictMetadataFixture = class(TInterfacedObject, IConflictMetadata)
+  public
+    HasConflict: Boolean;
+    function TryDescribe(const ASource, ADestination: TFileLocation;
+      out AConflict: TTransferConflict): Boolean;
+  end;
+
+function TConflictPromptFixture.Resolve(const AConflict: TTransferConflict): TConflictDecision;
+begin
+  Inc(Calls);
+  Result := Decision;
+end;
+
+function TConflictMetadataFixture.TryDescribe(const ASource, ADestination: TFileLocation;
+  out AConflict: TTransferConflict): Boolean;
+begin
+  AConflict := Default(TTransferConflict);
+  Result := HasConflict;
+  if Result then
+  begin
+    AConflict.Kind := ckSameFile;
+    AConflict.Source := ASource;
+    AConflict.Destination := ADestination;
+  end;
+end;
+
 function TPromptFixture.Confirm(const ARequest: TFileConfirmation): TFileDecision;
 begin
+  Inc(Calls);
   Last := ARequest;
   Result.Mode := Mode;
+  Result.ConflictPolicy := Policy;
   Result.Value := ARequest.InitialValue;
   if (ARequest.Kind = fpTransfer) and (Destination <> '') then
     Result.Value := Destination;
@@ -117,6 +165,12 @@ begin
   Status := AText;
 end;
 
+procedure TProgressViewFixture.ShowFileProgress(const AProgress: TFileProgressDisplay);
+begin
+  Last := AProgress;
+  Inc(Calls);
+end;
+
 procedure TJobFixture.Submit(const ACommandId: string; const ARequest: TFileCommandContext;
   const ACancellation: IOperationCancellation; const ACompleted: TCopyCompletion;
     const AProgress: IFileJobProgress);
@@ -126,6 +180,7 @@ begin
   Request := ARequest;
   Cancellation := ACancellation;
   Completion := ACompleted;
+  Progress := AProgress;
 end;
 
 function Location(const APath: string): TFileLocation;
@@ -227,6 +282,434 @@ begin
   end;
 end;
 
+procedure CheckConflictPolicyForwarding;
+var
+  Panels: TPanelFixture;
+  View: TViewFixture;
+  Jobs: TJobFixture;
+  Prompt: TPromptFixture;
+  ConflictPrompt: TConflictPromptFixture;
+  Metadata: TConflictMetadataFixture;
+  Presenter: TWorkspaceCopyPresenter;
+  Binding: TSkinBinding;
+begin
+  Panels := TPanelFixture.Create;
+  View := TViewFixture.Create;
+  Jobs := TJobFixture.Create;
+  Prompt := TPromptFixture.Create;
+  ConflictPrompt := TConflictPromptFixture.Create;
+  Metadata := TConflictMetadataFixture.Create;
+  Presenter := TWorkspaceCopyPresenter.Create(View, Panels, Jobs, Prompt, nil,
+    ConflictPrompt, Metadata);
+  try
+    Panels.Ids := ['files.left', 'files.right'];
+    Panels.Active := 'files.left';
+    Panels.Left.Directory := Location('C:\source');
+    Panels.Right.Directory := Location('D:\target');
+    Panels.Left.Selected := [Location('C:\source\a.txt')];
+    Panels.Left.CursorEntry.Location := Location('C:\source\a.txt');
+    Panels.Left.CursorEntry.Name := 'a.txt';
+    Binding := Default(TSkinBinding);
+    Binding.CommandId := CopyFilesCommandId;
+    Binding.Source := 'active';
+    Binding.Destination := 'peer';
+    Metadata.HasConflict := True;
+
+    Prompt.Mode := tmBackground;
+    Prompt.Policy := cpReplace;
+    Presenter.Invoke(Binding);
+    Check((Jobs.Submissions = 1) and (ConflictPrompt.Calls = 0) and
+      (Jobs.Request.ConflictPolicy = cpReplace) and (Length(Jobs.Request.ItemPolicies) = 0),
+      'background copy forwards the conflict policy without prompting');
+    Jobs.Completion(TOperationOutcome.Create(osSucceeded));
+
+    Prompt.Mode := tmQueue;
+    Prompt.Policy := cpSkip;
+    Presenter.Invoke(Binding);
+    Check((Jobs.Submissions = 2) and (ConflictPrompt.Calls = 0) and
+      (Jobs.Request.ConflictPolicy = cpSkip),
+      'queued copy forwards the conflict policy without prompting');
+    Jobs.Completion(TOperationOutcome.Create(osSucceeded));
+
+    Prompt.Mode := tmForeground;
+    Prompt.Policy := cpKeepBoth;
+    ConflictPrompt.Decision.Action := caRename;
+    ConflictPrompt.Decision.ApplyToAll := False;
+    Presenter.Invoke(Binding);
+    Check((Jobs.Submissions = 3) and (ConflictPrompt.Calls = 1) and
+      (Length(Jobs.Request.ItemPolicies) = 1) and
+      (Jobs.Request.ItemPolicies[0] = cpKeepBoth),
+      'foreground conflict prompt maps keep both to an item policy');
+    Jobs.Completion(TOperationOutcome.Create(osSucceeded));
+
+    ConflictPrompt.Decision.Action := caReplaceOlder;
+    Prompt.Policy := cpSkip;
+    Presenter.Invoke(Binding);
+    Check((Jobs.Submissions = 4) and (ConflictPrompt.Calls = 2) and
+      (Length(Jobs.Request.ItemPolicies) = 1) and
+      (Jobs.Request.ItemPolicies[0] = cpReplaceOlder),
+      'foreground replace older keeps its rule for the execution check');
+    Jobs.Completion(TOperationOutcome.Create(osSucceeded));
+  finally
+    Presenter.Free;
+  end;
+  Writeln('Conflict Policy Forwarding Tests Found: 4; Passed: 4');
+end;
+
+procedure CheckBackgroundJobs;
+var
+  Panels: TPanelFixture;
+  View: TViewFixture;
+  ProgressView: TProgressViewFixture;
+  Jobs: TJobFixture;
+  Prompt: TPromptFixture;
+  Presenter: TWorkspaceCopyPresenter;
+  Control: IQueuePanelControl;
+  Binding: TSkinBinding;
+  Snapshots: TArray<TFileJobSnapshot>;
+begin
+  Panels := TPanelFixture.Create;
+  View := TViewFixture.Create;
+  ProgressView := TProgressViewFixture.Create;
+  Jobs := TJobFixture.Create;
+  Prompt := TPromptFixture.Create;
+  Presenter := TWorkspaceCopyPresenter.Create(View, Panels, Jobs, Prompt, ProgressView);
+  try
+    Panels.Ids := ['files.left', 'files.right'];
+    Panels.Active := 'files.left';
+    Panels.Left.Directory := Location('C:\source');
+    Panels.Right.Directory := Location('D:\target');
+    Panels.Left.Selected := [Location('C:\source\a.txt')];
+    Panels.Left.CursorEntry.Location := Location('C:\source\a.txt');
+    Panels.Left.CursorEntry.Name := 'a.txt';
+    Binding := Default(TSkinBinding);
+    Binding.CommandId := CopyFilesCommandId;
+    Binding.Source := 'active';
+    Binding.Destination := 'peer';
+
+    Prompt.Mode := tmBackground;
+    Presenter.Invoke(Binding);
+    Snapshots := Presenter.JobSnapshots;
+    Check((Jobs.Submissions = 1) and (Length(Snapshots) = 1) and (Snapshots[0].Id = 1) and
+      (Snapshots[0].State = jsRunning) and Snapshots[0].Pausable and
+      (Snapshots[0].Caption = 'Copy') and (Snapshots[0].ItemName = 'a.txt') and
+      (Snapshots[0].TargetPath = 'D:\target'), 'background copy exposes a running pausable snapshot');
+    Check(ProgressView.Last.Running and not ProgressView.Last.Paused and ProgressView.Last.Pausable,
+      'progress display marks the copy as running and pausable');
+    Check(Presenter.PauseJob(1) and Presenter.Paused and
+      (Presenter.JobSnapshots[0].State = jsPaused), 'pausing the running copy changes its snapshot');
+    Presenter.PollProgress;
+    Check(ProgressView.Last.Paused and (Pos('Paused', ProgressView.Last.Text) > 0),
+      'paused copy is shown in the progress text');
+    Check(Presenter.ResumeJob(1) and not Presenter.Paused and
+      (Presenter.JobSnapshots[0].State = jsRunning), 'resuming the running copy clears the pause');
+    Check(not Presenter.PauseJob(99) and not Presenter.ResumeJob(99) and not Presenter.CancelJob(99),
+      'unknown job identifiers are ignored');
+
+    Prompt.Mode := tmQueue;
+    Panels.Left.Selected := [Location('C:\source\b.txt')];
+    Presenter.Invoke(Binding);
+    Panels.Left.Selected := [Location('C:\source\c.txt')];
+    Binding.CommandId := MoveFilesCommandId;
+    Presenter.Invoke(Binding);
+    Binding.CommandId := CopyFilesCommandId;
+    Panels.Left.Selected := [Location('C:\source\d.txt')];
+    Presenter.Invoke(Binding);
+    Snapshots := Presenter.JobSnapshots;
+    Check((Jobs.Submissions = 1) and (Length(Snapshots) = 4) and
+      (Snapshots[0].Id = 1) and (Snapshots[1].Id = 2) and (Snapshots[1].State = jsQueued) and
+      (Snapshots[2].Id = 3) and (Snapshots[2].State = jsQueued) and not Snapshots[2].Pausable and
+      (Snapshots[3].Id = 4) and (Snapshots[3].State = jsQueued) and Snapshots[3].Pausable,
+      'queued operations appear in order with their own pausability');
+    Check(Pos('Queue: 3 waiting', ProgressView.Last.Text) > 0,
+      'progress text reports the waiting queue length');
+    Control := CreateQueueControl(Presenter);
+    Check(Length(Control.JobSnapshots) = 4, 'job control adapter exposes the same snapshots');
+    Check(not Presenter.PauseJob(2), 'a queued copy cannot be paused before it starts');
+    Check(Presenter.MoveJob(4, -1) and (Presenter.JobSnapshots[1].Id = 2) and
+      (Presenter.JobSnapshots[2].Id = 4) and (Presenter.JobSnapshots[3].Id = 3),
+      'moving a queued copy up changes the execution order');
+    Check(not Presenter.MoveJob(3, 1), 'moving past the last queued position is ignored');
+    Check(Presenter.MoveJob(2, 1) and (Presenter.JobSnapshots[1].Id = 4) and
+      (Presenter.JobSnapshots[2].Id = 2), 'moving a queued job down swaps it with its neighbour');
+    Check(Presenter.CancelJob(3) and (Length(Presenter.JobSnapshots) = 3) and
+      (Presenter.JobSnapshots[2].Id = 2), 'cancelling a queued job removes it without touching the active one');
+    Check(Presenter.CancelJob(1) and Jobs.Cancellation.IsCancellationRequested,
+      'cancelling the active job cancels the submitted operation');
+    Jobs.Completion(TOperationOutcome.Create(osCancelled));
+    Check((Jobs.Submissions = 2) and
+      (Jobs.Request.CopyRequest.Sources[0].Path = 'C:\source\d.txt') and
+      (Length(Presenter.JobSnapshots) = 2) and (Presenter.JobSnapshots[0].Id = 4),
+      'the reordered copy starts after cancelling the active job');
+    Jobs.Completion(TOperationOutcome.Create(osSucceeded));
+    Check((Jobs.Submissions = 3) and
+      (Jobs.Request.CopyRequest.Sources[0].Path = 'C:\source\b.txt') and
+      (Length(Presenter.JobSnapshots) = 1) and (Presenter.JobSnapshots[0].Id = 2),
+      'the remaining queued copy starts after success');
+    Jobs.Completion(TOperationOutcome.Create(osSucceeded));
+    Check((View.Status = 'Queue: 2 completed, 2 cancelled') and (Length(Presenter.JobSnapshots) = 0),
+      'the finished batch includes cancelled queued jobs');
+
+    Prompt.Mode := tmBackground;
+    Binding.CommandId := MoveFilesCommandId;
+    Panels.Left.Selected := [Location('C:\source\e.txt')];
+    Presenter.Invoke(Binding);
+    Snapshots := Presenter.JobSnapshots;
+    Check((Jobs.Submissions = 4) and (Length(Snapshots) = 1) and not Snapshots[0].Pausable and
+      not Presenter.ActivePausable, 'a move starts as a non-pausable background job');
+    Presenter.PauseCurrent;
+    Check(not Presenter.PauseJob(5) and not Presenter.Paused,
+      'pausing is refused for a non-pausable background job');
+    Jobs.Completion(TOperationOutcome.Create(osSucceeded));
+  finally
+    Presenter.Free;
+  end;
+  Writeln('Background Job Tests Found: 20; Passed: 20');
+end;
+
+procedure CheckPermanentDeleteAndQueueFiles;
+var
+  Panels: TPanelFixture;
+  View: TViewFixture;
+  ProgressView: TProgressViewFixture;
+  Jobs: TJobFixture;
+  Prompt: TPromptFixture;
+  Presenter: TWorkspaceCopyPresenter;
+  Control: IQueuePanelControl;
+  Binding: TSkinBinding;
+  Entry: TFileEntry;
+  Spec: TFileCommandSpec;
+  FoundSpec: Boolean;
+  Rows: TArray<TQueueFileSnapshot>;
+  Snapshots: TArray<TFileJobSnapshot>;
+  Totals: TQueueTransferTotals;
+  RowIds: TArray<Integer>;
+  RowA, RowD1, RowE: Integer;
+  HasD1, HasE: Boolean;
+  I: Integer;
+begin
+  Panels := TPanelFixture.Create;
+  View := TViewFixture.Create;
+  ProgressView := TProgressViewFixture.Create;
+  Jobs := TJobFixture.Create;
+  Prompt := TPromptFixture.Create;
+  Presenter := TWorkspaceCopyPresenter.Create(View, Panels, Jobs, Prompt, ProgressView);
+  try
+    Panels.Ids := ['files.left', 'files.right'];
+    Panels.Active := 'files.left';
+    Panels.Left.Directory := Location('C:\source');
+    Panels.Right.Directory := Location('D:\target');
+    Binding := Default(TSkinBinding);
+    Binding.Key := 'Shift+Delete';
+    Binding.CommandId := DeletePermanentCommandId;
+    Binding.Source := 'active';
+
+    FoundSpec := False;
+    for Spec in FileCommandSpecs do
+      if Spec.Id = DeletePermanentCommandId then
+      begin
+        FoundSpec := (Spec.Caption = 'Delete permanently') and
+          (Spec.PromptKind = fpDelete) and Spec.NeedsSelection and not Spec.NeedsTarget and
+          not Spec.Direct;
+        Break;
+      end;
+    Check(FoundSpec, 'permanent delete is registered as a prompted selection command');
+
+    Panels.Left.Selected := [Location('C:\source\gone.txt')];
+    Entry := Default(TFileEntry);
+    Entry.Location := Location('C:\source\gone.txt');
+    Entry.Name := 'gone.txt';
+    Entry.SizeBytes := 12;
+    Panels.Left.SelectedEntries := [Entry];
+    Panels.Left.CursorEntry := Entry;
+    Prompt.Mode := tmCancel;
+    Prompt.Calls := 0;
+    Presenter.Invoke(Binding);
+    Check((Jobs.Submissions = 0) and (Prompt.Calls = 1) and
+      (Prompt.Last.Kind = fpDelete) and Prompt.Last.PermanentDelete and
+      (Prompt.Last.CommandId = DeletePermanentCommandId) and
+      (Prompt.Last.Caption = 'Delete permanently'),
+      'Shift+Delete asks for confirmation before permanent deletion');
+    Prompt.Mode := tmForeground;
+    Presenter.Invoke(Binding);
+    Check((Jobs.Submissions = 1) and (Jobs.CommandId = DeletePermanentCommandId) and
+      (Prompt.Calls = 2) and (View.Status = ''),
+      'confirmed Shift+Delete starts permanent deletion');
+    Check(not Jobs.Request.Background and (Jobs.Request.SourceDirectory.Path = 'C:\source') and
+      (Length(Jobs.Request.CopyRequest.Sources) = 1) and
+      (Jobs.Request.CopyRequest.Sources[0].Path = 'C:\source\gone.txt'),
+      'permanent deletion runs in the foreground on the selected file');
+    Snapshots := Presenter.JobSnapshots;
+    Control := CreateQueueControl(Presenter);
+    Rows := Control.QueueFiles;
+    Check((Length(Snapshots) = 1) and not Snapshots[0].Background and (Length(Rows) = 0),
+      'foreground operation does not populate the queue panel');
+    Jobs.Completion(TOperationOutcome.Create(osSucceeded));
+
+    Binding.Key := 'F5';
+    Binding.CommandId := CopyFilesCommandId;
+    Binding.Destination := 'peer';
+    Panels.Left.Selected := [Location('C:\source\a.big'), Location('C:\source\b.small')];
+    Entry := Default(TFileEntry);
+    Entry.Location := Location('C:\source\a.big');
+    Entry.Name := 'a.big';
+    Entry.SizeBytes := 4096;
+    Panels.Left.SelectedEntries := [Entry];
+    Entry.Location := Location('C:\source\b.small');
+    Entry.Name := 'b.small';
+    Entry.SizeBytes := 1024;
+    Panels.Left.SelectedEntries := Panels.Left.SelectedEntries + [Entry];
+    Prompt.Mode := tmQueue;
+    Presenter.Invoke(Binding);
+    Snapshots := Presenter.JobSnapshots;
+    Check((Length(Snapshots) = 1) and (Snapshots[0].WorkTotal = 5120) and
+      (Snapshots[0].CurrentFile = 'C:\source\a.big'),
+      'active copy exposes the known source volume and the current file');
+    Control := CreateQueueControl(Presenter);
+    Rows := Control.QueueFiles;
+    Check((Length(Rows) = 2) and (Rows[0].RowId <> 0) and (Rows[0].RowId <> Rows[1].RowId) and
+      (Rows[0].Directory = 'C:\source') and (Rows[0].Name = 'a.big') and
+      (Rows[0].SizeBytes = 4096) and Rows[0].Active and not Rows[0].Removable and
+      (Rows[0].State = jsRunning) and (Rows[1].Name = 'b.small') and
+      (Rows[1].SizeBytes = 1024) and Rows[1].Active,
+      'queue rows show path, name, size and active state of the running copy');
+    RowA := Rows[0].RowId;
+    Totals := Control.TransferTotals;
+    Check((Totals.TransferredFiles = 0) and (Totals.TransferredBytes = 0),
+      'transfer totals start empty');
+
+    Panels.Left.Selected := [Location('C:\source\c.txt')];
+    Entry.Location := Location('C:\source\c.txt');
+    Entry.Name := 'c.txt';
+    Entry.SizeBytes := 512;
+    Panels.Left.SelectedEntries := [Entry];
+    Presenter.Invoke(Binding);
+    Snapshots := Presenter.JobSnapshots;
+    Rows := Control.QueueFiles;
+    Check((Jobs.Submissions = 2) and (Length(Snapshots) = 2) and
+      (Snapshots[1].State = jsQueued) and (Length(Rows) = 3) and
+      (Rows[2].Name = 'c.txt') and (Rows[2].SizeBytes = 512) and
+      not Rows[2].Active and Rows[2].Removable and (Rows[2].State = jsQueued) and
+      (Rows[2].JobId = Snapshots[1].Id),
+      'adding a file while copying places it in the queue as a removable row');
+    Check(Rows[2].RowId <> RowA, 'every queued file gets its own row identifier');
+
+    Jobs.Progress.FileSink.ReportFile('C:\source\a.big', 2048, 4096);
+    Jobs.Progress.ItemSink.ReportItems(1, 2, 1, 0, 0);
+    Presenter.PollProgress;
+    Snapshots := Presenter.JobSnapshots;
+    Rows := Control.QueueFiles;
+    Check((Snapshots[0].CurrentFile = 'C:\source\a.big') and
+      (Snapshots[0].CurrentWorkCompleted = 2048) and
+      (Snapshots[0].CurrentWorkTotal = 4096) and
+      (Snapshots[0].WorkCompleted = 2048) and (Snapshots[0].WorkTotal = 5120) and
+      (Abs(Snapshots[0].Percent - 40) < 0.01) and (Length(Rows) = 2) and
+      (Rows[0].Name = 'b.small') and Rows[0].Active and
+      (Abs(ProgressView.Last.Percent - 40) < 0.01) and ProgressView.Last.HasPercent,
+      'current file progress feeds both the snapshot and the overall percent');
+    Check(Length(Rows) = 2, 'a processed file leaves the active queue rows');
+
+    Jobs.Completion(TOperationOutcome.Create(osSucceeded));
+    Totals := Control.TransferTotals;
+    Snapshots := Presenter.JobSnapshots;
+    Check((Totals.TransferredFiles = 1) and (Totals.TransferredBytes = 2048) and
+      (Length(Snapshots) = 1) and (Snapshots[0].State = jsRunning) and
+      (Jobs.Request.CopyRequest.Sources[0].Path = 'C:\source\c.txt'),
+      'finishing a file accumulates transferred totals and starts the next queued job');
+
+    Panels.Left.Selected := [Location('C:\source\d1.bin'), Location('C:\source\d2.bin')];
+    Entry.Location := Location('C:\source\d1.bin');
+    Entry.Name := 'd1.bin';
+    Entry.SizeBytes := 300;
+    Panels.Left.SelectedEntries := [Entry];
+    Entry.Location := Location('C:\source\d2.bin');
+    Entry.Name := 'd2.bin';
+    Entry.SizeBytes := 400;
+    Panels.Left.SelectedEntries := Panels.Left.SelectedEntries + [Entry];
+    Presenter.Invoke(Binding);
+    Panels.Left.Selected := [Location('C:\source\e.txt')];
+    Entry.Location := Location('C:\source\e.txt');
+    Entry.Name := 'e.txt';
+    Entry.SizeBytes := 500;
+    Panels.Left.SelectedEntries := [Entry];
+    Presenter.Invoke(Binding);
+    Rows := Control.QueueFiles;
+    RowD1 := 0;
+    RowE := 0;
+    for I := 0 to High(Rows) do
+    begin
+      if Rows[I].Name = 'd1.bin' then
+        RowD1 := Rows[I].RowId;
+      if Rows[I].Name = 'e.txt' then
+        RowE := Rows[I].RowId;
+    end;
+    Check((RowD1 <> 0) and (RowE <> 0) and (Length(Rows) = 4),
+      'queued multi-file and single-file jobs expose all rows');
+    RowIds := [RowD1];
+    Check(not Presenter.RemoveQueuedFiles(RowIds) and (Length(Control.QueueFiles) = 4),
+      'queued files cannot be removed while the queue is running');
+    Check(Presenter.PauseJob(Snapshots[0].Id) and Presenter.Paused,
+      'the active copy can be paused');
+    Check(Presenter.RemoveQueuedFiles(RowIds), 'pausing allows removing one file from a queued job');
+    Snapshots := Presenter.JobSnapshots;
+    Rows := Control.QueueFiles;
+    HasD1 := False;
+    for I := 0 to High(Rows) do
+      if Rows[I].Name = 'd1.bin' then
+        HasD1 := True;
+    Check(not HasD1 and (Length(Rows) = 3) and (Length(Snapshots) = 3) and
+      (Snapshots[1].ItemName = 'd2.bin'),
+      'removing one file keeps the rest of its queued job');
+    RowIds := [RowE];
+    Check(Presenter.RemoveQueuedFiles(RowIds), 'removing every file of a queued job removes the job');
+    Snapshots := Presenter.JobSnapshots;
+    Rows := Control.QueueFiles;
+    HasE := False;
+    for I := 0 to High(Rows) do
+      if Rows[I].Name = 'e.txt' then
+        HasE := True;
+    Check(not HasE and (Length(Rows) = 2) and (Length(Snapshots) = 2),
+      'an emptied queued job disappears from the queue panel');
+    Check(Presenter.ResumeJob(Snapshots[0].Id) and not Presenter.Paused and Presenter.ActivePausable,
+      'resuming restores the active pausable copy');
+    Check(Presenter.CancelJob(Snapshots[0].Id) and Jobs.Cancellation.IsCancellationRequested,
+      'cancelling the paused-enable copy cancels the submitted operation');
+    Jobs.Completion(TOperationOutcome.Create(osCancelled));
+    Check((Jobs.Submissions = 4) and
+      (Jobs.Request.CopyRequest.Sources[0].Path = 'C:\source\d2.bin'),
+      'the trimmed queued job starts after the active one ends');
+    Jobs.Completion(TOperationOutcome.Create(osSucceeded));
+    Totals := Control.TransferTotals;
+    Check((Totals.TransferredFiles = 1) and (Totals.TransferredBytes = 2048),
+      'cancelled operations do not add to transferred totals');
+
+    Panels.Left.Selected := [Location('C:\source\Folder'), Location('C:\source\f.txt')];
+    Entry := Default(TFileEntry);
+    Entry.Location := Location('C:\source\Folder');
+    Entry.Name := 'Folder';
+    Entry.SizeBytes := -1;
+    Entry.IsDirectory := True;
+    Panels.Left.SelectedEntries := [Entry];
+    Entry.Location := Location('C:\source\f.txt');
+    Entry.Name := 'f.txt';
+    Entry.SizeBytes := 2048;
+    Entry.IsDirectory := False;
+    Panels.Left.SelectedEntries := Panels.Left.SelectedEntries + [Entry];
+    Prompt.Mode := tmQueue;
+    Presenter.Invoke(Binding);
+    Snapshots := Presenter.JobSnapshots;
+    Rows := Control.QueueFiles;
+    Check((Length(Snapshots) = 1) and Snapshots[0].Background and (Length(Rows) = 2) and
+      Rows[0].IsDirectory and (Rows[0].Name = 'Folder') and
+      (QueueFileSizeText(Rows[0]) = '<Folder>') and not Rows[1].IsDirectory and
+      (Rows[1].Name = 'f.txt') and (QueueFileSizeText(Rows[1]) = '2.0 KB'),
+      'multi-selection with a folder queues both folder and file rows');
+  finally
+    Presenter.Free;
+  end;
+  Writeln('Queue Panel Integration Tests Found: 26; Passed: 26');
+end;
+
 procedure RunCopySmoke;
 var
   Panels: TPanelFixture;
@@ -275,6 +758,8 @@ begin
       CancelledBinding := Panels.Skin[0];
       for Spec in FileCommandSpecs do
       begin
+        if Spec.Id = ShowPropertiesCommandId then
+          Continue;
         CancelledBinding.CommandId := Spec.Id;
         Presenter.Invoke(CancelledBinding);
         Check((Jobs.Submissions = 0) and (Prompt.Last.Kind = Spec.PromptKind) and
@@ -286,7 +771,7 @@ begin
         'an invalid destination is not submitted');
       Prompt.Destination := '';
       Check(Presenter.InvokeKey('F5') and (Jobs.Submissions = 1) and
-        (View.Status = 'Copying...') and (Prompt.Last.ItemName = 'first.txt') and
+        (View.Status = '') and (Prompt.Last.ItemName = 'first.txt') and
         (Prompt.Last.KnownBytes = 161) and (Prompt.Last.Files = 1) and
         (Prompt.Last.InitialValue = 'D:\target'), 'single file copy shows details before submitting to peer');
       Check(Presenter.InvokeKey('F5') and (Jobs.Submissions = 1),
@@ -313,18 +798,33 @@ begin
       Check(not Presenter.InvokeKey('F5') and Presenter.InvokeKey('F6') and
         (Jobs.Submissions = 2) and (Jobs.Request.DestinationDirectory.Path = 'E:\third'),
         'skin can change the shortcut and target independently of the core');
+      Jobs.Completion(TOperationOutcome.Create(osSucceeded));
+      Prompt.Mode := tmCancel;
+      CancelledBinding.CommandId := ShowPropertiesCommandId;
+      CancelledBinding.Key := 'prop';
+      Presenter.Invoke(CancelledBinding);
+      Check((Jobs.Submissions = 3) and (Jobs.CommandId = ShowPropertiesCommandId) and
+        (View.Status = ''),
+        'properties opens the system dialog directly without a prompt');
+      Jobs.Completion(TOperationOutcome.Create(osSucceeded));
+      Prompt.Mode := tmForeground;
+      Check(Presenter.InvokeKey('F6') and (Jobs.Submissions = 4) and (View.Status = ''),
+        'copy starts again after the properties dialog');
     finally
       Presenter.Free;
     end;
     Check(Jobs.Cancellation.IsCancellationRequested, 'closing the presenter cancels the active copy');
     Jobs.Completion(TOperationOutcome.Create(osSucceeded));
-    Check(View.Status = 'Copying...', 'late copy completion does not call the destroyed presenter');
+    Check(View.Status = '', 'late copy completion does not call the destroyed presenter');
   finally
     ViewLifetime := nil;
     JobLifetime := nil;
   end;
   CheckQueueAndShortcuts;
-  Writeln('A5 Headless Tests Found: 27; Passed: 27');
+  Writeln('A5 Headless Tests Found: 28; Passed: 28');
+  CheckConflictPolicyForwarding;
+  CheckBackgroundJobs;
+  CheckPermanentDeleteAndQueueFiles;
 end;
 
 end.

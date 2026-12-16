@@ -37,6 +37,7 @@ var
   CommandId: string;
   Request: TFileCommandContext;
   Context: TOperationContext;
+  PauseControl: IOperationPause;
   Completed: TCopyCompletion;
   Outcome: TOperationOutcome;
 begin
@@ -45,14 +46,19 @@ begin
   Request := ARequest;
   Context := Default(TOperationContext);
   Context.Cancellation := ACancellation;
+  if Supports(ACancellation, IOperationPause, PauseControl) then
+    Context.PauseControl := PauseControl;
   Context.SuppressProgressUi := ARequest.Background;
   Context.Unattended := ARequest.Background;
   Context.ReplaceConfirmed := ARequest.ReplaceConfirmed;
   Context.RenameConfirmed := ARequest.RenameConfirmed;
+  Context.ConflictPolicy := ARequest.ConflictPolicy;
+  Context.ItemPolicies := ARequest.ItemPolicies;
   if Assigned(AProgress) then
   begin
     Context.Progress := AProgress.WorkSink;
     Context.ItemProgress := AProgress.ItemSink;
+    Context.FileProgress := AProgress.FileSink;
   end;
   Completed := ACompleted;
   TThread.CreateAnonymousThread(

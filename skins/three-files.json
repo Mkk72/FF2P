@@ -163,6 +163,13 @@
     },
     {
       "trigger": {
+        "key": "Shift+Delete"
+      },
+      "command": "files.delete-permanent",
+      "source": "active"
+    },
+    {
+      "trigger": {
         "key": "Shift+F4"
       },
       "command": "files.create-text",

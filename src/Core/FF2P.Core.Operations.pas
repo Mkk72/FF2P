@@ -26,14 +26,31 @@ type
     procedure ReportItems(AProcessed, ATotal, ASucceeded, ASkipped, AFailed: Integer);
   end;
 
+  IOperationFileProgress = interface
+    procedure ReportFile(const AName: string; ACompleted, ATotal: Int64);
+  end;
+
+  TConflictPolicy = (cpKeepBoth, cpReplace, cpSkip, cpReplaceOlder);
+
+  IOperationPause = interface
+    ['{6C3B2A95-4F5E-4A36-9E5B-3B0A4B2E6C71}']
+    procedure Pause;
+    procedure Resume;
+    function IsPaused: Boolean;
+  end;
+
   TOperationContext = record
     Cancellation: IOperationCancellation;
     Progress: IOperationProgress;
     ItemProgress: IOperationItemProgress;
+    FileProgress: IOperationFileProgress;
+    PauseControl: IOperationPause;
     SuppressProgressUi: Boolean;
     Unattended: Boolean;
     ReplaceConfirmed: Boolean;
     RenameConfirmed: Boolean;
+    ConflictPolicy: TConflictPolicy;
+    ItemPolicies: TArray<TConflictPolicy>;
     function IsCancelled: Boolean;
   end;
 
@@ -42,11 +59,21 @@ type
       out AOutput: TOutput): TOperationOutcome;
   end;
 
+function EffectiveConflictPolicy(const AContext: TOperationContext; AIndex: Integer): TConflictPolicy;
+
 implementation
 
 function TOperationContext.IsCancelled: Boolean;
 begin
   Result := Assigned(Cancellation) and Cancellation.IsCancellationRequested;
+end;
+
+function EffectiveConflictPolicy(const AContext: TOperationContext; AIndex: Integer): TConflictPolicy;
+begin
+  if (AIndex >= 0) and (AIndex < Length(AContext.ItemPolicies)) then
+    Result := AContext.ItemPolicies[AIndex]
+  else
+    Result := AContext.ConflictPolicy;
 end;
 
 class function TOperationOutcome.Create(AStatus: TOperationStatus;

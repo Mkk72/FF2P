@@ -85,6 +85,8 @@ uses
   FF2P.Fmx.ArchiveUnpackDialog in 'src\Fmx\FF2P.Fmx.ArchiveUnpackDialog.pas' {ArchiveUnpackForm},
   FF2P.Fmx.ColorSettingsDialog in 'src\Fmx\FF2P.Fmx.ColorSettingsDialog.pas' {ColorSettingsForm},
   FF2P.Fmx.PathHistoryDialog in 'src\Fmx\FF2P.Fmx.PathHistoryDialog.pas' {PathHistoryForm},
+  FF2P.Fmx.QueuePanel in 'src\Fmx\FF2P.Fmx.QueuePanel.pas' {QueuePanelFrame: TFrame},
+  FF2P.Presentation.JobManager in 'src\Presentation\FF2P.Presentation.JobManager.pas',
   FF2P.Fmx.SearchDialog in 'src\Fmx\FF2P.Fmx.SearchDialog.pas' {SearchForm},
   FF2P.Presentation.TemplatePicker in 'src\Presentation\FF2P.Presentation.TemplatePicker.pas',
   FF2P.Presentation.Search in 'src\Presentation\FF2P.Presentation.Search.pas',

@@ -12,6 +12,7 @@ const
   CopyFilesCommandId = 'files.copy';
   MoveFilesCommandId = 'files.move';
   DeleteFilesCommandId = 'files.delete';
+  DeletePermanentCommandId = 'files.delete-permanent';
   RenameFileCommandId = 'files.rename';
   CreateDirectoryCommandId = 'files.create-directory';
   CreateTextFileCommandId = 'files.create-text';
@@ -65,8 +66,10 @@ type
   TDeleteFiles = class(TInterfacedObject, IOperation<TFileCommandContext, TNoOutput>)
   private
     FPort: IFileDelete;
+    FDisposition: TDeleteDisposition;
   public
-    constructor Create(const APort: IFileDelete);
+    constructor Create(const APort: IFileDelete;
+      ADisposition: TDeleteDisposition = ddRecycle);
     function Execute(const AInput: TFileCommandContext; const AContext: TOperationContext;
       out AOutput: TNoOutput): TOperationOutcome;
   end;
@@ -230,10 +233,12 @@ begin
   Result := FPort.Move(Request.Sources, Request.Destination, AContext);
 end;
 
-constructor TDeleteFiles.Create(const APort: IFileDelete);
+constructor TDeleteFiles.Create(const APort: IFileDelete;
+  ADisposition: TDeleteDisposition);
 begin
   inherited Create;
   FPort := APort;
+  FDisposition := ADisposition;
 end;
 
 function TDeleteFiles.Execute(const AInput: TFileCommandContext; const AContext: TOperationContext;
@@ -245,7 +250,7 @@ begin
   Request := AInput.CopyRequest;
   if Length(Request.Sources) = 0 then
     Exit(TOperationOutcome.Create(osFailed, 'Invalid number of selected items'));
-  Result := FPort.Delete(Request.Sources, ddRecycle, AContext);
+  Result := FPort.Delete(Request.Sources, FDisposition, AContext);
 end;
 
 constructor TRenameFile.Create(const APort: IFileRename);

@@ -40,7 +40,10 @@ begin
   if SourceAttributes <> INVALID_FILE_ATTRIBUTES then
     AConflict.SourceIsDirectory := (SourceAttributes and FILE_ATTRIBUTE_DIRECTORY) <> 0;
   if SameText(SourcePath, DestinationPath) then
-    AConflict.Kind := ckSameFile
+  begin
+    AConflict.Kind := ckSameFile;
+    AConflict.SameLocation := True;
+  end
   else if AConflict.SourceIsDirectory and not AConflict.DestinationIsDirectory then
     AConflict.Kind := ckDirectoryVsFile
   else if not AConflict.SourceIsDirectory and AConflict.DestinationIsDirectory then

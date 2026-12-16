@@ -21,8 +21,6 @@ type
     ITextFileCreate, IShortcutCreate, IFileAttributes, IFileProperties)
   private
     FSettings: TShellSettings;
-    function RunTransfer(const AContext: TOperationContext; const AQueue: TShellQueue;
-      const ASources: TArray<TFileLocation>): TOperationOutcome;
     procedure CheckNameAvailable(const APath: string);
     procedure RequireRecycleVolume(const ASource: TFileLocation);
     function MutationItem(const ALocation: TFileLocation; AAllowRoot: Boolean = False): IShellItem;
@@ -71,11 +69,280 @@ type
 implementation
 
 uses
-  System.IOUtils;
+  System.IOUtils,
+  FF2P.Presentation.TransferConflicts,
+  FF2P.Windows.Conflicts;
 
 const
   ShellPreserveFileExtensions = $00200000;
   PersistFileId: TGUID = '{0000010B-0000-0000-C000-000000000046}';
+
+type
+  TPlannedTransfer = record
+    Source: TFileLocation;
+    NewName: string;
+    Replace: Boolean;
+  end;
+
+  TPlannedAction = reference to procedure(const AOperation: IFileOperation;
+    const AItem: TPlannedTransfer);
+
+  TPlannedProgress = class(TInterfacedObject, IOperationProgress, IOperationItemProgress)
+  private
+    FWork: IOperationProgress;
+    FItems: IOperationItemProgress;
+    FTotalItems: Integer;
+    FPrevWorkTotal, FPrevWorkDone: Int64;
+    FCurWorkTotal, FCurWorkDone: Int64;
+    FPrevProcessed, FPrevSucceeded, FPrevSkipped, FPrevFailed: Integer;
+    FCurProcessed, FCurSucceeded, FCurSkipped, FCurFailed: Integer;
+  public
+    constructor Create(const AContext: TOperationContext; ATotalItems, ASkipped: Integer);
+    procedure CommitBatch;
+    procedure Report(ACompleted, ATotal: Int64);
+    procedure ReportItems(AProcessed, ATotal, ASucceeded, ASkipped, AFailed: Integer);
+  end;
+
+function LocalPathExists(const APath: string): Boolean;
+begin
+  Result := GetFileAttributesW(PWideChar(APath)) <> INVALID_FILE_ATTRIBUTES;
+end;
+
+constructor TPlannedProgress.Create(const AContext: TOperationContext;
+  ATotalItems, ASkipped: Integer);
+begin
+  inherited Create;
+  FWork := AContext.Progress;
+  FItems := AContext.ItemProgress;
+  FTotalItems := ATotalItems;
+  FPrevProcessed := ASkipped;
+  FPrevSkipped := ASkipped;
+end;
+
+procedure TPlannedProgress.CommitBatch;
+begin
+  Inc(FPrevProcessed, FCurProcessed);
+  Inc(FPrevSucceeded, FCurSucceeded);
+  Inc(FPrevSkipped, FCurSkipped);
+  Inc(FPrevFailed, FCurFailed);
+  FCurProcessed := 0;
+  FCurSucceeded := 0;
+  FCurSkipped := 0;
+  FCurFailed := 0;
+  Inc(FPrevWorkTotal, FCurWorkTotal);
+  Inc(FPrevWorkDone, FCurWorkDone);
+  FCurWorkTotal := 0;
+  FCurWorkDone := 0;
+end;
+
+procedure TPlannedProgress.Report(ACompleted, ATotal: Int64);
+begin
+  FCurWorkDone := ACompleted;
+  FCurWorkTotal := ATotal;
+  if Assigned(FWork) then
+    FWork.Report(FPrevWorkDone + ACompleted, FPrevWorkTotal + ATotal);
+end;
+
+procedure TPlannedProgress.ReportItems(AProcessed, ATotal, ASucceeded, ASkipped,
+  AFailed: Integer);
+begin
+  FCurProcessed := AProcessed;
+  FCurSucceeded := ASucceeded;
+  FCurSkipped := ASkipped;
+  FCurFailed := AFailed;
+  if Assigned(FItems) then
+    FItems.ReportItems(FPrevProcessed + AProcessed, FTotalItems,
+      FPrevSucceeded + ASucceeded, FPrevSkipped + ASkipped,
+      FPrevFailed + AFailed);
+end;
+
+function PlanShellTransfer(const ASources: TArray<TFileLocation>;
+  const ADestination: TFileLocation; const ANameMask: string;
+  const AContext: TOperationContext; out ASkipped: Integer): TArray<TPlannedTransfer>;
+var
+  Metadata: IConflictMetadata;
+  Source: TFileLocation;
+  SourcePath, DestinationDirectory, DesiredName, DestinationPath: string;
+  DestinationLocation: TFileLocation;
+  Conflict: TTransferConflict;
+  Action: TConflictAction;
+  Item: TPlannedTransfer;
+  Index: Integer;
+begin
+  Result := nil;
+  ASkipped := 0;
+  Metadata := TWindowsConflictMetadata.Create;
+  DestinationDirectory := RequireLocalPath(ADestination);
+  for Index := 0 to High(ASources) do
+  begin
+    Source := ASources[Index];
+    SourcePath := RequireLocalPath(Source);
+    DesiredName := ExtractFileName(ExcludeTrailingPathDelimiter(SourcePath));
+    if ANameMask <> '' then
+      DesiredName := ApplyNameMask(DesiredName, ANameMask);
+    DestinationPath := IncludeTrailingPathDelimiter(DestinationDirectory) + DesiredName;
+    Item.Source := Source;
+    Item.NewName := '';
+    if ANameMask <> '' then
+      Item.NewName := DesiredName;
+    Item.Replace := False;
+    DestinationLocation := ADestination;
+    DestinationLocation.Path := DestinationPath;
+    Conflict := Default(TTransferConflict);
+    if Metadata.TryDescribe(Source, DestinationLocation, Conflict) then
+    begin
+      Action := TConflictResolver.ApplyPolicy(Conflict,
+        EffectiveConflictPolicy(AContext, Index));
+      if Action = caSkip then
+      begin
+        Inc(ASkipped);
+        Continue;
+      end;
+      if Action = caRename then
+        Item.NewName := ExtractFileName(UniqueConflictPath(DestinationPath,
+          Conflict.SourceIsDirectory, LocalPathExists))
+      else
+        Item.Replace := True;
+    end;
+    Result := Result + [Item];
+  end;
+end;
+
+function RunPlannedTransfer(const ASettings: TShellSettings;
+  const AContext: TOperationContext; const APlanned: TArray<TPlannedTransfer>;
+  ASkipped: Integer; const AExecute: TPlannedAction): TOperationOutcome;
+var
+  KeepItems, ReplaceItems: TArray<TPlannedTransfer>;
+  Item: TPlannedTransfer;
+  Wrapper: TPlannedProgress;
+  BatchContext: TOperationContext;
+  AnyCompleted, AnyFailed, AnyCancelled, AnyPartial: Boolean;
+  Messages: TArray<string>;
+
+  procedure AddMessage(const AText: string);
+  var
+    Existing: string;
+  begin
+    if AText = '' then
+      Exit;
+    for Existing in Messages do
+      if Existing = AText then
+        Exit;
+    Messages := Messages + [AText];
+  end;
+
+  procedure Collect(const AOutcome: TOperationOutcome);
+  begin
+    case AOutcome.Status of
+      osSucceeded: AnyCompleted := True;
+      osPartial:
+        begin
+          AnyCompleted := True;
+          AnyPartial := True;
+          AddMessage(AOutcome.MessageText);
+        end;
+      osCancelled: AnyCancelled := True;
+      osFailed:
+        begin
+          AnyFailed := True;
+          AddMessage(AOutcome.MessageText);
+        end;
+      osUnavailable:
+        begin
+          AnyFailed := True;
+          AddMessage(AOutcome.MessageText);
+        end;
+    end;
+  end;
+
+  procedure RunGroup(const AItems: TArray<TPlannedTransfer>; AReplace: Boolean);
+  var
+    Settings: TShellSettings;
+    Flags: DWORD;
+    Sources: TArray<TFileLocation>;
+    LocalItems: TArray<TPlannedTransfer>;
+    PlannedItem: TPlannedTransfer;
+  begin
+    if Length(AItems) = 0 then
+      Exit;
+    LocalItems := AItems;
+    Settings := ASettings;
+    if AContext.Unattended then
+      Settings.UiMode := suHeadless;
+    Flags := FOF_NOCONFIRMMKDIR;
+    if Settings.UiMode = suHeadless then
+    begin
+      if AReplace then
+        Flags := Flags or FOF_NOCONFIRMATION
+      else
+        Flags := Flags or FOF_RENAMEONCOLLISION or ShellPreserveFileExtensions;
+    end
+    else if AReplace then
+      Flags := Flags or FOF_NOCONFIRMATION
+    else
+      Flags := Flags or FOF_RENAMEONCOLLISION or ShellPreserveFileExtensions;
+    Sources := nil;
+    for PlannedItem in LocalItems do
+      Sources := Sources + [PlannedItem.Source];
+    Collect(RunShellBatch(Settings, Flags, BatchContext,
+      procedure(const Operation: IFileOperation)
+      var
+        Index: Integer;
+      begin
+        for Index := 0 to High(LocalItems) do
+          AExecute(Operation, LocalItems[Index]);
+      end, Sources));
+    Wrapper.CommitBatch;
+  end;
+
+begin
+  for Item in APlanned do
+    if Item.Replace then
+      ReplaceItems := ReplaceItems + [Item]
+    else
+      KeepItems := KeepItems + [Item];
+  if (Length(KeepItems) = 0) and (Length(ReplaceItems) = 0) then
+  begin
+    if Assigned(AContext.ItemProgress) then
+      AContext.ItemProgress.ReportItems(ASkipped, ASkipped, 0, ASkipped, 0);
+    if ASkipped > 0 then
+      Exit(TOperationOutcome.Create(osPartial, Format('Skipped: %d', [ASkipped])))
+    else
+      Exit(TOperationOutcome.Create(osSucceeded));
+  end;
+  Wrapper := TPlannedProgress.Create(AContext, Length(APlanned) + ASkipped, ASkipped);
+  BatchContext := AContext;
+  BatchContext.Progress := Wrapper;
+  BatchContext.ItemProgress := Wrapper;
+  AnyCompleted := False;
+  AnyFailed := False;
+  AnyCancelled := False;
+  AnyPartial := False;
+  Messages := nil;
+  RunGroup(KeepItems, False);
+  RunGroup(ReplaceItems, True);
+  if ASkipped > 0 then
+    Messages := ['Skipped: ' + IntToStr(ASkipped)] + Messages;
+  if AnyFailed then
+  begin
+    if AnyCompleted then
+      Result.Status := osPartial
+    else
+      Result.Status := osFailed;
+  end
+  else if AnyCancelled then
+  begin
+    if AnyCompleted then
+      Result.Status := osPartial
+    else
+      Result.Status := osCancelled;
+  end
+  else if AnyPartial or (ASkipped > 0) then
+    Result.Status := osPartial
+  else
+    Result.Status := osSucceeded;
+  Result.MessageText := string.Join('; ', Messages);
+end;
 
 constructor TShellFileOperations.Create(const ASettings: TShellSettings);
 begin
@@ -92,25 +359,6 @@ begin
   Path := TPath.GetFullPath(RequireLocalPath(ALocation));
   RequireContainedPath(FSettings.MutationRoot, Path, AAllowRoot);
   Result := ShellItem(LocalLocation(Path));
-end;
-
-function TShellFileOperations.RunTransfer(const AContext: TOperationContext;
-  const AQueue: TShellQueue; const ASources: TArray<TFileLocation>): TOperationOutcome;
-var
-  Settings: TShellSettings;
-  Flags: DWORD;
-begin
-  Settings := FSettings;
-  if AContext.Unattended then
-    Settings.UiMode := suHeadless;
-  Flags := FOF_NOCONFIRMMKDIR;
-  if Settings.UiMode = suHeadless then
-    Flags := Flags or FOF_RENAMEONCOLLISION or ShellPreserveFileExtensions
-  else if AContext.ReplaceConfirmed then
-    Flags := Flags or FOF_NOCONFIRMATION
-  else if AContext.RenameConfirmed then
-    Flags := Flags or FOF_RENAMEONCOLLISION or ShellPreserveFileExtensions;
-  Result := RunShellBatch(Settings, Flags, AContext, AQueue, ASources);
 end;
 
 procedure TShellFileOperations.CheckNameAvailable(const APath: string);
@@ -135,49 +383,54 @@ end;
 function TShellFileOperations.Copy(const ARequest: TCopyRequest;
   const AContext: TOperationContext): TOperationOutcome;
 var
+  Planned: TArray<TPlannedTransfer>;
   Request: TCopyRequest;
+  Skipped: Integer;
 begin
   if Length(ARequest.Sources) = 0 then
     Exit(TOperationOutcome.Create(osFailed, 'No files were selected'));
 
   Request := ARequest;
-  Result := RunTransfer(AContext,
-    procedure(const Operation: IFileOperation)
+  Planned := PlanShellTransfer(Request.Sources, Request.Destination, Request.Name,
+    AContext, Skipped);
+  Result := RunPlannedTransfer(FSettings, AContext, Planned, Skipped,
+    procedure(const Operation: IFileOperation; const Item: TPlannedTransfer)
     var
-      Source: TFileLocation;
       Destination: IShellItem;
     begin
       Destination := MutationItem(Request.Destination, True);
-      for Source in Request.Sources do
-        if Request.Name <> '' then
-          OleCheck(Operation.CopyItem(MutationItem(Source), Destination,
-            PWideChar(ApplyNameMask(ExtractFileName(RequireLocalPath(Source)), Request.Name)), nil))
-        else
-          OleCheck(Operation.CopyItem(MutationItem(Source), Destination, nil, nil));
-    end, Request.Sources);
+      if Item.NewName <> '' then
+        OleCheck(Operation.CopyItem(MutationItem(Item.Source), Destination,
+          PWideChar(Item.NewName), nil))
+      else
+        OleCheck(Operation.CopyItem(MutationItem(Item.Source), Destination, nil, nil));
+    end);
 end;
 
 function TShellFileOperations.Move(const ASources: TArray<TFileLocation>;
   const ADestination: TFileLocation; const AContext: TOperationContext): TOperationOutcome;
 var
-  Sources: TArray<TFileLocation>;
+  Planned: TArray<TPlannedTransfer>;
   Target: TFileLocation;
+  Skipped: Integer;
 begin
   if Length(ASources) = 0 then
     Exit(TOperationOutcome.Create(osFailed, 'No files were selected'));
 
-  Sources := ASources;
   Target := ADestination;
-  Result := RunTransfer(AContext,
-    procedure(const Operation: IFileOperation)
+  Planned := PlanShellTransfer(ASources, Target, '', AContext, Skipped);
+  Result := RunPlannedTransfer(FSettings, AContext, Planned, Skipped,
+    procedure(const Operation: IFileOperation; const Item: TPlannedTransfer)
     var
-      Source: TFileLocation;
       Destination: IShellItem;
     begin
       Destination := MutationItem(Target, True);
-      for Source in Sources do
-        OleCheck(Operation.MoveItem(MutationItem(Source), Destination, nil, nil));
-    end, Sources);
+      if Item.NewName <> '' then
+        OleCheck(Operation.MoveItem(MutationItem(Item.Source), Destination,
+          PWideChar(Item.NewName), nil))
+      else
+        OleCheck(Operation.MoveItem(MutationItem(Item.Source), Destination, nil, nil));
+    end);
 end;
 
 function TShellFileOperations.Rename(const ASource: TFileLocation; const ANewName: string;
@@ -213,12 +466,12 @@ begin
     Exit(TOperationOutcome.Create(osFailed, 'No files were selected'));
 
   Sources := ASources;
-  Flags := FOF_WANTNUKEWARNING;
+  Flags := 0;
   Recycle := ADisposition = ddRecycle;
   if Recycle then
-    Flags := Flags or ShellRecycleOnDelete
-  else if FSettings.UiMode = suHeadless then
-    Flags := FOF_NOCONFIRMATION;
+    Flags := Flags or FOF_WANTNUKEWARNING or ShellRecycleOnDelete
+  else
+    Flags := Flags or FOF_NOCONFIRMATION;
 
   Result := RunShellBatch(FSettings, Flags, AContext,
     procedure(const Operation: IFileOperation)

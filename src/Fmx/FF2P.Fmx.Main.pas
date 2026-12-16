@@ -30,13 +30,16 @@ uses
   FF2P.Presentation.Language,
   FF2P.Presentation.Skin,
   FF2P.Fmx.CommandBar,
+  FF2P.Fmx.QueuePanel,
   FF2P.Fmx.FrameHost;
 
 type
-  TWorkspaceForm = class(TForm, IWorkspaceView, IWorkspaceCopyView, IFileOperationProgressView,
-    ICommandLineView)
+  TWorkspaceForm = class(TForm, IWorkspaceView, IWorkspaceCopyView, ICommandLineView)
     WorkspaceArea: TLayout;
     WorkspaceMenu: TMenuBar;
+    WorkArea: TLayout;
+    ContentArea: TLayout;
+    QueuePanelArea: TLayout;
     BookmarkEditorArea: TLayout;
     BottomCommandArea: TLayout;
     CommandBarArea: TLayout;
@@ -44,16 +47,11 @@ type
     CommandLineEdit: TComboEdit;
     CommandLineLabel: TLabel;
     StatusLabel: TLabel;
-    ProgressRow: TLayout;
-    FileProgressBar: TProgressBar;
-    FileProgressLabel: TLabel;
-    CancelOperationButton: TButton;
     FileProgressTimer: TTimer;
     procedure CommandHistoryClick(Sender: TObject);
     procedure WorkspaceMenuClick(Sender: TObject);
     procedure SaveClipboardClick(Sender: TObject);
     procedure FileProgressTick(Sender: TObject);
-    procedure CancelOperationClick(Sender: TObject);
     procedure WorkspaceClosing(Sender: TObject; var Action: TCloseAction);
     procedure WorkspaceKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar; Shift: TShiftState);
   private
@@ -81,6 +79,7 @@ type
     FAltSearchList: TControl;
     FAltSearchPrefix: string;
     FAltSearchDirectories: Boolean;
+    FQueueFrame: TQueuePanelFrame;
     procedure AttachSyncFrame(AFrame: TFilePanelFrame);
     procedure HandleDirectoryChanged(AFrame: TFilePanelFrame; const APath: string);
     procedure SyncPeerPanel(AFrame: TFilePanelFrame; const AOldPath, ANewPath: string);
@@ -133,14 +132,16 @@ type
     procedure MountSkin(ASkin: TSkinDefinition);
     procedure ShowSkinError(const AMessage: string);
     property CommandBar: TCommandBarFrame read FCommandBar;
+    property QueueFrame: TQueuePanelFrame read FQueueFrame;
     procedure ApplyLanguage(const ALanguage: IUiLanguage);
     function ToolbarChoices: TArray<TToolbarChoice>;
     procedure RunToolbarCommand(const AItem: TToolbarItem);
     procedure ConfigureSearch(const AStartSearch: TBindingCallback);
     procedure ConfigureActions(const AActions: IActionDispatcher);
     procedure ConfigureCopy(APresenter: TWorkspaceCopyPresenter);
+    procedure ConfigureQueuePanel(AFrame: TQueuePanelFrame);
+    procedure SetQueuePanelVisible(AVisible: Boolean);
     procedure ShowCopyStatus(const AText: string);
-    procedure ShowFileProgress(const AProgress: TFileProgressDisplay);
     function HandleSelectionMaskKey(AKey: Word; AAlt: Boolean): Boolean;
     function HandleModifierShortcut(const AShortcut: string;
       AShift: TShiftState): Boolean;
@@ -280,7 +281,6 @@ begin
   Editing := not BookmarkEditorArea.Visible;
   BottomCommandArea.Visible := not Editing;
   StatusLabel.Visible := not Editing and (StatusLabel.Text <> '');
-  ProgressRow.Visible := not Editing and (FileProgressTimer.Enabled or (FileProgressLabel.Text <> ''));
   WorkspaceArea.Visible := not Editing;
   BookmarkEditorArea.Visible := Editing;
   if Editing and Assigned(FResetBookmarks) then
@@ -1423,7 +1423,8 @@ procedure TWorkspaceForm.ApplyLanguage(const ALanguage: IUiLanguage);
 begin
   FMenuLanguage := ALanguage;
   LocalizeMenu(WorkspaceMenu, ALanguage);
-  CancelOperationButton.Text := UiText(ALanguage, 'common.cancel', 'Cancel');
+  if Assigned(FQueueFrame) then
+    FQueueFrame.SetLanguage(ALanguage);
   FCommandBar.ApplyLanguage(ALanguage);
 end;
 
@@ -1511,6 +1512,28 @@ end;
 procedure TWorkspaceForm.ConfigureCopy(APresenter: TWorkspaceCopyPresenter);
 begin
   FCopy := APresenter;
+  FileProgressTimer.Enabled := True;
+end;
+
+procedure TWorkspaceForm.ConfigureQueuePanel(AFrame: TQueuePanelFrame);
+begin
+  FQueueFrame := AFrame;
+  AFrame.Parent := QueuePanelArea;
+  AFrame.OnVisibleChanged := SetQueuePanelVisible;
+  SetQueuePanelVisible(False);
+end;
+
+procedure TWorkspaceForm.SetQueuePanelVisible(AVisible: Boolean);
+const
+  QueuePanelWidth = 420;
+begin
+  if AVisible then
+  begin
+    if QueuePanelArea.Width <> QueuePanelWidth then
+      QueuePanelArea.Width := QueuePanelWidth;
+  end
+  else if QueuePanelArea.Width <> 0 then
+    QueuePanelArea.Width := 0;
 end;
 
 procedure TWorkspaceForm.ShowCopyStatus(const AText: string);
@@ -1519,27 +1542,10 @@ begin
   StatusLabel.Visible := not BookmarkEditorArea.Visible and (AText <> '');
 end;
 
-procedure TWorkspaceForm.ShowFileProgress(const AProgress: TFileProgressDisplay);
-begin
-  FileProgressTimer.Enabled := AProgress.Running;
-  CancelOperationButton.Visible := AProgress.Running;
-  FileProgressBar.Visible := AProgress.HasPercent;
-  FileProgressBar.Value := AProgress.Percent;
-  FileProgressLabel.Text := AProgress.Text;
-  ProgressRow.Visible := not BookmarkEditorArea.Visible and
-    (AProgress.Running or (AProgress.Text <> ''));
-end;
-
 procedure TWorkspaceForm.FileProgressTick(Sender: TObject);
 begin
   if Assigned(FCopy) then
     FCopy.PollProgress;
-end;
-
-procedure TWorkspaceForm.CancelOperationClick(Sender: TObject);
-begin
-  if Assigned(FCopy) then
-    FCopy.CancelCurrent;
 end;
 
 procedure TWorkspaceForm.WorkspaceKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar;

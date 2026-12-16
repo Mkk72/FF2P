@@ -3,7 +3,8 @@ unit FF2P.Core.FileCommandContext;
 interface
 
 uses
-  FF2P.Core.FilePorts;
+  FF2P.Core.FilePorts,
+  FF2P.Core.Operations;
 
 type
   TFileCommandContext = record
@@ -14,6 +15,8 @@ type
     FBackground: Boolean;
     FReplaceConfirmed: Boolean;
     FRenameConfirmed: Boolean;
+    FConflictPolicy: TConflictPolicy;
+    FItemPolicies: TArray<TConflictPolicy>;
     FAttributes: TFileAttributes;
     FAttributeChanges: TAttributeChanges;
     FHasAttributeChanges: Boolean;
@@ -28,10 +31,15 @@ type
       ARenameConfirmed: Boolean = False; const AAttributes: TFileAttributes = []): TFileCommandContext; static;
     procedure ConfigureAttributes(const AChanges: TAttributeChanges; ARecursive: Boolean;
       ASetModified: Boolean; const AModifiedAt: TDateTime);
+    procedure ConfigureConflicts(AConflictPolicy: TConflictPolicy;
+      const AItemPolicies: TArray<TConflictPolicy>);
+    procedure ConfigureSources(const ASelectedLocations: TArray<TFileLocation>);
     function CopyRequest: TCopyRequest;
     property Background: Boolean read FBackground;
     property ReplaceConfirmed: Boolean read FReplaceConfirmed;
     property RenameConfirmed: Boolean read FRenameConfirmed;
+    property ConflictPolicy: TConflictPolicy read FConflictPolicy;
+    property ItemPolicies: TArray<TConflictPolicy> read FItemPolicies;
     property Attributes: TFileAttributes read FAttributes;
     property AttributeChanges: TAttributeChanges read FAttributeChanges;
     property HasAttributeChanges: Boolean read FHasAttributeChanges;
@@ -76,6 +84,18 @@ begin
   FRecursive := ARecursive;
   FSetModified := ASetModified;
   FModifiedAt := AModifiedAt;
+end;
+
+procedure TFileCommandContext.ConfigureConflicts(AConflictPolicy: TConflictPolicy;
+  const AItemPolicies: TArray<TConflictPolicy>);
+begin
+  FConflictPolicy := AConflictPolicy;
+  FItemPolicies := System.Copy(AItemPolicies);
+end;
+
+procedure TFileCommandContext.ConfigureSources(const ASelectedLocations: TArray<TFileLocation>);
+begin
+  FSelectedLocations := System.Copy(ASelectedLocations);
 end;
 
 end.

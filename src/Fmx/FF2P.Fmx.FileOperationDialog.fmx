@@ -1,7 +1,7 @@
 object FileOperationForm: TFileOperationForm
   Caption = 'File operation'
   ClientWidth = 450
-  ClientHeight = 150
+  ClientHeight = 180
   Position = ScreenCenter
   OnActivate = FocusNameOnActivate
   OnKeyDown = DialogKeyDown
@@ -28,9 +28,26 @@ object FileOperationForm: TFileOperationForm
   end
   object SummaryLabel: TLabel
     Position.X = 16.000000000000000000
-    Position.Y = 70.000000000000000000
+    Position.Y = 68.000000000000000000
     Size.Width = 415.000000000000000000
     Size.PlatformDefault = False
+  end
+  object ConflictLabel: TLabel
+    Position.X = 16.000000000000000000
+    Position.Y = 92.000000000000000000
+    Size.Width = 160.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'On conflict:'
+    Visible = False
+  end
+  object ConflictCombo: TComboBox
+    Position.X = 180.000000000000000000
+    Position.Y = 88.000000000000000000
+    Size.Width = 251.000000000000000000
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    TabOrder = 5
+    Visible = False
   end
   object ReadOnlyCheck: TCheckBox
     Position.X = 16.000000000000000000
@@ -146,7 +163,7 @@ object FileOperationForm: TFileOperationForm
   end
   object DeclineButton: TButton
     Position.X = 109.000000000000000000
-    Position.Y = 107.000000000000000000
+    Position.Y = 140.000000000000000000
     Size.Width = 99.000000000000000000
     Size.PlatformDefault = False
     ModalResult = 7
@@ -155,7 +172,7 @@ object FileOperationForm: TFileOperationForm
   end
   object RunButton: TButton
     Position.X = 16.000000000000000000
-    Position.Y = 107.000000000000000000
+    Position.Y = 140.000000000000000000
     Size.Width = 86.000000000000000000
     Size.PlatformDefault = False
     Default = True
@@ -163,18 +180,9 @@ object FileOperationForm: TFileOperationForm
     Text = 'Start'
     TabOrder = 1
   end
-  object BackgroundButton: TButton
-    Position.X = 109.000000000000000000
-    Position.Y = 107.000000000000000000
-    Size.Width = 99.000000000000000000
-    Size.PlatformDefault = False
-    ModalResult = 6
-    Text = 'Background'
-    TabOrder = 2
-  end
   object QueueButton: TButton
     Position.X = 215.000000000000000000
-    Position.Y = 107.000000000000000000
+    Position.Y = 140.000000000000000000
     Size.Width = 105.000000000000000000
     Size.PlatformDefault = False
     ModalResult = 4
@@ -183,7 +191,7 @@ object FileOperationForm: TFileOperationForm
   end
   object CancelButton: TButton
     Position.X = 345.000000000000000000
-    Position.Y = 107.000000000000000000
+    Position.Y = 140.000000000000000000
     Size.Width = 85.000000000000000000
     Size.PlatformDefault = False
     Cancel = True

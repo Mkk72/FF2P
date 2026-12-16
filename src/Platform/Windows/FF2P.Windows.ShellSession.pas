@@ -69,8 +69,8 @@ begin
       OleCheck(CoCreateInstance(CLSID_FileOperation, nil, CLSCTX_INPROC_SERVER,
         IID_IFileOperation, Operation));
       if ASettings.UiMode = suHeadless then
-        AFlags := AFlags or FOF_SILENT or FOF_NOERRORUI or ShellEarlyFailure;
-      if AContext.SuppressProgressUi then
+        AFlags := AFlags or FOF_SILENT or FOF_NOERRORUI or ShellEarlyFailure
+      else if AContext.SuppressProgressUi or AContext.Unattended then
         AFlags := AFlags or FOF_SILENT;
       OleCheck(Operation.SetOperationFlags(AFlags));
       if (ASettings.UiMode = suInteractive) and (ASettings.OwnerWindow <> 0) then
