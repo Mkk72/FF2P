@@ -50,6 +50,12 @@ type
     FileProgressTimer: TTimer;
     procedure CommandHistoryClick(Sender: TObject);
     procedure WorkspaceMenuClick(Sender: TObject);
+    procedure ToggleHiddenFilesClick(Sender: TObject);
+    procedure ToggleSystemFilesClick(Sender: TObject);
+    procedure ToggleHiddenSystemFilesClick(Sender: TObject);
+    procedure ToggleIgnoreListClick(Sender: TObject);
+    procedure ConfigureIgnoreListClick(Sender: TObject);
+    procedure ViewSettingsMenuClick(Sender: TObject);
     procedure SaveClipboardClick(Sender: TObject);
     procedure FileProgressTick(Sender: TObject);
     procedure WorkspaceClosing(Sender: TObject; var Action: TCloseAction);
@@ -99,6 +105,7 @@ type
     function ArchiveSelectionNames(APanel: TFilePanelPresenter; out ABaseDir: string): TArray<string>;
     function EnsureArchiveEngine: IArchiveEngine;
     function HandleCommandLineKey(AKey: Word; AShift: TShiftState): Boolean;
+    function ActiveFilePanel: TFilePanelPresenter;
     procedure RunMenuAction(AAction: NativeInt);
     procedure RunMenuShortcut(const AShortcut: string);
     procedure RunSelectionCommand(const ACommandId: string);
@@ -125,6 +132,7 @@ type
     procedure RepaintPanels;
     procedure SetAppearance(const AAppearance: TFilePanelAppearance);
     procedure ShowColorSettingsDialog;
+    procedure ShowViewSettingsDialog;
     function LoadSkin(const AFileName: string): Boolean;
     procedure ConfigureSession(const AStore: IWorkspaceSessionStore);
     function RestoreWorkspace(const ADefaultSkin, AOverrideSkin: string): Boolean;
@@ -168,6 +176,7 @@ uses
   FF2P.Fmx.ArchivePackDialog,
   FF2P.Fmx.ArchiveUnpackDialog,
   FF2P.Fmx.ColorSettingsDialog,
+  FF2P.Fmx.ViewSettingsDialog,
   FF2P.Storage.SettingsIni,
   FF2P.Windows.Archives,
   FF2P.Presentation.Drives,
@@ -596,6 +605,109 @@ end;
 procedure TWorkspaceForm.SetAppearance(const AAppearance: TFilePanelAppearance);
 begin
   FAppearance := AAppearance;
+end;
+
+function TWorkspaceForm.ActiveFilePanel: TFilePanelPresenter;
+var
+  Frame: TFilePanelFrame;
+begin
+  Result := nil;
+  if BookmarkEditorArea.Visible or not Assigned(FHost) then
+    Exit;
+  Frame := FHost.ActiveFileFrame;
+  if Assigned(Frame) then
+    Result := FHost.FilePanelForList(Frame.DetailGrid);
+end;
+
+procedure TWorkspaceForm.ToggleHiddenFilesClick(Sender: TObject);
+var
+  Panel: TFilePanelPresenter;
+begin
+  Panel := ActiveFilePanel;
+  if Assigned(Panel) then
+    Panel.ToggleHiddenFiles;
+end;
+
+procedure TWorkspaceForm.ToggleSystemFilesClick(Sender: TObject);
+var
+  Panel: TFilePanelPresenter;
+begin
+  Panel := ActiveFilePanel;
+  if Assigned(Panel) then
+    Panel.ToggleSystemFiles;
+end;
+
+procedure TWorkspaceForm.ToggleHiddenSystemFilesClick(Sender: TObject);
+var
+  Panel: TFilePanelPresenter;
+begin
+  Panel := ActiveFilePanel;
+  if Assigned(Panel) then
+    Panel.ToggleHiddenSystemFiles;
+end;
+
+procedure TWorkspaceForm.ToggleIgnoreListClick(Sender: TObject);
+var
+  Panel: TFilePanelPresenter;
+begin
+  Panel := ActiveFilePanel;
+  if Assigned(Panel) then
+    Panel.ToggleIgnoreList;
+end;
+
+procedure TWorkspaceForm.ConfigureIgnoreListClick(Sender: TObject);
+var
+  Panel: TFilePanelPresenter;
+  Prompt: TFileCommandPrompt;
+  Text: string;
+begin
+  Panel := ActiveFilePanel;
+  if not Assigned(Panel) then
+    Exit;
+  Prompt := TFileCommandPrompt.Create(Self, FMenuLanguage);
+  try
+    if Prompt.AskText(UiText(FMenuLanguage, 'menu.ignoreconfig', 'Configure ignore list'),
+      Panel.IgnoreListText, Text, True) then
+      Panel.SetIgnoreMasks(Text);
+  finally
+    Prompt.Free;
+  end;
+end;
+
+procedure TWorkspaceForm.ViewSettingsMenuClick(Sender: TObject);
+begin
+  ShowViewSettingsDialog;
+end;
+
+procedure TWorkspaceForm.ShowViewSettingsDialog;
+var
+  Dialog: TViewSettingsForm;
+  Panel: TFilePanelPresenter;
+  Settings, NewSettings: TFileViewSettings;
+  Id: string;
+begin
+  Panel := ActiveFilePanel;
+  if not Assigned(Panel) then
+    Exit;
+  Settings := Panel.ViewSettings;
+  Dialog := TViewSettingsForm.Create(Self);
+  try
+    Dialog.ApplyLanguage(FMenuLanguage);
+    Dialog.Attach(Settings);
+    if Dialog.ShowModal <> mrOk then
+      Exit;
+    NewSettings := Dialog.ApplyTo(Settings);
+    if Assigned(FHost) then
+      for Id in FHost.FilePanelIds do
+      begin
+        Panel := FHost.FindFilePanel(Id);
+        if Assigned(Panel) then
+          Panel.ApplyFileVisibility(NewSettings.ShowHidden, NewSettings.ShowSystem,
+            NewSettings.IgnoreEnabled, IgnoreMasksText(NewSettings));
+      end;
+  finally
+    Dialog.Free;
+  end;
 end;
 
 procedure TWorkspaceForm.ShowColorSettingsDialog;

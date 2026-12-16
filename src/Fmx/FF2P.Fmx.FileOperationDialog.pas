@@ -80,6 +80,8 @@ type
       const AShowDialog: TFileDialogModal = nil;
       const ACursorEntry: TAttributeEntrySource = nil);
     function AskName(const ACaption, AInitial: string; out AName: string): Boolean;
+    function AskText(const ACaption, AInitial: string; out AText: string;
+      AAllowEmpty: Boolean): Boolean;
     function Confirm(const ARequest: TFileConfirmation): TFileDecision;
   end;
 
@@ -363,10 +365,16 @@ begin
 end;
 
 function TFileCommandPrompt.AskName(const ACaption, AInitial: string; out AName: string): Boolean;
+begin
+  Result := AskText(ACaption, AInitial, AName, False);
+end;
+
+function TFileCommandPrompt.AskText(const ACaption, AInitial: string; out AText: string;
+  AAllowEmpty: Boolean): Boolean;
 var
   Dialog: TFileOperationForm;
 begin
-  AName := '';
+  AText := '';
   Dialog := TFileOperationForm.Create(FOwner);
   try
     ApplyLanguage(Dialog);
@@ -378,8 +386,8 @@ begin
     Dialog.QueueButton.Visible := False;
     if FShowDialog(Dialog) <> mrOk then
       Exit(False);
-    AName := Dialog.NameEdit.Text;
-    Result := AName <> '';
+    AText := Dialog.NameEdit.Text;
+    Result := AAllowEmpty or (AText <> '');
   finally
     Dialog.Free;
   end;

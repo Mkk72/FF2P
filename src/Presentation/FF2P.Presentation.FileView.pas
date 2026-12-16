@@ -46,6 +46,8 @@ type
     Detailed: Boolean;
     Hidden: TDetailColumns;
     HideFileIcons, HideFolderIcons: Boolean;
+    ShowHidden, ShowSystem, IgnoreEnabled: Boolean;
+    IgnoreMasks: TArray<string>;
     RowColors: TArray<TRowColorRule>;
   end;
 
@@ -107,6 +109,16 @@ function FileSortDirection(const ASettings: TFileViewSettings; AColumn: TFileSor
 function ChangeFileSort(const ASettings: TFileViewSettings; AColumn: TFileSort;
   AAdditive: Boolean): TFileViewSettings;
 function DefaultFileViewSettings: TFileViewSettings;
+function ChangeShowHiddenFiles(const ASettings: TFileViewSettings): TFileViewSettings;
+function ChangeShowSystemFiles(const ASettings: TFileViewSettings): TFileViewSettings;
+function ChangeShowHiddenSystemFiles(const ASettings: TFileViewSettings): TFileViewSettings;
+function ChangeIgnoreListEnabled(const ASettings: TFileViewSettings): TFileViewSettings;
+function ParseIgnoreMasks(const AText: string): TArray<string>;
+function ChangeIgnoreMasks(const ASettings: TFileViewSettings; const AText: string): TFileViewSettings;
+function SetFileVisibility(const ASettings: TFileViewSettings;
+  AShowHidden, AShowSystem, AIgnoreEnabled: Boolean;
+  const AIgnoreText: string): TFileViewSettings;
+function IgnoreMasksText(const ASettings: TFileViewSettings): string;
 function VisibleEntries(const AEntries: TArray<TFileEntry>;
   const ASettings: TFileViewSettings; const ARevealPath: string = ''): TArray<TFileEntry>;
 function FileSizeText(ASize: Int64): string;
@@ -266,6 +278,86 @@ function DefaultFileViewSettings: TFileViewSettings;
 begin
   Result := Default(TFileViewSettings);
   Result.Detailed := True;
+  Result.IgnoreEnabled := True;
+end;
+
+function ChangeShowHiddenFiles(const ASettings: TFileViewSettings): TFileViewSettings;
+begin
+  Result := ASettings;
+  Result.ShowHidden := not Result.ShowHidden;
+end;
+
+function ChangeShowSystemFiles(const ASettings: TFileViewSettings): TFileViewSettings;
+begin
+  Result := ASettings;
+  Result.ShowSystem := not Result.ShowSystem;
+end;
+
+function ChangeShowHiddenSystemFiles(const ASettings: TFileViewSettings): TFileViewSettings;
+begin
+  Result := ASettings;
+  if Result.ShowHidden and Result.ShowSystem then
+  begin
+    Result.ShowHidden := False;
+    Result.ShowSystem := False;
+  end
+  else
+  begin
+    Result.ShowHidden := True;
+    Result.ShowSystem := True;
+  end;
+end;
+
+function ChangeIgnoreListEnabled(const ASettings: TFileViewSettings): TFileViewSettings;
+begin
+  Result := ASettings;
+  Result.IgnoreEnabled := not Result.IgnoreEnabled;
+end;
+
+function ParseIgnoreMasks(const AText: string): TArray<string>;
+var
+  Part: string;
+  Mask: string;
+begin
+  Result := nil;
+  for Part in AText.Split([';', #13, #10]) do
+  begin
+    Mask := Part.Trim;
+    if Mask = '*.*' then
+      Mask := '*';
+    if Mask <> '' then
+      Result := Result + [Mask];
+  end;
+end;
+
+function ChangeIgnoreMasks(const ASettings: TFileViewSettings;
+  const AText: string): TFileViewSettings;
+begin
+  Result := ASettings;
+  Result.IgnoreMasks := ParseIgnoreMasks(AText);
+end;
+
+function SetFileVisibility(const ASettings: TFileViewSettings;
+  AShowHidden, AShowSystem, AIgnoreEnabled: Boolean;
+  const AIgnoreText: string): TFileViewSettings;
+begin
+  Result := ASettings;
+  Result.ShowHidden := AShowHidden;
+  Result.ShowSystem := AShowSystem;
+  Result.IgnoreEnabled := AIgnoreEnabled;
+  Result.IgnoreMasks := ParseIgnoreMasks(AIgnoreText);
+end;
+
+function IgnoreMasksText(const ASettings: TFileViewSettings): string;
+begin
+  Result := string.Join('; ', ASettings.IgnoreMasks);
+end;
+
+function EntryVisibleInView(const AEntry: TFileEntry;
+  const ASettings: TFileViewSettings): Boolean;
+begin
+  Result := not (((fatHidden in AEntry.Attributes) and not ASettings.ShowHidden) or
+    ((fatSystem in AEntry.Attributes) and not ASettings.ShowSystem));
 end;
 
 function CompareName(const A, B: TFileEntry): Integer;
@@ -309,7 +401,7 @@ const
     (CompareName, CompareExtension, CompareSize, CompareModified, nil);
 var
   Entries: TList<TFileEntry>;
-  Masks: TObjectList<TMask>;
+  Masks, IgnoreMasks: TObjectList<TMask>;
   Item: TFileEntry;
   Compare: TEntryComparator;
   Direction, L, R: Integer;
@@ -319,14 +411,30 @@ begin
   Entries := TList<TFileEntry>.Create;
   try
     Masks := TObjectList<TMask>.Create;
+    IgnoreMasks := TObjectList<TMask>.Create;
     try
       for Pattern in MaskPatterns(ASettings.Pattern) do
         Masks.Add(TMask.Create(Pattern));
+      if ASettings.IgnoreEnabled then
+        for Pattern in ASettings.IgnoreMasks do
+          if Pattern <> '' then
+            IgnoreMasks.Add(TMask.Create(Pattern));
       for Item in AEntries do
-        if ((ARevealPath <> '') and (Item.Location.Path = ARevealPath)) or
-          MatchesFileMasks(Masks, Item.Name) then
+      begin
+        if (ARevealPath <> '') and (Item.Location.Path = ARevealPath) then
+        begin
           Entries.Add(Item);
+          Continue;
+        end;
+        if not EntryVisibleInView(Item, ASettings) then
+          Continue;
+        if (IgnoreMasks.Count > 0) and MatchesFileMasks(IgnoreMasks, Item.Name) then
+          Continue;
+        if MatchesFileMasks(Masks, Item.Name) then
+          Entries.Add(Item);
+      end;
     finally
+      IgnoreMasks.Free;
       Masks.Free;
     end;
     Compare := Comparators[ASettings.Sort];

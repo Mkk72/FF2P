@@ -134,6 +134,40 @@ begin
   end;
 end;
 
+procedure ReadIgnoreMasks(const AData: TJSONValue; var ASettings: TFileViewSettings);
+var
+  Value: TJSONValue;
+  Item: TJSONValue;
+  Index: Integer;
+begin
+  Value := AData.FindValue('ignoreMasks');
+  if not Assigned(Value) then
+    Exit;
+  if Value.ClassType <> TJSONArray then
+    raise EConvertError.Create('Ignore masks must be an array');
+  SetLength(ASettings.IgnoreMasks, TJSONArray(Value).Count);
+  for Index := 0 to High(ASettings.IgnoreMasks) do
+  begin
+    Item := TJSONArray(Value).Items[Index];
+    if Item.ClassType <> TJSONString then
+      raise EConvertError.Create('Ignore mask must be a string');
+    ASettings.IgnoreMasks[Index] := Item.GetValue<string>;
+  end;
+end;
+
+procedure WriteIgnoreMasks(const AData: TJSONObject; const AMasks: TArray<string>);
+var
+  Items: TJSONArray;
+  Mask: string;
+begin
+  if Length(AMasks) = 0 then
+    Exit;
+  Items := TJSONArray.Create;
+  AData.AddPair('ignoreMasks', Items);
+  for Mask in AMasks do
+    Items.AddElement(TJSONString.Create(Mask));
+end;
+
 constructor TFileViewJsonStore.Create(const ARoot: string);
 begin
   inherited Create;
@@ -174,6 +208,10 @@ begin
     Result.Detailed := Data.GetValue<Boolean>('detailed', Result.Detailed);
     Result.HideFileIcons := Data.GetValue<Boolean>('hideFileIcons', False);
     Result.HideFolderIcons := Data.GetValue<Boolean>('hideFolderIcons', False);
+    Result.ShowHidden := Data.GetValue<Boolean>('showHidden', Result.ShowHidden);
+    Result.ShowSystem := Data.GetValue<Boolean>('showSystem', Result.ShowSystem);
+    Result.IgnoreEnabled := Data.GetValue<Boolean>('ignoreEnabled', Result.IgnoreEnabled);
+    ReadIgnoreMasks(Data, Result);
     Result.Pattern := Data.GetValue<string>('filter', '');
     Result.RowColors := ReadRowColors(Data);
     for Column := Low(TDetailColumn) to High(TDetailColumn) do
@@ -202,6 +240,10 @@ begin
     Data.AddPair('detailed', TJSONBool.Create(ASettings.Detailed));
     Data.AddPair('hideFileIcons', TJSONBool.Create(ASettings.HideFileIcons));
     Data.AddPair('hideFolderIcons', TJSONBool.Create(ASettings.HideFolderIcons));
+    Data.AddPair('showHidden', TJSONBool.Create(ASettings.ShowHidden));
+    Data.AddPair('showSystem', TJSONBool.Create(ASettings.ShowSystem));
+    Data.AddPair('ignoreEnabled', TJSONBool.Create(ASettings.IgnoreEnabled));
+    WriteIgnoreMasks(Data, ASettings.IgnoreMasks);
     Data.AddPair('filter', ASettings.Pattern);
     for Column := Low(TDetailColumn) to High(TDetailColumn) do
       Data.AddPair(ColumnKeys[Column], TJSONBool.Create(Column in ASettings.Hidden));

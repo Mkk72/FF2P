@@ -407,6 +407,26 @@ object WorkspaceForm: TWorkspaceForm
         Tag = 10
         OnClick = WorkspaceMenuClick
       end
+      object MenuShowHidden: TMenuItem
+        Text = 'Toggle hidden files'
+        OnClick = ToggleHiddenFilesClick
+      end
+      object MenuShowSystem: TMenuItem
+        Text = 'Toggle system files'
+        OnClick = ToggleSystemFilesClick
+      end
+      object MenuShowHiddenSystem: TMenuItem
+        Text = 'Toggle hidden and system files'
+        OnClick = ToggleHiddenSystemFilesClick
+      end
+      object MenuIgnoreList: TMenuItem
+        Text = 'Enable or disable ignore list'
+        OnClick = ToggleIgnoreListClick
+      end
+      object MenuIgnoreConfig: TMenuItem
+        Text = 'Configure ignore list'
+        OnClick = ConfigureIgnoreListClick
+      end
       object MenuFileIcons: TMenuItem
         Text = 'Toggle file icons'
         Tag = 11
@@ -497,6 +517,10 @@ object WorkspaceForm: TWorkspaceForm
         Text = 'Element colors...'
         Tag = 161
         OnClick = WorkspaceMenuClick
+      end
+      object MenuViewSettings: TMenuItem
+        Text = 'View settings...'
+        OnClick = ViewSettingsMenuClick
       end
       object MenuTwoPanels: TMenuItem
         Text = 'Two-panel skin'

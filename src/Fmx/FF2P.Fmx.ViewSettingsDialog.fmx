@@ -1,0 +1,66 @@
+object ViewSettingsForm: TViewSettingsForm
+  Caption = 'View settings'
+  ClientWidth = 380
+  ClientHeight = 220
+  Position = OwnerFormCenter
+  Padding.Left = 8.000000000000000000
+  Padding.Top = 8.000000000000000000
+  Padding.Right = 8.000000000000000000
+  Padding.Bottom = 8.000000000000000000
+  object HintLabel: TLabel
+    Align = Top
+    Size.Height = 20.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Visibility options apply to all file panels.'
+  end
+  object HiddenCheck: TCheckBox
+    Align = Top
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Show hidden files'
+  end
+  object SystemCheck: TCheckBox
+    Align = Top
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Show system files'
+  end
+  object IgnoreEnabledCheck: TCheckBox
+    Align = Top
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Enable ignore list'
+  end
+  object IgnoreLabel: TLabel
+    Align = Top
+    Size.Height = 18.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Ignore masks (separated by semicolon):'
+  end
+  object IgnoreMasksEdit: TEdit
+    Align = Top
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+  end
+  object Footer: TLayout
+    Align = Bottom
+    Size.Height = 34.000000000000000000
+    Size.PlatformDefault = False
+    object CancelButton: TButton
+      Align = Right
+      Size.Width = 86.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Cancel'
+      ModalResult = 2
+      Cancel = True
+    end
+    object OkButton: TButton
+      Align = Right
+      Size.Width = 86.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'OK'
+      ModalResult = 1
+      Default = True
+    end
+  end
+end

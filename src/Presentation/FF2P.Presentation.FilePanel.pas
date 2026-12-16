@@ -134,6 +134,14 @@ type
     procedure ToggleDetailColumn(AColumn: TDetailColumn);
     procedure ToggleFileIcons;
     procedure ToggleFolderIcons;
+    procedure ToggleHiddenFiles;
+    procedure ToggleSystemFiles;
+    procedure ToggleHiddenSystemFiles;
+    procedure ToggleIgnoreList;
+    procedure SetIgnoreMasks(const AText: string);
+    procedure ApplyFileVisibility(AShowHidden, AShowSystem, AIgnoreEnabled: Boolean;
+      const AIgnoreText: string);
+    function IgnoreListText: string;
     procedure SetFilter(const APattern: string);
     procedure ConfigureFilterHistory(const AHistory: IFileMaskHistory);
     function FilterHistory: TArray<string>;
@@ -744,6 +752,43 @@ begin
   Settings := FDisplay;
   Settings.HideFolderIcons := not Settings.HideFolderIcons;
   ChangeView(Settings);
+end;
+
+procedure TFilePanelPresenter.ToggleHiddenFiles;
+begin
+  ChangeView(ChangeShowHiddenFiles(FDisplay));
+end;
+
+procedure TFilePanelPresenter.ToggleSystemFiles;
+begin
+  ChangeView(ChangeShowSystemFiles(FDisplay));
+end;
+
+procedure TFilePanelPresenter.ToggleHiddenSystemFiles;
+begin
+  ChangeView(ChangeShowHiddenSystemFiles(FDisplay));
+end;
+
+procedure TFilePanelPresenter.ToggleIgnoreList;
+begin
+  ChangeView(ChangeIgnoreListEnabled(FDisplay));
+end;
+
+procedure TFilePanelPresenter.SetIgnoreMasks(const AText: string);
+begin
+  ChangeView(ChangeIgnoreMasks(FDisplay, AText));
+end;
+
+procedure TFilePanelPresenter.ApplyFileVisibility(AShowHidden, AShowSystem,
+  AIgnoreEnabled: Boolean; const AIgnoreText: string);
+begin
+  ChangeView(SetFileVisibility(FDisplay, AShowHidden, AShowSystem,
+    AIgnoreEnabled, AIgnoreText));
+end;
+
+function TFilePanelPresenter.IgnoreListText: string;
+begin
+  Result := IgnoreMasksText(FDisplay);
 end;
 
 procedure TFilePanelPresenter.SetFilter(const APattern: string);

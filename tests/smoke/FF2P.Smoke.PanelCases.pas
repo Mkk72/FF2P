@@ -732,6 +732,110 @@ begin
   end;
 end;
 
+procedure CheckFileVisibility;
+var
+  Items: TArray<TFileEntry>;
+  View, Saved: TFileViewSettings;
+  Rows: TArray<TFileEntry>;
+  Root: string;
+  Store: IFileViewStore;
+  Index: Integer;
+begin
+  SetLength(Items, 7);
+  Items[0].Name := 'normal.txt';
+  Items[1].Name := 'hidden.txt';
+  Include(Items[1].Attributes, fatHidden);
+  Items[2].Name := 'system.txt';
+  Include(Items[2].Attributes, fatSystem);
+  Items[3].Name := 'both.txt';
+  Include(Items[3].Attributes, fatHidden);
+  Include(Items[3].Attributes, fatSystem);
+  Items[4].Name := 'folder';
+  Items[4].IsDirectory := True;
+  Include(Items[4].Attributes, fatHidden);
+  Items[5].Name := 'cache.tmp';
+  Items[6].Name := 'Thumbs.db';
+  for Index := 0 to High(Items) do
+    Items[Index].Location.Path := 'C:\work\' + Items[Index].Name;
+
+  View := DefaultFileViewSettings;
+  Rows := VisibleEntries(Items, View);
+  Check((Length(Rows) = 3) and (Rows[0].Name = 'cache.tmp') and
+    (Rows[1].Name = 'normal.txt') and (Rows[2].Name = 'Thumbs.db'),
+    'hidden and system entries are hidden by default');
+
+  View := ChangeShowHiddenFiles(View);
+  Rows := VisibleEntries(Items, View);
+  Check((Length(Rows) = 5) and (Rows[0].Name = 'folder') and
+    (Rows[2].Name = 'hidden.txt') and (Rows[4].Name = 'Thumbs.db'),
+    'hidden toggle reveals hidden files and folders but keeps system entries hidden');
+
+  View := ChangeShowSystemFiles(View);
+  Rows := VisibleEntries(Items, View);
+  Check(Length(Rows) = 7, 'hidden and system toggles reveal all entries');
+
+  View.ShowHidden := False;
+  Rows := VisibleEntries(Items, View);
+  Check(Length(Rows) = 4, 'system switch is independent of hidden files');
+
+  View.ShowHidden := True;
+  View := ChangeShowHiddenSystemFiles(View);
+  Check(not View.ShowHidden and not View.ShowSystem,
+    'combined switch hides hidden and system files when both are shown');
+  View := ChangeShowHiddenSystemFiles(View);
+  Check(View.ShowHidden and View.ShowSystem,
+    'combined switch shows hidden and system files when either is hidden');
+
+  View.ShowHidden := False;
+  View.ShowSystem := False;
+  Rows := VisibleEntries(Items, View, Items[1].Location.Path);
+  Check((Length(Rows) = 4) and (Rows[1].Name = 'hidden.txt'),
+    'explicit reveal keeps a hidden target visible');
+
+  View := DefaultFileViewSettings;
+  View := ChangeIgnoreMasks(View, ' *.tmp; Thumbs.db ;; *.* ');
+  Check((Length(View.IgnoreMasks) = 3) and (View.IgnoreMasks[0] = '*.tmp') and
+    (View.IgnoreMasks[1] = 'Thumbs.db') and (View.IgnoreMasks[2] = '*') and
+    (IgnoreMasksText(View) = '*.tmp; Thumbs.db; *'),
+    'ignore list parsing trims separators and normalizes *.*');
+
+  View := DefaultFileViewSettings;
+  View.ShowHidden := True;
+  View.ShowSystem := True;
+  View := ChangeIgnoreMasks(View, '*.tmp; Thumbs.db');
+  Rows := VisibleEntries(Items, View);
+  Check((Length(Rows) = 5) and (Rows[0].Name = 'folder') and
+    (Rows[1].Name = 'both.txt') and (Rows[4].Name = 'system.txt'),
+    'ignore list hides matching names while enabled');
+  View := ChangeIgnoreListEnabled(View);
+  Rows := VisibleEntries(Items, View);
+  Check(Length(Rows) = 7, 'disabling ignore list returns excluded names');
+
+  Root := CreateSmokeRoot('Visibility');
+  try
+    Saved := DefaultFileViewSettings;
+    Saved.ShowHidden := True;
+    Saved.ShowSystem := False;
+    Saved := ChangeIgnoreListEnabled(Saved);
+    Saved := ChangeIgnoreMasks(Saved, '*.tmp; Thumbs.db');
+    Store := TFileViewJsonStore.Create(Root);
+    Store.Save('commander--files.left', Saved);
+    Store := nil;
+    Store := TFileViewJsonStore.Create(Root);
+    View := Store.Load('commander--files.left');
+    Check(View.ShowHidden and not View.ShowSystem and not View.IgnoreEnabled and
+      (Length(View.IgnoreMasks) = 2) and (View.IgnoreMasks[0] = '*.tmp') and
+      (View.IgnoreMasks[1] = 'Thumbs.db'),
+      'view profile stores visibility switches and ignore masks');
+    View := Store.Load('commander--files.right');
+    Check(not View.ShowHidden and not View.ShowSystem and View.IgnoreEnabled and
+      (Length(View.IgnoreMasks) = 0),
+      'visibility switches do not leak into a neighboring view profile');
+  finally
+    RemoveSmokeRoot(Root);
+  end;
+end;
+
 procedure CheckRowColors;
 var
   Entry: TFileEntry;
@@ -986,7 +1090,8 @@ begin
   CheckRowColors;
   CheckFileIcons;
   CheckSummary;
-  Writeln('B2 Headless Tests Found: 17; Passed: 17');
+  CheckFileVisibility;
+  Writeln('B2 Headless Tests Found: 29; Passed: 29');
 end;
 
 end.

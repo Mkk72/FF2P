@@ -17,6 +17,7 @@ uses
   System.Rtti,
   FF2P.Fmx.Files,
   FF2P.Fmx.FileOperationDialog,
+  FF2P.Fmx.ViewSettingsDialog,
   FF2P.Fmx.QueuePanel,
   FF2P.Presentation.JobManager,
   FF2P.Fmx.SearchDialog,
@@ -149,6 +150,8 @@ procedure RunSelectionFmxSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
   AActivity: TWorkspaceActivity; const ASkinDirectory, ASmokeRoot: string);
 
 implementation
+
+procedure ClickWorkspaceMenu(AForm: TWorkspaceForm; const AName: string); forward;
 
 type
   TClickableButton = class(TButton);
@@ -511,6 +514,60 @@ begin
     'returning to the folder restores the filter controls');
 end;
 
+procedure CheckViewVisibilityControls(AForm: TWorkspaceForm; APanel: TFilePanelPresenter);
+var
+  Original, View: TFileViewSettings;
+  Dialog: TViewSettingsForm;
+  Item: TMenuItem;
+begin
+  APanel.Activate;
+  Original := APanel.ViewSettings;
+  ClickWorkspaceMenu(AForm, 'MenuShowHidden');
+  Check(APanel.ViewSettings.ShowHidden <> Original.ShowHidden, 'view menu toggles hidden files');
+  ClickWorkspaceMenu(AForm, 'MenuShowHidden');
+  Check(APanel.ViewSettings.ShowHidden = Original.ShowHidden, 'second hidden command restores the view');
+  ClickWorkspaceMenu(AForm, 'MenuShowSystem');
+  Check(APanel.ViewSettings.ShowSystem <> Original.ShowSystem, 'view menu toggles system files');
+  ClickWorkspaceMenu(AForm, 'MenuShowSystem');
+  Check(APanel.ViewSettings.ShowSystem = Original.ShowSystem, 'second system command restores the view');
+  ClickWorkspaceMenu(AForm, 'MenuShowHiddenSystem');
+  Check((APanel.ViewSettings.ShowHidden = not Original.ShowHidden) and
+    (APanel.ViewSettings.ShowSystem = not Original.ShowSystem),
+    'combined view command toggles hidden and system files');
+  ClickWorkspaceMenu(AForm, 'MenuShowHiddenSystem');
+  Check((APanel.ViewSettings.ShowHidden = Original.ShowHidden) and
+    (APanel.ViewSettings.ShowSystem = Original.ShowSystem),
+    'second combined view command restores both switches');
+  ClickWorkspaceMenu(AForm, 'MenuIgnoreList');
+  Check(APanel.ViewSettings.IgnoreEnabled <> Original.IgnoreEnabled,
+    'view menu toggles the ignore list');
+  ClickWorkspaceMenu(AForm, 'MenuIgnoreList');
+  Check(APanel.ViewSettings.IgnoreEnabled = Original.IgnoreEnabled,
+    'second ignore list command restores the switch');
+  Item := TMenuItem(AForm.FindComponent('MenuViewSettings'));
+  Check(Assigned(Item) and Assigned(Item.OnClick), 'view settings menu item is wired');
+  Dialog := TViewSettingsForm.Create(nil);
+  try
+    Dialog.Attach(Original);
+    Check((Dialog.HiddenCheck.IsChecked = Original.ShowHidden) and
+      (Dialog.SystemCheck.IsChecked = Original.ShowSystem) and
+      (Dialog.IgnoreEnabledCheck.IsChecked = Original.IgnoreEnabled) and
+      (Dialog.IgnoreMasksEdit.Text = IgnoreMasksText(Original)),
+      'view settings dialog shows current visibility options');
+    Dialog.HiddenCheck.IsChecked := True;
+    Dialog.SystemCheck.IsChecked := True;
+    Dialog.IgnoreEnabledCheck.IsChecked := True;
+    Dialog.IgnoreMasksEdit.Text := '*.tmp; Thumbs.db';
+    View := Dialog.ApplyTo(Original);
+    Check(View.ShowHidden and View.ShowSystem and View.IgnoreEnabled and
+      (Length(View.IgnoreMasks) = 2) and (View.IgnoreMasks[0] = '*.tmp') and
+      (View.IgnoreMasks[1] = 'Thumbs.db'),
+      'view settings dialog applies chosen visibility options');
+  finally
+    Dialog.Free;
+  end;
+end;
+
 procedure CheckFileColumnWidths(AForm: TWorkspaceForm; AHost: TFrameHost; const ASkinPath: string);
 var
   Split: TSplitHorizontalFrame;
@@ -593,6 +650,7 @@ begin
   Check(Assigned(LeftPanel) and Assigned(RightPanel) and (LeftPanel <> RightPanel) and
     (AActivity.ActiveId = 'files.left'), 'file frames have separate presenters and initial focus target');
   CheckFileFilter(MountedFrame, LeftPanel);
+  CheckViewVisibilityControls(AForm, LeftPanel);
 
   LeftDirectory := ExtractFileDir(ParamStr(0));
   RightDirectory := ExcludeTrailingPathDelimiter(TPath.GetTempPath);
@@ -649,7 +707,7 @@ begin
   end;
   Check(AForm.LoadSkin(TPath.Combine(ASkinDirectory, 'commander.json')) and
     (AHost.FilePanelCount = 2), 'skin reload releases the previous tree');
-  WriteSmokeLine('A3 Tests Found: 17; Passed: 17');
+  WriteSmokeLine('A3 Tests Found: 28; Passed: 28');
   WriteSmokeLine('B3 FMX Tests Found: 4; Passed: 4');
 end;
 

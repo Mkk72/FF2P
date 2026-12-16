@@ -99,6 +99,10 @@
       <Form>ColorSettingsForm</Form>
       <FormType>fmx</FormType>
     </DCCReference>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.ViewSettingsDialog.pas">
+      <Form>ViewSettingsForm</Form>
+      <FormType>fmx</FormType>
+    </DCCReference>
     <DCCReference Include="src\Fmx\FF2P.Fmx.PathHistoryDialog.pas">
       <Form>PathHistoryForm</Form>
       <FormType>fmx</FormType>
