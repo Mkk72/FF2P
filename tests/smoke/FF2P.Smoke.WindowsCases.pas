@@ -207,6 +207,118 @@ begin
   Result := 'report-' + #$042F + #$03BB + '.txt';
 end;
 
+procedure CheckExtendedPathsAndLargeDirectory(const ATempRoot: string);
+const
+  LargeFileCount = 2000;
+  DeepData: array[0..4] of AnsiChar = ('1', '2', '3', '4', '5');
+var
+  Reader: IDirectoryReader;
+  Context: TOperationContext;
+  Entries: TArray<TFileEntry>;
+  Dirs: TArray<string>;
+  Current, DeepFile, LargeDir, FileName: string;
+  Level, Index: Integer;
+  Handle: THandle;
+  Written: DWORD;
+  Outcome: TOperationOutcome;
+  Measured: Int64;
+  Measure: IOperation<TFileLocation, Int64>;
+  OneByte: AnsiChar;
+  FoundFirst, FoundLast: Boolean;
+  Entry: TFileEntry;
+  Watch: TStopwatch;
+begin
+  Context := Default(TOperationContext);
+  Reader := TWindowsDirectoryReader.Create;
+  Check((ToExtendedPath('C:\work\file.txt') = '\\?\C:\work\file.txt') and
+    (ToExtendedPath('\\server\share\file.txt') = '\\?\UNC\server\share\file.txt') and
+    (ToExtendedPath('\\?\C:\work\file.txt') = '\\?\C:\work\file.txt'),
+    'extended Windows path prefixes cover drive, UNC and already extended paths');
+
+  Current := TPath.Combine(ATempRoot, 'long');
+  SetLength(Dirs, 1);
+  Dirs[0] := Current;
+  try
+    TDirectory.CreateDirectory(Current);
+    for Level := 1 to 5 do
+    begin
+      Current := TPath.Combine(Current,
+        Format('long-segment-%.2d-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', [Level]));
+      if not CreateDirectoryW(PWideChar(ToExtendedPath(Current)), nil) then
+        RaiseLastOSError;
+      Dirs := Dirs + [Current];
+    end;
+    DeepFile := TPath.Combine(Current, 'deep-file.txt');
+    Handle := CreateFileW(PWideChar(ToExtendedPath(DeepFile)), GENERIC_WRITE, 0, nil,
+      CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    if Handle = INVALID_HANDLE_VALUE then
+      RaiseLastOSError;
+    try
+      Written := 0;
+      Check(WriteFile(Handle, DeepData[0], 5, Written, nil) and (Written = 5) and
+        (Length(DeepFile) > MAX_PATH),
+        'fixture exceeds MAX_PATH and is written through the extended path');
+    finally
+      CloseHandle(Handle);
+    end;
+
+    CheckStatus(Reader.List(LocalLocation(IncludeTrailingPathDelimiter(Current) + 'missing'),
+      Context, Entries), osFailed, 'missing folder under a long path');
+    CheckStatus(Reader.List(LocalLocation(Current), Context, Entries), osSucceeded,
+      'long path deepest directory listing');
+    Check((Length(Entries) = 1) and (Entries[0].Name = 'deep-file.txt') and
+      (Entries[0].SizeBytes = 5) and not Entries[0].IsDirectory and
+      (Entries[0].Location.Path = DeepFile),
+      'long path entry keeps name, size and plain location path');
+    CheckStatus(Reader.List(LocalLocation(Dirs[High(Dirs) - 1]), Context, Entries), osSucceeded,
+      'long path intermediate directory listing');
+    Check((Length(Entries) = 1) and Entries[0].IsDirectory and
+      (Entries[0].Location.Path = Dirs[High(Dirs)]),
+      'long path nested folder is listed as a directory');
+
+    Measure := TMeasureFolder.Create(Reader);
+    Outcome := Measure.Execute(LocalLocation(Dirs[0]), Context, Measured);
+    Check((Outcome.Status = osSucceeded) and (Measured = 5),
+      'folder size measurement walks a long path tree');
+
+    LargeDir := TPath.Combine(ATempRoot, 'large');
+    TDirectory.CreateDirectory(LargeDir);
+    for Index := 0 to LargeFileCount - 1 do
+    begin
+      FileName := TPath.Combine(LargeDir, Format('file-%.4d.dat', [Index]));
+      Handle := CreateFileW(PWideChar(FileName), GENERIC_WRITE, 0, nil, CREATE_ALWAYS,
+        FILE_ATTRIBUTE_NORMAL, 0);
+      if Handle = INVALID_HANDLE_VALUE then
+        RaiseLastOSError;
+      try
+        OneByte := 'x';
+        Written := 0;
+        WriteFile(Handle, OneByte, 1, Written, nil);
+      finally
+        CloseHandle(Handle);
+      end;
+    end;
+    Watch := TStopwatch.StartNew;
+    Outcome := Reader.List(LocalLocation(LargeDir), Context, Entries);
+    Watch.Stop;
+    FoundFirst := False;
+    FoundLast := False;
+    for Entry in Entries do
+      if Entry.Name = 'file-0000.dat' then
+        FoundFirst := True
+      else if Entry.Name = 'file-1999.dat' then
+        FoundLast := (Entry.SizeBytes = 1) and not Entry.IsDirectory;
+    Check((Outcome.Status = osSucceeded) and (Length(Entries) = LargeFileCount) and
+      FoundFirst and FoundLast and (Watch.ElapsedMilliseconds < 10000),
+      'large directory listing returns all ' + IntToStr(LargeFileCount) + ' entries');
+  finally
+    if DeepFile <> '' then
+      DeleteFileW(PWideChar(ToExtendedPath(DeepFile)));
+    for Level := High(Dirs) downto 0 do
+      RemoveDirectoryW(PWideChar(ToExtendedPath(Dirs[Level])));
+  end;
+end;
+
 procedure CheckDirectoryAndVolumes(const ATempRoot: string);
 var
   Reader: IDirectoryReader;
@@ -1171,6 +1283,7 @@ begin
   Root := CreateSmokeRoot('Shell');
   try
     CheckDirectoryAndVolumes(Root);
+    CheckExtendedPathsAndLargeDirectory(Root);
     CheckShellOperations(Root);
     CheckCopyRouter;
     CheckBackgroundDirectoryCopy(Root);
@@ -1182,7 +1295,7 @@ begin
     CheckFileSearch(Root);
     CheckSearchTemplates(Root);
     CheckShellResultMapping;
-    Writeln('A2 Tests Found: 39; Passed: 39');
+    Writeln('A2 Tests Found: 48; Passed: 48');
     CheckExternalProgramLaunch(Root);
     CheckSearchCancellation;
     CheckThreadedSearchDelivery;

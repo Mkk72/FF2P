@@ -149,7 +149,7 @@ type
     FUpdating, FApplyingViewSettings: Boolean;
     FDetails: TArray<TFileDetailRow>;
     FBriefNames: TArray<string>;
-    FMarks: TArray<Boolean>;
+    FMarks, FShownMarks: TArray<Boolean>;
     FSettings: TFileViewSettings;
     FAppearance: TFilePanelAppearance;
     FCursor: Integer;
@@ -180,6 +180,7 @@ type
     procedure GridDragDrop(Sender: TObject; const Data: TDragObject; const Point: TPointF);
     procedure ApplyFilter(const AMask: string);
     procedure UpdateFilterHistory;
+    procedure UpdateRowCaption(AIndex: Integer);
     procedure UpdateRowCaptions;
     function SortColumn(const AColumn: TColumn): TFileColumn;
     procedure ShowColumnWidth(AColumn: TFileColumn; AWidth: Integer);
@@ -498,6 +499,9 @@ begin
       DetailGrid.Cells[3, Index] := ARows[Index].ModifiedText;
     end;
     UpdateRowCaptions;
+    FMarks := nil;
+    FShownMarks := nil;
+    SetLength(FShownMarks, Length(ARows));
   finally
     DetailGrid.EndUpdate;
     FUpdating := False;
@@ -648,9 +652,12 @@ end;
 procedure TFilePanelFrame.ShowViewSettings(const ASettings: TFileViewSettings);
 const
   ModeText: array[Boolean] of string = ('Details', 'Brief');
+var
+  WasDetailed: Boolean;
 begin
   FApplyingViewSettings := True;
   try
+    WasDetailed := FSettings.Detailed;
     if FSettings.Detailed and not ASettings.Detailed then
       FDetailedNameWidth := NameColumn.Width;
     if not FSettings.Detailed and ASettings.Detailed then
@@ -671,7 +678,8 @@ begin
     ModifiedCheck.IsChecked := not (dcModified in ASettings.Hidden);
     FileIconsCheck.IsChecked := not ASettings.HideFileIcons;
     FolderIconsCheck.IsChecked := not ASettings.HideFolderIcons;
-    UpdateRowCaptions;
+    if WasDetailed <> ASettings.Detailed then
+      UpdateRowCaptions;
     FitBriefColumn(DetailGrid);
     DetailGrid.Repaint;
   finally
@@ -850,20 +858,43 @@ begin
 end;
 
 function TFilePanelFrame.RowIcon(const ARow: TFileDetailRow): FMX.Graphics.TBitmap;
+const
+  PerFileIconExtensions: array[0..8] of string =
+    ('exe', 'lnk', 'ico', 'cur', 'scr', 'cpl', 'url', 'website', 'appref-ms');
 var
-  FullName, FullPath: string;
+  FullName, FullPath, CacheKey, Extension: string;
+  Index: Integer;
+  PerFile: Boolean;
 begin
   Result := nil;
   if (ARow.Icon = riNone) or not Assigned(FPresenter) or (ARow.Name = '..') then
     Exit;
   if ARow.Icon = riFolder then
-    FullName := ARow.Name
-  else if ARow.Extension <> '' then
-    FullName := ARow.Name + '.' + ARow.Extension
+  begin
+    FullPath := TPath.Combine(FPresenter.CurrentLocation.Path, ARow.Name);
+    CacheKey := 'folder:' + LowerCase(ARow.Name);
+  end
   else
-    FullName := ARow.Name;
-  FullPath := TPath.Combine(FPresenter.CurrentLocation.Path, FullName);
-  if FIconCache.TryGetValue(FullPath, Result) then
+  begin
+    if ARow.Extension <> '' then
+      FullName := ARow.Name + '.' + ARow.Extension
+    else
+      FullName := ARow.Name;
+    FullPath := TPath.Combine(FPresenter.CurrentLocation.Path, FullName);
+    Extension := LowerCase(ARow.Extension);
+    PerFile := False;
+    for Index := Low(PerFileIconExtensions) to High(PerFileIconExtensions) do
+      if Extension = PerFileIconExtensions[Index] then
+      begin
+        PerFile := True;
+        Break;
+      end;
+    if PerFile then
+      CacheKey := 'path:' + FullPath
+    else
+      CacheKey := 'ext:' + Extension;
+  end;
+  if FIconCache.TryGetValue(CacheKey, Result) then
     Exit;
   Result := FMX.Graphics.TBitmap.Create(32, 32);
   if not LoadDriveIcon(FullPath, Result) then
@@ -871,7 +902,7 @@ begin
     Result.Free;
     Result := nil;
   end;
-  FIconCache.AddOrSetValue(FullPath, Result);
+  FIconCache.AddOrSetValue(CacheKey, Result);
 end;
 
 procedure TFilePanelFrame.FitBriefColumn(Sender: TObject);
@@ -1082,31 +1113,44 @@ begin
     FStatus.ShowMessage(AMessage);
 end;
 
-procedure TFilePanelFrame.UpdateRowCaptions;
+procedure TFilePanelFrame.UpdateRowCaption(AIndex: Integer);
 var
-  Index: Integer;
   Caption: string;
   Row: TFileDetailRow;
 begin
+  if (AIndex < 0) or (AIndex > High(FDetails)) then
+    Exit;
+  Row := FDetails[AIndex];
+  if not FSettings.Detailed and (AIndex < Length(FBriefNames)) then
+    Row.Name := FBriefNames[AIndex];
+  Caption := RowCaption(Row, (AIndex < Length(FMarks)) and FMarks[AIndex]);
+  DetailGrid.Cells[0, AIndex] := Caption;
+end;
+
+procedure TFilePanelFrame.UpdateRowCaptions;
+var
+  Index: Integer;
+begin
   for Index := 0 to High(FDetails) do
-  begin
-    Row := FDetails[Index];
-    if not FSettings.Detailed and (Index < Length(FBriefNames)) then
-      Row.Name := FBriefNames[Index];
-    Caption := RowCaption(Row, (Index < Length(FMarks)) and FMarks[Index]);
-    if DetailGrid.Cells[0, Index] <> Caption then
-      DetailGrid.Cells[0, Index] := Caption;
-  end;
+    UpdateRowCaption(Index);
 end;
 
 procedure TFilePanelFrame.ShowMarks(const AMarks: TArray<Boolean>; ACursor: Integer);
+var
+  Index: Integer;
 begin
   FUpdating := True;
   FMarks := AMarks;
   FCursor := ACursor;
   DetailGrid.BeginUpdate;
   try
-    UpdateRowCaptions;
+    if Length(FShownMarks) <> Length(AMarks) then
+      UpdateRowCaptions
+    else
+      for Index := 0 to High(AMarks) do
+        if FShownMarks[Index] <> AMarks[Index] then
+          UpdateRowCaption(Index);
+    FShownMarks := Copy(AMarks);
     DetailGrid.Row := ACursor;
   finally
     DetailGrid.EndUpdate;
