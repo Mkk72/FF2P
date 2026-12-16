@@ -15,7 +15,12 @@ object QueuePanelFrame: TQueuePanelFrame
       Align = Left
       Size.Width = 118.000000000000000000
       Size.PlatformDefault = False
+      StyledSettings = [Family, Style]
       Text = 'Queue'
+      TextSettings.Font.Size = 13.000000000000000000
+      TextSettings.Font.Style = [fsBold]
+      TextSettings.FontColor = xFF1F2D48
+      TextSettings.VertAlign = Center
       TextSettings.WordWrap = False
     end
     object CancelButton: TButton
@@ -54,7 +59,10 @@ object QueuePanelFrame: TQueuePanelFrame
     object SummaryLabel: TLabel
       Align = Client
       Size.PlatformDefault = False
+      StyledSettings = [Family, Style]
       Text = 'Selected: 0 (0 B)   Transferred: 0 (0 B)   Remaining: 0 (0 B)   ETA: --'
+      TextSettings.Font.Size = 11.000000000000000000
+      TextSettings.FontColor = xFF5B687A
       TextSettings.WordWrap = True
     end
   end
@@ -70,7 +78,10 @@ object QueuePanelFrame: TQueuePanelFrame
       Align = Top
       Size.Height = 18.000000000000000000
       Size.PlatformDefault = False
+      StyledSettings = [Family, Style]
       Text = 'Current file'
+      TextSettings.Font.Size = 11.000000000000000000
+      TextSettings.FontColor = xFF5B687A
       TextSettings.WordWrap = False
     end
     object CurrentFileProgress: TProgressBar
@@ -84,7 +95,10 @@ object QueuePanelFrame: TQueuePanelFrame
       Align = Top
       Size.Height = 18.000000000000000000
       Size.PlatformDefault = False
+      StyledSettings = [Family, Style]
       Text = 'Total copying'
+      TextSettings.Font.Size = 11.000000000000000000
+      TextSettings.FontColor = xFF5B687A
       TextSettings.WordWrap = False
     end
     object TotalProgress: TProgressBar
@@ -98,7 +112,10 @@ object QueuePanelFrame: TQueuePanelFrame
       Align = Top
       Size.Height = 36.000000000000000000
       Size.PlatformDefault = False
+      StyledSettings = [Family, Style]
       Text = ''
+      TextSettings.Font.Size = 11.000000000000000000
+      TextSettings.FontColor = xFF1F2D48
       TextSettings.WordWrap = True
     end
   end

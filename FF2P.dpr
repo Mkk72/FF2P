@@ -59,6 +59,7 @@ uses
   FF2P.Storage.SettingsIni in 'src\Storage\FF2P.Storage.SettingsIni.pas',
   FF2P.Presentation.Language in 'src\Presentation\FF2P.Presentation.Language.pas',
   FF2P.Presentation.Settings in 'src\Presentation\FF2P.Presentation.Settings.pas',
+  FF2P.Presentation.Theme in 'src\Presentation\FF2P.Presentation.Theme.pas',
   FF2P.Storage.LanguageIni in 'src\Storage\FF2P.Storage.LanguageIni.pas',
   FF2P.Fmx.BookmarkButton in 'src\Fmx\FF2P.Fmx.BookmarkButton.pas' {BookmarkButtonFrame: TFrame},
   FF2P.Fmx.BookmarkBar in 'src\Fmx\FF2P.Fmx.BookmarkBar.pas' {BookmarkBarFrame: TFrame},

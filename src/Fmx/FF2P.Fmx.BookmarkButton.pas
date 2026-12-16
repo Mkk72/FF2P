@@ -28,6 +28,9 @@ type
 
 implementation
 
+uses
+  FF2P.Presentation.Theme;
+
 {$R *.fmx}
 
 constructor TBookmarkButtonFrame.Create(AOwner: TComponent);
@@ -61,6 +64,8 @@ const
   Kind: array[Boolean] of TBrushKind = (TBrushKind.None, TBrushKind.Solid);
 begin
   Button.Fill.Kind := Kind[AHovered];
+  if AHovered then
+    Button.Fill.Color := AppTheme.HoverSurface;
   Glow.Enabled := AHovered;
 end;
 

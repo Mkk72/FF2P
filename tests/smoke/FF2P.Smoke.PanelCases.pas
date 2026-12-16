@@ -27,6 +27,7 @@ uses
   FF2P.Presentation.Workspace,
   FF2P.Presentation.Language,
   FF2P.Presentation.Settings,
+  FF2P.Presentation.Theme,
   FF2P.Presentation.FilePanel,
   FF2P.Windows.Navigation,
   FF2P.Windows.Paths;
@@ -1080,6 +1081,25 @@ begin
     Result := AFallback;
 end;
 
+procedure CheckAppTheme;
+var
+  Theme: TAppTheme;
+begin
+  Theme := AppTheme;
+  Check((Theme.Canvas = $FFF3F5F9) and (Theme.Surface = $FFFFFFFF) and
+    (Theme.Chrome = $FFEEF2F7) and (Theme.Border = $FFE1E7EF) and
+    (Theme.Divider = $FFE7ECF3) and (Theme.TextPrimary = $FF1F2D48) and
+    (Theme.TextSecondary = $FF5B687A) and (Theme.Accent = $FF2563EB) and
+    (Theme.Sidebar = $FF17253F),
+    'theme palette matches the settings window colors');
+  Check((Theme.SpaceXS = 4) and (Theme.SpaceS = 8) and (Theme.SpaceM = 12) and
+    (Theme.SpaceL = 16) and (Theme.SpaceXL = 24) and
+    (Theme.SpaceXS < Theme.SpaceS) and (Theme.SpaceS < Theme.SpaceM) and
+    (Theme.SpaceM < Theme.SpaceL) and (Theme.SpaceL < Theme.SpaceXL) and
+    (Theme.FontSmall = 11) and (Theme.FontBody = 12) and (Theme.FontHeading = 13),
+    'theme spacing and typography follow the shared scale');
+end;
+
 procedure CheckSettingsFramework;
 var
   Defs: TArray<TSettingsSectionDef>;
@@ -1402,8 +1422,9 @@ begin
   CheckFileVisibility;
   CheckFlatList;
   CheckWorkspaceBars;
+  CheckAppTheme;
   CheckSettingsFramework;
-  Writeln('B2 Headless Tests Found: 50; Passed: 50');
+  Writeln('B2 Headless Tests Found: 51; Passed: 51');
 end;
 
 end.

@@ -26,6 +26,7 @@ uses
   FF2P.Core.FilePorts,
   FF2P.Core.FileCommands,
   FF2P.Presentation.FileView,
+  FF2P.Presentation.Theme,
   FF2P.Core.FileSelection,
   FF2P.Presentation.Selection,
   FF2P.Presentation.FilePanel,
@@ -264,12 +265,14 @@ begin
   FLastMask := '*';
   FLastMaskScope := ssAllItems;
   ApplyAppearance(DefaultFilePanelAppearance);
+  AddressBackground.Fill.Color := AppTheme.Chrome;
   ScrollRowsResized(Self);
 end;
 
 procedure TFilePanelFrame.ApplyAppearance(const AAppearance: TFilePanelAppearance);
 begin
   FAppearance := AAppearance;
+  AddressBackground.Fill.Color := AppTheme.Chrome;
   DetailGrid.RowHeight := AAppearance.RowHeight;
   ColumnsBar.Padding.Top := AAppearance.ColumnsPaddingTop;
   ColumnsBar.Padding.Bottom := AAppearance.ColumnsPaddingBottom;
@@ -768,7 +771,7 @@ begin
       Canvas.Fill.Color := FAppearance.HeaderActiveColor;
       Canvas.FillRect(Bounds, 0, 0, [], 1);
     end;
-    Canvas.Fill.Color := TAlphaColors.Black;
+    Canvas.Fill.Color := AppTheme.TextPrimary;
     Canvas.FillText(TextBounds, Column.Header, False, 1, [], TTextAlign.Leading, TTextAlign.Center);
     if Sorted then
       Canvas.FillText(ArrowBounds, Glyph[Reverse], False, 1, [], TTextAlign.Trailing, TTextAlign.Center);

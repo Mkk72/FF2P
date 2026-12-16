@@ -86,7 +86,7 @@ object FilePanelFrame: TFilePanelFrame
       Size.PlatformDefault = False
       object AddressBackground: TRectangle
         Align = Contents
-        Fill.Color = xFFBFCCDA
+        Fill.Color = xFFEEF2F7
         Stroke.Kind = None
         HitTest = False
       end

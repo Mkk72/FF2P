@@ -5,12 +5,18 @@ object FileStatusFrame: TFileStatusFrame
   Size.PlatformDefault = False
   object SummaryText: TLabel
     Align = Client
-    Margins.Left = 4.000000000000000000
+    Margins.Left = 8.000000000000000000
+    StyledSettings = [Family, Style]
+    TextSettings.Font.Size = 11.000000000000000000
+    TextSettings.FontColor = xFF5B687A
     TextSettings.WordWrap = False
   end
   object MessageText: TLabel
     Align = Client
-    Margins.Left = 4.000000000000000000
+    Margins.Left = 8.000000000000000000
+    StyledSettings = [Family, Style]
+    TextSettings.Font.Size = 11.000000000000000000
+    TextSettings.FontColor = xFF5B687A
     TextSettings.WordWrap = False
     Visible = False
   end

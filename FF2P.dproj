@@ -155,6 +155,7 @@
     <DCCReference Include="src\Storage\FF2P.Storage.SettingsIni.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.Language.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.Settings.pas"/>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.Theme.pas"/>
     <DCCReference Include="src\Storage\FF2P.Storage.LanguageIni.pas"/>
     <DCCReference Include="src\Fmx\FF2P.Fmx.BookmarkButton.pas">
       <Form>BookmarkButtonFrame</Form>

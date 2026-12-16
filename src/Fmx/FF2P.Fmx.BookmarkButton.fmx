@@ -5,11 +5,11 @@ object BookmarkButtonFrame: TBookmarkButtonFrame
   object Button: TRectangle
     Align = Client
     HitTest = True
-    XRadius = 4.000000000000000000
-    YRadius = 4.000000000000000000
-    Fill.Color = xFFD7EBFF
+    XRadius = 6.000000000000000000
+    YRadius = 6.000000000000000000
+    Fill.Color = xFFE4EDFA
     Fill.Kind = None
-    Stroke.Color = claSilver
+    Stroke.Color = xFF2563EB
     Stroke.Kind = None
     object Icon: TImage
       Align = Left
@@ -24,6 +24,9 @@ object BookmarkButtonFrame: TBookmarkButtonFrame
       HitTest = False
       Margins.Left = 6.000000000000000000
       Margins.Right = 6.000000000000000000
+      StyledSettings = [Family, Style]
+      TextSettings.Font.Size = 12.000000000000000000
+      TextSettings.FontColor = xFF1F2D48
       TextSettings.WordWrap = False
       TextSettings.Trimming = Character
     end

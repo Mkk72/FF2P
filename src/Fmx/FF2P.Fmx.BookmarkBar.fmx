@@ -6,7 +6,7 @@ object BookmarkBarFrame: TBookmarkBarFrame
   Size.PlatformDefault = False
   object Background: TRectangle
     Align = Client
-    Fill.Color = xFFE8ECF1
+    Fill.Color = xFFEEF2F7
     Fill.Kind = Solid
     HitTest = False
     Stroke.Kind = None
@@ -56,6 +56,11 @@ object BookmarkBarFrame: TBookmarkBarFrame
     Visible = False
     Size.Height = 22.000000000000000000
     Size.PlatformDefault = False
+    Margins.Left = 8.000000000000000000
+    StyledSettings = [Family, Style]
+    TextSettings.Font.Size = 11.000000000000000000
+    TextSettings.FontColor = xFF5B687A
+    TextSettings.VertAlign = Center
   end
   object DragHoverTimer: TTimer
     Enabled = False

@@ -7,6 +7,12 @@ object WorkspaceForm: TWorkspaceForm
   Position = ScreenCenter
   OnClose = WorkspaceClosing
   OnKeyDown = WorkspaceKeyDown
+  object Background: TRectangle
+    Align = Client
+    HitTest = False
+    Fill.Color = xFFF3F5F9
+    Stroke.Kind = None
+  end
   object WorkspaceMenu: TMenuBar
     Align = Top
     Size.Height = 24.000000000000000000
@@ -662,6 +668,12 @@ object WorkspaceForm: TWorkspaceForm
         Padding.Right = 8.000000000000000000
         Padding.Top = 2.000000000000000000
         Padding.Bottom = 2.000000000000000000
+        object CommandLineBackground: TRectangle
+          Align = Client
+          HitTest = False
+          Fill.Color = xFFFFFFFF
+          Stroke.Kind = None
+        end
         object CommandLineLabel: TLabel
           Align = Left
           Size.Width = 76.000000000000000000
@@ -671,6 +683,14 @@ object WorkspaceForm: TWorkspaceForm
         object CommandLineEdit: TComboEdit
           Align = Client
           DropDownKind = Custom
+        end
+        object CommandLineDivider: TRectangle
+          Align = Bottom
+          HitTest = False
+          Size.Height = 1.000000000000000000
+          Size.PlatformDefault = False
+          Fill.Color = xFFE7ECF3
+          Stroke.Kind = None
         end
       end
       object CommandBarArea: TLayout

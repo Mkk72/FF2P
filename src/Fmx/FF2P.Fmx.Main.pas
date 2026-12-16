@@ -17,6 +17,7 @@ uses
   FMX.ComboEdit,
   FMX.Menus,
   FMX.Layouts,
+  FMX.Objects,
   FF2P.Presentation.Workspace,
   FF2P.Presentation.FilePanel,
   FF2P.Presentation.FileView,
@@ -35,6 +36,7 @@ uses
 
 type
   TWorkspaceForm = class(TForm, IWorkspaceView, IWorkspaceCopyView, ICommandLineView)
+    Background: TRectangle;
     WorkspaceArea: TLayout;
     WorkspaceMenu: TMenuBar;
     WorkArea: TLayout;
@@ -45,6 +47,8 @@ type
     CommandBarArea: TLayout;
     CommandLineArea: TLayout;
     CommandLineEdit: TComboEdit;
+    CommandLineBackground: TRectangle;
+    CommandLineDivider: TRectangle;
     CommandLineLabel: TLabel;
     StatusLabel: TLabel;
     FileProgressTimer: TTimer;
@@ -91,6 +95,7 @@ type
     FQueueFrame: TQueuePanelFrame;
     FBars: TWorkspaceBars;
     FCommandBarHeight: Single;
+    procedure ApplyTheme;
     procedure ApplyWorkspaceBars;
     procedure UpdateBottomCommandLayout;
     procedure UpdateStatusVisibility;
@@ -192,6 +197,7 @@ uses
   FF2P.Fmx.ViewSettingsDialog,
   FF2P.Fmx.SettingsDialog,
   FF2P.Presentation.Settings,
+  FF2P.Presentation.Theme,
   FF2P.Storage.LanguageIni,
   FF2P.Storage.SettingsIni,
   FF2P.Windows.Archives,
@@ -279,8 +285,30 @@ begin
   inherited;
 end;
 
+procedure TWorkspaceForm.ApplyTheme;
+var
+  Theme: TAppTheme;
+begin
+  Theme := AppTheme;
+  Background.Fill.Color := Theme.Canvas;
+  CommandLineBackground.Fill.Color := Theme.Surface;
+  CommandLineDivider.Fill.Color := Theme.Divider;
+  CommandLineLabel.StyledSettings := CommandLineLabel.StyledSettings -
+    [TStyledSetting.Size, TStyledSetting.Style, TStyledSetting.FontColor];
+  CommandLineLabel.TextSettings.Font.Size := Theme.FontSmall;
+  CommandLineLabel.TextSettings.Font.Style := [TFontStyle.fsBold];
+  CommandLineLabel.TextSettings.FontColor := Theme.Accent;
+  CommandLineLabel.TextSettings.VertAlign := TTextAlign.Center;
+  StatusLabel.StyledSettings := StatusLabel.StyledSettings -
+    [TStyledSetting.Size, TStyledSetting.FontColor];
+  StatusLabel.TextSettings.Font.Size := Theme.FontSmall;
+  StatusLabel.TextSettings.FontColor := Theme.TextSecondary;
+  StatusLabel.TextSettings.VertAlign := TTextAlign.Center;
+end;
+
 procedure TWorkspaceForm.Configure(AHost: TFrameHost; const ASource: ISkinSource);
 begin
+  ApplyTheme;
   FHost := AHost;
   FBars := DefaultWorkspaceBars;
   FCommandBarHeight := 32;

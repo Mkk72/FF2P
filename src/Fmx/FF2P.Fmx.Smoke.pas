@@ -71,6 +71,7 @@ uses
   FF2P.Core.FileSelection,
   FF2P.Presentation.FileView,
   FF2P.Presentation.Settings,
+  FF2P.Presentation.Theme,
   FF2P.Fmx.Shortcuts,
   FF2P.Presentation.Bookmarks,
   FF2P.Fmx.BookmarkTree,
@@ -2315,6 +2316,9 @@ var
   AppliedAppearance: TFilePanelAppearance;
   AppliedLanguage: string;
   Changes, ViewChanges, ColorChanges, LanguageChanges: Integer;
+  Theme: TAppTheme;
+  PanelFrame: TFilePanelFrame;
+  BookmarkButton: TBookmarkButtonFrame;
 begin
   Item := TMenuItem(AForm.FindComponent('MenuSettings'));
   Check(Assigned(Item) and Assigned(Item.OnClick),
@@ -2428,7 +2432,31 @@ begin
   finally
     Dialog.Free;
   end;
-  WriteSmokeLine('Settings FMX Tests Found: 13; Passed: 13');
+  Theme := AppTheme;
+  Check((AForm.Background.Fill.Color = Theme.Canvas) and
+    (AForm.CommandLineBackground.Fill.Color = Theme.Surface) and
+    (AForm.CommandLineDivider.Fill.Color = Theme.Divider) and
+    (AForm.CommandLineLabel.TextSettings.FontColor = Theme.Accent) and
+    (AForm.StatusLabel.TextSettings.FontColor = Theme.TextSecondary),
+    'main window applies theme canvas, command line surface and accent labels');
+  PanelFrame := TFilePanelFrame.Create(nil);
+  try
+    Check(PanelFrame.AddressBackground.Fill.Color = Theme.Chrome,
+      'file panel address bar uses shared chrome color');
+  finally
+    PanelFrame.Free;
+  end;
+  BookmarkButton := TBookmarkButtonFrame.Create(nil);
+  try
+    BookmarkButton.ShowHover(True);
+    Check((BookmarkButton.Caption.TextSettings.FontColor = Theme.TextPrimary) and
+      (BookmarkButton.Button.Fill.Color = Theme.HoverSurface) and
+      (BookmarkButton.Button.Stroke.Color = Theme.Accent),
+      'bookmark buttons use theme text, hover fill and accent stroke');
+  finally
+    BookmarkButton.Free;
+  end;
+  WriteSmokeLine('Settings FMX Tests Found: 16; Passed: 16');
 end;
 
 procedure CheckSelectionSkin(AForm: TWorkspaceForm; AHost: TFrameHost; AActivity: TWorkspaceActivity;
