@@ -46,6 +46,7 @@ uses
   FF2P.Core.Bookmarks in '..\..\src\Core\FF2P.Core.Bookmarks.pas',
   FF2P.Storage.SettingsIni in '..\..\src\Storage\FF2P.Storage.SettingsIni.pas',
   FF2P.Presentation.Language in '..\..\src\Presentation\FF2P.Presentation.Language.pas',
+  FF2P.Presentation.Settings in '..\..\src\Presentation\FF2P.Presentation.Settings.pas',
   FF2P.Storage.LanguageIni in '..\..\src\Storage\FF2P.Storage.LanguageIni.pas',
   FF2P.Storage.BookmarkJson in '..\..\src\Storage\FF2P.Storage.BookmarkJson.pas',
   FF2P.Presentation.Bookmarks in '..\..\src\Presentation\FF2P.Presentation.Bookmarks.pas',

@@ -58,6 +58,7 @@ type
     procedure ToggleBranchViewClick(Sender: TObject);
     procedure ToggleBarMenuClick(Sender: TObject);
     procedure ViewSettingsMenuClick(Sender: TObject);
+    procedure SettingsMenuClick(Sender: TObject);
     procedure SaveClipboardClick(Sender: TObject);
     procedure FileProgressTick(Sender: TObject);
     procedure WorkspaceClosing(Sender: TObject; var Action: TCloseAction);
@@ -142,6 +143,7 @@ type
     property WorkspaceBars: TWorkspaceBars read FBars;
     procedure ShowColorSettingsDialog;
     procedure ShowViewSettingsDialog;
+    procedure ShowSettingsDialog;
     function LoadSkin(const AFileName: string): Boolean;
     procedure ConfigureSession(const AStore: IWorkspaceSessionStore);
     function RestoreWorkspace(const ADefaultSkin, AOverrideSkin: string): Boolean;
@@ -186,6 +188,7 @@ uses
   FF2P.Fmx.ArchiveUnpackDialog,
   FF2P.Fmx.ColorSettingsDialog,
   FF2P.Fmx.ViewSettingsDialog,
+  FF2P.Fmx.SettingsDialog,
   FF2P.Storage.SettingsIni,
   FF2P.Windows.Archives,
   FF2P.Presentation.Drives,
@@ -740,6 +743,31 @@ end;
 procedure TWorkspaceForm.ViewSettingsMenuClick(Sender: TObject);
 begin
   ShowViewSettingsDialog;
+end;
+
+procedure TWorkspaceForm.SettingsMenuClick(Sender: TObject);
+begin
+  ShowSettingsDialog;
+end;
+
+procedure TWorkspaceForm.ShowSettingsDialog;
+var
+  Dialog: TSettingsForm;
+begin
+  Dialog := TSettingsForm.Create(Self);
+  try
+    Dialog.ApplyLanguage(FMenuLanguage);
+    Dialog.Attach(FBars,
+      procedure(ANewBars: TWorkspaceBars)
+      begin
+        SetWorkspaceBars(ANewBars);
+        if FSettingsDirectory <> '' then
+          SaveWorkspaceBars(TPath.Combine(FSettingsDirectory, 'ff2p.ini'), FBars);
+      end);
+    Dialog.ShowModal;
+  finally
+    Dialog.Free;
+  end;
 end;
 
 procedure TWorkspaceForm.ToggleBranchViewClick(Sender: TObject);

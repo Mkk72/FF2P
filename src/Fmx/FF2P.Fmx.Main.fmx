@@ -560,6 +560,10 @@ object WorkspaceForm: TWorkspaceForm
     end
     object MenuConfiguration: TMenuItem
       Text = 'Configuration'
+      object MenuSettings: TMenuItem
+        Text = 'Settings...'
+        OnClick = SettingsMenuClick
+      end
       object MenuColors: TMenuItem
         Text = 'Element colors...'
         Tag = 161

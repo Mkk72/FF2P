@@ -25,6 +25,8 @@ uses
   FF2P.Core.FileCommands,
   FF2P.Core.Operations,
   FF2P.Presentation.Workspace,
+  FF2P.Presentation.Language,
+  FF2P.Presentation.Settings,
   FF2P.Presentation.FilePanel,
   FF2P.Windows.Navigation,
   FF2P.Windows.Paths;
@@ -80,6 +82,28 @@ type
     Callback: TDirectoryCompletion;
     procedure ReadBranch(const ALocation: TFileLocation; const ACancellation: IOperationCancellation;
       const ACompleted: TDirectoryCompletion);
+  end;
+
+  TTestSettingsView = class(TInterfacedObject, ISettingsView)
+  public
+    Items: TSettingsSectionItems;
+    ActiveId, Title, Description, Placeholder: string;
+    Available, ResetEnabled: Boolean;
+    procedure ShowSections(const AItems: TSettingsSectionItems; const AActiveId: string);
+    procedure ShowSection(const ATitle, ADescription, APlaceholder: string; AAvailable: Boolean);
+    procedure SetResetEnabled(AEnabled: Boolean);
+  end;
+
+  TTestBarsView = class(TInterfacedObject, IBarsSettingsView)
+  public
+    Bars: TWorkspaceBars;
+    procedure ShowBars(const ABars: TWorkspaceBars);
+    function SelectedBars: TWorkspaceBars;
+  end;
+
+  TTestSettingsLanguage = class(TInterfacedObject, IUiLanguage)
+  public
+    function Text(const AKey, AFallback: string): string;
   end;
 
   TTreeDirectoryReader = class(TInterfacedObject, IDirectoryReader)
@@ -1017,6 +1041,110 @@ begin
   end;
 end;
 
+procedure TTestSettingsView.ShowSections(const AItems: TSettingsSectionItems;
+  const AActiveId: string);
+begin
+  Items := Copy(AItems);
+  ActiveId := AActiveId;
+end;
+
+procedure TTestSettingsView.ShowSection(const ATitle, ADescription, APlaceholder: string;
+  AAvailable: Boolean);
+begin
+  Title := ATitle;
+  Description := ADescription;
+  Placeholder := APlaceholder;
+  Available := AAvailable;
+end;
+
+procedure TTestSettingsView.SetResetEnabled(AEnabled: Boolean);
+begin
+  ResetEnabled := AEnabled;
+end;
+
+procedure TTestBarsView.ShowBars(const ABars: TWorkspaceBars);
+begin
+  Bars := ABars;
+end;
+
+function TTestBarsView.SelectedBars: TWorkspaceBars;
+begin
+  Result := Bars;
+end;
+
+function TTestSettingsLanguage.Text(const AKey, AFallback: string): string;
+begin
+  if AKey = 'settings.section.colors.title' then
+    Result := #$0426#$0432#$0435#$0442#$0430
+  else
+    Result := AFallback;
+end;
+
+procedure CheckSettingsFramework;
+var
+  Defs: TArray<TSettingsSectionDef>;
+  View: TTestSettingsView;
+  PageView: TTestBarsView;
+  Language: TTestSettingsLanguage;
+  Page: ISettingsPage;
+  Presenter: TSettingsPresenter;
+  Initial, Applied: TWorkspaceBars;
+  Changes: Integer;
+begin
+  Defs := SettingsSectionDefs;
+  Check((Length(Defs) = 26) and (Defs[0].Id = 'view-window') and (Defs[25].Id = 'misc'),
+    'settings catalog lists all 26 Total Commander sections');
+  View := TTestSettingsView.Create;
+  PageView := TTestBarsView.Create;
+  Initial := [wbButtons, wbBookmarks, wbCommandLine];
+  PageView.Bars := Initial;
+  Changes := 0;
+  Applied := [];
+  Page := TViewWindowSettingsPage.Create(PageView, Initial,
+    procedure(ABars: TWorkspaceBars)
+    begin
+      Applied := ABars;
+      Inc(Changes);
+    end);
+  Presenter := TSettingsPresenter.Create(View, nil, [Page]);
+  try
+    Presenter.Initialize;
+    Check((Length(View.Items) = 26) and (View.ActiveId = 'view-window') and
+      View.Available and View.ResetEnabled and (PageView.Bars = Initial) and
+      (View.Title = 'View window'),
+      'settings presenter opens the first implemented section');
+    Presenter.Search('colors');
+    Check((Length(View.Items) = 1) and (View.Items[0].Id = 'colors') and
+      (Presenter.ActiveId = 'colors') and not View.Available and
+      not View.ResetEnabled and (View.Placeholder <> ''),
+      'search filters sections and disables actions for an empty page');
+    Presenter.Search('no-such-setting');
+    Check((Length(View.Items) = 0) and (Presenter.ActiveId = '') and
+      not View.Available, 'search with no matches clears the visible list');
+    Presenter.Search('');
+    Check((Length(View.Items) = 26) and (Presenter.ActiveId = 'view-window') and
+      View.Available and (PageView.Bars = Initial),
+      'clearing the search restores the full section list');
+    PageView.Bars := Initial + [wbDrives];
+    Presenter.ChangeActivePage;
+    Check((Changes = 1) and (Applied = Initial + [wbDrives]),
+      'changing a page option applies and saves immediately');
+    Presenter.ResetActivePage;
+    Check((PageView.Bars = DefaultWorkspaceBars) and (Changes = 2) and
+      (Applied = DefaultWorkspaceBars), 'reset applies the default values immediately');
+    Presenter.ResetActivePage;
+    Check(Changes = 2, 'resetting unchanged values does not save again');
+    Language := TTestSettingsLanguage.Create;
+    Presenter.ApplyLanguage(Language);
+    Presenter.Search(#$0446#$0432#$0435#$0442);
+    Check((Length(View.Items) = 1) and (View.Items[0].Id = 'colors') and
+      (View.Title = #$0426#$0432#$0435#$0442#$0430),
+      'search matches localized section titles');
+  finally
+    Presenter.Free;
+  end;
+end;
+
 procedure CheckRowColors;
 var
   Rules: TArray<TRowColorRule>;
@@ -1274,7 +1402,8 @@ begin
   CheckFileVisibility;
   CheckFlatList;
   CheckWorkspaceBars;
-  Writeln('B2 Headless Tests Found: 41; Passed: 41');
+  CheckSettingsFramework;
+  Writeln('B2 Headless Tests Found: 50; Passed: 50');
 end;
 
 end.

@@ -1,0 +1,159 @@
+object SettingsForm: TSettingsForm
+  Caption = 'Settings'
+  ClientWidth = 720
+  ClientHeight = 520
+  Position = OwnerFormCenter
+  Padding.Left = 10.000000000000000000
+  Padding.Top = 10.000000000000000000
+  Padding.Right = 10.000000000000000000
+  Padding.Bottom = 10.000000000000000000
+  object ContentLayout: TLayout
+    Align = Client
+    object Sidebar: TLayout
+      Align = Left
+      Size.Width = 220.000000000000000000
+      Size.PlatformDefault = False
+      object SearchEdit: TEdit
+        Align = Top
+        Size.Height = 28.000000000000000000
+        Size.PlatformDefault = False
+        TextPrompt = 'Search settings'
+        OnChange = SearchChange
+      end
+      object SectionsList: TListBox
+        Align = Client
+        OnChange = SectionChange
+      end
+    end
+    object MainArea: TLayout
+      Align = Client
+      Padding.Left = 14.000000000000000000
+      Padding.Right = 4.000000000000000000
+      object HeaderLabel: TLabel
+        Align = Top
+        Size.Height = 30.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'View window'
+      end
+      object DescriptionLabel: TLabel
+        Align = Top
+        Size.Height = 42.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Components of the main window and panel bars.'
+        TextSettings.WordWrap = True
+      end
+      object PageHost: TLayout
+        Align = Client
+        object ViewBarsPage: TLayout
+          Align = Client
+          object BarsLabel: TLabel
+            Align = Top
+            Size.Height = 26.000000000000000000
+            Size.PlatformDefault = False
+            Text = 'Panel bars'
+          end
+          object ButtonsCheck: TCheckBox
+            Align = Top
+            Size.Height = 26.000000000000000000
+            Size.PlatformDefault = False
+            Text = 'Action buttons'
+            IsChecked = True
+            OnChange = BarsChange
+          end
+          object DrivesCheck: TCheckBox
+            Align = Top
+            Size.Height = 26.000000000000000000
+            Size.PlatformDefault = False
+            Text = 'Drives'
+            IsChecked = True
+            OnChange = BarsChange
+          end
+          object BookmarksCheck: TCheckBox
+            Align = Top
+            Size.Height = 26.000000000000000000
+            Size.PlatformDefault = False
+            Text = 'Bookmarks'
+            IsChecked = True
+            OnChange = BarsChange
+          end
+          object QuickFoldersCheck: TCheckBox
+            Align = Top
+            Size.Height = 26.000000000000000000
+            Size.PlatformDefault = False
+            Text = 'Quick folders'
+            IsChecked = True
+            OnChange = BarsChange
+          end
+          object PathCheck: TCheckBox
+            Align = Top
+            Size.Height = 26.000000000000000000
+            Size.PlatformDefault = False
+            Text = 'Path bar'
+            IsChecked = True
+            OnChange = BarsChange
+          end
+          object StatusCheck: TCheckBox
+            Align = Top
+            Size.Height = 26.000000000000000000
+            Size.PlatformDefault = False
+            Text = 'Status bar'
+            IsChecked = True
+            OnChange = BarsChange
+          end
+          object CommandLineCheck: TCheckBox
+            Align = Top
+            Size.Height = 26.000000000000000000
+            Size.PlatformDefault = False
+            Text = 'Command line'
+            IsChecked = True
+            OnChange = BarsChange
+          end
+          object FKeysCheck: TCheckBox
+            Align = Top
+            Size.Height = 26.000000000000000000
+            Size.PlatformDefault = False
+            Text = 'Function keys'
+            IsChecked = True
+            OnChange = BarsChange
+          end
+        end
+        object PlaceholderLabel: TLabel
+          Align = Top
+          Size.Height = 30.000000000000000000
+          Size.PlatformDefault = False
+          Text = 'This section is not implemented yet.'
+          TextSettings.WordWrap = True
+          Visible = False
+        end
+      end
+    end
+  end
+  object Footer: TLayout
+    Align = Bottom
+    Size.Height = 38.000000000000000000
+    Size.PlatformDefault = False
+    object HelpButton: TButton
+      Align = Left
+      Size.Width = 90.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Help'
+      OnClick = HelpClick
+    end
+    object ResetButton: TButton
+      Align = Right
+      Size.Width = 120.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Reset section'
+      OnClick = ResetClick
+    end
+    object CloseButton: TButton
+      Align = Right
+      Size.Width = 90.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Close'
+      Default = True
+      Cancel = True
+      OnClick = CloseClick
+    end
+  end
+end

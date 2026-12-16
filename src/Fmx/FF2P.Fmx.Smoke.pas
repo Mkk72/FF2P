@@ -18,6 +18,7 @@ uses
   FF2P.Fmx.Files,
   FF2P.Fmx.FileOperationDialog,
   FF2P.Fmx.ViewSettingsDialog,
+  FF2P.Fmx.SettingsDialog,
   FF2P.Fmx.QueuePanel,
   FF2P.Presentation.JobManager,
   FF2P.Fmx.SearchDialog,
@@ -2303,6 +2304,67 @@ begin
   WriteSmokeLine('Flat List and Bars FMX Tests Found: 23; Passed: 23');
 end;
 
+procedure CheckSettingsDialog(AForm: TWorkspaceForm; const ASmokeRoot: string);
+var
+  Item: TMenuItem;
+  Dialog: TSettingsForm;
+  Initial, Applied: TWorkspaceBars;
+  Changes: Integer;
+begin
+  Item := TMenuItem(AForm.FindComponent('MenuSettings'));
+  Check(Assigned(Item) and Assigned(Item.OnClick),
+    'settings menu item is present under Configuration');
+  Initial := [wbButtons, wbBookmarks, wbCommandLine];
+  Applied := [];
+  Changes := 0;
+  Dialog := TSettingsForm.Create(nil);
+  try
+    Dialog.ApplyLanguage(nil);
+    Dialog.Attach(Initial,
+      procedure(ANewBars: TWorkspaceBars)
+      begin
+        Applied := ANewBars;
+        Inc(Changes);
+      end);
+    Check((Dialog.SectionsList.Items.Count = 26) and (Dialog.SectionsList.ItemIndex = 0),
+      'settings dialog lists all Total Commander sections');
+    Check((Dialog.HeaderLabel.Text = 'View window') and Dialog.ViewBarsPage.Visible and
+      Dialog.ButtonsCheck.IsChecked and not Dialog.DrivesCheck.IsChecked and
+      Dialog.BookmarksCheck.IsChecked and Dialog.CommandLineCheck.IsChecked and
+      Dialog.ResetButton.Enabled,
+      'settings dialog opens the view page with current panel bars');
+    Dialog.SearchEdit.Text := 'colors';
+    Dialog.SearchChange(Dialog.SearchEdit);
+    Check((Dialog.SectionsList.Items.Count = 1) and Dialog.PlaceholderLabel.Visible and
+      not Dialog.ViewBarsPage.Visible and not Dialog.ResetButton.Enabled,
+      'settings search filters sections and shows the empty-page placeholder');
+    Dialog.SearchEdit.Text := '';
+    Dialog.SearchChange(Dialog.SearchEdit);
+    Check(Dialog.SectionsList.Items.Count = 26,
+      'clearing settings search restores all sections');
+    Dialog.SectionsList.ItemIndex := 0;
+    Dialog.SectionChange(Dialog.SectionsList);
+    Check(Dialog.ViewBarsPage.Visible and Dialog.ResetButton.Enabled,
+      'selecting the view section returns to its page');
+    Dialog.DrivesCheck.IsChecked := True;
+    Dialog.BarsChange(Dialog.DrivesCheck);
+    Check((Changes = 1) and (wbDrives in Applied) and (wbButtons in Applied),
+      'changing a settings checkbox saves immediately');
+    Dialog.ResetClick(Dialog.ResetButton);
+    Check((Changes = 2) and (Applied = DefaultWorkspaceBars) and
+      Dialog.DrivesCheck.IsChecked and Dialog.PathCheck.IsChecked,
+      'reset applies and saves default settings immediately');
+    Dialog.ApplyLanguage(LoadUiLanguage(
+      TPath.Combine(ExtractFileDir(ParamStr(0)), 'languages'), 'ru'));
+    Check((Dialog.Caption <> 'Settings') and
+      (Dialog.CloseButton.Text <> 'Close') and (Dialog.SectionsList.Items.Count = 26),
+      'settings dialog applies the Russian language');
+  finally
+    Dialog.Free;
+  end;
+  WriteSmokeLine('Settings FMX Tests Found: 9; Passed: 9');
+end;
+
 procedure CheckSelectionSkin(AForm: TWorkspaceForm; AHost: TFrameHost; AActivity: TWorkspaceActivity;
   const ASkinDirectory, ARoot: string);
 var
@@ -3649,6 +3711,7 @@ begin
     CheckConfiguredFileConfirmation;
     CheckQueuePanel(AForm);
     CheckFlatListAndBars(AForm, AHost, ASkinDirectory, ASmokeRoot);
+    CheckSettingsDialog(AForm, ASmokeRoot);
     WriteSmokeLine('B1/B2 FMX Tests Found: 35; Passed: 35');
     WriteSmokeLine('Quick Folders FMX Tests Found: 5; Passed: 5');
     CheckSearchShortcutGoToFile(AForm, AHost, AActivity, Root);
