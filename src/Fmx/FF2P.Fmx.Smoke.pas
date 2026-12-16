@@ -1674,11 +1674,11 @@ var
   Bitmap: FMX.Graphics.TBitmap;
   Data: TBitmapData;
   X, Y: Integer;
-  Found: Boolean;
+  RedCount, WhiteCount: Integer;
 begin
   Bitmap := FMX.Graphics.TBitmap.Create(64, 24);
   try
-    Bitmap.Clear(TAlphaColors.White);
+    Bitmap.Clear(TAlphaColors.Black);
     if not Bitmap.Canvas.BeginScene then
       raise Exception.Create('FAIL: could not draw the warning icon');
     try
@@ -1689,12 +1689,19 @@ begin
     if not Bitmap.Map(TMapAccess.Read, Data) then
       raise Exception.Create('FAIL: could not read the drawn warning icon');
     try
-      Found := False;
+      RedCount := 0;
+      WhiteCount := 0;
       for Y := 0 to Bitmap.Height - 1 do
         for X := 0 to Bitmap.Width - 1 do
+        begin
           if Data.GetPixel(X, Y) = WarningColor then
-            Found := True;
-      Check(Found, 'hidden and system rows draw a warning icon');
+            Inc(RedCount);
+          if Cardinal(Data.GetPixel(X, Y)) = High(Cardinal) then
+            Inc(WhiteCount);
+        end;
+      Check((RedCount > 0) and (WhiteCount > 0) and
+        (Cardinal(Data.GetPixel(9, 12)) = High(Cardinal)),
+        'hidden and system rows draw a white warning badge with a red sign');
     finally
       Bitmap.Unmap(Data);
     end;

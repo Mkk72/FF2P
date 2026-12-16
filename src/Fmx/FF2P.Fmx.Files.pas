@@ -876,9 +876,9 @@ begin
   Saved := ACanvas.SaveState;
   try
     ACanvas.Fill.Kind := TBrushKind.Solid;
-    ACanvas.Fill.Color := $FFD32F2F;
-    ACanvas.FillRect(Badge, 2.5, 2.5, AllCorners, 1);
     ACanvas.Fill.Color := TAlphaColors.White;
+    ACanvas.FillRect(Badge, 2.5, 2.5, AllCorners, 1);
+    ACanvas.Fill.Color := $FFD32F2F;
     if Assigned(AFont) then
       ACanvas.Font.Assign(AFont);
     ACanvas.Font.Size := 11;
