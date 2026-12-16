@@ -55,6 +55,8 @@ type
     procedure ToggleHiddenSystemFilesClick(Sender: TObject);
     procedure ToggleIgnoreListClick(Sender: TObject);
     procedure ConfigureIgnoreListClick(Sender: TObject);
+    procedure ToggleBranchViewClick(Sender: TObject);
+    procedure ToggleBarMenuClick(Sender: TObject);
     procedure ViewSettingsMenuClick(Sender: TObject);
     procedure SaveClipboardClick(Sender: TObject);
     procedure FileProgressTick(Sender: TObject);
@@ -86,6 +88,11 @@ type
     FAltSearchPrefix: string;
     FAltSearchDirectories: Boolean;
     FQueueFrame: TQueuePanelFrame;
+    FBars: TWorkspaceBars;
+    FCommandBarHeight: Single;
+    procedure ApplyWorkspaceBars;
+    procedure UpdateBottomCommandLayout;
+    procedure UpdateStatusVisibility;
     procedure AttachSyncFrame(AFrame: TFilePanelFrame);
     procedure HandleDirectoryChanged(AFrame: TFilePanelFrame; const APath: string);
     procedure SyncPeerPanel(AFrame: TFilePanelFrame; const AOldPath, ANewPath: string);
@@ -131,6 +138,8 @@ type
     procedure ShowCommandStatus(const AText: string);
     procedure RepaintPanels;
     procedure SetAppearance(const AAppearance: TFilePanelAppearance);
+    procedure SetWorkspaceBars(const ABars: TWorkspaceBars);
+    property WorkspaceBars: TWorkspaceBars read FBars;
     procedure ShowColorSettingsDialog;
     procedure ShowViewSettingsDialog;
     function LoadSkin(const AFileName: string): Boolean;
@@ -266,6 +275,8 @@ end;
 procedure TWorkspaceForm.Configure(AHost: TFrameHost; const ASource: ISkinSource);
 begin
   FHost := AHost;
+  FBars := DefaultWorkspaceBars;
+  FCommandBarHeight := 32;
   FPresenter := TWorkspacePresenter.Create(Self, ASource);
   FCommandBar := TCommandBarFrame.Create(Self);
   FCommandBar.Parent := CommandBarArea;
@@ -277,11 +288,62 @@ begin
   FCommandBar.BindHeight(
     procedure(AHeight: Single)
     begin
-      if CommandBarArea.Height <> AHeight then
-        CommandBarArea.Height := AHeight;
-      if BottomCommandArea.Height <> AHeight + CommandLineArea.Height then
-        BottomCommandArea.Height := AHeight + CommandLineArea.Height;
+      if AHeight > 0 then
+        FCommandBarHeight := AHeight;
+      if CommandBarArea.Height <> FCommandBarHeight then
+        CommandBarArea.Height := FCommandBarHeight;
+      UpdateBottomCommandLayout;
     end);
+  ApplyWorkspaceBars;
+end;
+
+procedure TWorkspaceForm.UpdateBottomCommandLayout;
+var
+  Height: Single;
+begin
+  if not Assigned(BottomCommandArea) then
+    Exit;
+  CommandBarArea.Height := FCommandBarHeight;
+  Height := 0;
+  if CommandBarArea.Visible and (FCommandBarHeight > 0) then
+    Height := Height + FCommandBarHeight;
+  if CommandLineArea.Visible then
+    Height := Height + CommandLineArea.Height;
+  BottomCommandArea.Visible := not BookmarkEditorArea.Visible and (Height > 0);
+  if BottomCommandArea.Visible and (BottomCommandArea.Height <> Height) then
+    BottomCommandArea.Height := Height;
+end;
+
+procedure TWorkspaceForm.UpdateStatusVisibility;
+begin
+  StatusLabel.Visible := not BookmarkEditorArea.Visible and
+    WorkspaceBarVisible(FBars, wbStatus) and (StatusLabel.Text <> '');
+end;
+
+procedure TWorkspaceForm.ApplyWorkspaceBars;
+var
+  Frame: TFilePanelFrame;
+begin
+  if Assigned(FHost) then
+  begin
+    FHost.SetKindVisible('actions.bar', WorkspaceBarVisible(FBars, wbButtons));
+    FHost.SetKindVisible('bookmarks.bar', WorkspaceBarVisible(FBars, wbBookmarks));
+    FHost.SetKindVisible('drives.bar', WorkspaceBarVisible(FBars, wbDrives));
+    FHost.SetKindVisible('quickfolders.bar', WorkspaceBarVisible(FBars, wbQuickFolders));
+    for Frame in FHost.FileFrames do
+      Frame.ShowPanelBars(WorkspaceBarVisible(FBars, wbPath),
+        WorkspaceBarVisible(FBars, wbStatus));
+  end;
+  CommandLineArea.Visible := WorkspaceBarVisible(FBars, wbCommandLine);
+  CommandBarArea.Visible := WorkspaceBarVisible(FBars, wbFKeys);
+  UpdateBottomCommandLayout;
+  UpdateStatusVisibility;
+end;
+
+procedure TWorkspaceForm.SetWorkspaceBars(const ABars: TWorkspaceBars);
+begin
+  FBars := ABars;
+  ApplyWorkspaceBars;
 end;
 
 procedure TWorkspaceForm.ConfigureBookmarkEditor(AFrame: TFrame; const AReset: TProc);
@@ -295,10 +357,10 @@ var
   Editing: Boolean;
 begin
   Editing := not BookmarkEditorArea.Visible;
-  BottomCommandArea.Visible := not Editing;
-  StatusLabel.Visible := not Editing and (StatusLabel.Text <> '');
   WorkspaceArea.Visible := not Editing;
   BookmarkEditorArea.Visible := Editing;
+  UpdateBottomCommandLayout;
+  UpdateStatusVisibility;
   if Editing and Assigned(FResetBookmarks) then
     FResetBookmarks();
 end;
@@ -375,6 +437,7 @@ begin
       end;
   end;
   FCommandBar.ApplySkin(FHost.Bindings);
+  ApplyWorkspaceBars;
   ShowCopyStatus('');
 end;
 
@@ -679,11 +742,36 @@ begin
   ShowViewSettingsDialog;
 end;
 
+procedure TWorkspaceForm.ToggleBranchViewClick(Sender: TObject);
+var
+  Panel: TFilePanelPresenter;
+begin
+  Panel := ActiveFilePanel;
+  if Assigned(Panel) then
+    Panel.ToggleBranchView;
+end;
+
+procedure TWorkspaceForm.ToggleBarMenuClick(Sender: TObject);
+var
+  Item: TMenuItem;
+  Bar: TWorkspaceBar;
+begin
+  Item := TMenuItem(Sender);
+  if (Item.Tag < Ord(Low(TWorkspaceBar))) or (Item.Tag > Ord(High(TWorkspaceBar))) then
+    Exit;
+  Bar := TWorkspaceBar(Item.Tag);
+  FBars := ToggleWorkspaceBar(FBars, Bar);
+  ApplyWorkspaceBars;
+  if FSettingsDirectory <> '' then
+    SaveWorkspaceBars(TPath.Combine(FSettingsDirectory, 'ff2p.ini'), FBars);
+end;
+
 procedure TWorkspaceForm.ShowViewSettingsDialog;
 var
   Dialog: TViewSettingsForm;
   Panel: TFilePanelPresenter;
   Settings, NewSettings: TFileViewSettings;
+  NewBars: TWorkspaceBars;
   Id: string;
 begin
   Panel := ActiveFilePanel;
@@ -693,7 +781,7 @@ begin
   Dialog := TViewSettingsForm.Create(Self);
   try
     Dialog.ApplyLanguage(FMenuLanguage);
-    Dialog.Attach(Settings);
+    Dialog.Attach(Settings, FBars);
     if Dialog.ShowModal <> mrOk then
       Exit;
     NewSettings := Dialog.ApplyTo(Settings);
@@ -705,6 +793,13 @@ begin
           Panel.ApplyFileVisibility(NewSettings.ShowHidden, NewSettings.ShowSystem,
             NewSettings.IgnoreEnabled, IgnoreMasksText(NewSettings));
       end;
+    NewBars := Dialog.SelectedBars;
+    if NewBars <> FBars then
+    begin
+      SetWorkspaceBars(NewBars);
+      if FSettingsDirectory <> '' then
+        SaveWorkspaceBars(TPath.Combine(FSettingsDirectory, 'ff2p.ini'), FBars);
+    end;
   finally
     Dialog.Free;
   end;
@@ -1211,6 +1306,11 @@ begin
   end;
   if not Assigned(Panel) then
     Exit;
+  if AShortcut = 'Ctrl+B' then
+  begin
+    Panel.ToggleBranchView;
+    Exit(True);
+  end;
   if AShortcut = 'Ctrl+Down' then
   begin
     if not (ActiveControl is TComboEdit) then
@@ -1684,7 +1784,7 @@ end;
 procedure TWorkspaceForm.ShowCopyStatus(const AText: string);
 begin
   StatusLabel.Text := AText;
-  StatusLabel.Visible := not BookmarkEditorArea.Visible and (AText <> '');
+  UpdateStatusVisibility;
 end;
 
 procedure TWorkspaceForm.FileProgressTick(Sender: TObject);

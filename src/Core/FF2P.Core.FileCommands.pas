@@ -45,6 +45,15 @@ type
       out AOutput: Int64): TOperationOutcome;
   end;
 
+  TBranchLocation = class(TInterfacedObject, IOperation<TFileLocation, TDirectoryContents>)
+  private
+    FReader: IDirectoryReader;
+  public
+    constructor Create(const AReader: IDirectoryReader);
+    function Execute(const AInput: TFileLocation; const AContext: TOperationContext;
+      out AOutput: TDirectoryContents): TOperationOutcome;
+  end;
+
   TCopyFiles = class(TInterfacedObject, IOperation<TFileCommandContext, TNoOutput>)
   private
     FFileCopy: IFileCopy;
@@ -193,6 +202,83 @@ begin
     Result := TOperationOutcome.Create(osSucceeded);
   finally
     Pending.Free;
+  end;
+end;
+
+constructor TBranchLocation.Create(const AReader: IDirectoryReader);
+begin
+  inherited Create;
+  FReader := AReader;
+end;
+
+function TBranchLocation.Execute(const AInput: TFileLocation; const AContext: TOperationContext;
+  out AOutput: TDirectoryContents): TOperationOutcome;
+type
+  TBranchNode = record
+    Location: TFileLocation;
+    RelativeDir: string;
+  end;
+var
+  Pending: TStack<TBranchNode>;
+  Node, Child: TBranchNode;
+  Entries: TArray<TFileEntry>;
+  Entry: TFileEntry;
+  BranchEntry: TFileEntry;
+  Items: TList<TFileEntry>;
+  Root: Boolean;
+begin
+  AOutput := Default(TDirectoryContents);
+  Items := TList<TFileEntry>.Create;
+  Pending := TStack<TBranchNode>.Create;
+  try
+    Node.Location := AInput;
+    Node.RelativeDir := '';
+    Pending.Push(Node);
+    Root := True;
+    while Pending.Count > 0 do
+    begin
+      if Assigned(AContext.Cancellation) and AContext.Cancellation.IsCancellationRequested then
+        Exit(TOperationOutcome.Create(osCancelled));
+      Node := Pending.Pop;
+      Result := FReader.List(Node.Location, AContext, Entries);
+      if Result.Status <> osSucceeded then
+      begin
+        if Root then
+          Exit;
+        Continue;
+      end;
+      Root := False;
+      for Entry in Entries do
+        if Entry.IsDirectory then
+        begin
+          if not Entry.IsReparsePoint then
+          begin
+            BranchEntry := Entry;
+            if Node.RelativeDir = '' then
+              BranchEntry.RelativePath := Entry.Name
+            else
+              BranchEntry.RelativePath := Node.RelativeDir + '\' + Entry.Name;
+            Child.Location := Entry.Location;
+            Child.RelativeDir := BranchEntry.RelativePath;
+            Pending.Push(Child);
+          end;
+        end
+        else
+        begin
+          BranchEntry := Entry;
+          if Node.RelativeDir = '' then
+            BranchEntry.RelativePath := Entry.Name
+          else
+            BranchEntry.RelativePath := Node.RelativeDir + '\' + Entry.Name;
+          Items.Add(BranchEntry);
+        end;
+    end;
+    AOutput.Location := AInput;
+    AOutput.Entries := Items.ToArray;
+    Result := TOperationOutcome.Create(osSucceeded);
+  finally
+    Pending.Free;
+    Items.Free;
   end;
 end;
 

@@ -62,6 +62,19 @@ type
     Pin: TProc<string>;
   end;
 
+  TFrameVisibilitySlot = class
+  private
+    FSetVisible: TProc<Boolean>;
+    FUserVisible, FContentVisible: Boolean;
+    procedure Apply;
+    procedure SetContentVisible(AVisible: Boolean);
+  public
+    Kind: string;
+    constructor Create(const AKind: string; const ASetVisible: TProc<Boolean>);
+    procedure SetUserVisible(AVisible: Boolean);
+    procedure BindContent(const ABinder: TVisibilityBinder);
+  end;
+
   TFrameHost = class
   private
     FViewport: TFmxObject;
@@ -77,6 +90,7 @@ type
     FBuildingSkinId: string;
     FBuildingPins, FPins: TArray<TQuickPinSlot>;
     FBuildingLayout: TDictionary<TFrame, TFrameLayoutBindings>;
+    FSlots, FBuildingSlots: TObjectList<TFrameVisibilitySlot>;
     function PanelForSource(const ASource: string): TFilePanelPresenter;
     function BuildNode(ANode: TSkinNode; APanels: TDictionary<string, TFilePanelPresenter>;
       var AOrder: TArray<TFilePanelSlot>): TFrame;
@@ -89,6 +103,7 @@ type
     procedure RegisterFrameType(const AKind: string; const AFactory: IFrameFactory);
     procedure RegisterSplit(const AAxis: string; const AFactory: TSplitFactory);
     procedure Mount(ASkin: TSkinDefinition);
+    procedure SetKindVisible(const AKind: string; AVisible: Boolean);
     function FindFilePanel(const AId: string): TFilePanelPresenter;
     function TryCursorEntry(const ASource: string; out AEntry: TFileEntry): Boolean;
     function SelectedEntries(const ASource: string): TArray<TFileEntry>;
@@ -119,6 +134,46 @@ begin
   end;
 end;
 
+constructor TFrameVisibilitySlot.Create(const AKind: string;
+  const ASetVisible: TProc<Boolean>);
+begin
+  inherited Create;
+  Kind := AKind;
+  FSetVisible := ASetVisible;
+  FUserVisible := True;
+  FContentVisible := True;
+end;
+
+procedure TFrameVisibilitySlot.Apply;
+begin
+  if Assigned(FSetVisible) then
+    FSetVisible(FUserVisible and FContentVisible);
+end;
+
+procedure TFrameVisibilitySlot.SetUserVisible(AVisible: Boolean);
+begin
+  if FUserVisible = AVisible then
+    Exit;
+  FUserVisible := AVisible;
+  Apply;
+end;
+
+procedure TFrameVisibilitySlot.SetContentVisible(AVisible: Boolean);
+begin
+  FContentVisible := AVisible;
+  Apply;
+end;
+
+procedure TFrameVisibilitySlot.BindContent(const ABinder: TVisibilityBinder);
+begin
+  if Assigned(ABinder) then
+    ABinder(
+      procedure(AVisible: Boolean)
+      begin
+        SetContentVisible(AVisible);
+      end);
+end;
+
 constructor TFrameHost.Create(AViewport: TFmxObject; const AActivity: IPanelActivity;
   const AActiveId: TFunc<string>; const ASplitRatios: ISplitRatioStore);
 begin
@@ -130,10 +185,12 @@ begin
   FPanelFactories := TDictionary<string, IFrameFactory>.Create;
   FSplitFactories := TDictionary<string, TSplitFactory>.Create;
   FPanels := TDictionary<string, TFilePanelPresenter>.Create;
+  FSlots := TObjectList<TFrameVisibilitySlot>.Create(True);
 end;
 
 destructor TFrameHost.Destroy;
 begin
+  FSlots.Free;
   FPanels.Free;
   FRoot.Free;
   FSplitFactories.Free;
@@ -206,6 +263,7 @@ var
   Split: TSplitInstance;
   Child: TFrame;
   Layout: TFrameLayoutBindings;
+  Slot: TFrameVisibilitySlot;
 begin
   if not FSplitFactories.TryGetValue(ANode.Axis, Factory) then
     raise EConvertError.CreateFmt('Unregistered split: %s', [ANode.Axis]);
@@ -214,10 +272,16 @@ begin
   try
     Child := BuildNode(ANode.Children[AIndex], APanels, AOrder);
     Attach(Child, Split.FirstSlot);
+    if not Assigned(ANode.Children[AIndex].Children) and Assigned(Split.ShowFirst) and
+      Assigned(FBuildingSlots) then
+    begin
+      Slot := TFrameVisibilitySlot.Create(ANode.Children[AIndex].Frame.Kind, Split.ShowFirst);
+      FBuildingSlots.Add(Slot);
+      if FBuildingLayout.TryGetValue(Child, Layout) and Assigned(Layout.Visibility) then
+        Slot.BindContent(Layout.Visibility);
+    end;
     if FBuildingLayout.TryGetValue(Child, Layout) then
     begin
-      if Assigned(Layout.Visibility) and Assigned(Split.ShowFirst) then
-        Layout.Visibility(Split.ShowFirst);
       if Assigned(Layout.StripHeight) and Assigned(Split.SetFirstScrollReserve) then
         Layout.StripHeight(Split.SetFirstScrollReserve);
     end;
@@ -241,8 +305,10 @@ var
   NewRoot, OldRoot: TFrame;
   Order: TArray<TFilePanelSlot>;
   Panel: TFilePanelPresenter;
+  OldSlots: TObjectList<TFrameVisibilitySlot>;
 begin
   Panels := TDictionary<string, TFilePanelPresenter>.Create;
+  FBuildingSlots := TObjectList<TFrameVisibilitySlot>.Create(True);
   try
     FBuildingSkinId := ASkin.Id;
     FBuildingPins := nil;
@@ -250,7 +316,10 @@ begin
     NewRoot := BuildNode(ASkin.Root, Panels, Order);
     Attach(NewRoot, FViewport);
     OldRoot := FRoot;
+    OldSlots := FSlots;
     FRoot := NewRoot;
+    FSlots := FBuildingSlots;
+    FBuildingSlots := nil;
     FPanels.Free;
     FPanels := Panels;
     Panels := nil;
@@ -258,6 +327,7 @@ begin
     for Panel in FPanels.Values do
       Panel.ConfigureSelectionProfile(FBindings);
     OldRoot.Free;
+    OldSlots.Free;
     FFileOrder := Order;
     FPins := FBuildingPins;
     if Length(Order) > 0 then
@@ -266,9 +336,19 @@ begin
       FActivity.Activate('');
   finally
     FreeAndNil(FBuildingLayout);
+    FBuildingSlots.Free;
     FBuildingPins := nil;
     Panels.Free;
   end;
+end;
+
+procedure TFrameHost.SetKindVisible(const AKind: string; AVisible: Boolean);
+var
+  Slot: TFrameVisibilitySlot;
+begin
+  for Slot in FSlots do
+    if SameText(Slot.Kind, AKind) then
+      Slot.SetUserVisible(AVisible);
 end;
 
 function TFrameHost.PanelForSource(const ASource: string): TFilePanelPresenter;

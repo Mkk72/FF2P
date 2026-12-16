@@ -30,6 +30,15 @@ type
       const ACompleted: TFolderSizeCompletion);
   end;
 
+  TBranchDirectoryJobs = class(TInterfacedObject, IBranchDirectoryJobs)
+  private
+    FOperation: IOperation<TFileLocation, TDirectoryContents>;
+  public
+    constructor Create(const AOperation: IOperation<TFileLocation, TDirectoryContents>);
+    procedure ReadBranch(const ALocation: TFileLocation; const ACancellation: IOperationCancellation;
+      const ACompleted: TDirectoryCompletion);
+  end;
+
 implementation
 
 constructor TFolderSizeJobs.Create(const AOperation: IOperation<TFileLocation, Int64>);
@@ -77,6 +86,43 @@ begin
 end;
 
 procedure TDirectoryJobs.Read(const ALocation: TFileLocation;
+  const ACancellation: IOperationCancellation; const ACompleted: TDirectoryCompletion);
+var
+  Operation: IOperation<TFileLocation, TDirectoryContents>;
+  Location: TFileLocation;
+  Context: TOperationContext;
+  Completed: TDirectoryCompletion;
+  Outcome: TOperationOutcome;
+  Contents: TDirectoryContents;
+begin
+  Operation := FOperation;
+  Location := ALocation;
+  Context.Cancellation := ACancellation;
+  Completed := ACompleted;
+  TTask.Run(
+    procedure
+    begin
+      try
+        Outcome := Operation.Execute(Location, Context, Contents);
+      except
+        on Error: Exception do
+          Outcome := TOperationOutcome.Create(osFailed, Error.Message);
+      end;
+      TThread.ForceQueue(nil,
+        procedure
+        begin
+          Completed(Outcome, Contents);
+        end);
+    end);
+end;
+
+constructor TBranchDirectoryJobs.Create(const AOperation: IOperation<TFileLocation, TDirectoryContents>);
+begin
+  inherited Create;
+  FOperation := AOperation;
+end;
+
+procedure TBranchDirectoryJobs.ReadBranch(const ALocation: TFileLocation;
   const ACancellation: IOperationCancellation; const ACompleted: TDirectoryCompletion);
 var
   Operation: IOperation<TFileLocation, TDirectoryContents>;

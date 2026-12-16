@@ -548,7 +548,7 @@ begin
   Check(Assigned(Item) and Assigned(Item.OnClick), 'view settings menu item is wired');
   Dialog := TViewSettingsForm.Create(nil);
   try
-    Dialog.Attach(Original);
+    Dialog.Attach(Original, DefaultWorkspaceBars);
     Check((Dialog.HiddenCheck.IsChecked = Original.ShowHidden) and
       (Dialog.SystemCheck.IsChecked = Original.ShowSystem) and
       (Dialog.IgnoreEnabledCheck.IsChecked = Original.IgnoreEnabled) and
@@ -2153,6 +2153,156 @@ begin
   end;
 end;
 
+function GridHasCaption(AFrame: TFilePanelFrame; const AText: string): Boolean;
+var
+  Index: Integer;
+begin
+  Result := False;
+  for Index := 0 to AFrame.DetailGrid.RowCount - 1 do
+    if Pos(AText, AFrame.DetailGrid.Cells[0, Index]) > 0 then
+      Exit(True);
+end;
+
+procedure CheckFlatListAndBars(AForm: TWorkspaceForm; AHost: TFrameHost;
+  const ASkinDirectory, ASmokeRoot: string);
+var
+  Root, SettingsName: string;
+  Panel: TFilePanelPresenter;
+  Frame: TFilePanelFrame;
+  ActionBar: TActionBarFrame;
+  DriveBar: TDriveBarFrame;
+  QuickFrame: TQuickFoldersFrame;
+  BookmarkFrame: TBookmarkBarFrame;
+  Dialog: TViewSettingsForm;
+  Bars, Selected: TWorkspaceBars;
+
+  function WaitForCaption(const AText: string; APresent: Boolean): Boolean;
+  var
+    Watch: TStopwatch;
+  begin
+    Watch := TStopwatch.StartNew;
+    repeat
+      if GridHasCaption(Frame, AText) = APresent then
+        Exit(True);
+      CheckSynchronize(15);
+    until Watch.ElapsedMilliseconds > 6000;
+    Result := GridHasCaption(Frame, AText) = APresent;
+  end;
+
+begin
+  Root := TPath.Combine(ASmokeRoot, 'flat view');
+  TDirectory.CreateDirectory(TPath.Combine(Root, 'nested'));
+  TFile.WriteAllText(TPath.Combine(Root, 'top.txt'), 'top', TEncoding.ASCII);
+  TFile.WriteAllText(TPath.Combine(Root, 'nested\child.txt'), 'child', TEncoding.ASCII);
+  RequireSkin(AForm, TPath.Combine(ASkinDirectory, 'commander.json'));
+  Panel := AHost.FindFilePanel('files.left');
+  Frame := TFilePanelFrame(FindFrameOfType(AForm.WorkspaceArea, TFilePanelFrame));
+  AForm.SetWorkspaceBars(DefaultWorkspaceBars);
+  Panel.Activate;
+  Panel.Navigate(Root);
+  Check(WaitForDirectory(Panel, Root), 'flat list test opens its temporary directory');
+  Frame.FocusFileList;
+  Application.ProcessMessages;
+  Check(AForm.HandleModifierShortcut('Ctrl+B', [ssCtrl]) and Panel.BranchActive,
+    'Ctrl+B enables the flat list for the active panel');
+  Check(WaitForCaption('nested\child', True) and (Frame.DetailGrid.RowCount = 3) and
+    GridHasCaption(Frame, 'top'),
+    'flat list shows nested files with relative paths');
+  Check(AForm.HandleModifierShortcut('Ctrl+B', [ssCtrl]) and not Panel.BranchActive,
+    'second Ctrl+B leaves the flat list');
+  Check(WaitForCaption('nested\child', False) and GridHasCaption(Frame, 'nested'),
+    'ordinary directory rows return after leaving the flat list');
+
+  ActionBar := TActionBarFrame(FindFrameOfType(AForm.WorkspaceArea, TActionBarFrame));
+  DriveBar := FindDriveBar(AForm.WorkspaceArea, 'drives.left');
+  QuickFrame := TQuickFoldersFrame(FindFrameOfType(AForm.WorkspaceArea, TQuickFoldersFrame));
+  BookmarkFrame := TBookmarkBarFrame(FindFrameOfType(AForm.WorkspaceArea, TBookmarkBarFrame));
+  Check(Assigned(ActionBar) and Assigned(DriveBar) and Assigned(QuickFrame) and
+    Assigned(BookmarkFrame), 'workspace bars are mounted before visibility checks');
+
+  ClickWorkspaceMenu(AForm, 'MenuBarButtons');
+  Check(not (wbButtons in AForm.WorkspaceBars) and not TControl(ActionBar.Parent).Visible,
+    'view menu hides the action button strip');
+  ClickWorkspaceMenu(AForm, 'MenuBarButtons');
+  Check((wbButtons in AForm.WorkspaceBars) and TControl(ActionBar.Parent).Visible,
+    'second action button command restores the strip');
+
+  SettingsName := TPath.Combine(ASmokeRoot, 'ff2p.ini');
+  ClickWorkspaceMenu(AForm, 'MenuBarDrives');
+  Check(not (wbDrives in AForm.WorkspaceBars) and not TControl(DriveBar.Parent).Visible and
+    not WorkspaceBarVisible(LoadWorkspaceBars(SettingsName), wbDrives),
+    'view menu hides drive bars and saves the choice');
+  ClickWorkspaceMenu(AForm, 'MenuBarDrives');
+  Check((wbDrives in AForm.WorkspaceBars) and TControl(DriveBar.Parent).Visible,
+    'second drives command restores drive bars');
+
+  ClickWorkspaceMenu(AForm, 'MenuBarBookmarks');
+  Check(not (wbBookmarks in AForm.WorkspaceBars) and
+    not TControl(BookmarkFrame.Parent).Visible, 'view menu hides the bookmark strip');
+  ClickWorkspaceMenu(AForm, 'MenuBarBookmarks');
+  Check((wbBookmarks in AForm.WorkspaceBars) and TControl(BookmarkFrame.Parent).Visible,
+    'second bookmarks command restores the bookmark strip');
+
+  ClickWorkspaceMenu(AForm, 'MenuBarQuickFolders');
+  Check(not (wbQuickFolders in AForm.WorkspaceBars) and
+    not TControl(QuickFrame.Parent).Visible, 'view menu hides quick folder bars');
+  ClickWorkspaceMenu(AForm, 'MenuBarQuickFolders');
+  Check((wbQuickFolders in AForm.WorkspaceBars) and
+    (TControl(QuickFrame.Parent).Visible = QuickFrame.Visible),
+    'second quick folders command restores quick folder bars');
+
+  ClickWorkspaceMenu(AForm, 'MenuBarPath');
+  Check(not Frame.AddressScroll.Visible and not Frame.CrumbScroll.Visible,
+    'view menu hides the panel path row');
+  ClickWorkspaceMenu(AForm, 'MenuBarPath');
+  Check(Frame.AddressScroll.Visible and Frame.CrumbScroll.Visible,
+    'second path command restores the panel path row');
+
+  AForm.ShowCopyStatus('bars probe');
+  ClickWorkspaceMenu(AForm, 'MenuBarStatus');
+  Check(not Frame.StatusSlot.Visible and not AForm.StatusLabel.Visible,
+    'view menu hides panel and window status rows');
+  ClickWorkspaceMenu(AForm, 'MenuBarStatus');
+  Check(Frame.StatusSlot.Visible and AForm.StatusLabel.Visible,
+    'second status command restores status rows');
+  AForm.ShowCopyStatus('');
+
+  ClickWorkspaceMenu(AForm, 'MenuBarCommandLine');
+  Check(not AForm.CommandLineArea.Visible and AForm.CommandBarArea.Visible and
+    (Abs(AForm.BottomCommandArea.Height - AForm.CommandBarArea.Height) < 0.5),
+    'hiding the command line collapses its share of the bottom strip');
+  ClickWorkspaceMenu(AForm, 'MenuBarFKeys');
+  Check(not AForm.CommandBarArea.Visible and not AForm.BottomCommandArea.Visible,
+    'hiding function keys with the command line removes the bottom strip');
+  ClickWorkspaceMenu(AForm, 'MenuBarCommandLine');
+  ClickWorkspaceMenu(AForm, 'MenuBarFKeys');
+  Check(AForm.CommandLineArea.Visible and AForm.CommandBarArea.Visible and
+    (Abs(AForm.BottomCommandArea.Height -
+      (AForm.CommandLineArea.Height + AForm.CommandBarArea.Height)) < 0.5),
+    'restoring command line and function keys rebuilds the bottom strip');
+
+  Bars := DefaultWorkspaceBars;
+  Dialog := TViewSettingsForm.Create(nil);
+  try
+    Dialog.Attach(Panel.ViewSettings, Bars);
+    Check(Dialog.ButtonsCheck.IsChecked and Dialog.DrivesCheck.IsChecked and
+      Dialog.BookmarksCheck.IsChecked and Dialog.QuickFoldersCheck.IsChecked and
+      Dialog.PathCheck.IsChecked and Dialog.StatusCheck.IsChecked and
+      Dialog.CommandLineCheck.IsChecked and Dialog.FKeysCheck.IsChecked,
+      'view settings dialog shows workspace bar visibility');
+    Dialog.DrivesCheck.IsChecked := False;
+    Dialog.PathCheck.IsChecked := False;
+    Selected := Dialog.SelectedBars;
+    Check(not (wbDrives in Selected) and not (wbPath in Selected) and
+      (wbButtons in Selected) and (wbFKeys in Selected),
+      'view settings dialog returns chosen workspace bar visibility');
+  finally
+    Dialog.Free;
+  end;
+  AForm.SetWorkspaceBars(DefaultWorkspaceBars);
+  WriteSmokeLine('Flat List and Bars FMX Tests Found: 23; Passed: 23');
+end;
+
 procedure CheckSelectionSkin(AForm: TWorkspaceForm; AHost: TFrameHost; AActivity: TWorkspaceActivity;
   const ASkinDirectory, ARoot: string);
 var
@@ -3498,6 +3648,7 @@ begin
     CheckFileConfirmationDialog;
     CheckConfiguredFileConfirmation;
     CheckQueuePanel(AForm);
+    CheckFlatListAndBars(AForm, AHost, ASkinDirectory, ASmokeRoot);
     WriteSmokeLine('B1/B2 FMX Tests Found: 35; Passed: 35');
     WriteSmokeLine('Quick Folders FMX Tests Found: 5; Passed: 5');
     CheckSearchShortcutGoToFile(AForm, AHost, AActivity, Root);

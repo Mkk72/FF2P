@@ -39,6 +39,11 @@ type
       const ACompleted: TDirectoryCompletion);
   end;
 
+  IBranchDirectoryJobs = interface
+    procedure ReadBranch(const ALocation: TFileLocation; const ACancellation: IOperationCancellation;
+      const ACompleted: TDirectoryCompletion);
+  end;
+
   TFolderSizeCompletion = reference to procedure(const AOutcome: TOperationOutcome; ASize: Int64);
 
   IFolderSizeJobs = interface
@@ -56,6 +61,8 @@ type
     FId: string;
     FView: IFilePanelView;
     FJobs: IDirectoryJobs;
+    FBranchJobs: IBranchDirectoryJobs;
+    FBranchActive: Boolean;
     FNavigator: ILocationNavigator;
     FOpener: IFileOpen;
     FActivity: IPanelActivity;
@@ -112,13 +119,15 @@ type
       const ARevealPath: string = ''; ARestore: Boolean = False);
     procedure ReadLocation(const ALocation: TFileLocation; const AFallbacks: TArray<string>;
       const ARevealPath: string; ARestore: Boolean = False);
+    procedure ReadBranchLocation(const ALocation: TFileLocation);
     procedure Accept(const AOutcome: TOperationOutcome; const AContents: TDirectoryContents);
     procedure FocusEntry(const APath: string);
   public
     constructor Create(const AId: string; const AView: IFilePanelView;
       const AJobs: IDirectoryJobs; const ANavigator: ILocationNavigator;
       const AOpener: IFileOpen; const AActivity: IPanelActivity;
-      const ASizeJobs: IFolderSizeJobs = nil);
+      const ASizeJobs: IFolderSizeJobs = nil;
+      const ABranchJobs: IBranchDirectoryJobs = nil);
     destructor Destroy; override;
     procedure ConfigureDetails(const AView: IFileDetailsView);
     procedure ConfigureSearchResults(const AView: ISearchResultsView);
@@ -143,9 +152,11 @@ type
       const AIgnoreText: string);
     function IgnoreListText: string;
     procedure SetFilter(const APattern: string);
+    procedure ToggleBranchView;
     procedure ConfigureFilterHistory(const AHistory: IFileMaskHistory);
     function FilterHistory: TArray<string>;
     property ViewSettings: TFileViewSettings read FDisplay;
+    property BranchActive: Boolean read FBranchActive;
     procedure ConfigureTabs(const AView: IFolderTabsView);
     procedure NewTab(AInBackground: Boolean);
     procedure OpenTabAt(const APath: string; AInBackground: Boolean);
@@ -195,13 +206,14 @@ end;
 constructor TFilePanelPresenter.Create(const AId: string; const AView: IFilePanelView;
   const AJobs: IDirectoryJobs; const ANavigator: ILocationNavigator;
   const AOpener: IFileOpen; const AActivity: IPanelActivity;
-  const ASizeJobs: IFolderSizeJobs);
+  const ASizeJobs: IFolderSizeJobs; const ABranchJobs: IBranchDirectoryJobs);
 begin
   inherited Create;
   FId := AId;
   FDisplay := DefaultFileViewSettings;
   FView := AView;
   FJobs := AJobs;
+  FBranchJobs := ABranchJobs;
   FSizeJobs := ASizeJobs;
   FFolderSizes := TDictionary<string, Int64>.Create;
   FNavigator := ANavigator;
@@ -551,6 +563,7 @@ procedure TFilePanelPresenter.ReadLocation(const ALocation: TFileLocation;
 var
   Request: ICancellationSource;
 begin
+  FBranchActive := False;
   if Assigned(FRequest) then
     FRequest.Cancel;
   Request := TCancellationSource.Create;
@@ -567,6 +580,26 @@ begin
         TryFallback(AFallbacks, ARestore)
       else
         Accept(Outcome, Contents);
+    end);
+end;
+
+procedure TFilePanelPresenter.ReadBranchLocation(const ALocation: TFileLocation);
+var
+  Request: ICancellationSource;
+begin
+  if Assigned(FRequest) then
+    FRequest.Cancel;
+  Request := TCancellationSource.Create;
+  FRequest := Request;
+  FRequestedPath := ALocation.Path;
+  FRequestedRevealPath := '';
+  FView.ShowStatus('Loading...');
+  FBranchJobs.ReadBranch(ALocation, Request,
+    procedure(const Outcome: TOperationOutcome; const Contents: TDirectoryContents)
+    begin
+      if Request.IsCancellationRequested then
+        Exit;
+      Accept(Outcome, Contents);
     end);
 end;
 
@@ -789,6 +822,28 @@ end;
 function TFilePanelPresenter.IgnoreListText: string;
 begin
   Result := IgnoreMasksText(FDisplay);
+end;
+
+procedure TFilePanelPresenter.ToggleBranchView;
+begin
+  if FSearchActive then
+    Exit;
+  if not Assigned(FBranchJobs) then
+  begin
+    FView.ShowStatus('Flat list is unavailable');
+    Exit;
+  end;
+  if FBranchActive then
+  begin
+    FBranchActive := False;
+    if FDirectory.Location.Path <> '' then
+      ReadDirectory(FDirectory.Location.Path, nil, '', False);
+    Exit;
+  end;
+  if FDirectory.Location.Path = '' then
+    Exit;
+  FBranchActive := True;
+  ReadBranchLocation(FDirectory.Location);
 end;
 
 procedure TFilePanelPresenter.SetFilter(const APattern: string);
@@ -1039,7 +1094,12 @@ procedure TFilePanelPresenter.Refresh;
 begin
   if (FDirectory.Location.Path <> '') and
     ((FRequestedPath = '') or (FRequestedPath = FDirectory.Location.Path)) then
-    ReadDirectory(FDirectory.Location.Path, nil, FRequestedRevealPath);
+  begin
+    if FBranchActive and Assigned(FBranchJobs) then
+      ReadBranchLocation(FDirectory.Location)
+    else
+      ReadDirectory(FDirectory.Location.Path, nil, FRequestedRevealPath);
+  end;
 end;
 
 procedure TFilePanelPresenter.RefreshIfCurrent(const ALocation: TFileLocation);

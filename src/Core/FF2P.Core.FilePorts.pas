@@ -19,6 +19,7 @@ type
   TFileEntry = record
     Location: TFileLocation;
     Name: string;
+    RelativePath: string;
     IsDirectory: Boolean;
     IsReparsePoint: Boolean;
     Attributes: TFileAttributes;

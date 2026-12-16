@@ -202,6 +202,7 @@ type
     procedure ShowDirectory(const APath: string; const ARows: TArray<string>);
     procedure ShowDetails(const ARows: TArray<TFileDetailRow>);
     procedure ShowViewSettings(const ASettings: TFileViewSettings);
+    procedure ShowPanelBars(APathVisible, AStatusVisible: Boolean);
     procedure ShowStatus(const AMessage: string);
     procedure ShowSearchMode(AActive: Boolean);
     procedure ShowMarks(const AMarks: TArray<Boolean>; ACursor: Integer);
@@ -740,7 +741,7 @@ begin
   if not Assigned(FPresenter) then
     Exit;
   {$IFDEF MSWINDOWS}
-  Additive := GetKeyState(VK_CONTROL) < 0;
+  Additive := GetKeyState(VK_SHIFT) < 0;
   {$ELSE}
   Additive := False;
   {$ENDIF}
@@ -1143,6 +1144,13 @@ procedure TFilePanelFrame.ShowStatus(const AMessage: string);
 begin
   if Assigned(FStatus) then
     FStatus.ShowMessage(AMessage);
+end;
+
+procedure TFilePanelFrame.ShowPanelBars(APathVisible, AStatusVisible: Boolean);
+begin
+  AddressScroll.Visible := APathVisible;
+  CrumbScroll.Visible := APathVisible;
+  StatusSlot.Visible := AStatusVisible;
 end;
 
 procedure TFilePanelFrame.UpdateRowCaption(AIndex: Integer);

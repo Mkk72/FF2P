@@ -363,7 +363,10 @@ end;
 
 function CompareName(const A, B: TFileEntry): Integer;
 begin
-  Result := CompareText(A.Name, B.Name);
+  if (A.RelativePath <> '') or (B.RelativePath <> '') then
+    Result := CompareText(FileDisplayName(A), FileDisplayName(B))
+  else
+    Result := CompareText(A.Name, B.Name);
 end;
 
 function CompareExtension(const A, B: TFileEntry): Integer;
@@ -552,7 +555,10 @@ end;
 
 function FileDisplayName(const AEntry: TFileEntry): string;
 begin
-  Result := AEntry.Name;
+  if AEntry.RelativePath <> '' then
+    Result := AEntry.RelativePath
+  else
+    Result := AEntry.Name;
   if AEntry.IsDirectory and (AEntry.Name <> '..') then
     Result := Result + '/';
 end;
@@ -595,9 +601,15 @@ end;
 
 function FileDetail(const AEntry: TFileEntry;
   const ARules: TArray<TRowColorRule>): TFileDetailRow;
+var
+  Display: string;
 begin
   Result := Default(TFileDetailRow);
-  Result.Name := AEntry.Name;
+  if AEntry.RelativePath <> '' then
+    Display := AEntry.RelativePath
+  else
+    Display := AEntry.Name;
+  Result.Name := Display;
   if AEntry.Name = '..' then
     Exit;
   Result.SizeText := '<'#$041F#$0430#$043F#$043A#$0430'>';
@@ -608,7 +620,7 @@ begin
     Result.Extension := ExtractFileExt(AEntry.Name);
     if Length(Result.Extension) < Length(AEntry.Name) then
     begin
-      Result.Name := ChangeFileExt(AEntry.Name, '');
+      Result.Name := Copy(Display, 1, Length(Display) - Length(Result.Extension));
       Result.Extension := Copy(Result.Extension, 2, MaxInt);
     end
     else

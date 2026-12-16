@@ -112,7 +112,8 @@ begin
   AHost.RegisterFrameType('files', TFilePanelFactory.Create(TDirectoryJobs.Create(Navigate),
     TWindowsLocationNavigator.Create(AAliases), TShellFileOpener.Create(Settings), AActivity, TPath.GetHomePath, AViewStore,
     TFolderSizeJobs.Create(TMeasureFolder.Create(Reader)), AAppearance, ALanguage, ANavigationStore,
-    AColumnWidthStore, AMaskHistory, AFilterPresets, AActions, AContextMenu));
+    AColumnWidthStore, AMaskHistory, AFilterPresets, AActions, AContextMenu,
+    TBranchDirectoryJobs.Create(TBranchLocation.Create(Reader))));
   AHost.RegisterFrameType('bookmarks.tree', TBookmarkTreeFactory.Create(ABookmarks, ANavigate));
   AHost.RegisterFrameType('bookmarks.bar', TBookmarkBarFactory.Create(ABookmarks, ANavigate, AToggleBookmarkEditor, AMenuSettings));
   AHost.RegisterFrameType('quickfolders.bar', TQuickFoldersFactory.Create(AQuickStore, ANavigate));
@@ -713,6 +714,7 @@ begin
   WorkspaceForm.ConfigureCommandLine(TCommandLineHistoryIni.Create(SettingsName), CommandLauncher);
   SkinDirectory := TPath.Combine(ExtractFilePath(ParamStr(0)), 'skins');
   WorkspaceForm.ConfigureMenuPaths(SkinDirectory, ExtractFileDir(SettingsName));
+  WorkspaceForm.SetWorkspaceBars(LoadWorkspaceBars(SettingsName));
 
   if ASmoke then
   begin

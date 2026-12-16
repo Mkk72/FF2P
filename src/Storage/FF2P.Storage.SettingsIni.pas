@@ -88,6 +88,8 @@ procedure SaveFilePanelAppearance(const AFileName: string;
   const AAppearance: TFilePanelAppearance);
 procedure LoadDrivePadding(const AFileName: string; out ATop, ABottom: Integer);
 function LoadFileRowHeight(const AFileName: string): Integer;
+function LoadWorkspaceBars(const AFileName: string): TWorkspaceBars;
+procedure SaveWorkspaceBars(const AFileName: string; const ABars: TWorkspaceBars);
 
 implementation
 
@@ -105,6 +107,7 @@ const
   Section = 'BookmarkMenus';
   FileSection = 'FilePanels';
   DriveSection = 'DriveButtons';
+  BarsSection = 'Bars';
 
 procedure SaveIniAtomically(AIni: TMemIniFile; const AFileName: string);
 var
@@ -687,6 +690,37 @@ begin
     Ini.WriteBool(FileSection, 'SelectedTextBold', AAppearance.SelectedTextBold);
     Ini.WriteString(FileSection, 'HeaderActiveColor', '#' +
       IntToHex(AAppearance.HeaderActiveColor, 8));
+    Ini.UpdateFile;
+  finally
+    Ini.Free;
+  end;
+end;
+
+function LoadWorkspaceBars(const AFileName: string): TWorkspaceBars;
+var
+  Ini: TMemIniFile;
+  Bar: TWorkspaceBar;
+begin
+  Result := DefaultWorkspaceBars;
+  Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
+  try
+    for Bar := Low(TWorkspaceBar) to High(TWorkspaceBar) do
+      if not Ini.ReadBool(BarsSection, WorkspaceBarKeys[Bar], True) then
+        Exclude(Result, Bar);
+  finally
+    Ini.Free;
+  end;
+end;
+
+procedure SaveWorkspaceBars(const AFileName: string; const ABars: TWorkspaceBars);
+var
+  Ini: TMemIniFile;
+  Bar: TWorkspaceBar;
+begin
+  Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
+  try
+    for Bar := Low(TWorkspaceBar) to High(TWorkspaceBar) do
+      Ini.WriteBool(BarsSection, WorkspaceBarKeys[Bar], Bar in ABars);
     Ini.UpdateFile;
   finally
     Ini.Free;

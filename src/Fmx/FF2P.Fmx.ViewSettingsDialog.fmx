@@ -1,7 +1,7 @@
 object ViewSettingsForm: TViewSettingsForm
   Caption = 'View settings'
   ClientWidth = 380
-  ClientHeight = 220
+  ClientHeight = 410
   Position = OwnerFormCenter
   Padding.Left = 8.000000000000000000
   Padding.Top = 8.000000000000000000
@@ -41,6 +41,68 @@ object ViewSettingsForm: TViewSettingsForm
     Align = Top
     Size.Height = 24.000000000000000000
     Size.PlatformDefault = False
+  end
+  object BarsLabel: TLabel
+    Align = Top
+    Size.Height = 22.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Panel bars'
+  end
+  object ButtonsCheck: TCheckBox
+    Align = Top
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Action buttons'
+    IsChecked = True
+  end
+  object DrivesCheck: TCheckBox
+    Align = Top
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Drives'
+    IsChecked = True
+  end
+  object BookmarksCheck: TCheckBox
+    Align = Top
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Bookmarks'
+    IsChecked = True
+  end
+  object QuickFoldersCheck: TCheckBox
+    Align = Top
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Quick folders'
+    IsChecked = True
+  end
+  object PathCheck: TCheckBox
+    Align = Top
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Path bar'
+    IsChecked = True
+  end
+  object StatusCheck: TCheckBox
+    Align = Top
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Status bar'
+    IsChecked = True
+  end
+  object CommandLineCheck: TCheckBox
+    Align = Top
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Command line'
+    IsChecked = True
+  end
+  object FKeysCheck: TCheckBox
+    Align = Top
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Function keys'
+    IsChecked = True
   end
   object Footer: TLayout
     Align = Bottom

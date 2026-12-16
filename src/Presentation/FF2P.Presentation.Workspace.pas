@@ -8,6 +8,17 @@ uses
   FF2P.Presentation.FolderTabs;
 
 type
+  TWorkspaceBar = (wbButtons, wbDrives, wbBookmarks, wbQuickFolders, wbPath,
+    wbStatus, wbCommandLine, wbFKeys);
+  TWorkspaceBars = set of TWorkspaceBar;
+
+const
+  WorkspaceBarKeys: array[TWorkspaceBar] of string = (
+    'buttons', 'drives', 'bookmarks', 'quickfolders', 'path', 'status',
+    'commandline', 'fkeys'
+  );
+
+type
   TWorkspacePanelState = record
     Id: string;
     Tabs: TFolderTabState;
@@ -58,7 +69,30 @@ function PanelSwitchDestination(const ABindings: TArray<TSkinBinding>;
 
 function ResolvePanelRole(const AId, AActiveId: string; const APanelIds: TArray<string>): string;
 
+function DefaultWorkspaceBars: TWorkspaceBars;
+function WorkspaceBarVisible(const ABars: TWorkspaceBars; ABar: TWorkspaceBar): Boolean;
+function ToggleWorkspaceBar(const ABars: TWorkspaceBars; ABar: TWorkspaceBar): TWorkspaceBars;
+
 implementation
+
+function DefaultWorkspaceBars: TWorkspaceBars;
+begin
+  Result := [Low(TWorkspaceBar)..High(TWorkspaceBar)];
+end;
+
+function WorkspaceBarVisible(const ABars: TWorkspaceBars; ABar: TWorkspaceBar): Boolean;
+begin
+  Result := ABar in ABars;
+end;
+
+function ToggleWorkspaceBar(const ABars: TWorkspaceBars; ABar: TWorkspaceBar): TWorkspaceBars;
+begin
+  Result := ABars;
+  if ABar in Result then
+    Exclude(Result, ABar)
+  else
+    Include(Result, ABar);
+end;
 
 function ResolvePanelRole(const AId, AActiveId: string; const APanelIds: TArray<string>): string;
 begin

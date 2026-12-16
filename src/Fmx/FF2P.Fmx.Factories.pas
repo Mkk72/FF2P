@@ -24,6 +24,7 @@ type
   TFilePanelFactory = class(TInterfacedObject, IFrameFactory)
   private
     FJobs: IDirectoryJobs;
+    FBranchJobs: IBranchDirectoryJobs;
     FSizeJobs: IFolderSizeJobs;
     FAppearance: TFilePanelAppearance;
     FLanguage: IUiLanguage;
@@ -45,7 +46,8 @@ type
       const ALanguage: IUiLanguage; const ANavigationStore: IPanelNavigationStore;
       const AColumnWidthStore: IFileColumnWidthStore; const AMaskHistory: IFileMaskHistory;
       const AFilterPresets: IFileFilterPresetStore; const AActions: IActionDispatcher;
-      const ASystemContextMenu: ISystemContextMenu);
+      const ASystemContextMenu: ISystemContextMenu;
+      const ABranchJobs: IBranchDirectoryJobs = nil);
     function MakeFrame(const ASpec: TFrameSpec): TFrameInstance;
   end;
 
@@ -60,10 +62,12 @@ constructor TFilePanelFactory.Create(const AJobs: IDirectoryJobs; const ANavigat
       const ALanguage: IUiLanguage; const ANavigationStore: IPanelNavigationStore;
       const AColumnWidthStore: IFileColumnWidthStore; const AMaskHistory: IFileMaskHistory;
       const AFilterPresets: IFileFilterPresetStore; const AActions: IActionDispatcher;
-      const ASystemContextMenu: ISystemContextMenu);
+      const ASystemContextMenu: ISystemContextMenu;
+      const ABranchJobs: IBranchDirectoryJobs);
 begin
   inherited Create;
   FJobs := AJobs;
+  FBranchJobs := ABranchJobs;
   FSizeJobs := ASizeJobs;
   FAppearance := AAppearance;
   FLanguage := ALanguage;
@@ -95,7 +99,7 @@ begin
     Frame.ClearFilterButton.Hint := UiText(FLanguage, 'panel.filter.clear.hint', 'Clear the file filter');
     Frame.FilterPresetButton.Text := UiText(FLanguage, 'panel.filter.preset', 'Preset');
     Result.FilePresenter := TFilePanelPresenter.Create(ASpec.Id, Frame,
-      FJobs, FNavigator, FOpener, FActivity, FSizeJobs);
+      FJobs, FNavigator, FOpener, FActivity, FSizeJobs, FBranchJobs);
     Frame.Attach(Result.FilePresenter);
     Frame.ConfigureFileActions(FActions, ASpec.Id,
       UiText(FLanguage, 'menu.saveclipboard', 'Save clipboard to current folder'));

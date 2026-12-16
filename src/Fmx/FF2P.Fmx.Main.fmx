@@ -457,6 +457,53 @@ object WorkspaceForm: TWorkspaceForm
         Tag = 34
         OnClick = WorkspaceMenuClick
       end
+      object MenuBranchView: TMenuItem
+        Text = 'Flat list (Ctrl+B)'
+        OnClick = ToggleBranchViewClick
+      end
+      object MenuBars: TMenuItem
+        Text = 'Panel bars'
+        object MenuBarButtons: TMenuItem
+          Text = 'Action buttons'
+          Tag = 0
+          OnClick = ToggleBarMenuClick
+        end
+        object MenuBarDrives: TMenuItem
+          Text = 'Drives'
+          Tag = 1
+          OnClick = ToggleBarMenuClick
+        end
+        object MenuBarBookmarks: TMenuItem
+          Text = 'Bookmarks'
+          Tag = 2
+          OnClick = ToggleBarMenuClick
+        end
+        object MenuBarQuickFolders: TMenuItem
+          Text = 'Quick folders'
+          Tag = 3
+          OnClick = ToggleBarMenuClick
+        end
+        object MenuBarPath: TMenuItem
+          Text = 'Path bar'
+          Tag = 4
+          OnClick = ToggleBarMenuClick
+        end
+        object MenuBarStatus: TMenuItem
+          Text = 'Status bar'
+          Tag = 5
+          OnClick = ToggleBarMenuClick
+        end
+        object MenuBarCommandLine: TMenuItem
+          Text = 'Command line'
+          Tag = 6
+          OnClick = ToggleBarMenuClick
+        end
+        object MenuBarFKeys: TMenuItem
+          Text = 'Function keys'
+          Tag = 7
+          OnClick = ToggleBarMenuClick
+        end
+      end
       object MenuFilter: TMenuItem
         Text = 'Enter file mask'
         Tag = 13

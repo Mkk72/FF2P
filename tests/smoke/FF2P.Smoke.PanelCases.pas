@@ -18,6 +18,7 @@ uses
   FF2P.Core.CommandRegistry,
   FF2P.Presentation.FolderTabs,
   FF2P.Presentation.FileView,
+  FF2P.Presentation.Cancellation,
   FF2P.Presentation.SplitRatio,
   System.Generics.Collections,
   FF2P.Core.FilePorts,
@@ -70,6 +71,21 @@ type
     function Cancelled(AIndex: Integer): Boolean;
     procedure Complete(AIndex: Integer; AStatus: TOperationStatus;
       const AFileName: string = 'report.txt');
+  end;
+
+  TTestBranchJobs = class(TInterfacedObject, IBranchDirectoryJobs)
+  public
+    Requested: TFileLocation;
+    Cancellation: IOperationCancellation;
+    Callback: TDirectoryCompletion;
+    procedure ReadBranch(const ALocation: TFileLocation; const ACancellation: IOperationCancellation;
+      const ACompleted: TDirectoryCompletion);
+  end;
+
+  TTreeDirectoryReader = class(TInterfacedObject, IDirectoryReader)
+  public
+    function List(const ADirectory: TFileLocation; const AContext: TOperationContext;
+      out AEntries: TArray<TFileEntry>): TOperationOutcome;
   end;
 
   TTestView = class(TInterfacedObject, IFilePanelView)
@@ -133,6 +149,49 @@ begin
     Data.Entries[1].Location.Path := Job.Location.Path + '\' + AFileName;
   end;
   Job.Callback(TOperationOutcome.Create(AStatus, 'Read failed'), Data);
+end;
+
+procedure TTestBranchJobs.ReadBranch(const ALocation: TFileLocation;
+  const ACancellation: IOperationCancellation; const ACompleted: TDirectoryCompletion);
+begin
+  Requested := ALocation;
+  Cancellation := ACancellation;
+  Callback := ACompleted;
+end;
+
+function TTreeDirectoryReader.List(const ADirectory: TFileLocation;
+  const AContext: TOperationContext; out AEntries: TArray<TFileEntry>): TOperationOutcome;
+
+  procedure Add(const AName: string; AIsDirectory, AIsReparsePoint: Boolean);
+  var
+    Entry: TFileEntry;
+  begin
+    Entry := Default(TFileEntry);
+    Entry.Name := AName;
+    Entry.Location := LocalLocation(IncludeTrailingPathDelimiter(ADirectory.Path) + AName);
+    Entry.IsDirectory := AIsDirectory;
+    Entry.IsReparsePoint := AIsReparsePoint;
+    AEntries := AEntries + [Entry];
+  end;
+
+begin
+  AEntries := nil;
+  if SameText(ADirectory.Path, 'C:\root') then
+  begin
+    Add('root.txt', False, False);
+    Add('sub', True, False);
+    Add('link', True, True);
+  end
+  else if SameText(ADirectory.Path, 'C:\root\sub') then
+  begin
+    Add('child.txt', False, False);
+    Add('deep', True, False);
+  end
+  else if SameText(ADirectory.Path, 'C:\root\sub\deep') then
+    Add('leaf.log', False, False)
+  else if SameText(ADirectory.Path, 'C:\root\link') then
+    Add('hidden.txt', False, False);
+  Result := TOperationOutcome.Create(osSucceeded);
 end;
 
 procedure TTestView.ShowDirectory(const APath: string; const ARows: TArray<string>);
@@ -840,10 +899,128 @@ begin
   end;
 end;
 
+procedure CheckFlatList;
+var
+  Reader: IDirectoryReader;
+  Operation: TBranchLocation;
+  Outcome: TOperationOutcome;
+  Contents, Data: TDirectoryContents;
+  Context: TOperationContext;
+  Cancel: ICancellationSource;
+  Entry: TFileEntry;
+  DirectoryCount: Integer;
+  Jobs: TTestJobs;
+  JobsPort: IDirectoryJobs;
+  BranchJobs: TTestBranchJobs;
+  BranchPort: IBranchDirectoryJobs;
+  ViewObject: TTestView;
+  View: IFilePanelView;
+  Panel: TFilePanelPresenter;
+
+  function HasEntry(const ARelativePath, AName: string): Boolean;
+  var
+    Index: Integer;
+  begin
+    Result := False;
+    for Index := 0 to High(Contents.Entries) do
+      if (Contents.Entries[Index].RelativePath = ARelativePath) and
+        (Contents.Entries[Index].Name = AName) and
+        not Contents.Entries[Index].IsDirectory then
+        Exit(True);
+  end;
+
+begin
+  Reader := TTreeDirectoryReader.Create;
+  Operation := TBranchLocation.Create(Reader);
+  Context := Default(TOperationContext);
+  Outcome := Operation.Execute(LocalLocation('C:\root'), Context, Contents);
+  Check((Outcome.Status = osSucceeded) and (Length(Contents.Entries) = 3) and
+    HasEntry('root.txt', 'root.txt') and HasEntry('sub\child.txt', 'child.txt') and
+    HasEntry('sub\deep\leaf.log', 'leaf.log'),
+    'flat list recursively collects files with relative paths');
+  DirectoryCount := 0;
+  for Entry in Contents.Entries do
+    if Entry.IsDirectory then
+      Inc(DirectoryCount);
+  Check((DirectoryCount = 0) and not HasEntry('link\hidden.txt', 'hidden.txt'),
+    'flat list omits directories and does not follow reparse points');
+  Entry := Default(TFileEntry);
+  for Entry in Contents.Entries do
+    if Entry.Name = 'child.txt' then
+      Break;
+  Check((FileDisplayName(Entry) = 'sub\child.txt') and
+    (FileDetail(Entry).Name = 'sub\child') and (FileDetail(Entry).Extension = 'txt'),
+    'flat list displays the relative path while keeping the real file name');
+  Cancel := TCancellationSource.Create;
+  Cancel.Cancel;
+  Context.Cancellation := Cancel;
+  Outcome := Operation.Execute(LocalLocation('C:\root'), Context, Data);
+  Check(Outcome.Status = osCancelled, 'flat list stops on cancellation');
+
+  Jobs := TTestJobs.Create;
+  JobsPort := Jobs;
+  BranchJobs := TTestBranchJobs.Create;
+  BranchPort := BranchJobs;
+  ViewObject := TTestView.Create;
+  View := ViewObject;
+  Panel := TFilePanelPresenter.Create('files.test', View, JobsPort,
+    TWindowsLocationNavigator.Create, TTestOpener.Create, TWorkspaceActivity.Create,
+    nil, BranchPort);
+  try
+    Panel.Navigate('C:\root');
+    Jobs.Complete(0, osSucceeded);
+    Panel.ToggleBranchView;
+    Data := Default(TDirectoryContents);
+    Data.Location := LocalLocation('C:\root');
+    SetLength(Data.Entries, 1);
+    Data.Entries[0].Name := 'leaf.log';
+    Data.Entries[0].RelativePath := 'sub\deep\leaf.log';
+    Data.Entries[0].Location := LocalLocation('C:\root\sub\deep\leaf.log');
+    BranchJobs.Callback(TOperationOutcome.Create(osSucceeded), Data);
+    Check(Panel.BranchActive and (BranchJobs.Requested.Path = 'C:\root') and
+      (Length(ViewObject.Rows) >= 2) and (ViewObject.Rows[1] = 'sub\deep\leaf.log'),
+      'Ctrl+B switches the panel to a flat list of nested files');
+    Panel.ToggleBranchView;
+    Jobs.Complete(1, osSucceeded, 'back.txt');
+    Check(not Panel.BranchActive and (Length(ViewObject.Rows) >= 3) and
+      (ViewObject.Rows[2] = 'back.txt'),
+      'leaving the flat list reloads the ordinary directory');
+  finally
+    Panel.Free;
+  end;
+end;
+
+procedure CheckWorkspaceBars;
+var
+  Bars: TWorkspaceBars;
+  Root, FileName: string;
+begin
+  Bars := DefaultWorkspaceBars;
+  Check(Bars = [Low(TWorkspaceBar)..High(TWorkspaceBar)],
+    'all workspace bars are visible by default');
+  Bars := ToggleWorkspaceBar(Bars, wbDrives);
+  Check(not WorkspaceBarVisible(Bars, wbDrives) and
+    WorkspaceBarVisible(Bars, wbButtons) and WorkspaceBarVisible(Bars, wbCommandLine),
+    'bar toggle hides only the selected bar');
+  Check(WorkspaceBarVisible(ToggleWorkspaceBar(Bars, wbDrives), wbDrives),
+    'second bar toggle restores visibility');
+  Root := CreateSmokeRoot('Bars');
+  try
+    FileName := TPath.Combine(Root, 'ff2p.ini');
+    Check(LoadWorkspaceBars(FileName) = DefaultWorkspaceBars,
+      'missing bar settings keep all bars visible');
+    SaveWorkspaceBars(FileName, Bars);
+    Check(LoadWorkspaceBars(FileName) = Bars,
+      'bar visibility persists in the INI');
+  finally
+    RemoveSmokeRoot(Root);
+  end;
+end;
+
 procedure CheckRowColors;
 var
-  Entry: TFileEntry;
   Rules: TArray<TRowColorRule>;
+  Entry: TFileEntry;
 begin
   Entry := Default(TFileEntry);
   Entry.Name := 'readme.txt';
@@ -1095,7 +1272,9 @@ begin
   CheckFileIcons;
   CheckSummary;
   CheckFileVisibility;
-  Writeln('B2 Headless Tests Found: 30; Passed: 30');
+  CheckFlatList;
+  CheckWorkspaceBars;
+  Writeln('B2 Headless Tests Found: 41; Passed: 41');
 end;
 
 end.
