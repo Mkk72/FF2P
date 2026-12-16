@@ -37,13 +37,15 @@ type
     FMaskHistory: IFileMaskHistory;
     FFilterPresets: IFileFilterPresetStore;
     FActions: IActionDispatcher;
+    FSystemContextMenu: ISystemContextMenu;
   public
     constructor Create(const AJobs: IDirectoryJobs; const ANavigator: ILocationNavigator;
       const AOpener: IFileOpen; const AActivity: IPanelActivity; const ADefaultDirectory: string;
       const AViewStore: IFileViewStore; const ASizeJobs: IFolderSizeJobs; const AAppearance: TFilePanelAppearance;
       const ALanguage: IUiLanguage; const ANavigationStore: IPanelNavigationStore;
       const AColumnWidthStore: IFileColumnWidthStore; const AMaskHistory: IFileMaskHistory;
-      const AFilterPresets: IFileFilterPresetStore; const AActions: IActionDispatcher);
+      const AFilterPresets: IFileFilterPresetStore; const AActions: IActionDispatcher;
+      const ASystemContextMenu: ISystemContextMenu);
     function MakeFrame(const ASpec: TFrameSpec): TFrameInstance;
   end;
 
@@ -57,7 +59,8 @@ constructor TFilePanelFactory.Create(const AJobs: IDirectoryJobs; const ANavigat
       const AViewStore: IFileViewStore; const ASizeJobs: IFolderSizeJobs; const AAppearance: TFilePanelAppearance;
       const ALanguage: IUiLanguage; const ANavigationStore: IPanelNavigationStore;
       const AColumnWidthStore: IFileColumnWidthStore; const AMaskHistory: IFileMaskHistory;
-      const AFilterPresets: IFileFilterPresetStore; const AActions: IActionDispatcher);
+      const AFilterPresets: IFileFilterPresetStore; const AActions: IActionDispatcher;
+      const ASystemContextMenu: ISystemContextMenu);
 begin
   inherited Create;
   FJobs := AJobs;
@@ -69,6 +72,7 @@ begin
   FMaskHistory := AMaskHistory;
   FFilterPresets := AFilterPresets;
   FActions := AActions;
+  FSystemContextMenu := ASystemContextMenu;
   FNavigator := ANavigator;
   FOpener := AOpener;
   FActivity := AActivity;
@@ -95,6 +99,7 @@ begin
     Frame.Attach(Result.FilePresenter);
     Frame.ConfigureFileActions(FActions, ASpec.Id,
       UiText(FLanguage, 'menu.saveclipboard', 'Save clipboard to current folder'));
+    Frame.ConfigureSystemContextMenu(FSystemContextMenu);
     Frame.OnDropFiles :=
       procedure(const ARequest: TFileDragRequest; const ATargetPanelId: string;
         const ADestination: TFileLocation)

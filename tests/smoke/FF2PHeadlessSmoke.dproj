@@ -78,6 +78,9 @@
     <DCCReference Include="..\..\src\Core\FF2P.Core.FileClipboard.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.FileClipboard.pas"/>
     <DCCReference Include="FF2P.Smoke.FileClipboardCases.pas"/>
+    <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.ContextMenu.pas"/>
+    <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.ShellContextMenu.pas"/>
+    <DCCReference Include="FF2P.Smoke.ContextMenuCases.pas"/>
     <BuildConfiguration Include="Debug">
       <Key>Cfg_Debug</Key>
     </BuildConfiguration>

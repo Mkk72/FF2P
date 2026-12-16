@@ -55,6 +55,7 @@ uses
   FF2P.Windows.FileSources,
   FF2P.Windows.Navigation,
   FF2P.Windows.ShellFiles,
+  FF2P.Windows.ShellContextMenu,
   FF2P.Windows.FileCopy,
   FF2P.Windows.ExternalPrograms,
   FF2P.Presentation.ExternalPrograms,
@@ -97,7 +98,7 @@ procedure RegisterFactories(AHost: TFrameHost; const AActivity: IPanelActivity;
   const ALanguage: IUiLanguage; const ANavigationStore: IPanelNavigationStore;
   const AColumnWidthStore: IFileColumnWidthStore; const AMaskHistory: IFileMaskHistory;
   const AFilterPresets: IFileFilterPresetStore; const AToolbarStore: IToolbarStore;
-  const AToolbarDefaults: TToolbarDefaults);
+  const AToolbarDefaults: TToolbarDefaults; const AContextMenu: ISystemContextMenu);
 var
   Settings: TShellSettings;
   ToolbarRuns: array[TToolbarKind] of TToolbarRun;
@@ -111,7 +112,7 @@ begin
   AHost.RegisterFrameType('files', TFilePanelFactory.Create(TDirectoryJobs.Create(Navigate),
     TWindowsLocationNavigator.Create(AAliases), TShellFileOpener.Create(Settings), AActivity, TPath.GetHomePath, AViewStore,
     TFolderSizeJobs.Create(TMeasureFolder.Create(Reader)), AAppearance, ALanguage, ANavigationStore,
-    AColumnWidthStore, AMaskHistory, AFilterPresets, AActions));
+    AColumnWidthStore, AMaskHistory, AFilterPresets, AActions, AContextMenu));
   AHost.RegisterFrameType('bookmarks.tree', TBookmarkTreeFactory.Create(ABookmarks, ANavigate));
   AHost.RegisterFrameType('bookmarks.bar', TBookmarkBarFactory.Create(ABookmarks, ANavigate, AToggleBookmarkEditor, AMenuSettings));
   AHost.RegisterFrameType('quickfolders.bar', TQuickFoldersFactory.Create(AQuickStore, ANavigate));
@@ -542,6 +543,8 @@ var
   ClipboardFixture: TClipboardSmokeReader;
   SmokeClipboard: string;
   CommandLauncher: TCommandLauncher;
+  ShellSettings: TShellSettings;
+  SystemContextMenu: ISystemContextMenu;
   CommandShell, SmokeCommand, SmokeCommandDirectory: string;
 begin
   Application.Initialize;
@@ -621,6 +624,14 @@ begin
   DirectoryWatchEnabled := not ASmoke;
   if ASmoke then
     SmokeDriver := TFileOperationModalDriver.Create(WorkspaceForm);
+  SystemContextMenu := nil;
+  if not ASmoke then
+  begin
+    ShellSettings := Default(TShellSettings);
+    ShellSettings.UiMode := suInteractive;
+    ShellSettings.OwnerWindow := WindowHandleToPlatform(WorkspaceForm.Handle).Wnd;
+    SystemContextMenu := TWindowsShellContextMenu.Create(ShellSettings);
+  end;
   ConfigureCopy(WorkspaceForm, Host, ActivityObject, ASmoke, ASmokeRoot, Language, Actions, SmokeDriver);
   ToggleEditor :=
     procedure
@@ -646,7 +657,7 @@ begin
       Result := nil;
       if not ASmoke then
         Result := ReadCommanderToolbars(TPath.Combine(GetEnvironmentVariable('ProgramFiles(x86)'), 'Total Commander'));
-    end);
+    end, SystemContextMenu);
   ConfigureSearch(WorkspaceForm, Host, ActivityObject, Aliases, Language, ProfileDirectory, SettingsName);
   ConfigureExternalPrograms(WorkspaceForm, Host, Actions, SettingsName, Language);
   if ASmoke then
@@ -717,6 +728,7 @@ begin
           Result := SmokeClipboard;
         end);
       RunClipboardSaveSmoke(WorkspaceForm, Host, ASmokeRoot, ClipboardFixture);
+      RunContextMenuSmoke(WorkspaceForm, Host, ASmokeRoot);
       RunToolbarSmoke(WorkspaceForm, SkinDirectory, ASmokeRoot);
       RunWorkspaceSessionSmoke(WorkspaceForm, Host, SkinDirectory, ASmokeRoot);
       RunCommandLineSmoke(WorkspaceForm, Host, SkinDirectory, ASmokeRoot,

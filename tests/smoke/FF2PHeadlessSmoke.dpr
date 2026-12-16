@@ -66,7 +66,10 @@ uses
   FF2P.Windows.FileCopy in '..\..\src\Platform\Windows\FF2P.Windows.FileCopy.pas',
   FF2P.Core.FileClipboard in '..\..\src\Core\FF2P.Core.FileClipboard.pas',
   FF2P.Presentation.FileClipboard in '..\..\src\Presentation\FF2P.Presentation.FileClipboard.pas',
-  FF2P.Smoke.FileClipboardCases in 'FF2P.Smoke.FileClipboardCases.pas';
+  FF2P.Smoke.FileClipboardCases in 'FF2P.Smoke.FileClipboardCases.pas',
+  FF2P.Presentation.ContextMenu in '..\..\src\Presentation\FF2P.Presentation.ContextMenu.pas',
+  FF2P.Windows.ShellContextMenu in '..\..\src\Platform\Windows\FF2P.Windows.ShellContextMenu.pas',
+  FF2P.Smoke.ContextMenuCases in 'FF2P.Smoke.ContextMenuCases.pas';
 
 begin
   try
@@ -84,6 +87,7 @@ begin
     RunJobManagerSmoke;
     RunFileDragSmoke;
     RunFileClipboardSmoke;
+    RunContextMenuSmoke;
     RunViewSmoke;
     RunBookmarkSmoke;
     RunCopySmoke;

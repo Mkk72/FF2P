@@ -95,6 +95,11 @@ type
       const AContext: TOperationContext): TOperationOutcome;
   end;
 
+  ISystemContextMenu = interface
+    function Show(const ATargets: TArray<TFileLocation>; ABackground: Boolean;
+      AScreenX, AScreenY: Integer): TOperationOutcome;
+  end;
+
   TVolumeInfo = record
     Root: TFileLocation;
     IsNetwork: Boolean;

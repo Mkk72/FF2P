@@ -33,6 +33,7 @@
     <DCCReference Include="src\Core\FF2P.Core.Archives.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.Archives.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.DirectoryWatch.pas"/>    <DCCReference Include="src\Platform\Windows\FF2P.Windows.FileCopy.pas"/>
+    <DCCReference Include="src\Platform\Windows\FF2P.Windows.ShellContextMenu.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.Conflicts.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.Skin.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.ExternalPrograms.pas"/>
@@ -41,6 +42,7 @@
     <DCCReference Include="src\Presentation\FF2P.Presentation.ClipboardSave.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.ClipboardFiles.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.FileTextCopy.pas"/>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.ContextMenu.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.SplitRatio.pas"/>
     <DCCReference Include="src\Storage\FF2P.Storage.SkinJson.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.Workspace.pas"/>

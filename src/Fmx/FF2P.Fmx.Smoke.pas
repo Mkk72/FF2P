@@ -138,6 +138,8 @@ procedure RunCopyFmxSmoke(AForm: TWorkspaceForm; AHost: TFrameHost; const ASkinD
 procedure RunClipboardSaveSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
   const ASmokeRoot: string; AClipboard: TClipboardSmokeReader);
 
+procedure RunContextMenuSmoke(AForm: TWorkspaceForm; AHost: TFrameHost; const ASmokeRoot: string);
+
 procedure RunFileTextCopySmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
   const ASkinDirectory, ASmokeRoot: string; const ARead: TFunc<string>);
 procedure RunCommandLineSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
@@ -162,6 +164,16 @@ type
   public
     Requests: Integer;
     procedure Reject(Sender: TObject; var ACanClose: Boolean);
+  end;
+
+  TContextMenuProbe = class(TInterfacedObject, ISystemContextMenu)
+  public
+    Calls: Integer;
+    Targets: TArray<TFileLocation>;
+    Background: Boolean;
+    ShowX, ShowY: Integer;
+    function Show(const ATargets: TArray<TFileLocation>; ABackground: Boolean;
+      AScreenX, AScreenY: Integer): TOperationOutcome;
   end;
 
   TSearchResultLauncherFixture = class(TInterfacedObject, IExternalProgramLauncher)
@@ -197,6 +209,17 @@ begin
   ProgramPath := AExecutable;
   FilePath := AFile.Path;
   Result := TOperationOutcome.Create(osSucceeded);
+end;
+
+function TContextMenuProbe.Show(const ATargets: TArray<TFileLocation>;
+  ABackground: Boolean; AScreenX, AScreenY: Integer): TOperationOutcome;
+begin
+  Inc(Calls);
+  Targets := ATargets;
+  Background := ABackground;
+  ShowX := AScreenX;
+  ShowY := AScreenY;
+  Result := TOperationOutcome.Create(osCancelled);
 end;
 
 procedure TSearchDialogJobsFixture.Submit(const AQuery: TFileSearchRequest;
@@ -2878,6 +2901,96 @@ begin
   Frame.SaveClipboardItem.OnClick(Frame.SaveClipboardItem);
   Check(Length(TDirectory.GetFiles(Root)) = 3, 'empty clipboard creates no file');
   WriteSmokeLine('Clipboard Save FMX Tests Found: 7; Passed: 7');
+end;
+
+procedure RunContextMenuSmoke(AForm: TWorkspaceForm; AHost: TFrameHost; const ASmokeRoot: string);
+const
+  AlphaName = 'alpha.txt';
+  BetaName = 'beta.txt';
+var
+  Root, AlphaPath, BetaPath: string;
+  Panel: TFilePanelPresenter;
+  Frame: TFilePanelFrame;
+  ProbeObject: TContextMenuProbe;
+  Probe: ISystemContextMenu;
+begin
+  Root := TPath.Combine(ASmokeRoot, 'context menu');
+  TDirectory.CreateDirectory(Root);
+  AlphaPath := TPath.Combine(Root, AlphaName);
+  BetaPath := TPath.Combine(Root, BetaName);
+  TFile.WriteAllText(AlphaPath, 'alpha', TEncoding.ASCII);
+  TFile.WriteAllText(BetaPath, 'beta', TEncoding.ASCII);
+  Panel := AHost.FindFilePanel('files.left');
+  Panel.Navigate(Root);
+  Check(WaitForDirectory(Panel, Root) and WaitForNamedRow(Panel, 1, AlphaPath, False) and
+    WaitForNamedRow(Panel, 2, BetaPath, False) and AHost.FocusFilePanel('files.left'),
+    'the context menu fixtures are ready');
+  Frame := AHost.ActiveFileFrame;
+  ProbeObject := TContextMenuProbe.Create;
+  Probe := ProbeObject;
+  Frame.ConfigureSystemContextMenu(Probe);
+  try
+    Check((Frame.DetailGrid.PopupMenu = Frame.FileContextMenu) and
+      (Frame.ContextHoldTimer.Interval = 100) and not Frame.ContextHoldTimer.Enabled,
+      'the FF2P context menu and hold timer stay ready by default');
+
+    Panel.SelectionPresenter.HandleCommand('selection.clear-all');
+    Panel.Select(1);
+    Frame.ShowSystemMenuFromKeyboard;
+    Check((ProbeObject.Calls = 1) and not ProbeObject.Background and
+      (Length(ProbeObject.Targets) = 1) and (ProbeObject.Targets[0].Path = AlphaPath),
+      'Shift+F10 opens the system menu for the cursor item');
+
+    Panel.SelectionPresenter.HandleCommand('selection.clear-all');
+    Panel.Select(1);
+    Panel.SelectionPresenter.HandleKey('Insert');
+    Panel.Select(2);
+    Frame.ShowSystemMenuFromKeyboard;
+    Check((ProbeObject.Calls = 2) and not ProbeObject.Background and
+      (Length(ProbeObject.Targets) = 1) and (ProbeObject.Targets[0].Path = AlphaPath),
+      'marked items override the cursor for the system menu');
+
+    Panel.Select(2);
+    Panel.SelectionPresenter.HandleKey('Insert');
+    Frame.ShowSystemMenuFromKeyboard;
+    Check((ProbeObject.Calls = 3) and not ProbeObject.Background and
+      (Length(ProbeObject.Targets) = 2) and
+      (ProbeObject.Targets[0].Path = AlphaPath) and (ProbeObject.Targets[1].Path = BetaPath),
+      'the system menu receives every marked item');
+
+    Panel.SelectionPresenter.HandleCommand('selection.clear-all');
+    Panel.Select(0);
+    Frame.ShowSystemMenuFromKeyboard;
+    Check((ProbeObject.Calls = 4) and ProbeObject.Background and
+      (Length(ProbeObject.Targets) = 1) and (ProbeObject.Targets[0].Path = Root),
+      'Shift+F10 on the parent row opens the folder system menu');
+
+    Frame.DetailGrid.OnMouseDown(Frame.DetailGrid, TMouseButton.mbRight, [], 10,
+      Frame.DetailGrid.Height - 4);
+    Check(Frame.ContextHoldTimer.Enabled and (Frame.DetailGrid.PopupMenu = Frame.FileContextMenu),
+      'a right press arms the hold timer without changing the FF2P menu');
+    Frame.DetailGrid.OnMouseUp(Frame.DetailGrid, TMouseButton.mbRight, [], 10,
+      Frame.DetailGrid.Height - 4);
+    Check((ProbeObject.Calls = 4) and not Frame.ContextHoldTimer.Enabled and
+      (Frame.DetailGrid.PopupMenu = Frame.FileContextMenu),
+      'a short right click keeps the FF2P context menu');
+
+    Frame.DetailGrid.OnMouseDown(Frame.DetailGrid, TMouseButton.mbRight, [], 10,
+      Frame.DetailGrid.Height - 4);
+    TThread.Sleep(1100);
+    Frame.ContextHoldTimerTick(Frame.ContextHoldTimer);
+    Check(Frame.DetailGrid.PopupMenu = nil,
+      'holding the right button detaches the FF2P menu before release');
+    Frame.DetailGrid.OnMouseUp(Frame.DetailGrid, TMouseButton.mbRight, [], 10,
+      Frame.DetailGrid.Height - 4);
+    Check((ProbeObject.Calls = 5) and ProbeObject.Background and
+      (Length(ProbeObject.Targets) = 1) and (ProbeObject.Targets[0].Path = Root) and
+      (Frame.DetailGrid.PopupMenu = Frame.FileContextMenu),
+      'releasing a long right hold opens the folder system menu and restores the FF2P menu');
+  finally
+    Frame.ConfigureSystemContextMenu(nil);
+  end;
+  WriteSmokeLine('Context Menu FMX Tests Found: 10; Passed: 10');
 end;
 
 procedure TToolbarDialogProbe.Respond(Sender: TObject);

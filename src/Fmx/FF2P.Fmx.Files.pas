@@ -41,7 +41,8 @@ uses
   FF2P.Presentation.Search,
   FF2P.Presentation.Actions,
   FF2P.Presentation.FileVerbs,
-  FF2P.Presentation.FileTextCopy;
+  FF2P.Presentation.FileTextCopy,
+  FF2P.Presentation.ContextMenu;
 
 type
   TFileDropEvent = reference to procedure(const ARequest: TFileDragRequest;
@@ -66,6 +67,7 @@ type
     FilterPresetButton: TButton;
     ModeButton: TButton;
     DetailGrid: TStringGrid;
+    ContextHoldTimer: TTimer;
     FileContextMenu: TPopupMenu;
     SaveClipboardItem: TMenuItem;
     ContextOpenWithItem: TMenuItem;
@@ -97,6 +99,7 @@ type
     procedure ContextUncClick(Sender: TObject);
     procedure ContextPlaceClick(Sender: TObject);
     procedure InvokeContextCommand(const ACommandId: string);
+    procedure ContextHoldTimerTick(Sender: TObject);
     procedure DropCopyItemClick(Sender: TObject);
     procedure DropMoveItemClick(Sender: TObject);
     procedure DropShortcutItemClick(Sender: TObject);
@@ -163,6 +166,10 @@ type
     FLastEscapeTick: Cardinal;
     FDropRequest: TFileDragRequest;
     FDropDestination: TFileLocation;
+    FRightHold: TRightHoldDetector;
+    FSystemContextMenu: ISystemContextMenu;
+    FHoldTracking, FHoldBackground, FHoldPopupDetached: Boolean;
+    procedure ShowSystemContextMenu(ABackground: Boolean; AX, AY: Single);
     procedure StartDirectoryWatch(const APath: string);
     procedure UpdateCrumbs(const APath: string);
     procedure CrumbClick(Sender: TObject);
@@ -183,6 +190,8 @@ type
     procedure ApplyAppearance(const AAppearance: TFilePanelAppearance);
     procedure Attach(APresenter: TFilePanelPresenter);
     procedure ConfigureFileActions(const AActions: IActionDispatcher; const APanelId, AClipboardCaption: string);
+    procedure ConfigureSystemContextMenu(const AService: ISystemContextMenu);
+    procedure ShowSystemMenuFromKeyboard;
     procedure ConfigureColumnWidths(const AStore: IFileColumnWidthStore; const ASkin, APanel: string);
     procedure ConfigureFilter(const AHistory: IFileMaskHistory; const APresets: IFileFilterPresetStore;
       const ALanguage: IUiLanguage);
@@ -239,6 +248,7 @@ begin
   FIconCache := TDictionary<string, FMX.Graphics.TBitmap>.Create;
   FCursor := -1;
   FAddressHistory := TStringList.Create;
+  FRightHold := TRightHoldDetector.Create(1000, 4);
   FSettings := DefaultFileViewSettings;
   FDetailedNameWidth := NameColumn.Width;
   FAddressScroll := THorizontalControlRow.Create(AddressScroll, AddressBar,
@@ -270,6 +280,7 @@ begin
   FreeAndNil(FAddressScroll);
   FreeAndNil(FColumnsScroll);
   FreeAndNil(FColumnWidths);
+  FreeAndNil(FRightHold);
   FFolderDrag.Free;
   FTransferDrag.Free;
   FPresenter.Free;
@@ -888,6 +899,53 @@ begin
   SaveClipboardItem.Text := AClipboardCaption;
 end;
 
+procedure TFilePanelFrame.ConfigureSystemContextMenu(const AService: ISystemContextMenu);
+begin
+  FSystemContextMenu := AService;
+end;
+
+procedure TFilePanelFrame.ShowSystemMenuFromKeyboard;
+begin
+  ShowSystemContextMenu(False, DetailGrid.Width / 2, DetailGrid.Height / 2);
+end;
+
+procedure TFilePanelFrame.ShowSystemContextMenu(ABackground: Boolean; AX, AY: Single);
+var
+  Targets: TContextMenuTargets;
+  ScreenPoint: TPointF;
+  Outcome: TOperationOutcome;
+begin
+  if not Assigned(FSystemContextMenu) or not Assigned(FPresenter) then
+    Exit;
+  Targets := ResolveContextMenuTargets(FPresenter.SelectedEntries, FPresenter.CurrentLocation,
+    ABackground);
+  ScreenPoint := DetailGrid.LocalToScreen(PointF(AX, AY));
+  Outcome := FSystemContextMenu.Show(Targets.Locations, Targets.Background,
+    Round(ScreenPoint.X), Round(ScreenPoint.Y));
+  if Outcome.Status = osSucceeded then
+    FPresenter.Refresh
+  else if Outcome.MessageText <> '' then
+    ShowStatus(Outcome.MessageText);
+end;
+
+procedure TFilePanelFrame.ContextHoldTimerTick(Sender: TObject);
+begin
+  if not FHoldTracking or not Assigned(FRightHold) then
+  begin
+    ContextHoldTimer.Enabled := False;
+    Exit;
+  end;
+  if FRightHold.Due(GetTickCount) then
+  begin
+    ContextHoldTimer.Enabled := False;
+    if not FHoldPopupDetached then
+    begin
+      DetailGrid.PopupMenu := nil;
+      FHoldPopupDetached := True;
+    end;
+  end;
+end;
+
 procedure TFilePanelFrame.SaveClipboardClick(Sender: TObject);
 var
   Binding: TSkinBinding;
@@ -991,6 +1049,21 @@ begin
       DragKindFromModifiers(ssCtrl in Shift, ssShift in Shift, fdkCopy), FPanelId, DetailGrid, X, Y)
   else if (Button = TMouseButton.mbRight) and (RowIndex >= 0) then
     FTransferDrag.Arm(FPresenter.SelectedLocations, fdkCopy, FPanelId, DetailGrid, X, Y, True);
+  if Button = TMouseButton.mbRight then
+  begin
+    FRightHold.Start(Round(X), Round(Y), GetTickCount);
+    FHoldTracking := True;
+    FHoldBackground := RowIndex < 0;
+    FHoldPopupDetached := False;
+    ContextHoldTimer.Enabled := True;
+  end
+  else
+  begin
+    FRightHold.Cancel;
+    FHoldTracking := False;
+    FHoldPopupDetached := False;
+    ContextHoldTimer.Enabled := False;
+  end;
 end;
 
 procedure TFilePanelFrame.FilterKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar;
@@ -1083,15 +1156,35 @@ begin
     FTransferDrag.Move(X, Y);
   end
   else if ssRight in Shift then
-    FTransferDrag.Move(X, Y)
+  begin
+    if FHoldTracking and not FHoldPopupDetached then
+    begin
+      FRightHold.Move(Round(X), Round(Y));
+      if not FRightHold.Active then
+      begin
+        FHoldTracking := False;
+        ContextHoldTimer.Enabled := False;
+      end;
+    end;
+    if not FHoldTracking and not FHoldPopupDetached then
+      FTransferDrag.Move(X, Y);
+  end
   else
   begin
     FFolderDrag.Cancel;
     FTransferDrag.Cancel;
+    if FHoldTracking and not FHoldPopupDetached then
+    begin
+      FRightHold.Cancel;
+      FHoldTracking := False;
+      ContextHoldTimer.Enabled := False;
+    end;
   end;
 end;
 
 procedure TFilePanelFrame.GridMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Single);
+var
+  LongHold, Detached, Background: Boolean;
 begin
   if Button = TMouseButton.mbLeft then
   begin
@@ -1099,7 +1192,28 @@ begin
     FTransferDrag.Cancel;
   end
   else if Button = TMouseButton.mbRight then
+  begin
     FTransferDrag.Cancel;
+    if not FHoldTracking then
+      Exit;
+    FHoldTracking := False;
+    ContextHoldTimer.Enabled := False;
+    LongHold := FRightHold.Release(GetTickCount);
+    Detached := FHoldPopupDetached;
+    FHoldPopupDetached := False;
+    Background := FHoldBackground;
+    if LongHold then
+    begin
+      DetailGrid.PopupMenu := nil;
+      try
+        ShowSystemContextMenu(Background, X, Y);
+      finally
+        DetailGrid.PopupMenu := FileContextMenu;
+      end;
+    end
+    else if Detached then
+      DetailGrid.PopupMenu := FileContextMenu;
+  end;
 end;
 
 procedure TFilePanelFrame.GridDragOver(Sender: TObject; const Data: TDragObject;

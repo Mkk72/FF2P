@@ -168,6 +168,11 @@ object FilePanelFrame: TFilePanelFrame
     Size.Height = 20.000000000000000000
     Size.PlatformDefault = False
   end
+  object ContextHoldTimer: TTimer
+    Enabled = False
+    Interval = 100
+    OnTimer = ContextHoldTimerTick
+  end
   object FileContextMenu: TPopupMenu
     object ContextPlacesItem: TMenuItem
       Text = 'Places'

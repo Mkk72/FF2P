@@ -110,6 +110,7 @@ type
     procedure InvokeCommandBarKey(AKey: Word; AShift: TShiftState);
     function InvokeActionKey(const AShortcut: string): Boolean;
     function InvokeSearchKey(const AShortcut: string): Boolean;
+    function ShowFileSystemContextMenu: Boolean;
   protected
     procedure CreateHandle; override;
   public
@@ -185,8 +186,14 @@ begin
     WM_KEYDOWN:
       if Form.HandleSelectionMaskKey(Word(AKey), False) then
         Exit(0);
+    WM_CONTEXTMENU:
+      if (AKeyData = -1) and Form.ShowFileSystemContextMenu then
+        Exit(0);
     WM_SYSKEYDOWN:
-      if Form.HandleSelectionMaskKey(Word(AKey), (AKeyData and $20000000) <> 0) then
+      if ((Word(AKey) = VK_APPS) or ((Word(AKey) = VK_F10) and (GetKeyState(VK_SHIFT) < 0))) and
+        Form.ShowFileSystemContextMenu then
+        Exit(0)
+      else if Form.HandleSelectionMaskKey(Word(AKey), (AKeyData and $20000000) <> 0) then
         Exit(0)
       else if Form.SearchWithAlt(Word(AKey), AKeyData) then
         Exit(0);
@@ -548,6 +555,32 @@ begin
     end;
   end;
   inherited;
+end;
+
+function TWorkspaceForm.ShowFileSystemContextMenu: Boolean;
+var
+  Frames: TArray<TFilePanelFrame>;
+  Frame, Candidate: TFilePanelFrame;
+begin
+  Result := False;
+  if BookmarkEditorArea.Visible or not Assigned(FHost) then
+    Exit;
+  if not Assigned(FHost.FilePanelForList(ActiveControl)) then
+    Exit;
+  Frames := FHost.FileFrames;
+  Frame := nil;
+  for Candidate in Frames do
+    if Candidate.DetailGrid = ActiveControl then
+    begin
+      Frame := Candidate;
+      Break;
+    end;
+  if not Assigned(Frame) then
+    Frame := FHost.ActiveFileFrame;
+  if not Assigned(Frame) then
+    Exit;
+  Frame.ShowSystemMenuFromKeyboard;
+  Result := True;
 end;
 
 procedure TWorkspaceForm.RepaintPanels;
