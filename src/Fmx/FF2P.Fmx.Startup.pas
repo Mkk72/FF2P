@@ -23,6 +23,7 @@ uses
   FF2P.Storage.SkinJson,
   FF2P.Storage.BookmarkJson,
   FF2P.Storage.SettingsIni,
+  FF2P.Storage.SettingsSchema,
   FF2P.Storage.LanguageIni,
   FF2P.Storage.SearchTemplates,
   FF2P.Storage.FilterPresetsJson,
@@ -522,6 +523,8 @@ var
   Activity: IPanelActivity;
   Host: TFrameHost;
   SkinDirectory, InitialSkin, ProfileDirectory, BookmarkInitError: string;
+  SchemaError: string;
+  SchemaResult: TSettingsMigrationResult;
   Bookmarks: IBookmarks;
   Navigate, NavigateDrive: TBookmarkNavigation;
   ViewStore: IFileViewStore;
@@ -554,12 +557,15 @@ begin
 
   ActivityObject := TWorkspaceActivity.Create;
   Activity := ActivityObject;
+  SchemaError := '';
   if ASmoke then
     SettingsName := TPath.Combine(ASmokeRoot, 'ff2p.ini')
   else
   begin
     ProfileDirectory := ExtractFileDir(BookmarkFileName);
     SettingsName := TPath.Combine(ProfileDirectory, 'ff2p.ini');
+    SchemaResult := EnsureSettingsSchema(ProfileDirectory);
+    SchemaError := SchemaResult.Error;
   end;
   SplitRatios := TSplitRatioIni.Create(SettingsName);
   Host := TFrameHost.Create(WorkspaceForm.WorkspaceArea, Activity,
@@ -583,6 +589,8 @@ begin
   begin
     Bookmarks := TBookmarkManager.Create(TBookmarkJsonStore.Create(BookmarkFileName));
     BookmarkInitError := InitializeWindowsBookmarks(Bookmarks, ProfileDirectory);
+    if (BookmarkInitError = '') and (SchemaError <> '') then
+      BookmarkInitError := SchemaError;
     ViewStore := TFileViewJsonStore.Create(TPath.Combine(ProfileDirectory, 'views'));
   end;
   NavigationStore := TPanelNavigationIni.Create(TPath.Combine(ExtractFileDir(SettingsName), 'panel-navigation.ini'));

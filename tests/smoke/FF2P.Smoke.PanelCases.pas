@@ -9,6 +9,7 @@ uses
   FF2P.Storage.FileViewJson,
   FF2P.Storage.AliasesJson,
   FF2P.Storage.SettingsIni,
+  FF2P.Storage.SettingsSchema,
   FF2P.Storage.FilterPresetsJson,
   FF2P.Presentation.Search,
   FF2P.Presentation.TemplatePicker,
@@ -388,6 +389,54 @@ begin
     end;
   finally
     Model.Free;
+  end;
+end;
+
+procedure CheckSettingsSchema;
+var
+  Root, OldText, BackupPath: string;
+  Result: TSettingsMigrationResult;
+begin
+  Root := CreateSmokeRoot('SettingsSchema');
+  try
+    Result := EnsureSettingsSchema(Root);
+    Check((Result.Error = '') and (Result.OldVersion = 0) and
+      (Result.NewVersion = CurrentSettingsSchemaVersion) and (Result.BackupPath = '') and
+      (ReadSettingsSchemaVersion(Root) = CurrentSettingsSchemaVersion),
+      'a fresh profile receives the current settings schema version');
+
+    OldText := '[Bars]' + sLineBreak + 'Drives=0' + sLineBreak;
+    TFile.WriteAllText(TPath.Combine(Root, 'ff2p.ini'), OldText, TEncoding.UTF8);
+    TDirectory.CreateDirectory(TPath.Combine(Root, 'views'));
+    TFile.WriteAllText(TPath.Combine(Root, 'views', 'commander--files.left.json'),
+      '{"detailed":true}', TEncoding.UTF8);
+    Result := EnsureSettingsSchema(Root);
+    BackupPath := Result.BackupPath;
+    Check((Result.Error = '') and (Result.OldVersion = 0) and
+      (Result.NewVersion = CurrentSettingsSchemaVersion) and
+      TDirectory.Exists(BackupPath) and
+      TFile.Exists(TPath.Combine(BackupPath, 'ff2p.ini')) and
+      TFile.Exists(TPath.Combine(BackupPath, 'views', 'commander--files.left.json')),
+      'migration backs up existing settings and view files');
+    Check((TFile.ReadAllText(TPath.Combine(BackupPath, 'ff2p.ini'), TEncoding.UTF8) = OldText) and
+      (TFile.ReadAllText(TPath.Combine(Root, 'views', 'commander--files.left.json'),
+        TEncoding.UTF8) = '{"detailed":true}') and
+      (ReadSettingsSchemaVersion(Root) = CurrentSettingsSchemaVersion),
+      'migration preserves existing file contents while stamping the version');
+
+    Result := EnsureSettingsSchema(Root);
+    Check((Result.Error = '') and
+      (Result.OldVersion = CurrentSettingsSchemaVersion) and (Result.BackupPath = ''),
+      'a current schema is not backed up or migrated again');
+
+    TFile.WriteAllText(TPath.Combine(Root, 'ff2p.ini'),
+      '[Schema]' + sLineBreak + 'Version=999' + sLineBreak, TEncoding.UTF8);
+    Result := EnsureSettingsSchema(Root);
+    Check((Result.Error <> '') and (Result.NewVersion = 999) and
+      (ReadSettingsSchemaVersion(Root) = 999),
+      'a newer unsupported schema is reported and left untouched');
+  finally
+    RemoveSmokeRoot(Root);
   end;
 end;
 
@@ -1629,7 +1678,8 @@ begin
   CheckPathHistory;
   CheckSettingsFramework;
   CheckKeyBindings;
-  Writeln('B2 Headless Tests Found: 68; Passed: 68');
+  CheckSettingsSchema;
+  Writeln('B2 Headless Tests Found: 73; Passed: 73');
 end;
 
 end.

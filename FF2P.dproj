@@ -166,6 +166,7 @@
     <DCCReference Include="src\Presentation\FF2P.Presentation.Settings.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.KeyBindings.pas"/>
     <DCCReference Include="src\Storage\FF2P.Storage.KeyBindingsJson.pas"/>
+    <DCCReference Include="src\Storage\FF2P.Storage.SettingsSchema.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.Theme.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.PanelChrome.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.PathHistory.pas"/>
