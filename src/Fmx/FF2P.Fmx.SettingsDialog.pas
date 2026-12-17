@@ -1,4 +1,4 @@
-﻿unit FF2P.Fmx.SettingsDialog;
+unit FF2P.Fmx.SettingsDialog;
 
 interface
 
@@ -26,7 +26,7 @@ uses
 type
   TSettingsForm = class(TForm, ISettingsView, IBarsSettingsView,
     IFilePanelsSettingsView, IIgnoreListSettingsView, IColorsSettingsView,
-    ILanguageSettingsView)
+    ILanguageSettingsView, ISkinSettingsView)
     Background: TRectangle;
     ContentLayout: TLayout;
     Sidebar: TRectangle;
@@ -52,6 +52,10 @@ type
     StatusCheck: TCheckBox;
     CommandLineCheck: TCheckBox;
     FKeysCheck: TCheckBox;
+    SkinGroup: TLabel;
+    SkinDivider: TRectangle;
+    SkinCombo: TComboBox;
+    SkinHint: TLabel;
     FilePanelsPage: TLayout;
     FileDisplayGroup: TLabel;
     FileDisplayDivider: TRectangle;
@@ -111,6 +115,7 @@ type
     procedure IgnoreChange(Sender: TObject);
     procedure ColorsChange(Sender: TObject);
     procedure LanguageChange(Sender: TObject);
+    procedure SkinChange(Sender: TObject);
     procedure ResetClick(Sender: TObject);
     procedure CloseClick(Sender: TObject);
     procedure HelpClick(Sender: TObject);
@@ -147,6 +152,8 @@ type
     procedure SetResetEnabled(AEnabled: Boolean);
     procedure ShowBars(const ABars: TWorkspaceBars);
     function SelectedBars: TWorkspaceBars;
+    procedure ShowSkins(const AItems: TArray<string>; const AActive: string);
+    function SelectedSkin: string;
     procedure ShowFilePanels(const ASettings: TFileViewSettings);
     function SelectedFilePanels: TFileViewSettings;
     procedure ShowIgnoreList(AEnabled: Boolean; const AMasks: string);
@@ -193,6 +200,9 @@ begin
   StatusCheck.Text := UiText(FLanguage, 'viewsettings.bar_status', 'Status bar');
   CommandLineCheck.Text := UiText(FLanguage, 'viewsettings.bar_commandline', 'Command line');
   FKeysCheck.Text := UiText(FLanguage, 'viewsettings.bar_fkeys', 'Function keys');
+  SkinGroup.Text := UiText(FLanguage, 'settings.group.skin', 'Skin');
+  SkinHint.Text := UiText(FLanguage, 'settings.skin.hint',
+    'Main window layout skin. Changes apply immediately.');
   FileDisplayGroup.Text := UiText(FLanguage, 'settings.group.file_display', 'File display');
   HiddenCheck.Text := UiText(FLanguage, 'viewsettings.hidden', 'Show hidden files');
   SystemCheck.Text := UiText(FLanguage, 'viewsettings.system', 'Show system files');
@@ -240,7 +250,8 @@ begin
   FFileViewState := TFileViewSettingsState.Create(ABindings.FileView);
   SetLength(FPages, 5);
   FPages[0] := TViewWindowSettingsPage.Create(Self, ABindings.Bars,
-    ABindings.OnBarsChanged);
+    ABindings.OnBarsChanged, Self, ABindings.Skins, ABindings.ActiveSkin,
+    ABindings.OnSkinChanged);
   FPages[1] := TFilePanelsSettingsPage.Create(Self, FFileViewState,
     ABindings.OnFileViewChanged);
   FPages[2] := TIgnoreListSettingsPage.Create(Self, FFileViewState,
@@ -283,6 +294,11 @@ begin
 end;
 
 procedure TSettingsForm.LanguageChange(Sender: TObject);
+begin
+  NotifyPageChanged;
+end;
+
+procedure TSettingsForm.SkinChange(Sender: TObject);
 begin
   NotifyPageChanged;
 end;
@@ -465,6 +481,37 @@ begin
     Include(Result, wbCommandLine);
   if FKeysCheck.IsChecked then
     Include(Result, wbFKeys);
+end;
+
+procedure TSettingsForm.ShowSkins(const AItems: TArray<string>; const AActive: string);
+var
+  Index, ActiveIndex: Integer;
+begin
+  FUpdatingPage := True;
+  try
+    SkinCombo.Items.Clear;
+    ActiveIndex := 0;
+    for Index := 0 to High(AItems) do
+    begin
+      SkinCombo.Items.Add(AItems[Index]);
+      if SameText(AItems[Index], AActive) then
+        ActiveIndex := Index;
+    end;
+    if Length(AItems) > 0 then
+      SkinCombo.ItemIndex := ActiveIndex
+    else
+      SkinCombo.ItemIndex := -1;
+  finally
+    FUpdatingPage := False;
+  end;
+end;
+
+function TSettingsForm.SelectedSkin: string;
+begin
+  if (SkinCombo.ItemIndex >= 0) and (SkinCombo.ItemIndex < SkinCombo.Items.Count) then
+    Result := SkinCombo.Items[SkinCombo.ItemIndex]
+  else
+    Result := '';
 end;
 
 procedure TSettingsForm.ShowFilePanels(const ASettings: TFileViewSettings);

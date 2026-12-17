@@ -1,4 +1,4 @@
-﻿unit FF2P.Presentation.Settings;
+unit FF2P.Presentation.Settings;
 
 interface
 
@@ -63,6 +63,11 @@ type
     function SelectedLanguageCode: string;
   end;
 
+  ISkinSettingsView = interface
+    procedure ShowSkins(const AItems: TArray<string>; const AActive: string);
+    function SelectedSkin: string;
+  end;
+
   ISettingsPage = interface
     function SectionId: string;
     procedure Load;
@@ -76,10 +81,13 @@ type
     Appearance: TFilePanelAppearance;
     LanguageCode: string;
     LanguageOptions: TLanguageOptions;
+    Skins: TArray<string>;
+    ActiveSkin: string;
     OnBarsChanged: TProc<TWorkspaceBars>;
     OnFileViewChanged: TProc<TFileViewSettings>;
     OnAppearanceChanged: TProc<TFilePanelAppearance>;
     OnLanguageChanged: TProc<string>;
+    OnSkinChanged: TProc<string>;
   end;
 
   TViewWindowSettingsPage = class(TInterfacedObject, ISettingsPage)
@@ -87,10 +95,16 @@ type
     FView: IBarsSettingsView;
     FBars: TWorkspaceBars;
     FOnChanged: TProc<TWorkspaceBars>;
+    FSkinView: ISkinSettingsView;
+    FSkins: TArray<string>;
+    FSkin: string;
+    FOnSkinChanged: TProc<string>;
     procedure Store(const ABars: TWorkspaceBars);
   public
     constructor Create(const AView: IBarsSettingsView; const AInitial: TWorkspaceBars;
-      const AOnChanged: TProc<TWorkspaceBars>);
+      const AOnChanged: TProc<TWorkspaceBars>; const ASkinView: ISkinSettingsView = nil;
+      const ASkins: TArray<string> = nil; const AActiveSkin: string = '';
+      const AOnSkinChanged: TProc<string> = nil);
     function SectionId: string;
     procedure Load;
     procedure Reset;
@@ -301,12 +315,18 @@ begin
 end;
 
 constructor TViewWindowSettingsPage.Create(const AView: IBarsSettingsView;
-  const AInitial: TWorkspaceBars; const AOnChanged: TProc<TWorkspaceBars>);
+  const AInitial: TWorkspaceBars; const AOnChanged: TProc<TWorkspaceBars>;
+  const ASkinView: ISkinSettingsView; const ASkins: TArray<string>;
+  const AActiveSkin: string; const AOnSkinChanged: TProc<string>);
 begin
   inherited Create;
   FView := AView;
   FBars := AInitial;
   FOnChanged := AOnChanged;
+  FSkinView := ASkinView;
+  FSkins := ASkins;
+  FSkin := AActiveSkin;
+  FOnSkinChanged := AOnSkinChanged;
 end;
 
 function TViewWindowSettingsPage.SectionId: string;
@@ -326,6 +346,8 @@ end;
 procedure TViewWindowSettingsPage.Load;
 begin
   FView.ShowBars(FBars);
+  if Assigned(FSkinView) then
+    FSkinView.ShowSkins(FSkins, FSkin);
 end;
 
 procedure TViewWindowSettingsPage.Reset;
@@ -335,11 +357,33 @@ begin
   Defaults := DefaultWorkspaceBars;
   FView.ShowBars(Defaults);
   Store(Defaults);
+  if Assigned(FSkinView) and (Length(FSkins) > 0) then
+  begin
+    FSkinView.ShowSkins(FSkins, FSkins[0]);
+    if FSkin <> FSkins[0] then
+    begin
+      FSkin := FSkins[0];
+      if Assigned(FOnSkinChanged) then
+        FOnSkinChanged(FSkin);
+    end;
+  end;
 end;
 
 procedure TViewWindowSettingsPage.Changed;
+var
+  Skin: string;
 begin
   Store(FView.SelectedBars);
+  if Assigned(FSkinView) then
+  begin
+    Skin := FSkinView.SelectedSkin;
+    if (Skin <> '') and (Skin <> FSkin) then
+    begin
+      FSkin := Skin;
+      if Assigned(FOnSkinChanged) then
+        FOnSkinChanged(FSkin);
+    end;
+  end;
 end;
 
 function SameFilePanels(const ALeft, ARight: TFileViewSettings): Boolean;

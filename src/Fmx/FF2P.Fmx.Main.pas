@@ -824,6 +824,7 @@ var
   Panel: TFilePanelPresenter;
   Bindings: TSettingsBindings;
   SettingsFile, LanguageDir: string;
+  Skins: TArray<string>;
 begin
   SettingsFile := '';
   if FSettingsDirectory <> '' then
@@ -842,6 +843,22 @@ begin
   else
     Bindings.LanguageCode := 'en';
   Bindings.LanguageOptions := UiLanguageOptions(LanguageDir);
+  Skins := nil;
+  if FSkinDirectory <> '' then
+  begin
+    if TFile.Exists(TPath.Combine(FSkinDirectory, 'commander.json')) then
+      Skins := Skins + ['commander.json'];
+    if TFile.Exists(TPath.Combine(FSkinDirectory, 'three-files.json')) then
+      Skins := Skins + ['three-files.json'];
+  end;
+  Bindings.Skins := Skins;
+  Bindings.ActiveSkin := ExtractFileName(FCurrentSkinPath);
+  Bindings.OnSkinChanged :=
+    procedure(ASkin: string)
+    begin
+      if (FSkinDirectory <> '') and (ASkin <> '') then
+        LoadSkin(TPath.Combine(FSkinDirectory, ASkin));
+    end;
   Bindings.OnBarsChanged :=
     procedure(ANewBars: TWorkspaceBars)
     begin

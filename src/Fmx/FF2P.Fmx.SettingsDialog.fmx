@@ -234,6 +234,41 @@ object SettingsForm: TSettingsForm
                 IsChecked = True
                 OnChange = BarsChange
               end
+              object SkinGroup: TLabel
+                Align = Top
+                Size.Height = 26.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.Font.Style = [fsBold]
+                TextSettings.FontColor = xFF2563EB
+                TextSettings.VertAlign = Center
+                Text = 'Skin'
+              end
+              object SkinDivider: TRectangle
+                Align = Top
+                Size.Height = 1.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 2.000000000000000000
+                Margins.Bottom = 8.000000000000000000
+                Fill.Color = xFFE7ECF3
+                Stroke.Kind = None
+              end
+              object SkinCombo: TComboBox
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                OnChange = SkinChange
+              end
+              object SkinHint: TLabel
+                Align = Top
+                Size.Height = 20.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 10.000000000000000000
+                TextSettings.FontColor = xFF5B687A
+                Text = 'Main window layout skin. Changes apply immediately.'
+              end
             end
             object FilePanelsPage: TLayout
               Align = Client
