@@ -509,6 +509,8 @@ begin
       APlan.Items[Index].Conflict then
       Continue;
     Context := Default(TOperationContext);
+    Context.SuppressProgressUi := True;
+    Context.Unattended := True;
     Outcome := FPort.Rename(APlan.Items[Index].Entry.Location,
       APlan.Items[Index].NewName, Context);
     if Outcome.Status = osSucceeded then
@@ -553,6 +555,8 @@ begin
     Location.Path := IncludeTrailingPathDelimiter(ExtractFileDir(Location.Path)) +
       FApplied[Index].NewName;
     Context := Default(TOperationContext);
+    Context.SuppressProgressUi := True;
+    Context.Unattended := True;
     Outcome := FPort.Rename(Location, FApplied[Index].OldName, Context);
     if Outcome.Status = osSucceeded then
     begin

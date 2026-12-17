@@ -247,6 +247,7 @@ procedure ConfigureCopy(AForm: TWorkspaceForm; AHost: TFrameHost; AActivity: TWo
   ASmokeDriver: TFileOperationModalDriver);
 var
   Settings: TShellSettings;
+  MultiSettings: TShellSettings;
   Registry: TCommandRegistry<TFileCommandContext, TNoOutput>;
   Dispatcher: ICommandDispatcher<TFileCommandContext, TNoOutput>;
   Copy: TWorkspaceCopyPresenter;
@@ -291,7 +292,9 @@ begin
     TCopyJobs.Create(Dispatcher), Prompt, nil,
     TFileConflictPrompt.Create(Application.MainForm, ALanguage), TWindowsConflictMetadata.Create);
   AForm.ConfigureCopy(Copy);
-  MultiExecutor := TMultiRenameExecutor.Create(TShellFileOperations.Create(Settings));
+  MultiSettings := Settings;
+  MultiSettings.UiMode := suHeadless;
+  MultiExecutor := TMultiRenameExecutor.Create(TShellFileOperations.Create(MultiSettings));
   Templates := LoadMultiRenameTemplates(TPath.Combine(ExtractFilePath(ParamStr(0)),
     'presets\total-commander\rename-patterns'));
   AForm.ConfigureMultiRename(MultiExecutor, Templates);
