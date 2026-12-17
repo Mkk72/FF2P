@@ -14,6 +14,7 @@ const
   SettingsViewWindowSectionId = 'view-window';
   SettingsFilePanelsSectionId = 'file-panels';
   SettingsIgnoreListSectionId = 'ignore-list';
+  SettingsFontsSectionId = 'fonts';
   SettingsColorsSectionId = 'colors';
   SettingsLanguageSectionId = 'language';
   SettingsMiscSectionId = 'misc';
@@ -75,6 +76,12 @@ type
     function TrySelectedColors(out AAppearance: TFilePanelAppearance): Boolean;
   end;
 
+  IFontsSettingsView = interface
+    procedure ShowFontSettings(const AAppearance: TFilePanelAppearance);
+    function TrySelectedFontSettings(const ACurrent: TFilePanelAppearance;
+      out AUpdated: TFilePanelAppearance): Boolean;
+  end;
+
   ILanguageSettingsView = interface
     procedure ShowLanguage(const AOptions: TLanguageOptions; const ACode: string);
     function SelectedLanguageCode: string;
@@ -95,6 +102,14 @@ type
     procedure Load;
     procedure Reset;
     procedure Changed;
+  end;
+
+  TFilePanelAppearanceState = class
+  private
+    FAppearance: TFilePanelAppearance;
+  public
+    constructor Create(const AInitial: TFilePanelAppearance);
+    property Appearance: TFilePanelAppearance read FAppearance write FAppearance;
   end;
 
   TSettingsBindings = record
@@ -180,12 +195,28 @@ type
   TColorsSettingsPage = class(TInterfacedObject, ISettingsPage)
   private
     FView: IColorsSettingsView;
-    FAppearance: TFilePanelAppearance;
+    FState: TFilePanelAppearanceState;
     FOnChanged: TProc<TFilePanelAppearance>;
     procedure Store(const AAppearance: TFilePanelAppearance);
   public
     constructor Create(const AView: IColorsSettingsView;
-      const AInitial: TFilePanelAppearance;
+      const AState: TFilePanelAppearanceState;
+      const AOnChanged: TProc<TFilePanelAppearance>);
+    function SectionId: string;
+    procedure Load;
+    procedure Reset;
+    procedure Changed;
+  end;
+
+  TFontsSettingsPage = class(TInterfacedObject, ISettingsPage)
+  private
+    FView: IFontsSettingsView;
+    FState: TFilePanelAppearanceState;
+    FOnChanged: TProc<TFilePanelAppearance>;
+    procedure Store(const AAppearance: TFilePanelAppearance);
+  public
+    constructor Create(const AView: IFontsSettingsView;
+      const AState: TFilePanelAppearanceState;
       const AOnChanged: TProc<TFilePanelAppearance>);
     function SectionId: string;
     procedure Load;
@@ -564,13 +595,19 @@ begin
     (ALeft.HeaderActiveColor = ARight.HeaderActiveColor);
 end;
 
+constructor TFilePanelAppearanceState.Create(const AInitial: TFilePanelAppearance);
+begin
+  inherited Create;
+  FAppearance := AInitial;
+end;
+
 constructor TColorsSettingsPage.Create(const AView: IColorsSettingsView;
-  const AInitial: TFilePanelAppearance;
+  const AState: TFilePanelAppearanceState;
   const AOnChanged: TProc<TFilePanelAppearance>);
 begin
   inherited Create;
   FView := AView;
-  FAppearance := AInitial;
+  FState := AState;
   FOnChanged := AOnChanged;
 end;
 
@@ -581,24 +618,31 @@ end;
 
 procedure TColorsSettingsPage.Store(const AAppearance: TFilePanelAppearance);
 begin
-  if SamePanelAppearance(FAppearance, AAppearance) then
+  if SamePanelAppearance(FState.Appearance, AAppearance) then
     Exit;
-  FAppearance := AAppearance;
+  FState.Appearance := AAppearance;
   if Assigned(FOnChanged) then
-    FOnChanged(FAppearance);
+    FOnChanged(FState.Appearance);
 end;
 
 procedure TColorsSettingsPage.Load;
 begin
-  FView.ShowColors(FAppearance);
+  FView.ShowColors(FState.Appearance);
 end;
 
 procedure TColorsSettingsPage.Reset;
+var
+  Defaults, Updated: TFilePanelAppearance;
 begin
-  FAppearance := DefaultFilePanelAppearance;
-  FView.ShowColors(FAppearance);
-  if Assigned(FOnChanged) then
-    FOnChanged(FAppearance);
+  Defaults := DefaultFilePanelAppearance;
+  Updated := FState.Appearance;
+  Updated.MarkColor := Defaults.MarkColor;
+  Updated.CursorColor := Defaults.CursorColor;
+  Updated.SelectedTextColor := Defaults.SelectedTextColor;
+  Updated.SelectedTextBold := Defaults.SelectedTextBold;
+  Updated.HeaderActiveColor := Defaults.HeaderActiveColor;
+  FView.ShowColors(Updated);
+  Store(Updated);
 end;
 
 procedure TColorsSettingsPage.Changed;
@@ -606,6 +650,57 @@ var
   Updated: TFilePanelAppearance;
 begin
   if FView.TrySelectedColors(Updated) then
+    Store(Updated);
+end;
+
+constructor TFontsSettingsPage.Create(const AView: IFontsSettingsView;
+  const AState: TFilePanelAppearanceState;
+  const AOnChanged: TProc<TFilePanelAppearance>);
+begin
+  inherited Create;
+  FView := AView;
+  FState := AState;
+  FOnChanged := AOnChanged;
+end;
+
+function TFontsSettingsPage.SectionId: string;
+begin
+  Result := SettingsFontsSectionId;
+end;
+
+procedure TFontsSettingsPage.Store(const AAppearance: TFilePanelAppearance);
+begin
+  if SamePanelAppearance(FState.Appearance, AAppearance) then
+    Exit;
+  FState.Appearance := AAppearance;
+  if Assigned(FOnChanged) then
+    FOnChanged(FState.Appearance);
+end;
+
+procedure TFontsSettingsPage.Load;
+begin
+  FView.ShowFontSettings(FState.Appearance);
+end;
+
+procedure TFontsSettingsPage.Reset;
+var
+  Defaults, Updated: TFilePanelAppearance;
+begin
+  Defaults := DefaultFilePanelAppearance;
+  Updated := FState.Appearance;
+  Updated.RowHeight := Defaults.RowHeight;
+  Updated.ColumnsPaddingTop := Defaults.ColumnsPaddingTop;
+  Updated.ColumnsPaddingBottom := Defaults.ColumnsPaddingBottom;
+  FView.ShowFontSettings(Updated);
+  Store(Updated);
+end;
+
+procedure TFontsSettingsPage.Changed;
+var
+  Current, Updated: TFilePanelAppearance;
+begin
+  Current := FState.Appearance;
+  if FView.TrySelectedFontSettings(Current, Updated) then
     Store(Updated);
 end;
 

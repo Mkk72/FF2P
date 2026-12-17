@@ -2816,6 +2816,16 @@ begin
     Check(Dialog.ColorsPage.Visible and (ColorChanges = 1) and
       (AppliedAppearance.MarkColor = $FF112233),
       'colors page applies valid colors and ignores invalid values');
+    Dialog.SelectSectionIndex(3);
+    Dialog.FontsRowHeightBox.Value := 26;
+    Dialog.FontsChange(Dialog.FontsRowHeightBox);
+    Check(Dialog.FontsPage.Visible and (AppliedAppearance.RowHeight = 26) and
+      (AppliedAppearance.MarkColor = $FF112233),
+      'fonts page applies row height and keeps existing colors');
+    Dialog.ResetClick(Dialog.ResetButton);
+    Check((AppliedAppearance.RowHeight = DefaultFilePanelAppearance.RowHeight) and
+      (AppliedAppearance.MarkColor = $FF112233),
+      'fonts reset restores row spacing and keeps colors');
     Dialog.SelectSectionIndex(10);
     Dialog.LanguageCombo.ItemIndex := 1;
     Dialog.LanguageChange(Dialog.LanguageCombo);
@@ -2866,7 +2876,7 @@ begin
   finally
     BookmarkButton.Free;
   end;
-  WriteSmokeLine('Settings FMX Tests Found: 24; Passed: 24');
+  WriteSmokeLine('Settings FMX Tests Found: 26; Passed: 26');
 end;
 
 procedure CheckSelectionSkin(AForm: TWorkspaceForm; AHost: TFrameHost; AActivity: TWorkspaceActivity;

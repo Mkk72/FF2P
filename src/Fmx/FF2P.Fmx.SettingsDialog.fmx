@@ -471,6 +471,164 @@ object SettingsForm: TSettingsForm
                 OnChange = FilePanelsChange
               end
             end
+            object FontsPage: TLayout
+              Align = Client
+              Visible = False
+              object FontsGroup: TLabel
+                Align = Top
+                Size.Height = 26.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.Font.Style = [fsBold]
+                TextSettings.FontColor = xFF2563EB
+                TextSettings.VertAlign = Center
+                Text = 'Row size and spacing'
+              end
+              object FontsDivider: TRectangle
+                Align = Top
+                Size.Height = 1.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 2.000000000000000000
+                Margins.Bottom = 8.000000000000000000
+                Fill.Color = xFFE7ECF3
+                Stroke.Kind = None
+              end
+              object FontsRowHeightRow: TLayout
+                Align = Top
+                Size.Height = 36.000000000000000000
+                Size.PlatformDefault = False
+                object FontsRowHeightLabel: TLabel
+                  Align = Left
+                  Size.Width = 320.000000000000000000
+                  Size.PlatformDefault = False
+                  Text = 'Row height (px)'
+                end
+                object FontsRowHeightBox: TNumberBox
+                  Align = Right
+                  Size.Width = 110.000000000000000000
+                  Size.PlatformDefault = False
+                  Min = 14
+                  Max = 80
+                  ValueType = Integer
+                  OnChange = FontsChange
+                end
+              end
+              object FontsColumnsTopRow: TLayout
+                Align = Top
+                Size.Height = 36.000000000000000000
+                Size.PlatformDefault = False
+                object FontsColumnsTopLabel: TLabel
+                  Align = Left
+                  Size.Width = 320.000000000000000000
+                  Size.PlatformDefault = False
+                  Text = 'Column padding top (px)'
+                end
+                object FontsColumnsTopBox: TNumberBox
+                  Align = Right
+                  Size.Width = 110.000000000000000000
+                  Size.PlatformDefault = False
+                  Min = 0
+                  Max = 32
+                  ValueType = Integer
+                  OnChange = FontsChange
+                end
+              end
+              object FontsColumnsBottomRow: TLayout
+                Align = Top
+                Size.Height = 36.000000000000000000
+                Size.PlatformDefault = False
+                object FontsColumnsBottomLabel: TLabel
+                  Align = Left
+                  Size.Width = 320.000000000000000000
+                  Size.PlatformDefault = False
+                  Text = 'Column padding bottom (px)'
+                end
+                object FontsColumnsBottomBox: TNumberBox
+                  Align = Right
+                  Size.Width = 110.000000000000000000
+                  Size.PlatformDefault = False
+                  Min = 0
+                  Max = 32
+                  ValueType = Integer
+                  OnChange = FontsChange
+                end
+              end
+              object FontsHint: TLabel
+                Align = Top
+                Size.Height = 20.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 10.000000000000000000
+                TextSettings.FontColor = xFF5B687A
+                Text = 'Row height and column padding apply immediately.'
+              end
+              object FontsMissingGroup: TLabel
+                Align = Top
+                Size.Height = 26.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 14.000000000000000000
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.Font.Style = [fsBold]
+                TextSettings.FontColor = xFF2563EB
+                TextSettings.VertAlign = Center
+                Text = 'Fonts and scaling'
+              end
+              object FontsMissingDivider: TRectangle
+                Align = Top
+                Size.Height = 1.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 2.000000000000000000
+                Margins.Bottom = 8.000000000000000000
+                Fill.Color = xFFE7ECF3
+                Stroke.Kind = None
+              end
+              object PanelFontCheck: TCheckBox
+                Align = Top
+                Size.Height = 28.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Custom file panel font'
+                Enabled = False
+              end
+              object MainFontCheck: TCheckBox
+                Align = Top
+                Size.Height = 28.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Custom main window font'
+                Enabled = False
+              end
+              object DialogFontCheck: TCheckBox
+                Align = Top
+                Size.Height = 28.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Custom dialog font'
+                Enabled = False
+              end
+              object DpiScaleCheck: TCheckBox
+                Align = Top
+                Size.Height = 28.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Scale for display DPI'
+                Enabled = False
+              end
+              object CtrlWheelCheck: TCheckBox
+                Align = Top
+                Size.Height = 28.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Ctrl+mouse wheel changes list scale'
+                Enabled = False
+              end
+              object FontsMissingHint: TLabel
+                Align = Top
+                Size.Height = 20.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 10.000000000000000000
+                TextSettings.FontColor = xFF5B687A
+                Text = 'Fonts, DPI scaling and preview will appear with the feature.'
+              end
+            end
             object IgnoreListPage: TLayout
               Align = Client
               Visible = False

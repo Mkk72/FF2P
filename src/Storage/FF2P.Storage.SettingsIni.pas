@@ -689,6 +689,9 @@ var
 begin
   Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
   try
+    Ini.WriteInteger(FileSection, 'RowHeight', AAppearance.RowHeight);
+    Ini.WriteInteger(FileSection, 'ColumnsPaddingTop', AAppearance.ColumnsPaddingTop);
+    Ini.WriteInteger(FileSection, 'ColumnsPaddingBottom', AAppearance.ColumnsPaddingBottom);
     Ini.WriteString(FileSection, 'MarkColor', '#' + IntToHex(AAppearance.MarkColor, 8));
     Ini.WriteString(FileSection, 'CursorColor', '#' + IntToHex(AAppearance.CursorColor, 8));
     Ini.WriteString(FileSection, 'SelectedTextColor', '#' +

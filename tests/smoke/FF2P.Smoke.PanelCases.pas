@@ -107,6 +107,23 @@ type
     function SelectedBars: TWorkspaceBars;
   end;
 
+  TTestFontsView = class(TInterfacedObject, IFontsSettingsView)
+  public
+    Shown, Next: TFilePanelAppearance;
+    HasSelection: Boolean;
+    procedure ShowFontSettings(const AAppearance: TFilePanelAppearance);
+    function TrySelectedFontSettings(const ACurrent: TFilePanelAppearance;
+      out AUpdated: TFilePanelAppearance): Boolean;
+  end;
+
+  TTestColorsView = class(TInterfacedObject, IColorsSettingsView)
+  public
+    Shown, Next: TFilePanelAppearance;
+    HasSelection: Boolean;
+    procedure ShowColors(const AAppearance: TFilePanelAppearance);
+    function TrySelectedColors(out AAppearance: TFilePanelAppearance): Boolean;
+  end;
+
   TTestKeyBindingsView = class(TInterfacedObject, IKeyBindingsView)
   public
     Rows: TKeyBindingRows;
@@ -1297,6 +1314,31 @@ begin
   Result := Bars;
 end;
 
+procedure TTestFontsView.ShowFontSettings(const AAppearance: TFilePanelAppearance);
+begin
+  Shown := AAppearance;
+end;
+
+function TTestFontsView.TrySelectedFontSettings(const ACurrent: TFilePanelAppearance;
+  out AUpdated: TFilePanelAppearance): Boolean;
+begin
+  AUpdated := ACurrent;
+  Result := HasSelection;
+  if Result then
+    AUpdated := Next;
+end;
+
+procedure TTestColorsView.ShowColors(const AAppearance: TFilePanelAppearance);
+begin
+  Shown := AAppearance;
+end;
+
+function TTestColorsView.TrySelectedColors(out AAppearance: TFilePanelAppearance): Boolean;
+begin
+  AAppearance := Next;
+  Result := HasSelection;
+end;
+
 procedure TTestKeyBindingsView.ShowKeyBindings(const ARows: TKeyBindingRows;
   const ASelectedId: string);
 begin
@@ -1438,6 +1480,100 @@ begin
   finally
     Presenter.Free;
   end;
+end;
+
+procedure CheckFontSettingsPage;
+var
+  FontsView: TTestFontsView;
+  ColorsView: TTestColorsView;
+  State: TFilePanelAppearanceState;
+  FontsPage: TFontsSettingsPage;
+  ColorsPage: TColorsSettingsPage;
+  Initial, Changed, Applied: TFilePanelAppearance;
+  Changes: Integer;
+  Root, FileName: string;
+begin
+  Initial := DefaultFilePanelAppearance;
+  State := TFilePanelAppearanceState.Create(Initial);
+  try
+    FontsView := TTestFontsView.Create;
+    ColorsView := TTestColorsView.Create;
+    Changes := 0;
+    FontsPage := TFontsSettingsPage.Create(FontsView, State,
+      procedure(AAppearance: TFilePanelAppearance)
+      begin
+        Applied := AAppearance;
+        Inc(Changes);
+      end);
+    ColorsPage := TColorsSettingsPage.Create(ColorsView, State,
+      procedure(AAppearance: TFilePanelAppearance)
+      begin
+        Applied := AAppearance;
+        Inc(Changes);
+      end);
+    FontsPage.Load;
+    Check((FontsView.Shown.RowHeight = Initial.RowHeight) and
+      (FontsView.Shown.ColumnsPaddingTop = Initial.ColumnsPaddingTop) and
+      (FontsView.Shown.ColumnsPaddingBottom = Initial.ColumnsPaddingBottom),
+      'fonts page shows current row height and column padding');
+    Changed := State.Appearance;
+    Changed.RowHeight := 26;
+    Changed.ColumnsPaddingTop := 2;
+    Changed.ColumnsPaddingBottom := 3;
+    FontsView.Next := Changed;
+    FontsView.HasSelection := True;
+    FontsPage.Changed;
+    Check((Changes = 1) and (State.Appearance.RowHeight = 26) and
+      (State.Appearance.ColumnsPaddingTop = 2) and
+      (State.Appearance.ColumnsPaddingBottom = 3) and
+      (State.Appearance.MarkColor = Initial.MarkColor),
+      'fonts page applies spacing and keeps colors');
+    ColorsPage.Load;
+    Check((ColorsView.Shown.RowHeight = 26) and
+      (ColorsView.Shown.ColumnsPaddingTop = 2) and
+      (ColorsView.Shown.ColumnsPaddingBottom = 3),
+      'colors page shares updated spacing');
+    Changed := State.Appearance;
+    Changed.MarkColor := $FF112233;
+    ColorsView.Next := Changed;
+    ColorsView.HasSelection := True;
+    ColorsPage.Changed;
+    Check((State.Appearance.MarkColor = $FF112233) and
+      (State.Appearance.RowHeight = 26),
+      'changing colors keeps spacing');
+    FontsPage.Reset;
+    Check((State.Appearance.RowHeight = Initial.RowHeight) and
+      (State.Appearance.ColumnsPaddingTop = Initial.ColumnsPaddingTop) and
+      (State.Appearance.ColumnsPaddingBottom = Initial.ColumnsPaddingBottom) and
+      (State.Appearance.MarkColor = $FF112233),
+      'fonts reset restores spacing and keeps colors');
+    Changed := State.Appearance;
+    Changed.RowHeight := 27;
+    FontsView.Next := Changed;
+    FontsPage.Changed;
+    ColorsPage.Reset;
+    Check((State.Appearance.MarkColor = Initial.MarkColor) and
+      (State.Appearance.RowHeight = 27),
+      'colors reset restores colors and keeps spacing');
+    Root := CreateSmokeRoot('FontSettings');
+    try
+      FileName := TPath.Combine(Root, 'ff2p.ini');
+      Applied := Initial;
+      Applied.RowHeight := 28;
+      Applied.ColumnsPaddingTop := 4;
+      Applied.ColumnsPaddingBottom := 5;
+      SaveFilePanelAppearance(FileName, Applied);
+      Applied := LoadFilePanelAppearance(FileName);
+      Check((Applied.RowHeight = 28) and (Applied.ColumnsPaddingTop = 4) and
+        (Applied.ColumnsPaddingBottom = 5) and (Applied.MarkColor = Initial.MarkColor),
+        'font spacing round-trips through ff2p.ini');
+    finally
+      RemoveSmokeRoot(Root);
+    end;
+  finally
+    State.Free;
+  end;
+  Writeln('Font Settings Tests Found: 7; Passed: 7');
 end;
 
 procedure CheckRowColors;
@@ -1705,6 +1841,7 @@ begin
   CheckPanelChrome;
   CheckPathHistory;
   CheckSettingsFramework;
+  CheckFontSettingsPage;
   CheckKeyBindings;
   CheckSettingsSchema;
   CheckConfirmationSettings;

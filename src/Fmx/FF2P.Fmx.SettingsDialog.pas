@@ -16,6 +16,7 @@ uses
   FMX.Objects,
   FMX.StdCtrls,
   FMX.Edit,
+  FMX.NumberBox,
   FF2P.Fmx.SettingsNavItem,
   FF2P.Fmx.SettingsNavGroup,
   FF2P.Presentation.FileView,
@@ -26,7 +27,7 @@ uses
 
 type
   TSettingsForm = class(TForm, ISettingsView, IBarsSettingsView,
-    IFilePanelsSettingsView, IIgnoreListSettingsView, IColorsSettingsView,
+    IFilePanelsSettingsView, IIgnoreListSettingsView, IFontsSettingsView, IColorsSettingsView,
     ILanguageSettingsView, ISkinSettingsView, IMiscSettingsView)
     Background: TRectangle;
     ContentLayout: TLayout;
@@ -80,6 +81,27 @@ type
     IconsDivider: TRectangle;
     FileIconsCheck: TCheckBox;
     FolderIconsCheck: TCheckBox;
+    FontsPage: TLayout;
+    FontsGroup: TLabel;
+    FontsDivider: TRectangle;
+    FontsRowHeightRow: TLayout;
+    FontsRowHeightLabel: TLabel;
+    FontsRowHeightBox: TNumberBox;
+    FontsColumnsTopRow: TLayout;
+    FontsColumnsTopLabel: TLabel;
+    FontsColumnsTopBox: TNumberBox;
+    FontsColumnsBottomRow: TLayout;
+    FontsColumnsBottomLabel: TLabel;
+    FontsColumnsBottomBox: TNumberBox;
+    FontsHint: TLabel;
+    FontsMissingGroup: TLabel;
+    FontsMissingDivider: TRectangle;
+    PanelFontCheck: TCheckBox;
+    MainFontCheck: TCheckBox;
+    DialogFontCheck: TCheckBox;
+    DpiScaleCheck: TCheckBox;
+    CtrlWheelCheck: TCheckBox;
+    FontsMissingHint: TLabel;
     IgnoreListPage: TLayout;
     IgnoreGroup: TLabel;
     IgnoreDivider: TRectangle;
@@ -138,6 +160,7 @@ type
     procedure BarsChange(Sender: TObject);
     procedure FilePanelsChange(Sender: TObject);
     procedure IgnoreChange(Sender: TObject);
+    procedure FontsChange(Sender: TObject);
     procedure ColorsChange(Sender: TObject);
     procedure LanguageChange(Sender: TObject);
     procedure SkinChange(Sender: TObject);
@@ -161,6 +184,7 @@ type
     FColorShown: TFilePanelAppearance;
     FLanguageCodes: TArray<string>;
     FFileViewState: TFileViewSettingsState;
+    FAppearanceState: TFilePanelAppearanceState;
     FKeyBindingModel: TKeyBindingsModel;
     FOnKeyBindingsChanged: TProc<TKeyBindingOverrides>;
     procedure SectionItemClick(Sender: TObject);
@@ -194,6 +218,9 @@ type
     function SelectedIgnoreMasks: string;
     procedure ShowColors(const AAppearance: TFilePanelAppearance);
     function TrySelectedColors(out AAppearance: TFilePanelAppearance): Boolean;
+    procedure ShowFontSettings(const AAppearance: TFilePanelAppearance);
+    function TrySelectedFontSettings(const ACurrent: TFilePanelAppearance;
+      out AUpdated: TFilePanelAppearance): Boolean;
     procedure ShowLanguage(const AOptions: TLanguageOptions; const ACode: string);
     function SelectedLanguageCode: string;
   end;
@@ -212,6 +239,7 @@ begin
   FreeAndNil(FKeyBindingModel);
   FreeAndNil(FPresenter);
   FreeAndNil(FFileViewState);
+  FreeAndNil(FAppearanceState);
   inherited;
 end;
 
@@ -239,6 +267,29 @@ begin
   SkinGroup.Text := UiText(FLanguage, 'settings.group.skin', 'Skin');
   SkinHint.Text := UiText(FLanguage, 'settings.skin.hint',
     'Main window layout skin. Changes apply immediately.');
+  FontsGroup.Text := UiText(FLanguage, 'settings.group.fonts', 'Row size and spacing');
+  FontsRowHeightLabel.Text := UiText(FLanguage, 'settings.fonts.row_height',
+    'Row height (px)');
+  FontsColumnsTopLabel.Text := UiText(FLanguage, 'settings.fonts.padding_top',
+    'Column padding top (px)');
+  FontsColumnsBottomLabel.Text := UiText(FLanguage, 'settings.fonts.padding_bottom',
+    'Column padding bottom (px)');
+  FontsHint.Text := UiText(FLanguage, 'settings.fonts.hint',
+    'Row height and column padding apply immediately.');
+  FontsMissingGroup.Text := UiText(FLanguage, 'settings.fonts.missing_group',
+    'Fonts and scaling');
+  PanelFontCheck.Text := UiText(FLanguage, 'settings.fonts.missing_panel',
+    'Custom file panel font');
+  MainFontCheck.Text := UiText(FLanguage, 'settings.fonts.missing_main',
+    'Custom main window font');
+  DialogFontCheck.Text := UiText(FLanguage, 'settings.fonts.missing_dialog',
+    'Custom dialog font');
+  DpiScaleCheck.Text := UiText(FLanguage, 'settings.fonts.missing_dpi',
+    'Scale for display DPI');
+  CtrlWheelCheck.Text := UiText(FLanguage, 'settings.fonts.missing_ctrl_wheel',
+    'Ctrl+mouse wheel changes list scale');
+  FontsMissingHint.Text := UiText(FLanguage, 'settings.fonts.missing_hint',
+    'Fonts, DPI scaling and preview will appear with the feature.');
   MiscGroup.Text := UiText(FLanguage, 'settings.group.misc', 'Confirmation');
   ConfirmRecycleCheck.Text := UiText(FLanguage, 'settings.misc.confirm_recycle',
     'Ask before moving items to Recycle Bin');
@@ -316,11 +367,13 @@ begin
   FreeAndNil(FPresenter);
   FreeAndNil(FFileViewState);
   FreeAndNil(FKeyBindingModel);
+  FreeAndNil(FAppearanceState);
   FFileViewState := TFileViewSettingsState.Create(ABindings.FileView);
+  FAppearanceState := TFilePanelAppearanceState.Create(ABindings.Appearance);
   FKeyBindingModel := TKeyBindingsModel.Create(ABindings.KeyBindings,
     ABindings.KeyBindingOverrides);
   FOnKeyBindingsChanged := ABindings.OnKeyBindingsChanged;
-  SetLength(FPages, 6);
+  SetLength(FPages, 7);
   FPages[0] := TViewWindowSettingsPage.Create(Self, ABindings.Bars,
     ABindings.OnBarsChanged, Self, ABindings.Skins, ABindings.ActiveSkin,
     ABindings.OnSkinChanged);
@@ -328,11 +381,13 @@ begin
     ABindings.OnFileViewChanged);
   FPages[2] := TIgnoreListSettingsPage.Create(Self, FFileViewState,
     ABindings.OnFileViewChanged);
-  FPages[3] := TColorsSettingsPage.Create(Self, ABindings.Appearance,
+  FPages[3] := TFontsSettingsPage.Create(Self, FAppearanceState,
     ABindings.OnAppearanceChanged);
-  FPages[4] := TLanguageSettingsPage.Create(Self, ABindings.LanguageOptions,
+  FPages[4] := TColorsSettingsPage.Create(Self, FAppearanceState,
+    ABindings.OnAppearanceChanged);
+  FPages[5] := TLanguageSettingsPage.Create(Self, ABindings.LanguageOptions,
     ABindings.LanguageCode, ABindings.OnLanguageChanged);
-  FPages[5] := TMiscSettingsPage.Create(Self, ABindings.Confirmations,
+  FPages[6] := TMiscSettingsPage.Create(Self, ABindings.Confirmations,
     ABindings.OnConfirmationsChanged);
   FPresenter := TSettingsPresenter.Create(Self, FLanguage, FPages);
   FPresenter.Initialize;
@@ -356,6 +411,13 @@ end;
 
 procedure TSettingsForm.IgnoreChange(Sender: TObject);
 begin
+  NotifyPageChanged;
+end;
+
+procedure TSettingsForm.FontsChange(Sender: TObject);
+begin
+  if FUpdatingPage then
+    Exit;
   NotifyPageChanged;
 end;
 
@@ -454,15 +516,15 @@ end;
 
 function TSettingsForm.PageLinks: TArray<TControl>;
 begin
-  Result := [ViewBarsPage, FilePanelsPage, IgnoreListPage, ColorsPage, LanguagePage,
-    MiscPage];
+  Result := [ViewBarsPage, FilePanelsPage, FontsPage, IgnoreListPage, ColorsPage,
+    LanguagePage, MiscPage];
 end;
 
 function TSettingsForm.PageIds: TArray<string>;
 begin
   Result := [SettingsViewWindowSectionId, SettingsFilePanelsSectionId,
-    SettingsIgnoreListSectionId, SettingsColorsSectionId, SettingsLanguageSectionId,
-    SettingsMiscSectionId];
+    SettingsFontsSectionId, SettingsIgnoreListSectionId, SettingsColorsSectionId,
+    SettingsLanguageSectionId, SettingsMiscSectionId];
 end;
 
 procedure TSettingsForm.ShowSections(const AItems: TSettingsSectionItems;
@@ -756,6 +818,45 @@ begin
   AAppearance.SelectedTextColor := SelectedColor;
   AAppearance.HeaderActiveColor := HeaderColor;
   AAppearance.SelectedTextBold := SelectedBoldCheck.IsChecked;
+  Result := True;
+end;
+
+procedure TSettingsForm.ShowFontSettings(const AAppearance: TFilePanelAppearance);
+begin
+  FUpdatingPage := True;
+  try
+    FontsRowHeightBox.Value := AAppearance.RowHeight;
+    FontsColumnsTopBox.Value := AAppearance.ColumnsPaddingTop;
+    FontsColumnsBottomBox.Value := AAppearance.ColumnsPaddingBottom;
+  finally
+    FUpdatingPage := False;
+  end;
+end;
+
+function TSettingsForm.TrySelectedFontSettings(const ACurrent: TFilePanelAppearance;
+  out AUpdated: TFilePanelAppearance): Boolean;
+var
+  Value: Integer;
+begin
+  AUpdated := ACurrent;
+  Value := Round(FontsRowHeightBox.Value);
+  if Value < 14 then
+    Value := 14
+  else if Value > 80 then
+    Value := 80;
+  AUpdated.RowHeight := Value;
+  Value := Round(FontsColumnsTopBox.Value);
+  if Value < 0 then
+    Value := 0
+  else if Value > 32 then
+    Value := 32;
+  AUpdated.ColumnsPaddingTop := Value;
+  Value := Round(FontsColumnsBottomBox.Value);
+  if Value < 0 then
+    Value := 0
+  else if Value > 32 then
+    Value := 32;
+  AUpdated.ColumnsPaddingBottom := Value;
   Result := True;
 end;
 
