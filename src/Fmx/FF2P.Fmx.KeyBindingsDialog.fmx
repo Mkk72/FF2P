@@ -1,0 +1,161 @@
+object KeyBindingsForm: TKeyBindingsForm
+  Caption = 'Keys and mouse'
+  ClientWidth = 900
+  ClientHeight = 620
+  Position = OwnerFormCenter
+  object Background: TRectangle
+    Align = Client
+    Fill.Color = xFFF3F5F9
+    Stroke.Kind = None
+    object Content: TLayout
+      Align = Client
+      Padding.Left = 22.000000000000000000
+      Padding.Top = 18.000000000000000000
+      Padding.Right = 22.000000000000000000
+      Padding.Bottom = 16.000000000000000000
+      object HeaderLabel: TLabel
+        Align = Top
+        Size.Height = 34.000000000000000000
+        Size.PlatformDefault = False
+        StyledSettings = [Family, Style]
+        TextSettings.Font.Size = 20.000000000000000000
+        TextSettings.Font.Style = [fsBold]
+        TextSettings.FontColor = xFF1F2D48
+        TextSettings.VertAlign = Center
+        Text = 'Keys and mouse'
+      end
+      object HintLabel: TLabel
+        Align = Top
+        Size.Height = 24.000000000000000000
+        Size.PlatformDefault = False
+        StyledSettings = [Family, Style]
+        TextSettings.Font.Size = 11.000000000000000000
+        TextSettings.FontColor = xFF5B687A
+        TextSettings.WordWrap = True
+        Text = 'Select a command and assign a shortcut. Changes apply immediately.'
+      end
+      object FilterEdit: TEdit
+        Align = Top
+        Size.Height = 32.000000000000000000
+        Size.PlatformDefault = False
+        Margins.Top = 10.000000000000000000
+        TextPrompt = 'Search commands'
+        OnChange = FilterChange
+      end
+      object Footer: TLayout
+        Align = Bottom
+        Size.Height = 44.000000000000000000
+        Size.PlatformDefault = False
+        object CloseButton: TButton
+          Align = Right
+          Size.Width = 110.000000000000000000
+          Size.PlatformDefault = False
+          Text = 'Close'
+          OnClick = CloseClick
+        end
+        object StatusLabel: TLabel
+          Align = Client
+          Size.Height = 24.000000000000000000
+          Size.PlatformDefault = False
+          StyledSettings = [Family, Style]
+          TextSettings.Font.Size = 11.000000000000000000
+          TextSettings.FontColor = xFF5B687A
+          TextSettings.VertAlign = Center
+          Text = ''
+        end
+      end
+      object Body: TLayout
+        Align = Client
+        Margins.Top = 12.000000000000000000
+        object SidePanel: TLayout
+          Align = Right
+          Size.Width = 250.000000000000000000
+          Size.PlatformDefault = False
+          object SelectedCommandLabel: TLabel
+            Align = Top
+            Size.Height = 44.000000000000000000
+            Size.PlatformDefault = False
+            StyledSettings = [Family, Style]
+            TextSettings.Font.Size = 12.000000000000000000
+            TextSettings.Font.Style = [fsBold]
+            TextSettings.FontColor = xFF1F2D48
+            TextSettings.WordWrap = True
+            Text = ''
+          end
+          object ShortcutLabel: TLabel
+            Align = Top
+            Size.Height = 26.000000000000000000
+            Size.PlatformDefault = False
+            StyledSettings = [Family, Style]
+            TextSettings.Font.Size = 12.000000000000000000
+            TextSettings.FontColor = xFF2563EB
+            Text = ''
+          end
+          object AssignButton: TButton
+            Align = Top
+            Size.Height = 34.000000000000000000
+            Size.PlatformDefault = False
+            Margins.Top = 8.000000000000000000
+            Text = 'Assign shortcut'
+            OnClick = AssignClick
+          end
+          object ClearButton: TButton
+            Align = Top
+            Size.Height = 34.000000000000000000
+            Size.PlatformDefault = False
+            Margins.Top = 6.000000000000000000
+            Text = 'Remove shortcut'
+            OnClick = ClearClick
+          end
+          object ResetButton: TButton
+            Align = Top
+            Size.Height = 34.000000000000000000
+            Size.PlatformDefault = False
+            Margins.Top = 6.000000000000000000
+            Text = 'Reset to default'
+            OnClick = ResetClick
+          end
+          object ResetAllButton: TButton
+            Align = Top
+            Size.Height = 34.000000000000000000
+            Size.PlatformDefault = False
+            Margins.Top = 6.000000000000000000
+            Text = 'Reset all'
+            OnClick = ResetAllClick
+          end
+          object CaptureArea: TRectangle
+            Align = Top
+            Size.Height = 82.000000000000000000
+            Size.PlatformDefault = False
+            Margins.Top = 12.000000000000000000
+            Fill.Color = xFFE4EDFA
+            Fill.Kind = Solid
+            Stroke.Color = xFF2563EB
+            Stroke.Kind = Solid
+            XRadius = 8.000000000000000000
+            YRadius = 8.000000000000000000
+            object CaptureHint: TLabel
+              Align = Client
+              Size.PlatformDefault = False
+              Margins.Left = 10.000000000000000000
+              Margins.Top = 8.000000000000000000
+              Margins.Right = 10.000000000000000000
+              Margins.Bottom = 8.000000000000000000
+              StyledSettings = [Family, Style]
+              TextSettings.Font.Size = 11.000000000000000000
+              TextSettings.FontColor = xFF1F2D48
+              TextSettings.WordWrap = True
+              TextSettings.VertAlign = Center
+              Text = 'Click here and press a key or mouse button'
+            end
+          end
+        end
+        object BindingsList: TListBox
+          Align = Client
+          Margins.Right = 14.000000000000000000
+          OnChange = SelectionChanged
+        end
+      end
+    end
+  end
+end

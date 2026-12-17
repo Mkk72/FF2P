@@ -29,6 +29,7 @@ uses
   FF2P.Presentation.Actions,
   FF2P.Presentation.Toolbar,
   FF2P.Presentation.Language,
+  FF2P.Presentation.KeyBindings,
   FF2P.Presentation.Skin,
   FF2P.Fmx.CommandBar,
   FF2P.Fmx.QueuePanel,
@@ -75,6 +76,8 @@ type
     FPresenter: TWorkspacePresenter;
     FSessionStore: IWorkspaceSessionStore;
     FCurrentSkinPath: string;
+    FSkinBindings: TArray<TSkinBinding>;
+    FKeyBindingOverrides: TKeyBindingOverrides;
     FCopy: TWorkspaceCopyPresenter;
     FResetBookmarks: TProc;
     FStartSearch: TBindingCallback;
@@ -199,6 +202,7 @@ uses
   FF2P.Fmx.ViewSettingsDialog,
   FF2P.Fmx.SettingsDialog,
   FF2P.Presentation.Settings,
+  FF2P.Storage.KeyBindingsJson,
   FF2P.Presentation.Theme,
   FF2P.Storage.LanguageIni,
   FF2P.Storage.SettingsIni,
@@ -458,6 +462,8 @@ var
 begin
   ResetAltSearch;
   FHost.Mount(ASkin);
+  FSkinBindings := System.Copy(ASkin.Bindings);
+  FHost.ReplaceBindings(MergeKeyBindings(FSkinBindings, FKeyBindingOverrides));
   if Assigned(FCopy) then
     for Frame in FHost.FileFrames do
       Frame.OnDropFiles :=
@@ -862,6 +868,7 @@ var
   Bindings: TSettingsBindings;
   SettingsFile, LanguageDir: string;
   Skins: TArray<string>;
+  KeyStore: TKeyBindingsJsonStore;
 begin
   SettingsFile := '';
   if FSettingsDirectory <> '' then
@@ -890,6 +897,8 @@ begin
   end;
   Bindings.Skins := Skins;
   Bindings.ActiveSkin := ExtractFileName(FCurrentSkinPath);
+  Bindings.KeyBindings := System.Copy(FSkinBindings);
+  Bindings.KeyBindingOverrides := System.Copy(FKeyBindingOverrides);
   if Assigned(FCopy) then
     Bindings.Confirmations := FCopy.Confirmations
   else
@@ -907,6 +916,27 @@ begin
     begin
       if (FSkinDirectory <> '') and (ASkin <> '') then
         LoadSkin(TPath.Combine(FSkinDirectory, ASkin));
+    end;
+  Bindings.OnKeyBindingsChanged :=
+    procedure(AOverrides: TKeyBindingOverrides)
+    begin
+      FKeyBindingOverrides := System.Copy(AOverrides);
+      if Assigned(FHost) then
+        FHost.ReplaceBindings(MergeKeyBindings(FSkinBindings, FKeyBindingOverrides));
+      FCommandBar.ApplySkin(FHost.Bindings);
+      if FSettingsDirectory <> '' then
+        try
+          KeyStore := TKeyBindingsJsonStore.Create(TPath.Combine(FSettingsDirectory,
+            'keybindings.json'));
+          try
+            KeyStore.Save(FKeyBindingOverrides);
+          finally
+            KeyStore.Free;
+          end;
+        except
+          on Error: Exception do
+            ShowCopyStatus(Error.Message);
+        end;
     end;
   Bindings.OnBarsChanged :=
     procedure(ANewBars: TWorkspaceBars)
@@ -1445,9 +1475,24 @@ begin
 end;
 
 procedure TWorkspaceForm.ConfigureMenuPaths(const ASkinDirectory, ASettingsDirectory: string);
+var
+  Store: TKeyBindingsJsonStore;
 begin
   FSkinDirectory := ASkinDirectory;
   FSettingsDirectory := ASettingsDirectory;
+  FKeyBindingOverrides := nil;
+  if FSettingsDirectory <> '' then
+    try
+      Store := TKeyBindingsJsonStore.Create(TPath.Combine(
+        FSettingsDirectory, 'keybindings.json'));
+      try
+        FKeyBindingOverrides := Store.Load;
+      finally
+        Store.Free;
+      end;
+    except
+      FKeyBindingOverrides := nil;
+    end;
   if Assigned(FCopy) and (FSettingsDirectory <> '') then
     FCopy.Confirmations := LoadConfirmationSettings(
       TPath.Combine(FSettingsDirectory, 'ff2p.ini'));

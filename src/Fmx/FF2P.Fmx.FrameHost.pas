@@ -103,6 +103,7 @@ type
     procedure RegisterFrameType(const AKind: string; const AFactory: IFrameFactory);
     procedure RegisterSplit(const AAxis: string; const AFactory: TSplitFactory);
     procedure Mount(ASkin: TSkinDefinition);
+    procedure ReplaceBindings(const ABindings: TArray<TSkinBinding>);
     procedure SetKindVisible(const AKind: string; AVisible: Boolean);
     function FindFilePanel(const AId: string): TFilePanelPresenter;
     function TryCursorEntry(const ASource: string; out AEntry: TFileEntry): Boolean;
@@ -340,6 +341,15 @@ begin
     FBuildingPins := nil;
     Panels.Free;
   end;
+end;
+
+procedure TFrameHost.ReplaceBindings(const ABindings: TArray<TSkinBinding>);
+var
+  Panel: TFilePanelPresenter;
+begin
+  FBindings := System.Copy(ABindings);
+  for Panel in FPanels.Values do
+    Panel.ConfigureSelectionProfile(FBindings);
 end;
 
 procedure TFrameHost.SetKindVisible(const AKind: string; AVisible: Boolean);

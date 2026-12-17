@@ -20,6 +20,7 @@ uses
   FF2P.Fmx.FileOperationDialog,
   FF2P.Fmx.ViewSettingsDialog,
   FF2P.Fmx.SettingsDialog,
+  FF2P.Fmx.KeyBindingsDialog,
   FF2P.Fmx.QueuePanel,
   FF2P.Presentation.JobManager,
   FF2P.Fmx.SearchDialog,
@@ -72,6 +73,7 @@ uses
   FF2P.Core.FileSelection,
   FF2P.Presentation.FileView,
   FF2P.Presentation.Settings,
+  FF2P.Presentation.KeyBindings,
   FF2P.Presentation.Theme,
   FF2P.Fmx.Shortcuts,
   FF2P.Presentation.Bookmarks,
@@ -2563,6 +2565,78 @@ begin
   WriteSmokeLine('Flat List and Bars FMX Tests Found: 23; Passed: 23');
 end;
 
+procedure CheckKeyBindingsDialog;
+var
+  Defaults: TArray<TSkinBinding>;
+  Model: TKeyBindingsModel;
+  Form: TKeyBindingsForm;
+  Rows: TKeyBindingRows;
+  Changes: Integer;
+  Key: Word;
+  KeyChar: WideChar;
+begin
+  SetLength(Defaults, 4);
+  Defaults[0].Key := 'F5';
+  Defaults[0].CommandId := 'files.copy';
+  Defaults[0].Source := 'active';
+  Defaults[0].Destination := 'peer';
+  Defaults[1].Key := 'F8';
+  Defaults[1].CommandId := 'files.delete';
+  Defaults[1].Source := 'active';
+  Defaults[2].Key := 'F9';
+  Defaults[2].CommandId := 'files.rename';
+  Defaults[2].Source := 'active';
+  Defaults[3].Mouse := 'Left';
+  Defaults[3].CommandId := 'selection.cursor';
+  Model := TKeyBindingsModel.Create(Defaults, nil);
+  Form := TKeyBindingsForm.Create(nil);
+  try
+    Changes := 0;
+    Form.Attach(Model, nil,
+      procedure
+      begin
+        Inc(Changes);
+      end);
+    Check((Form.BindingsList.Items.Count = 4) and (Form.BindingsList.ItemIndex = 0) and
+      (Form.SelectedCommandLabel.Text = 'Copy') and (Form.ShortcutLabel.Text = 'F5'),
+      'key bindings dialog lists commands and selects the first shortcut');
+    Form.FilterEdit.Text := 'rename';
+    Form.FilterChange(Form.FilterEdit);
+    Check((Form.BindingsList.Items.Count = 1) and (Form.BindingsList.ItemIndex = 0) and
+      (Form.SelectedCommandLabel.Text = 'Rename'),
+      'key bindings dialog filters commands');
+    Form.AssignButton.OnClick(Form.AssignButton);
+    Key := vkF5;
+    KeyChar := #0;
+    Form.CaptureArea.OnKeyDown(Form.CaptureArea, Key, KeyChar, []);
+    Rows := Model.Rows(nil);
+    Check((Changes = 0) and (Pos('Copy', Form.StatusLabel.Text) > 0) and
+      (Rows[2].Trigger = 'F9'),
+      'key bindings dialog rejects a conflicting shortcut');
+    Form.AssignButton.OnClick(Form.AssignButton);
+    Key := vkF10;
+    KeyChar := #0;
+    Form.CaptureArea.OnKeyDown(Form.CaptureArea, Key, KeyChar, []);
+    Rows := Model.Rows(nil);
+    Check((Changes = 1) and (Rows[2].Trigger = 'F10') and
+      (Form.StatusLabel.Text = 'Shortcut updated'),
+      'key bindings dialog assigns a captured key immediately');
+    Form.FilterEdit.Text := 'cursor';
+    Form.FilterChange(Form.FilterEdit);
+    Check((Form.BindingsList.Items.Count = 1) and
+      (Pos('Mouse', Form.BindingsList.Items[0]) > 0),
+      'key bindings dialog shows mouse gestures distinctly');
+    Form.AssignButton.OnClick(Form.AssignButton);
+    Key := vkF11;
+    KeyChar := #0;
+    Form.CaptureArea.OnKeyDown(Form.CaptureArea, Key, KeyChar, []);
+    Check(Changes = 1, 'a mouse binding ignores a captured key');
+  finally
+    Form.Free;
+    Model.Free;
+  end;
+end;
+
 procedure CheckSettingsDialog(AForm: TWorkspaceForm; const ASmokeRoot: string);
 var
   Item: TMenuItem;
@@ -2686,9 +2760,14 @@ begin
       (Dialog.CloseButton.Text <> 'Close') and (Dialog.BrandSubtitle.Text <> 'Settings') and
       (Dialog.SectionCount = 26),
       'settings dialog applies the Russian language');
+    Dialog.SelectSectionIndex(25);
+    Check(Dialog.MiscPage.Visible and Assigned(Dialog.KeysButton.OnClick) and
+      (Dialog.KeysButton.Text <> '') and (Dialog.KeysGroup.Text <> ''),
+      'misc page exposes the key bindings editor button');
   finally
     Dialog.Free;
   end;
+  CheckKeyBindingsDialog;
   Theme := AppTheme;
   Check((AForm.Background.Fill.Color = Theme.Canvas) and
     (AForm.CommandLineBackground.Fill.Color = Theme.Surface) and
@@ -2713,7 +2792,7 @@ begin
   finally
     BookmarkButton.Free;
   end;
-  WriteSmokeLine('Settings FMX Tests Found: 16; Passed: 16');
+  WriteSmokeLine('Settings FMX Tests Found: 23; Passed: 23');
 end;
 
 procedure CheckSelectionSkin(AForm: TWorkspaceForm; AHost: TFrameHost; AActivity: TWorkspaceActivity;

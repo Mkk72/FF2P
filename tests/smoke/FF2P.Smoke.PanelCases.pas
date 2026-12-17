@@ -27,6 +27,8 @@ uses
   FF2P.Presentation.Workspace,
   FF2P.Presentation.Language,
   FF2P.Presentation.Settings,
+  FF2P.Presentation.KeyBindings,
+  FF2P.Storage.KeyBindingsJson,
   FF2P.Presentation.Theme,
   FF2P.Presentation.PanelChrome,
   FF2P.Presentation.PathHistory,
@@ -102,6 +104,19 @@ type
     Bars: TWorkspaceBars;
     procedure ShowBars(const ABars: TWorkspaceBars);
     function SelectedBars: TWorkspaceBars;
+  end;
+
+  TTestKeyBindingsView = class(TInterfacedObject, IKeyBindingsView)
+  public
+    Rows: TKeyBindingRows;
+    SelectedId: string;
+    SelectedRow: TKeyBindingRow;
+    HasSelection: Boolean;
+    Status: string;
+    procedure ShowKeyBindings(const ARows: TKeyBindingRows; const ASelectedId: string);
+    procedure ShowKeyBindingSelection(const ARow: TKeyBindingRow;
+      const AHasSelection: Boolean);
+    procedure ShowKeyBindingStatus(const AMessage: string);
   end;
 
   TTestSettingsLanguage = class(TInterfacedObject, IUiLanguage)
@@ -244,6 +259,136 @@ begin
   if not AValue then
     raise Exception.Create('FAIL: ' + AScenario);
   Writeln('PASS: ', AScenario);
+end;
+
+procedure CheckKeyBindings;
+var
+  Defaults, Merged: TArray<TSkinBinding>;
+  Model, Reloaded: TKeyBindingsModel;
+  Rows: TKeyBindingRows;
+  Overrides, LoadedOverrides: TKeyBindingOverrides;
+  Store: TKeyBindingsJsonStore;
+  View: TTestKeyBindingsView;
+  Presenter: TKeyBindingsPresenter;
+  Root, FileName, Conflict, IdF5, IdF8, IdDelete: string;
+  Changes: Integer;
+  Data: TBytes;
+  Ok: Boolean;
+begin
+  SetLength(Defaults, 6);
+  Defaults[0].Key := 'F5';
+  Defaults[0].CommandId := 'files.copy';
+  Defaults[0].Source := 'active';
+  Defaults[0].Destination := 'peer';
+  Defaults[1].Key := 'F8';
+  Defaults[1].CommandId := 'files.delete';
+  Defaults[1].Source := 'active';
+  Defaults[2].Key := 'Delete';
+  Defaults[2].CommandId := 'files.delete';
+  Defaults[2].Source := 'active';
+  Defaults[3].Mouse := 'Left';
+  Defaults[3].CommandId := 'selection.cursor';
+  Defaults[4].Mouse := 'Ctrl+Left';
+  Defaults[4].CommandId := 'selection.toggle';
+  Defaults[5].FrameId := 'files.left';
+  Defaults[5].EventId := 'open';
+  Defaults[5].CommandId := 'panel.open-location';
+  IdF5 := KeyBindingSlotId(Defaults[0]);
+  IdF8 := KeyBindingSlotId(Defaults[1]);
+  IdDelete := KeyBindingSlotId(Defaults[2]);
+
+  Model := TKeyBindingsModel.Create(Defaults, nil);
+  try
+    Rows := Model.Rows(nil);
+    Check((Length(Rows) = 5) and (Rows[0].Id = IdF5) and (Rows[1].Trigger = 'F8') and
+      (Rows[3].Kind = kbMouse) and (Rows[4].Kind = kbMouse) and
+      not Rows[3].Overridden,
+      'key binding rows include only key and mouse inputs');
+
+    Check(Model.SetTrigger(IdF8, 'F9', nil, Conflict) and (Conflict = ''),
+      'a key override can replace a skin default');
+    Merged := MergeKeyBindings(Defaults, Model.GetOverrides);
+    Rows := Model.Rows(nil);
+    Check((Merged[1].Key = 'F9') and (Merged[2].Key = 'Delete') and
+      Rows[1].Overridden and (Rows[1].Trigger = 'F9'),
+      'a key override merges into the active profile and keeps sibling bindings');
+
+    Ok := not Model.SetTrigger(IdF8, 'Delete', nil, Conflict);
+    Rows := Model.Rows(nil);
+    Check(Ok and
+      (Conflict = 'Delete') and (Rows[1].Trigger = 'F9'),
+      'assigning a duplicate shortcut is rejected with the conflicting command');
+
+    Ok := Model.SetTrigger(IdDelete, '', nil, Conflict);
+    Merged := MergeKeyBindings(Defaults, Model.GetOverrides);
+    Check(Ok and (Merged[2].Key = ''),
+      'clearing a shortcut disables that binding in the merged profile');
+
+    Root := CreateSmokeRoot('KeyBindings');
+    try
+      FileName := TPath.Combine(Root, 'keybindings.json');
+      Store := TKeyBindingsJsonStore.Create(FileName);
+      try
+        Overrides := Model.GetOverrides;
+        Store.Save(Overrides);
+        LoadedOverrides := Store.Load;
+      finally
+        Store.Free;
+      end;
+      Data := TFile.ReadAllBytes(FileName);
+      Check((Length(LoadedOverrides) = 2) and (Length(Data) > 0) and
+        (Data[0] = Ord('{')),
+        'key binding overrides round-trip through UTF-8 JSON without a BOM');
+      Reloaded := TKeyBindingsModel.Create(Defaults, LoadedOverrides);
+      try
+        Rows := Reloaded.Rows(nil);
+        Check((Rows[1].Trigger = 'F9') and Rows[1].Overridden and
+          (Rows[2].Trigger = '') and Rows[2].Overridden,
+          'reloaded overrides restore the active key bindings');
+      finally
+        Reloaded.Free;
+      end;
+    finally
+      RemoveSmokeRoot(Root);
+    end;
+
+    Ok := Model.ResetBinding(IdDelete);
+    Merged := MergeKeyBindings(Defaults, Model.GetOverrides);
+    Ok := Ok and (Merged[2].Key = 'Delete') and Model.ResetAll and
+      (Length(Model.GetOverrides) = 0) and not Model.ResetAll;
+    Check(Ok,
+      'reset restores the skin defaults and clears only present overrides');
+
+    View := TTestKeyBindingsView.Create;
+    Changes := 0;
+    Presenter := TKeyBindingsPresenter.Create(View, Model, nil,
+      procedure
+      begin
+        Inc(Changes);
+      end);
+    try
+      Presenter.Load;
+      Check((Length(View.Rows) = 5) and (View.SelectedId = IdF5) and View.HasSelection,
+        'the key bindings presenter publishes the profile and selects a row');
+      Presenter.Search('delete');
+      Check((Length(View.Rows) = 2) and (View.SelectedId = IdF8),
+        'searching the key bindings keeps only matching commands');
+      Check(Presenter.Assign(IdF8, 'F9') and (Changes = 1) and
+        (View.Status = 'Shortcut updated'),
+        'assigning a shortcut updates the profile immediately');
+      Check(not Presenter.Assign(IdF8, 'Delete') and (Changes = 1) and
+        (Pos('Delete', View.Status) > 0),
+        'the presenter reports a conflict without changing the profile');
+      Presenter.ResetAll;
+      Check((Changes = 2) and (View.Status = 'All shortcuts reset to defaults') and
+        (Length(Model.GetOverrides) = 0),
+        'resetting all shortcuts restores the skin profile');
+    finally
+      Presenter.Free;
+    end;
+  finally
+    Model.Free;
+  end;
 end;
 
 procedure RunPanelSmoke;
@@ -1075,6 +1220,25 @@ begin
   Result := Bars;
 end;
 
+procedure TTestKeyBindingsView.ShowKeyBindings(const ARows: TKeyBindingRows;
+  const ASelectedId: string);
+begin
+  Rows := ARows;
+  SelectedId := ASelectedId;
+end;
+
+procedure TTestKeyBindingsView.ShowKeyBindingSelection(const ARow: TKeyBindingRow;
+  const AHasSelection: Boolean);
+begin
+  SelectedRow := ARow;
+  HasSelection := AHasSelection;
+end;
+
+procedure TTestKeyBindingsView.ShowKeyBindingStatus(const AMessage: string);
+begin
+  Status := AMessage;
+end;
+
 function TTestSettingsLanguage.Text(const AKey, AFallback: string): string;
 begin
   if AKey = 'settings.section.colors.title' then
@@ -1464,7 +1628,8 @@ begin
   CheckPanelChrome;
   CheckPathHistory;
   CheckSettingsFramework;
-  Writeln('B2 Headless Tests Found: 56; Passed: 56');
+  CheckKeyBindings;
+  Writeln('B2 Headless Tests Found: 68; Passed: 68');
 end;
 
 end.

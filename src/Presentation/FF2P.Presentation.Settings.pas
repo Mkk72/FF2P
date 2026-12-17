@@ -5,7 +5,9 @@ interface
 uses
   System.SysUtils,
   FF2P.Presentation.FileView,
+  FF2P.Presentation.KeyBindings,
   FF2P.Presentation.Language,
+  FF2P.Presentation.Skin,
   FF2P.Presentation.Workspace;
 
 const
@@ -100,12 +102,15 @@ type
     Skins: TArray<string>;
     ActiveSkin: string;
     Confirmations: TConfirmationSettings;
+    KeyBindings: TArray<TSkinBinding>;
+    KeyBindingOverrides: TKeyBindingOverrides;
     OnBarsChanged: TProc<TWorkspaceBars>;
     OnFileViewChanged: TProc<TFileViewSettings>;
     OnAppearanceChanged: TProc<TFilePanelAppearance>;
     OnLanguageChanged: TProc<string>;
     OnSkinChanged: TProc<string>;
     OnConfirmationsChanged: TProc<TConfirmationSettings>;
+    OnKeyBindingsChanged: TProc<TKeyBindingOverrides>;
   end;
 
   TViewWindowSettingsPage = class(TInterfacedObject, ISettingsPage)

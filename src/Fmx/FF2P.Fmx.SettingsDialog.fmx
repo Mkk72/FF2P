@@ -801,6 +801,50 @@ object SettingsForm: TSettingsForm
                 TextSettings.FontColor = xFF5B687A
                 Text = 'Confirmation changes apply immediately.'
               end
+              object KeysGroup: TLabel
+                Align = Top
+                Size.Height = 26.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 18.000000000000000000
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.Font.Style = [fsBold]
+                TextSettings.FontColor = xFF2563EB
+                TextSettings.VertAlign = Center
+                Text = 'Keys and mouse'
+              end
+              object KeysDivider: TRectangle
+                Align = Top
+                Size.Height = 1.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 2.000000000000000000
+                Margins.Bottom = 8.000000000000000000
+                Fill.Color = xFFE7ECF3
+                Stroke.Kind = None
+              end
+              object KeysRow: TLayout
+                Align = Top
+                Size.Height = 36.000000000000000000
+                Size.PlatformDefault = False
+                object KeysButton: TButton
+                  Align = Left
+                  Size.Width = 220.000000000000000000
+                  Size.Height = 32.000000000000000000
+                  Size.PlatformDefault = False
+                  Text = 'Key bindings...'
+                  OnClick = KeysButtonClick
+                end
+              end
+              object KeysHint: TLabel
+                Align = Top
+                Size.Height = 20.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 10.000000000000000000
+                TextSettings.FontColor = xFF5B687A
+                TextSettings.WordWrap = True
+                Text = 'Open the shortcut editor. Changes apply and save immediately.'
+              end
             end
             object PlaceholderLabel: TLabel
               Align = Top

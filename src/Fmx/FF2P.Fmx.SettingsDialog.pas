@@ -19,6 +19,7 @@ uses
   FF2P.Fmx.SettingsNavItem,
   FF2P.Fmx.SettingsNavGroup,
   FF2P.Presentation.FileView,
+  FF2P.Presentation.KeyBindings,
   FF2P.Presentation.Language,
   FF2P.Presentation.Settings,
   FF2P.Presentation.Workspace;
@@ -118,6 +119,11 @@ type
     ConfirmRecycleCheck: TCheckBox;
     ConfirmPermanentCheck: TCheckBox;
     ConfirmHint: TLabel;
+    KeysGroup: TLabel;
+    KeysDivider: TRectangle;
+    KeysRow: TLayout;
+    KeysButton: TButton;
+    KeysHint: TLabel;
     PlaceholderLabel: TLabel;
     Footer: TLayout;
     HelpButton: TButton;
@@ -132,6 +138,7 @@ type
     procedure LanguageChange(Sender: TObject);
     procedure SkinChange(Sender: TObject);
     procedure MiscChange(Sender: TObject);
+    procedure KeysButtonClick(Sender: TObject);
     procedure ResetClick(Sender: TObject);
     procedure ResetAllClick(Sender: TObject);
     procedure CloseClick(Sender: TObject);
@@ -150,6 +157,8 @@ type
     FColorShown: TFilePanelAppearance;
     FLanguageCodes: TArray<string>;
     FFileViewState: TFileViewSettingsState;
+    FKeyBindingModel: TKeyBindingsModel;
+    FOnKeyBindingsChanged: TProc<TKeyBindingOverrides>;
     procedure SectionItemClick(Sender: TObject);
     procedure ClearNavItems;
     function SameSections(const AItems: TSettingsSectionItems): Boolean;
@@ -158,6 +167,7 @@ type
     procedure UpdateColorPreviews;
     procedure UpdateColorPreview(const AText: string; APreview: TRectangle);
     procedure NotifyPageChanged;
+    procedure NotifyKeyBindingsChanged;
   public
     destructor Destroy; override;
     function SectionCount: Integer;
@@ -187,13 +197,15 @@ type
 implementation
 
 uses
-  FMX.DialogService;
+  FMX.DialogService,
+  FF2P.Fmx.KeyBindingsDialog;
 
 {$R *.fmx}
 
 destructor TSettingsForm.Destroy;
 begin
   ClearNavItems;
+  FreeAndNil(FKeyBindingModel);
   FreeAndNil(FPresenter);
   FreeAndNil(FFileViewState);
   inherited;
@@ -230,6 +242,10 @@ begin
     'Ask before permanent deletion (Shift+Delete)');
   ConfirmHint.Text := UiText(FLanguage, 'settings.misc.hint',
     'Confirmation changes apply immediately.');
+  KeysGroup.Text := UiText(FLanguage, 'settings.group.keys', 'Keys and mouse');
+  KeysButton.Text := UiText(FLanguage, 'settings.keys.button', 'Key bindings...');
+  KeysHint.Text := UiText(FLanguage, 'settings.keys.hint',
+    'Open the shortcut editor. Changes apply and save immediately.');
   TCMissingGroup.Text := UiText(FLanguage, 'settings.group.tc_missing',
     'Other Total Commander options');
   TCVerticalCheck.Text := UiText(FLanguage, 'settings.tc_missing.vertical',
@@ -287,7 +303,11 @@ procedure TSettingsForm.Attach(const ABindings: TSettingsBindings);
 begin
   FreeAndNil(FPresenter);
   FreeAndNil(FFileViewState);
+  FreeAndNil(FKeyBindingModel);
   FFileViewState := TFileViewSettingsState.Create(ABindings.FileView);
+  FKeyBindingModel := TKeyBindingsModel.Create(ABindings.KeyBindings,
+    ABindings.KeyBindingOverrides);
+  FOnKeyBindingsChanged := ABindings.OnKeyBindingsChanged;
   SetLength(FPages, 6);
   FPages[0] := TViewWindowSettingsPage.Create(Self, ABindings.Bars,
     ABindings.OnBarsChanged, Self, ABindings.Skins, ABindings.ActiveSkin,
@@ -348,6 +368,27 @@ end;
 procedure TSettingsForm.MiscChange(Sender: TObject);
 begin
   NotifyPageChanged;
+end;
+
+procedure TSettingsForm.KeysButtonClick(Sender: TObject);
+var
+  Dialog: TKeyBindingsForm;
+begin
+  if not Assigned(FKeyBindingModel) then
+    Exit;
+  Dialog := TKeyBindingsForm.Create(Self);
+  try
+    Dialog.Attach(FKeyBindingModel, FLanguage, NotifyKeyBindingsChanged);
+    Dialog.ShowModal;
+  finally
+    Dialog.Free;
+  end;
+end;
+
+procedure TSettingsForm.NotifyKeyBindingsChanged;
+begin
+  if Assigned(FOnKeyBindingsChanged) and Assigned(FKeyBindingModel) then
+    FOnKeyBindingsChanged(FKeyBindingModel.GetOverrides);
 end;
 
 procedure TSettingsForm.NotifyPageChanged;
@@ -737,12 +778,18 @@ end;
 
 procedure TSettingsForm.ResetClick(Sender: TObject);
 begin
+  if (FActiveSectionId = SettingsMiscSectionId) and Assigned(FKeyBindingModel) then
+    if FKeyBindingModel.ResetAll then
+      NotifyKeyBindingsChanged;
   if Assigned(FPresenter) then
     FPresenter.ResetActivePage;
 end;
 
 procedure TSettingsForm.ResetAllClick(Sender: TObject);
 begin
+  if Assigned(FKeyBindingModel) then
+    if FKeyBindingModel.ResetAll then
+      NotifyKeyBindingsChanged;
   if Assigned(FPresenter) then
     FPresenter.ResetAllPages;
 end;
