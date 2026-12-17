@@ -174,6 +174,8 @@ begin
   PasteBookmarkItem.Enabled := FPresenter.CanPaste;
   Cursor := Control.LocalToScreen(PointF(X, Y));
   GroupPopup.IsOpen := False;
+  CancelAutoClose;
+  TrimMenus(0);
   BookmarkContextMenu.Popup(Cursor.X, Cursor.Y);
 end;
 
@@ -218,6 +220,9 @@ end;
 
 procedure TBookmarkBarFrame.DeleteBookmarkClick(Sender: TObject);
 begin
+  GroupPopup.IsOpen := False;
+  CancelAutoClose;
+  TrimMenus(0);
   FPresenter.Remove(FContextId);
 end;
 
