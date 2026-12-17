@@ -56,6 +56,14 @@ type
     SkinDivider: TRectangle;
     SkinCombo: TComboBox;
     SkinHint: TLabel;
+    TCMissingGroup: TLabel;
+    TCMissingDivider: TRectangle;
+    TCVerticalCheck: TCheckBox;
+    TCDriveListCheck: TCheckBox;
+    TCTabsCheck: TCheckBox;
+    TCFocusCommandCheck: TCheckBox;
+    TCFlatInterfaceCheck: TCheckBox;
+    TCMissingHint: TLabel;
     FilePanelsPage: TLayout;
     FileDisplayGroup: TLabel;
     FileDisplayDivider: TRectangle;
@@ -222,6 +230,19 @@ begin
     'Ask before permanent deletion (Shift+Delete)');
   ConfirmHint.Text := UiText(FLanguage, 'settings.misc.hint',
     'Confirmation changes apply immediately.');
+  TCMissingGroup.Text := UiText(FLanguage, 'settings.group.tc_missing',
+    'Other Total Commander options');
+  TCVerticalCheck.Text := UiText(FLanguage, 'settings.tc_missing.vertical',
+    'Vertical panel');
+  TCDriveListCheck.Text := UiText(FLanguage, 'settings.tc_missing.drivelist',
+    'Drive dropdown list');
+  TCTabsCheck.Text := UiText(FLanguage, 'settings.tc_missing.tabs', 'Folder tabs');
+  TCFocusCommandCheck.Text := UiText(FLanguage, 'settings.tc_missing.focus_command',
+    'Run command line only in focus');
+  TCFlatInterfaceCheck.Text := UiText(FLanguage, 'settings.tc_missing.flat',
+    'Flat interface');
+  TCMissingHint.Text := UiText(FLanguage, 'settings.tc_missing.hint',
+    'Will appear with the feature.');
   FileDisplayGroup.Text := UiText(FLanguage, 'settings.group.file_display', 'File display');
   HiddenCheck.Text := UiText(FLanguage, 'viewsettings.hidden', 'Show hidden files');
   SystemCheck.Text := UiText(FLanguage, 'viewsettings.system', 'Show system files');

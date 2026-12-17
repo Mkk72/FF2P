@@ -277,6 +277,71 @@ object SettingsForm: TSettingsForm
                 TextSettings.FontColor = xFF5B687A
                 Text = 'Main window layout skin. Changes apply immediately.'
               end
+              object TCMissingGroup: TLabel
+                Align = Top
+                Size.Height = 26.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 14.000000000000000000
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.Font.Style = [fsBold]
+                TextSettings.FontColor = xFF2563EB
+                TextSettings.VertAlign = Center
+                Text = 'Other Total Commander options'
+              end
+              object TCMissingDivider: TRectangle
+                Align = Top
+                Size.Height = 1.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 2.000000000000000000
+                Margins.Bottom = 8.000000000000000000
+                Fill.Color = xFFE7ECF3
+                Stroke.Kind = None
+              end
+              object TCVerticalCheck: TCheckBox
+                Align = Top
+                Size.Height = 28.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Vertical panel'
+                Enabled = False
+              end
+              object TCDriveListCheck: TCheckBox
+                Align = Top
+                Size.Height = 28.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Drive dropdown list'
+                Enabled = False
+              end
+              object TCTabsCheck: TCheckBox
+                Align = Top
+                Size.Height = 28.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Folder tabs'
+                Enabled = False
+              end
+              object TCFocusCommandCheck: TCheckBox
+                Align = Top
+                Size.Height = 28.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Run command line only in focus'
+                Enabled = False
+              end
+              object TCFlatInterfaceCheck: TCheckBox
+                Align = Top
+                Size.Height = 28.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Flat interface'
+                Enabled = False
+              end
+              object TCMissingHint: TLabel
+                Align = Top
+                Size.Height = 20.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 10.000000000000000000
+                TextSettings.FontColor = xFF5B687A
+                Text = 'Will appear with the feature.'
+              end
             end
             object FilePanelsPage: TLayout
               Align = Client
