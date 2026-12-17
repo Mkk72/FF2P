@@ -76,6 +76,8 @@ type
     FToggleEditor: TProc;
     FEditing: Boolean;
     FContextId: string;
+    FContextX, FContextY: Single;
+    FContextPending: Boolean;
     FDragHover: TRectangle;
     FOrientation: TActionOrientation;
     FSettings: TBookmarkMenuSettings;
@@ -103,6 +105,7 @@ type
       const Point: TPointF; out APending: TPendingBookmarkDrop): Boolean;
     procedure ShowInsertLine(AHost: TFlowLayout; APointer: Single);
     procedure ClearInsertLines;
+    procedure ShowBookmarkContext;
     procedure FolderDragOver(Sender: TObject; const Data: TDragObject; const Point: TPointF;
       var Operation: TDragOperation);
     procedure FolderDropped(Sender: TObject; const Data: TDragObject; const Point: TPointF);
@@ -134,6 +137,8 @@ const
 
 destructor TBookmarkBarFrame.Destroy;
 begin
+  FContextPending := False;
+  TThread.RemoveQueuedEvents(nil, ShowBookmarkContext);
   if Assigned(GroupPopup) then
     GroupPopup.IsOpen := False;
   if Assigned(DragHoverTimer) then
@@ -183,10 +188,22 @@ begin
   EditBookmarkItem.Visible := (Index >= 0) and (FItems[Index].Kind = bkLink);
   PasteBookmarkItem.Enabled := FPresenter.CanPaste;
   Cursor := Control.LocalToScreen(PointF(X, Y));
+  FContextX := Cursor.X;
+  FContextY := Cursor.Y;
+  FContextPending := True;
   GroupPopup.IsOpen := False;
   CancelAutoClose;
+  TThread.RemoveQueuedEvents(nil, ShowBookmarkContext);
+  TThread.ForceQueue(nil, ShowBookmarkContext);
+end;
+
+procedure TBookmarkBarFrame.ShowBookmarkContext;
+begin
+  if not FContextPending then
+    Exit;
+  FContextPending := False;
   TrimMenus(0);
-  BookmarkContextMenu.Popup(Cursor.X, Cursor.Y);
+  BookmarkContextMenu.Popup(FContextX, FContextY);
 end;
 
 procedure TBookmarkBarFrame.CutBookmarkClick(Sender: TObject);
