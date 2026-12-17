@@ -24,6 +24,7 @@ uses
   FF2P.Presentation.Settings,
   FF2P.Presentation.MultiRename,
   FF2P.Presentation.ExternalPrograms,
+  FF2P.Presentation.PathHistory,
   FF2P.Storage.MultiRenameTemplates,
   FF2P.Core.Archives,
   FF2P.Core.Operations,
@@ -99,6 +100,7 @@ type
     FAppearance: TFilePanelAppearance;
     FFormatSettings: TFileFormatSettings;
     FGeneralSettings: TGeneralSettings;
+    FDirectoryHistory: TDirectoryHistorySettings;
     FMultiRenameExecutor: IMultiRenameExecutor;
     FMultiRenameTemplates: TArray<TMultiRenameTemplate>;
     FAltSearchList: TControl;
@@ -159,6 +161,7 @@ type
     procedure SetAppearance(const AAppearance: TFilePanelAppearance);
     procedure SetFormatSettings(const AFormat: TFileFormatSettings);
     procedure SetGeneralSettings(const ASettings: TGeneralSettings);
+    procedure SetDirectoryHistorySettings(const ASettings: TDirectoryHistorySettings);
     procedure ConfigureMultiRename(const AExecutor: IMultiRenameExecutor;
       const ATemplates: TArray<TMultiRenameTemplate>);
     procedure ShowMultiRenameDialog;
@@ -333,6 +336,7 @@ begin
   FHost := AHost;
   FFormatSettings := DefaultFileFormatSettings;
   FGeneralSettings := DefaultGeneralSettings;
+  FDirectoryHistory := DefaultDirectoryHistorySettings;
   FBars := DefaultWorkspaceBars;
   FCommandBarHeight := 32;
   FPresenter := TWorkspacePresenter.Create(Self, ASource);
@@ -482,6 +486,8 @@ var
 begin
   ResetAltSearch;
   FHost.Mount(ASkin);
+  for Frame in FHost.FileFrames do
+    Frame.SetAddressHistoryLimit(FDirectoryHistory.RecentLimit);
   FSkinBindings := System.Copy(ASkin.Bindings);
   FHost.ReplaceBindings(MergeKeyBindings(FSkinBindings, FKeyBindingOverrides));
   if Assigned(FCopy) then
@@ -793,6 +799,17 @@ begin
     ResetAltSearch;
 end;
 
+procedure TWorkspaceForm.SetDirectoryHistorySettings(
+  const ASettings: TDirectoryHistorySettings);
+var
+  Frame: TFilePanelFrame;
+begin
+  FDirectoryHistory := ASettings;
+  if Assigned(FHost) then
+    for Frame in FHost.FileFrames do
+      Frame.SetAddressHistoryLimit(FDirectoryHistory.RecentLimit);
+end;
+
 procedure TWorkspaceForm.ConfigureMultiRename(const AExecutor: IMultiRenameExecutor;
   const ATemplates: TArray<TMultiRenameTemplate>);
 begin
@@ -977,6 +994,7 @@ begin
     Bindings.ExternalPrograms := LoadExternalProgramSettings(SettingsFile)
   else
     Bindings.ExternalPrograms := DefaultExternalProgramSettings;
+  Bindings.DirectoryHistory := FDirectoryHistory;
   if SettingsFile <> '' then
     Bindings.LanguageCode := LoadUiLanguageCode(SettingsFile)
   else
@@ -1072,6 +1090,13 @@ begin
     begin
       if SettingsFile <> '' then
         SaveExternalProgramSettings(SettingsFile, ASettings);
+    end;
+  Bindings.OnDirectoryHistoryChanged :=
+    procedure(ASettings: TDirectoryHistorySettings)
+    begin
+      SetDirectoryHistorySettings(ASettings);
+      if SettingsFile <> '' then
+        SaveDirectoryHistorySettings(SettingsFile, FDirectoryHistory);
     end;
   Dialog := TSettingsForm.Create(Self);
   try

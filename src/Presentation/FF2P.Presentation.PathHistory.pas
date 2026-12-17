@@ -1,4 +1,4 @@
-﻿unit FF2P.Presentation.PathHistory;
+unit FF2P.Presentation.PathHistory;
 
 interface
 
@@ -8,12 +8,26 @@ uses
 const
   PathHistoryRowHeight = 22;
   PathHistoryMaxVisibleRows = 12;
+  DefaultDirectoryHistoryLimit = 30;
+  MinDirectoryHistoryLimit = 5;
+  MaxDirectoryHistoryLimit = 100;
 
+type
+  TDirectoryHistorySettings = record
+    RecentLimit: Integer;
+  end;
+
+function DefaultDirectoryHistorySettings: TDirectoryHistorySettings;
 function PathHistoryInitialIndex(const AItems: TArray<string>;
   const AInitial: string): Integer;
 function PathHistoryPopupHeight(AItemCount: Integer): Single;
 
 implementation
+
+function DefaultDirectoryHistorySettings: TDirectoryHistorySettings;
+begin
+  Result.RecentLimit := DefaultDirectoryHistoryLimit;
+end;
 
 function PathHistoryInitialIndex(const AItems: TArray<string>;
   const AInitial: string): Integer;

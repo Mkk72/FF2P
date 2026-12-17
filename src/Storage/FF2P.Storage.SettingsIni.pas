@@ -9,6 +9,7 @@ uses
   FF2P.Presentation.FileView,
   FF2P.Presentation.SplitRatio,
   FF2P.Presentation.ExternalPrograms,
+  FF2P.Presentation.PathHistory,
   FF2P.Presentation.Search,
   FF2P.Presentation.CommandLine,
   FF2P.Presentation.Workspace,
@@ -104,6 +105,9 @@ procedure SaveConfirmationSettings(const AFileName: string;
 function LoadGeneralSettings(const AFileName: string): TGeneralSettings;
 procedure SaveGeneralSettings(const AFileName: string;
   const ASettings: TGeneralSettings);
+function LoadDirectoryHistorySettings(const AFileName: string): TDirectoryHistorySettings;
+procedure SaveDirectoryHistorySettings(const AFileName: string;
+  const ASettings: TDirectoryHistorySettings);
 
 implementation
 
@@ -1027,6 +1031,38 @@ begin
     Ini.WriteBool('General', 'AltSearchEnabled', ASettings.AltSearchEnabled);
     Ini.WriteInteger(SharedHistorySection, 'Limit',
       EnsureRange(ASettings.HistoryLimit, 0, 1000));
+    Ini.UpdateFile;
+  finally
+    Ini.Free;
+  end;
+end;
+
+function LoadDirectoryHistorySettings(const AFileName: string): TDirectoryHistorySettings;
+var
+  Ini: TMemIniFile;
+begin
+  Result := DefaultDirectoryHistorySettings;
+  if not TFile.Exists(AFileName) then
+    Exit;
+  Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
+  try
+    Result.RecentLimit := EnsureRange(Ini.ReadInteger('Navigation', 'RecentLimit',
+      Result.RecentLimit), MinDirectoryHistoryLimit, MaxDirectoryHistoryLimit);
+  finally
+    Ini.Free;
+  end;
+end;
+
+procedure SaveDirectoryHistorySettings(const AFileName: string;
+  const ASettings: TDirectoryHistorySettings);
+var
+  Ini: TMemIniFile;
+begin
+  Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
+  try
+    Ini.WriteInteger('Navigation', 'RecentLimit',
+      EnsureRange(ASettings.RecentLimit, MinDirectoryHistoryLimit,
+        MaxDirectoryHistoryLimit));
     Ini.UpdateFile;
   finally
     Ini.Free;

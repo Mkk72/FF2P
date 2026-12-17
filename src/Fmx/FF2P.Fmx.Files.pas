@@ -169,6 +169,7 @@ type
     FLastShownPath: string;
     FDirectoryWatch: TWindowsDirectoryWatcher;
     FAddressHistory: TStringList;
+    FAddressHistoryLimit: Integer;
     FAddressHistoryList: TPathHistoryListFrame;
     FOnOpenPlace: TPlaceChosenEvent;
     FLastEscapeTick: Cardinal;
@@ -205,6 +206,7 @@ type
     procedure ApplyAppearance(const AAppearance: TFilePanelAppearance);
     procedure Attach(APresenter: TFilePanelPresenter);
     procedure ConfigureFileActions(const AActions: IActionDispatcher; const APanelId, AClipboardCaption: string);
+    procedure SetAddressHistoryLimit(ALimit: Integer);
     procedure ConfigureSystemContextMenu(const AService: ISystemContextMenu);
     procedure ShowSystemMenuFromKeyboard;
     procedure ConfigureColumnWidths(const AStore: IFileColumnWidthStore; const ASkin, APanel: string);
@@ -270,6 +272,7 @@ begin
   FIconCache := TDictionary<string, FMX.Graphics.TBitmap>.Create;
   FCursor := -1;
   FAddressHistory := TStringList.Create;
+  FAddressHistoryLimit := DefaultDirectoryHistoryLimit;
   FRightHold := TRightHoldDetector.Create(1000, 4);
   FSettings := DefaultFileViewSettings;
   FDetailedNameWidth := NameColumn.Width;
@@ -384,8 +387,20 @@ begin
   if Index >= 0 then
     FAddressHistory.Delete(Index);
   FAddressHistory.Insert(0, APath);
-  while FAddressHistory.Count > 30 do
+  while FAddressHistory.Count > FAddressHistoryLimit do
     FAddressHistory.Delete(FAddressHistory.Count - 1);
+end;
+
+procedure TFilePanelFrame.SetAddressHistoryLimit(ALimit: Integer);
+begin
+  if ALimit < MinDirectoryHistoryLimit then
+    ALimit := MinDirectoryHistoryLimit
+  else if ALimit > MaxDirectoryHistoryLimit then
+    ALimit := MaxDirectoryHistoryLimit;
+  FAddressHistoryLimit := ALimit;
+  if Assigned(FAddressHistory) then
+    while FAddressHistory.Count > FAddressHistoryLimit do
+      FAddressHistory.Delete(FAddressHistory.Count - 1);
 end;
 
 procedure TFilePanelFrame.ShowHistoryList;

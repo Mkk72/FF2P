@@ -57,6 +57,7 @@ uses
   FF2P.Storage.LanguageIni,
   FF2P.Presentation.Skin,
   FF2P.Presentation.ExternalPrograms,
+  FF2P.Presentation.PathHistory,
   FF2P.Presentation.CommandLine,
   FF2P.Presentation.ClipboardSave,
   FF2P.Presentation.Copy,
@@ -2722,6 +2723,7 @@ var
   AppliedFormats: TFileFormatSettings;
   AppliedGeneral: TGeneralSettings;
   AppliedExternalPrograms: TExternalProgramSettings;
+  AppliedDirectoryHistory: TDirectoryHistorySettings;
   AppliedConfirmations: TConfirmationSettings;
   AppliedLanguage: string;
   MultiForm: TMultiRenameForm;
@@ -2729,7 +2731,7 @@ var
   Key: Word;
   KeyChar: WideChar;
   Changes, ViewChanges, ColorChanges, FormatChanges, GeneralChanges, ExternalChanges,
-    LanguageChanges,
+    DirectoryHistoryChanges, LanguageChanges,
     ConfirmationChanges: Integer;
   Theme: TAppTheme;
   PanelFrame: TFilePanelFrame;
@@ -2746,6 +2748,7 @@ begin
   FormatChanges := 0;
   GeneralChanges := 0;
   ExternalChanges := 0;
+  DirectoryHistoryChanges := 0;
   LanguageChanges := 0;
   ConfirmationChanges := 0;
   AppliedLanguage := '';
@@ -2758,6 +2761,7 @@ begin
   Bindings.FileFormats := DefaultFileFormatSettings;
   Bindings.General := DefaultGeneralSettings;
   Bindings.ExternalPrograms := DefaultExternalProgramSettings;
+  Bindings.DirectoryHistory := DefaultDirectoryHistorySettings;
   Bindings.LanguageCode := 'en';
   SetLength(Bindings.LanguageOptions, 2);
   Bindings.LanguageOptions[0].Code := 'en';
@@ -2799,6 +2803,12 @@ begin
     begin
       AppliedExternalPrograms := ASettings;
       Inc(ExternalChanges);
+    end;
+  Bindings.OnDirectoryHistoryChanged :=
+    procedure(ASettings: TDirectoryHistorySettings)
+    begin
+      AppliedDirectoryHistory := ASettings;
+      Inc(DirectoryHistoryChanges);
     end;
   Bindings.OnLanguageChanged :=
     procedure(ACode: string)
@@ -2919,6 +2929,16 @@ begin
       Dialog.QuickSearchAltFilesCheck.Text.StartsWith('Alt+letter') and
       Dialog.QuickSearchAltFoldersCheck.Text.StartsWith('Alt+Shift+letter'),
       'quick search section shows the fixed behavior as a gray placeholder');
+    Dialog.SelectSectionIndex(21);
+    Check(Dialog.DirectoryHistoryPage.Visible and
+      (Round(Dialog.DirectoryHistoryBox.Value) = DefaultDirectoryHistoryLimit) and
+      not Dialog.DirectoryHistoryFrequentCheck.Enabled,
+      'directory history page shows the recent limit and gray extra options');
+    Dialog.DirectoryHistoryBox.Value := 10;
+    Dialog.DirectoryHistoryChange(Dialog.DirectoryHistoryBox);
+    Check((DirectoryHistoryChanges = 1) and
+      (AppliedDirectoryHistory.RecentLimit = 10),
+      'directory history page applies the recent limit immediately');
     Dialog.SelectSectionIndex(10);
     Dialog.LanguageCombo.ItemIndex := 1;
     Dialog.LanguageChange(Dialog.LanguageCombo);
@@ -2991,7 +3011,7 @@ begin
   finally
     BookmarkButton.Free;
   end;
-  WriteSmokeLine('Settings FMX Tests Found: 34; Passed: 34');
+  WriteSmokeLine('Settings FMX Tests Found: 36; Passed: 36');
 end;
 
 procedure CheckSelectionSkin(AForm: TWorkspaceForm; AHost: TFrameHost; AActivity: TWorkspaceActivity;

@@ -22,6 +22,7 @@ uses
   FF2P.Fmx.SettingsNavGroup,
   FF2P.Presentation.FileView,
   FF2P.Presentation.ExternalPrograms,
+  FF2P.Presentation.PathHistory,
   FF2P.Presentation.KeyBindings,
   FF2P.Presentation.Language,
   FF2P.Presentation.Settings,
@@ -32,7 +33,7 @@ type
     IFilePanelsSettingsView, IIconsSettingsView, IIgnoreListSettingsView,
     IFontsSettingsView, IColorsSettingsView,
     IFormatsSettingsView, IGeneralSettingsView, IExternalProgramsSettingsView,
-    ILanguageSettingsView,
+    IDirectoryHistorySettingsView, ILanguageSettingsView,
     ISkinSettingsView, IMiscSettingsView)
     Background: TRectangle;
     ContentLayout: TLayout;
@@ -199,6 +200,21 @@ type
     QuickSearchAltFilesCheck: TCheckBox;
     QuickSearchAltFoldersCheck: TCheckBox;
     QuickSearchHint: TLabel;
+    DirectoryHistoryPage: TLayout;
+    DirectoryHistoryGroup: TLabel;
+    DirectoryHistoryDivider: TRectangle;
+    DirectoryHistoryRow: TLayout;
+    DirectoryHistoryLabel: TLabel;
+    DirectoryHistoryBox: TNumberBox;
+    DirectoryHistoryHint: TLabel;
+    DirectoryHistoryMissingGroup: TLabel;
+    DirectoryHistoryMissingDivider: TRectangle;
+    DirectoryHistoryFrequentCheck: TCheckBox;
+    DirectoryHistoryIconsCheck: TCheckBox;
+    DirectoryHistoryWidthCheck: TCheckBox;
+    DirectoryHistoryStorageCheck: TCheckBox;
+    DirectoryHistoryScrollCheck: TCheckBox;
+    DirectoryHistoryMissingHint: TLabel;
     IgnoreListPage: TLayout;
     IgnoreGroup: TLabel;
     IgnoreDivider: TRectangle;
@@ -262,6 +278,7 @@ type
     procedure IconsChange(Sender: TObject);
     procedure GeneralChange(Sender: TObject);
     procedure ExternalProgramsChange(Sender: TObject);
+    procedure DirectoryHistoryChange(Sender: TObject);
     procedure ViewerBrowseClick(Sender: TObject);
     procedure EditorBrowseClick(Sender: TObject);
     procedure ColorsChange(Sender: TObject);
@@ -332,6 +349,8 @@ type
     function SelectedGeneralSettings: TGeneralSettings;
     procedure ShowExternalPrograms(const ASettings: TExternalProgramSettings);
     function SelectedExternalPrograms: TExternalProgramSettings;
+    procedure ShowDirectoryHistory(const ASettings: TDirectoryHistorySettings);
+    function SelectedDirectoryHistory: TDirectoryHistorySettings;
     procedure ShowLanguage(const AOptions: TLanguageOptions; const ACode: string);
     function SelectedLanguageCode: string;
   end;
@@ -551,6 +570,26 @@ begin
     'Alt+Shift+letter - folders by name prefix');
   QuickSearchHint.Text := UiText(FLanguage, 'settings.quick_search.hint',
     'Quick search behavior is fixed for now; mode settings will appear later.');
+  DirectoryHistoryGroup.Text := UiText(FLanguage, 'settings.group.directory_history',
+    'Directory history');
+  DirectoryHistoryLabel.Text := UiText(FLanguage, 'settings.directory_history.recent_limit',
+    'Recent directories');
+  DirectoryHistoryHint.Text := UiText(FLanguage, 'settings.directory_history.hint',
+    'Recent folders in the address drop-down; changes apply immediately.');
+  DirectoryHistoryMissingGroup.Text := UiText(FLanguage, 'settings.directory_history.missing_group',
+    'Other history options');
+  DirectoryHistoryFrequentCheck.Text := UiText(FLanguage, 'settings.directory_history.missing_frequent',
+    'Frequent directories limit');
+  DirectoryHistoryIconsCheck.Text := UiText(FLanguage, 'settings.directory_history.missing_icons',
+    'Icons and font in the history list');
+  DirectoryHistoryWidthCheck.Text := UiText(FLanguage, 'settings.directory_history.missing_width',
+    'History list width');
+  DirectoryHistoryStorageCheck.Text := UiText(FLanguage, 'settings.directory_history.missing_storage',
+    'History storage location');
+  DirectoryHistoryScrollCheck.Text := UiText(FLanguage, 'settings.directory_history.missing_scroll',
+    'Remember scroll position');
+  DirectoryHistoryMissingHint.Text := UiText(FLanguage, 'settings.directory_history.missing_hint',
+    'These options will appear with the feature.');
   MiscGroup.Text := UiText(FLanguage, 'settings.group.misc', 'Confirmation');
   ConfirmRecycleCheck.Text := UiText(FLanguage, 'settings.misc.confirm_recycle',
     'Ask before moving items to Recycle Bin');
@@ -636,7 +675,7 @@ begin
   FOnKeyBindingsChanged := ABindings.OnKeyBindingsChanged;
   ViewerEdit.OnChange := ExternalProgramsChange;
   EditorEdit.OnChange := ExternalProgramsChange;
-  SetLength(FPages, 12);
+  SetLength(FPages, 13);
   FPages[0] := TViewWindowSettingsPage.Create(Self, ABindings.Bars,
     ABindings.OnBarsChanged, Self, ABindings.Skins, ABindings.ActiveSkin,
     ABindings.OnSkinChanged);
@@ -661,6 +700,8 @@ begin
   FPages[10] := TExternalProgramsSettingsPage.Create(Self, ABindings.ExternalPrograms,
     ABindings.OnExternalProgramsChanged);
   FPages[11] := TQuickSearchSettingsPage.Create;
+  FPages[12] := TDirectoryHistorySettingsPage.Create(Self, ABindings.DirectoryHistory,
+    ABindings.OnDirectoryHistoryChanged);
   FPresenter := TSettingsPresenter.Create(Self, FLanguage, FPages);
   FPresenter.Initialize;
 end;
@@ -715,6 +756,13 @@ begin
 end;
 
 procedure TSettingsForm.ExternalProgramsChange(Sender: TObject);
+begin
+  if FUpdatingPage then
+    Exit;
+  NotifyPageChanged;
+end;
+
+procedure TSettingsForm.DirectoryHistoryChange(Sender: TObject);
 begin
   if FUpdatingPage then
     Exit;
@@ -840,7 +888,7 @@ function TSettingsForm.PageLinks: TArray<TControl>;
 begin
   Result := [ViewBarsPage, FilePanelsPage, IconsPage, FontsPage, IgnoreListPage,
     ColorsPage, LanguagePage, MiscPage, FormatsPage, GeneralPage, ViewerEditorPage,
-    QuickSearchPage];
+    QuickSearchPage, DirectoryHistoryPage];
 end;
 
 function TSettingsForm.PageIds: TArray<string>;
@@ -849,7 +897,7 @@ begin
     SettingsIconsSectionId, SettingsFontsSectionId, SettingsIgnoreListSectionId,
     SettingsColorsSectionId, SettingsLanguageSectionId, SettingsMiscSectionId,
     SettingsFormatsSectionId, SettingsGeneralSectionId, SettingsViewerEditorSectionId,
-    SettingsQuickSearchSectionId];
+    SettingsQuickSearchSectionId, SettingsDirectoryHistorySectionId];
 end;
 
 procedure TSettingsForm.ShowSections(const AItems: TSettingsSectionItems;
@@ -1272,6 +1320,22 @@ function TSettingsForm.SelectedExternalPrograms: TExternalProgramSettings;
 begin
   Result.Viewer := ViewerEdit.Text;
   Result.Editor := EditorEdit.Text;
+end;
+
+procedure TSettingsForm.ShowDirectoryHistory(const ASettings: TDirectoryHistorySettings);
+begin
+  FUpdatingPage := True;
+  try
+    DirectoryHistoryBox.Value := ASettings.RecentLimit;
+  finally
+    FUpdatingPage := False;
+  end;
+end;
+
+function TSettingsForm.SelectedDirectoryHistory: TDirectoryHistorySettings;
+begin
+  Result := DefaultDirectoryHistorySettings;
+  Result.RecentLimit := Round(DirectoryHistoryBox.Value);
 end;
 
 function TSettingsForm.SelectedGeneralSettings: TGeneralSettings;

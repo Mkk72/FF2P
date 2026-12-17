@@ -6,6 +6,7 @@ uses
   System.SysUtils,
   FF2P.Presentation.FileView,
   FF2P.Presentation.ExternalPrograms,
+  FF2P.Presentation.PathHistory,
   FF2P.Presentation.KeyBindings,
   FF2P.Presentation.Language,
   FF2P.Presentation.Skin,
@@ -21,6 +22,7 @@ const
   SettingsGeneralSectionId = 'general';
   SettingsViewerEditorSectionId = 'viewer-editor';
   SettingsQuickSearchSectionId = 'quick-search';
+  SettingsDirectoryHistorySectionId = 'directory-history';
   SettingsColorsSectionId = 'colors';
   SettingsLanguageSectionId = 'language';
   SettingsMiscSectionId = 'misc';
@@ -115,6 +117,11 @@ type
     function SelectedExternalPrograms: TExternalProgramSettings;
   end;
 
+  IDirectoryHistorySettingsView = interface
+    procedure ShowDirectoryHistory(const ASettings: TDirectoryHistorySettings);
+    function SelectedDirectoryHistory: TDirectoryHistorySettings;
+  end;
+
   ILanguageSettingsView = interface
     procedure ShowLanguage(const AOptions: TLanguageOptions; const ACode: string);
     function SelectedLanguageCode: string;
@@ -152,6 +159,7 @@ type
     FileFormats: TFileFormatSettings;
     General: TGeneralSettings;
     ExternalPrograms: TExternalProgramSettings;
+    DirectoryHistory: TDirectoryHistorySettings;
     LanguageCode: string;
     LanguageOptions: TLanguageOptions;
     Skins: TArray<string>;
@@ -165,6 +173,7 @@ type
     OnFileFormatsChanged: TProc<TFileFormatSettings>;
     OnGeneralChanged: TProc<TGeneralSettings>;
     OnExternalProgramsChanged: TProc<TExternalProgramSettings>;
+    OnDirectoryHistoryChanged: TProc<TDirectoryHistorySettings>;
     OnLanguageChanged: TProc<string>;
     OnSkinChanged: TProc<string>;
     OnConfirmationsChanged: TProc<TConfirmationSettings>;
@@ -328,6 +337,22 @@ type
 
   TQuickSearchSettingsPage = class(TInterfacedObject, ISettingsPage)
   public
+    function SectionId: string;
+    procedure Load;
+    procedure Reset;
+    procedure Changed;
+  end;
+
+  TDirectoryHistorySettingsPage = class(TInterfacedObject, ISettingsPage)
+  private
+    FView: IDirectoryHistorySettingsView;
+    FSettings: TDirectoryHistorySettings;
+    FOnChanged: TProc<TDirectoryHistorySettings>;
+    procedure Store(const ASettings: TDirectoryHistorySettings);
+  public
+    constructor Create(const AView: IDirectoryHistorySettingsView;
+      const AInitial: TDirectoryHistorySettings;
+      const AOnChanged: TProc<TDirectoryHistorySettings>);
     function SectionId: string;
     procedure Load;
     procedure Reset;
@@ -1021,6 +1046,51 @@ end;
 procedure TQuickSearchSettingsPage.Changed;
 begin
   // No editable controls on this page.
+end;
+
+constructor TDirectoryHistorySettingsPage.Create(
+  const AView: IDirectoryHistorySettingsView;
+  const AInitial: TDirectoryHistorySettings;
+  const AOnChanged: TProc<TDirectoryHistorySettings>);
+begin
+  inherited Create;
+  FView := AView;
+  FSettings := AInitial;
+  FOnChanged := AOnChanged;
+end;
+
+function TDirectoryHistorySettingsPage.SectionId: string;
+begin
+  Result := SettingsDirectoryHistorySectionId;
+end;
+
+procedure TDirectoryHistorySettingsPage.Store(
+  const ASettings: TDirectoryHistorySettings);
+begin
+  if FSettings.RecentLimit = ASettings.RecentLimit then
+    Exit;
+  FSettings := ASettings;
+  if Assigned(FOnChanged) then
+    FOnChanged(FSettings);
+end;
+
+procedure TDirectoryHistorySettingsPage.Load;
+begin
+  FView.ShowDirectoryHistory(FSettings);
+end;
+
+procedure TDirectoryHistorySettingsPage.Reset;
+var
+  Defaults: TDirectoryHistorySettings;
+begin
+  Defaults := DefaultDirectoryHistorySettings;
+  FView.ShowDirectoryHistory(Defaults);
+  Store(Defaults);
+end;
+
+procedure TDirectoryHistorySettingsPage.Changed;
+begin
+  Store(FView.SelectedDirectoryHistory);
 end;
 
 constructor TLanguageSettingsPage.Create(const AView: ILanguageSettingsView;

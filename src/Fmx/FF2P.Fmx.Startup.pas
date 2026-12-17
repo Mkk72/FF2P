@@ -33,6 +33,7 @@ uses
   FF2P.Presentation.FileView,
   FF2P.Presentation.Settings,
   FF2P.Presentation.MultiRename,
+  FF2P.Presentation.PathHistory,
   FF2P.Storage.MultiRenameTemplates,
   FF2P.Presentation.Bookmarks,
   FF2P.Presentation.Copy,
@@ -577,6 +578,7 @@ var
   Appearance: TFilePanelAppearance;
   FileFormats: TFileFormatSettings;
   GeneralSettings: TGeneralSettings;
+  DirectoryHistory: TDirectoryHistorySettings;
   DriveTop, DriveBottom: Integer;
   SmokeDriver: TFileOperationModalDriver;
   ClipboardWriter: TProc<string>;
@@ -649,6 +651,7 @@ begin
   Appearance := DefaultFilePanelAppearance;
   FileFormats := DefaultFileFormatSettings;
   GeneralSettings := DefaultGeneralSettings;
+  DirectoryHistory := DefaultDirectoryHistorySettings;
   DriveTop := 1;
   DriveBottom := 1;
   if not ASmoke then
@@ -658,6 +661,7 @@ begin
       Appearance := LoadFilePanelAppearance(SettingsName);
       FileFormats := LoadFileFormats(SettingsName);
       GeneralSettings := LoadGeneralSettings(SettingsName);
+      DirectoryHistory := LoadDirectoryHistorySettings(SettingsName);
       LoadDrivePadding(SettingsName, DriveTop, DriveBottom);
       Language := LoadUiLanguage(TPath.Combine(ExtractFilePath(ParamStr(0)), 'languages'),
         LoadUiLanguageCode(SettingsName));
@@ -671,6 +675,7 @@ begin
   WorkspaceForm.SetAppearance(Appearance);
   WorkspaceForm.SetFormatSettings(FileFormats);
   WorkspaceForm.SetGeneralSettings(GeneralSettings);
+  WorkspaceForm.SetDirectoryHistorySettings(DirectoryHistory);
   SmokeDriver := nil;
   SelectionMaskDialogEnabled := not ASmoke;
   DirectoryWatchEnabled := not ASmoke;

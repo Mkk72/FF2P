@@ -160,6 +160,13 @@ type
     function SelectedExternalPrograms: TExternalProgramSettings;
   end;
 
+  TTestDirectoryHistoryView = class(TInterfacedObject, IDirectoryHistorySettingsView)
+  public
+    Shown, Next: TDirectoryHistorySettings;
+    procedure ShowDirectoryHistory(const ASettings: TDirectoryHistorySettings);
+    function SelectedDirectoryHistory: TDirectoryHistorySettings;
+  end;
+
   TTestKeyBindingsView = class(TInterfacedObject, IKeyBindingsView)
   public
     Rows: TKeyBindingRows;
@@ -1441,6 +1448,17 @@ begin
   Result := Next;
 end;
 
+procedure TTestDirectoryHistoryView.ShowDirectoryHistory(
+  const ASettings: TDirectoryHistorySettings);
+begin
+  Shown := ASettings;
+end;
+
+function TTestDirectoryHistoryView.SelectedDirectoryHistory: TDirectoryHistorySettings;
+begin
+  Result := Next;
+end;
+
 procedure TTestKeyBindingsView.ShowKeyBindings(const ARows: TKeyBindingRows;
   const ASelectedId: string);
 begin
@@ -1896,6 +1914,50 @@ begin
     RemoveSmokeRoot(Root);
   end;
   Writeln('External Program Settings Tests Found: 4; Passed: 4');
+end;
+
+procedure CheckDirectoryHistorySettingsPage;
+var
+  View: TTestDirectoryHistoryView;
+  Page: TDirectoryHistorySettingsPage;
+  Initial, Next, Applied, Loaded: TDirectoryHistorySettings;
+  Changes: Integer;
+  Root, FileName: string;
+begin
+  Initial := DefaultDirectoryHistorySettings;
+  View := TTestDirectoryHistoryView.Create;
+  Changes := 0;
+  Applied := Initial;
+  Page := TDirectoryHistorySettingsPage.Create(View, Initial,
+    procedure(ASettings: TDirectoryHistorySettings)
+    begin
+      Applied := ASettings;
+      Inc(Changes);
+    end);
+  Page.Load;
+  Check((View.Shown.RecentLimit = DefaultDirectoryHistoryLimit),
+    'directory history page shows the default recent limit');
+  Next := Initial;
+  Next.RecentLimit := 10;
+  View.Next := Next;
+  Page.Changed;
+  Check((Changes = 1) and (Applied.RecentLimit = 10),
+    'directory history page applies the recent limit');
+  Page.Reset;
+  Check((Changes = 2) and
+    (View.Shown.RecentLimit = DefaultDirectoryHistoryLimit),
+    'directory history reset restores the default limit');
+  Root := CreateSmokeRoot('DirectoryHistorySettings');
+  try
+    FileName := TPath.Combine(Root, 'ff2p.ini');
+    SaveDirectoryHistorySettings(FileName, Next);
+    Loaded := LoadDirectoryHistorySettings(FileName);
+    Check(Loaded.RecentLimit = 10,
+      'directory history settings round-trip through ff2p.ini');
+  finally
+    RemoveSmokeRoot(Root);
+  end;
+  Writeln('Directory History Settings Tests Found: 4; Passed: 4');
 end;
 
 procedure CheckMultiRename;
@@ -2360,6 +2422,7 @@ begin
   CheckFormatsSettingsPage;
   CheckGeneralSettings;
   CheckExternalProgramSettingsPage;
+  CheckDirectoryHistorySettingsPage;
   CheckMultiRename;
   CheckKeyBindings;
   CheckSettingsSchema;
