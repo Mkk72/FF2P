@@ -2725,6 +2725,8 @@ var
   AppliedLanguage: string;
   MultiForm: TMultiRenameForm;
   MultiEntries: TArray<TFileEntry>;
+  Key: Word;
+  KeyChar: WideChar;
   Changes, ViewChanges, ColorChanges, FormatChanges, GeneralChanges, LanguageChanges,
     ConfirmationChanges: Integer;
   Theme: TAppTheme;
@@ -2924,7 +2926,9 @@ begin
       (MultiForm.PreviewGrid.Cells[2, 0] = '1.png'),
       'multi-rename dialog shows the initial preview rows');
     MultiForm.NameMaskEdit.Text := '[N]_[C]';
-    MultiForm.NameMaskEdit.OnChange(MultiForm.NameMaskEdit);
+    Key := 0;
+    KeyChar := #0;
+    MultiForm.NameMaskEdit.OnKeyUp(MultiForm.NameMaskEdit, Key, KeyChar, []);
     Check((MultiForm.PreviewGrid.Cells[2, 0] = '1_1.png') and
       (MultiForm.PreviewGrid.Cells[2, 1] = '2_2.png'),
       'multi-rename parameters update the preview immediately');

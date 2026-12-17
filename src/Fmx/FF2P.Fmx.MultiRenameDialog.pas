@@ -78,6 +78,8 @@ type
     ModifiedColumn: TStringColumn;
     LocationColumn: TStringColumn;
     procedure PreviewChanged(Sender: TObject);
+    procedure EditKeyUp(Sender: TObject; var Key: Word; var KeyChar: WideChar;
+      Shift: TShiftState);
     procedure MaskEditEnter(Sender: TObject);
     procedure PlaceholderClick(Sender: TObject);
     procedure TemplateChanged(Sender: TObject);
@@ -173,6 +175,12 @@ begin
   FPresenter.SetSettings(FSettings);
 end;
 
+procedure TMultiRenameForm.EditKeyUp(Sender: TObject; var Key: Word;
+  var KeyChar: WideChar; Shift: TShiftState);
+begin
+  PreviewChanged(Sender);
+end;
+
 procedure TMultiRenameForm.MaskEditEnter(Sender: TObject);
 begin
   if Sender = ExtMaskEdit then
@@ -254,6 +262,10 @@ begin
   ExtMaskEdit.OnChange := PreviewChanged;
   SearchEdit.OnChange := PreviewChanged;
   ReplaceEdit.OnChange := PreviewChanged;
+  NameMaskEdit.OnKeyUp := EditKeyUp;
+  ExtMaskEdit.OnKeyUp := EditKeyUp;
+  SearchEdit.OnKeyUp := EditKeyUp;
+  ReplaceEdit.OnKeyUp := EditKeyUp;
   NameMaskEdit.OnEnter := MaskEditEnter;
   ExtMaskEdit.OnEnter := MaskEditEnter;
   FChanging := True;
