@@ -49,7 +49,8 @@ begin
   Bar := TBookmarkBarFrame.Create(Self);
   Bar.Parent := BarSlot;
   Bar.ConfigureMenus(ASettings, aoHorizontal);
-  Bar.Attach(TBookmarkPresenter.Create('bookmark-editor', Bar, AModel, nil));
+  Bar.Attach(TBookmarkPresenter.Create('bookmark-editor', Bar, AModel, nil,
+    ALanguage));
   Bar.ConfigureEditor(AToggle, True);
   Bar.ApplyLanguage(ALanguage);
 

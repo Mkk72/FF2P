@@ -6,6 +6,7 @@ uses
   System.SysUtils,
   System.Types,
   FF2P.Core.Bookmarks,
+  FF2P.Presentation.Language,
   FF2P.Presentation.Skin;
 
 type
@@ -50,11 +51,13 @@ type
     FSubscription: Integer;
     FCopiedId: string;
     FPaste: TProc<string>;
+    FLanguage: IUiLanguage;
     procedure Apply(const AChange: TProc);
     function DropParent(const AHoveredId: string): string;
   public
     constructor Create(const AFrameId: string; const AView: IBookmarksView;
-      const ABookmarks: IBookmarks; const ANavigate: TBookmarkNavigation);
+      const ABookmarks: IBookmarks; const ANavigate: TBookmarkNavigation;
+      const ALanguage: IUiLanguage = nil);
     destructor Destroy; override;
     procedure Refresh;
     procedure OpenLink(const AItem: TBookmark);
@@ -205,13 +208,15 @@ begin
 end;
 
 constructor TBookmarkPresenter.Create(const AFrameId: string; const AView: IBookmarksView;
-  const ABookmarks: IBookmarks; const ANavigate: TBookmarkNavigation);
+  const ABookmarks: IBookmarks; const ANavigate: TBookmarkNavigation;
+  const ALanguage: IUiLanguage);
 begin
   inherited Create;
   FFrameId := AFrameId;
   FView := AView;
   FBookmarks := ABookmarks;
   FNavigate := ANavigate;
+  FLanguage := ALanguage;
   FSubscription := FBookmarks.Subscribe(
     procedure
     begin
@@ -234,7 +239,8 @@ end;
 procedure TBookmarkPresenter.OpenLink(const AItem: TBookmark);
 begin
   if (AItem.Kind = bkLink) and Assigned(FNavigate) and not FNavigate(FFrameId, AItem.Address) then
-    FView.ShowBookmarkStatus('This bookmark has no available file panel');
+    FView.ShowBookmarkStatus(UiText(FLanguage, 'bookmark.no_panel',
+      'This bookmark has no available file panel'));
 end;
 
 function TBookmarkPresenter.Select(const AItem: TBookmark): Boolean;
@@ -388,7 +394,8 @@ end;
 
 procedure TBookmarkPresenter.RefuseGroupDrop;
 begin
-  FView.ShowBookmarkStatus('Drag one file or folder to create a bookmark');
+  FView.ShowBookmarkStatus(UiText(FLanguage, 'bookmark.drop_hint',
+    'Drag one file or folder to create a bookmark'));
 end;
 
 procedure TBookmarkPresenter.DropLink(const AId, AHoveredId: string);

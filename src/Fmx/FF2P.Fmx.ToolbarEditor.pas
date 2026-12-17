@@ -176,7 +176,8 @@ begin
         Choices := Choices + [TToolbarChoice.Make(tkFF2P,
           UiText(FLanguage, 'toolbar.imported', 'Imported'), Item.Caption, Item.Target)];
     end;
-  FEditor := TToolbarEditor.Create(ToolbarPageItems(FAllItems, APage), Choices);
+  FEditor := TToolbarEditor.Create(ToolbarPageItems(FAllItems, APage), Choices,
+    FLanguage);
   ShowList(0);
 end;
 

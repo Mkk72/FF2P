@@ -91,8 +91,11 @@ const
   Layouts: array[TActionOrientation] of TListStyle = (TListStyle.Horizontal, TListStyle.Vertical);
 var
   Button: TToolbarItem;
+  Action: TToolbarItem;
   Item: TListBoxItem;
   Tile: TToolbarTile;
+  Choice: TToolbarChoice;
+  Choices: TArray<TToolbarChoice>;
 begin
   FRendering := True;
   FOrientation := AOrientation;
@@ -115,18 +118,30 @@ begin
   ActionsList.Items.BeginUpdate;
   try
     ActionsList.Items.Clear;
+    if Assigned(FGetChoices) then
+      Choices := FGetChoices()
+    else
+      Choices := nil;
     for Button in AButtons do
     begin
+      Action := Button;
+      if (Action.Caption = '') or SameText(Action.Caption, Action.Target) then
+        for Choice in Choices do
+          if (Action.Kind = tkFF2P) and SameText(Choice.Target, Action.Target) then
+          begin
+            Action.Caption := Choice.Caption;
+            Break;
+          end;
       Item := TListBoxItem.Create(ActionsList);
-      Item.Text := Button.Caption;
-      Item.Hint := Button.Hint;
-      Item.ShowHint := Button.Hint <> '';
-      if IsToolbarGlyph(Button.Icon) then
-        Item.Text := Button.Icon + ' ' + Button.Caption;
+      Item.Text := Action.Caption;
+      Item.Hint := Action.Hint;
+      Item.ShowHint := Action.Hint <> '';
+      if IsToolbarGlyph(Action.Icon) then
+        Item.Text := Action.Icon + ' ' + Action.Caption;
       Item.StyledSettings := Item.StyledSettings - [TStyledSetting.FontColor];
       Item.TextSettings.FontColor := TAlphaColors.Null;
       Item.Size.PlatformDefault := False;
-      Item.Width := Button.DisplayWidth;
+      Item.Width := Action.DisplayWidth;
       Item.Height := FButtonHeight;
       FContentWidth := FContentWidth + Item.Width + Item.Margins.Left + Item.Margins.Right;
       ActionsList.AddObject(Item);
@@ -135,10 +150,10 @@ begin
       if AOrientation = aoVertical then
       begin
         Tile.Align := TAlignLayout.Left;
-        Tile.Tag := Button.DisplayWidth;
+        Tile.Tag := Action.DisplayWidth;
         FSideTiles := FSideTiles + [Tile];
       end;
-      Tile.ShowItem(Button, AStyle);
+      Tile.ShowItem(Action, AStyle);
     end;
   finally
     ActionsList.Items.EndUpdate;

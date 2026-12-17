@@ -62,8 +62,11 @@ type
   private
     FItems: TList<TToolbarItem>;
     FChoices: TArray<TToolbarChoice>;
+    FLanguage: IUiLanguage;
   public
-    constructor Create(const AItems: TArray<TToolbarItem>; const AChoices: TArray<TToolbarChoice>);
+    constructor Create(const AItems: TArray<TToolbarItem>;
+      const AChoices: TArray<TToolbarChoice>;
+      const ALanguage: IUiLanguage = nil);
     destructor Destroy; override;
     function Items: TArray<TToolbarItem>;
     function Choices(AKind: TToolbarKind; const AGroup: string = ''): TArray<TToolbarChoice>;
@@ -137,12 +140,14 @@ begin
   Result.Target := ATarget;
 end;
 
-constructor TToolbarEditor.Create(const AItems: TArray<TToolbarItem>; const AChoices: TArray<TToolbarChoice>);
+constructor TToolbarEditor.Create(const AItems: TArray<TToolbarItem>;
+  const AChoices: TArray<TToolbarChoice>; const ALanguage: IUiLanguage);
 begin
   inherited Create;
   FItems := TList<TToolbarItem>.Create;
   FItems.AddRange(AItems);
   FChoices := AChoices;
+  FLanguage := ALanguage;
 end;
 
 destructor TToolbarEditor.Destroy;
@@ -169,7 +174,8 @@ end;
 function TToolbarEditor.Update(AIndex: Integer; const AItem: TToolbarItem): Integer;
 begin
   if AItem.Caption.Trim.IsEmpty or AItem.Target.Trim.IsEmpty then
-    raise EArgumentException.Create('Specify a button name and a command');
+    raise EArgumentException.Create(UiText(FLanguage, 'toolbar.name_required',
+      'Specify a button name and a command'));
   Result := AIndex;
   if AIndex < 0 then
     Result := FItems.Add(AItem)

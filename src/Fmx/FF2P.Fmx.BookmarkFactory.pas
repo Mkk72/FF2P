@@ -57,7 +57,8 @@ begin
   View := TBookmarkTreeFrame.Create(nil);
   try
     View.ApplyLanguage(FLanguage);
-    View.Attach(TBookmarkPresenter.Create(ASpec.Id, View, FBookmarks, FNavigate));
+    View.Attach(TBookmarkPresenter.Create(ASpec.Id, View, FBookmarks, FNavigate,
+      FLanguage));
     Result.View := View;
   except
     View.Free;
@@ -86,7 +87,8 @@ begin
   try
     View.ApplyLanguage(FLanguage);
     View.ConfigureMenus(FSettings, ASpec.ActionOrientation);
-    View.Attach(TBookmarkPresenter.Create(ASpec.Id, View, FBookmarks, FNavigate));
+    View.Attach(TBookmarkPresenter.Create(ASpec.Id, View, FBookmarks, FNavigate,
+      FLanguage));
     View.ConfigureEditor(FToggle, False);
     Result.View := View;
     if ASpec.ActionOrientation = aoHorizontal then

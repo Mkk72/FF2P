@@ -278,7 +278,8 @@ begin
     Frame.ApplyLanguage(FLanguage);
     Frame.TagString := ASpec.Id;
     Frame.Attach(TBookmarkPresenter.Create(ASpec.Id, Frame,
-      TBookmarkManager.Create(FStore(ASpec.SkinId + '--' + ASpec.Id)), FNavigate));
+      TBookmarkManager.Create(FStore(ASpec.SkinId + '--' + ASpec.Id)), FNavigate,
+      FLanguage));
     Result.View := Frame;
     Result.BindStripHeight := Frame.BindStripHeight;
     Result.BindVisibility :=
