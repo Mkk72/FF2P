@@ -2895,6 +2895,7 @@ begin
     Dialog.GeneralHistoryBox.Value := 10;
     Dialog.GeneralChange(Dialog.GeneralHistoryBox);
     Check(Dialog.GeneralPage.Visible and (GeneralChanges = 2) and
+      not Dialog.GeneralAltSearchCheck.Enabled and
       not AppliedGeneral.SaveSessionOnExit and AppliedGeneral.AltSearchEnabled and
       (AppliedGeneral.HistoryLimit = 10),
       'general page applies saving, quick search and history limit immediately');
@@ -2911,6 +2912,13 @@ begin
       (AppliedExternalPrograms.Viewer = 'modules\Other.exe') and
       (AppliedExternalPrograms.Editor = 'modules\Edit.exe'),
       'viewer editor page applies program paths immediately');
+    Dialog.SelectSectionIndex(15);
+    Check(Dialog.QuickSearchPage.Visible and
+      not Dialog.QuickSearchAltFilesCheck.Enabled and
+      not Dialog.QuickSearchAltFoldersCheck.Enabled and
+      Dialog.QuickSearchAltFilesCheck.Text.StartsWith('Alt+letter') and
+      Dialog.QuickSearchAltFoldersCheck.Text.StartsWith('Alt+Shift+letter'),
+      'quick search section shows the fixed behavior as a gray placeholder');
     Dialog.SelectSectionIndex(10);
     Dialog.LanguageCombo.ItemIndex := 1;
     Dialog.LanguageChange(Dialog.LanguageCombo);
@@ -2983,7 +2991,7 @@ begin
   finally
     BookmarkButton.Free;
   end;
-  WriteSmokeLine('Settings FMX Tests Found: 33; Passed: 33');
+  WriteSmokeLine('Settings FMX Tests Found: 34; Passed: 34');
 end;
 
 procedure CheckSelectionSkin(AForm: TWorkspaceForm; AHost: TFrameHost; AActivity: TWorkspaceActivity;

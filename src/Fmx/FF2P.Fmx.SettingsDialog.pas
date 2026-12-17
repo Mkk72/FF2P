@@ -193,6 +193,12 @@ type
     ViewerInternalCheck: TCheckBox;
     ViewerEditorMissingHint: TLabel;
     ProgramDialog: TOpenDialog;
+    QuickSearchPage: TLayout;
+    QuickSearchGroup: TLabel;
+    QuickSearchDivider: TRectangle;
+    QuickSearchAltFilesCheck: TCheckBox;
+    QuickSearchAltFoldersCheck: TCheckBox;
+    QuickSearchHint: TLabel;
     IgnoreListPage: TLayout;
     IgnoreGroup: TLabel;
     IgnoreDivider: TRectangle;
@@ -538,6 +544,13 @@ begin
     'Internal viewer');
   ViewerEditorMissingHint.Text := UiText(FLanguage, 'settings.viewer_editor.missing_hint',
     'These options will appear with the feature.');
+  QuickSearchGroup.Text := UiText(FLanguage, 'settings.group.quick_search', 'Quick search');
+  QuickSearchAltFilesCheck.Text := UiText(FLanguage, 'settings.quick_search.alt_files',
+    'Alt+letter - files by name prefix');
+  QuickSearchAltFoldersCheck.Text := UiText(FLanguage, 'settings.quick_search.alt_folders',
+    'Alt+Shift+letter - folders by name prefix');
+  QuickSearchHint.Text := UiText(FLanguage, 'settings.quick_search.hint',
+    'Quick search behavior is fixed for now; mode settings will appear later.');
   MiscGroup.Text := UiText(FLanguage, 'settings.group.misc', 'Confirmation');
   ConfirmRecycleCheck.Text := UiText(FLanguage, 'settings.misc.confirm_recycle',
     'Ask before moving items to Recycle Bin');
@@ -623,7 +636,7 @@ begin
   FOnKeyBindingsChanged := ABindings.OnKeyBindingsChanged;
   ViewerEdit.OnChange := ExternalProgramsChange;
   EditorEdit.OnChange := ExternalProgramsChange;
-  SetLength(FPages, 11);
+  SetLength(FPages, 12);
   FPages[0] := TViewWindowSettingsPage.Create(Self, ABindings.Bars,
     ABindings.OnBarsChanged, Self, ABindings.Skins, ABindings.ActiveSkin,
     ABindings.OnSkinChanged);
@@ -647,6 +660,7 @@ begin
     ABindings.OnGeneralChanged);
   FPages[10] := TExternalProgramsSettingsPage.Create(Self, ABindings.ExternalPrograms,
     ABindings.OnExternalProgramsChanged);
+  FPages[11] := TQuickSearchSettingsPage.Create;
   FPresenter := TSettingsPresenter.Create(Self, FLanguage, FPages);
   FPresenter.Initialize;
 end;
@@ -825,7 +839,8 @@ end;
 function TSettingsForm.PageLinks: TArray<TControl>;
 begin
   Result := [ViewBarsPage, FilePanelsPage, IconsPage, FontsPage, IgnoreListPage,
-    ColorsPage, LanguagePage, MiscPage, FormatsPage, GeneralPage, ViewerEditorPage];
+    ColorsPage, LanguagePage, MiscPage, FormatsPage, GeneralPage, ViewerEditorPage,
+    QuickSearchPage];
 end;
 
 function TSettingsForm.PageIds: TArray<string>;
@@ -833,7 +848,8 @@ begin
   Result := [SettingsViewWindowSectionId, SettingsFilePanelsSectionId,
     SettingsIconsSectionId, SettingsFontsSectionId, SettingsIgnoreListSectionId,
     SettingsColorsSectionId, SettingsLanguageSectionId, SettingsMiscSectionId,
-    SettingsFormatsSectionId, SettingsGeneralSectionId, SettingsViewerEditorSectionId];
+    SettingsFormatsSectionId, SettingsGeneralSectionId, SettingsViewerEditorSectionId,
+    SettingsQuickSearchSectionId];
 end;
 
 procedure TSettingsForm.ShowSections(const AItems: TSettingsSectionItems;

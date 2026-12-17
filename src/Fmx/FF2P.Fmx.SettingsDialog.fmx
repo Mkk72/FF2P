@@ -1300,6 +1300,7 @@ object SettingsForm: TSettingsForm
                 Size.PlatformDefault = False
                 Text = 'Quick search by Alt+letter'
                 IsChecked = True
+                Enabled = False
                 OnChange = GeneralChange
               end
               object GeneralHistoryRow: TLayout
@@ -1540,6 +1541,56 @@ object SettingsForm: TSettingsForm
                 Text = 'These options will appear with the feature.'
               end
               object ProgramDialog: TOpenDialog
+              end
+            end
+            object QuickSearchPage: TLayout
+              Align = Client
+              Visible = False
+              object QuickSearchGroup: TLabel
+                Align = Top
+                Size.Height = 26.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.Font.Style = [fsBold]
+                TextSettings.FontColor = xFF2563EB
+                TextSettings.VertAlign = Center
+                Text = 'Quick search'
+              end
+              object QuickSearchDivider: TRectangle
+                Align = Top
+                Size.Height = 1.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 2.000000000000000000
+                Margins.Bottom = 8.000000000000000000
+                Fill.Color = xFFE7ECF3
+                Stroke.Kind = None
+              end
+              object QuickSearchAltFilesCheck: TCheckBox
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Alt+letter - files by name prefix'
+                IsChecked = True
+                Enabled = False
+              end
+              object QuickSearchAltFoldersCheck: TCheckBox
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Alt+Shift+letter - folders by name prefix'
+                IsChecked = True
+                Enabled = False
+              end
+              object QuickSearchHint: TLabel
+                Align = Top
+                Size.Height = 40.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 10.000000000000000000
+                TextSettings.FontColor = xFF5B687A
+                TextSettings.WordWrap = True
+                Text = 'Quick search behavior is fixed for now; mode settings will appear later.'
               end
             end
             object MiscPage: TLayout

@@ -20,6 +20,7 @@ const
   SettingsFormatsSectionId = 'columns-format';
   SettingsGeneralSectionId = 'general';
   SettingsViewerEditorSectionId = 'viewer-editor';
+  SettingsQuickSearchSectionId = 'quick-search';
   SettingsColorsSectionId = 'colors';
   SettingsLanguageSectionId = 'language';
   SettingsMiscSectionId = 'misc';
@@ -319,6 +320,14 @@ type
     constructor Create(const AView: IExternalProgramsSettingsView;
       const AInitial: TExternalProgramSettings;
       const AOnChanged: TProc<TExternalProgramSettings>);
+    function SectionId: string;
+    procedure Load;
+    procedure Reset;
+    procedure Changed;
+  end;
+
+  TQuickSearchSettingsPage = class(TInterfacedObject, ISettingsPage)
+  public
     function SectionId: string;
     procedure Load;
     procedure Reset;
@@ -992,6 +1001,26 @@ end;
 procedure TExternalProgramsSettingsPage.Changed;
 begin
   Store(FView.SelectedExternalPrograms);
+end;
+
+function TQuickSearchSettingsPage.SectionId: string;
+begin
+  Result := SettingsQuickSearchSectionId;
+end;
+
+procedure TQuickSearchSettingsPage.Load;
+begin
+  // Quick search behavior is fixed for now; the page is a gray placeholder.
+end;
+
+procedure TQuickSearchSettingsPage.Reset;
+begin
+  // Nothing to reset while the behavior is fixed.
+end;
+
+procedure TQuickSearchSettingsPage.Changed;
+begin
+  // No editable controls on this page.
 end;
 
 constructor TLanguageSettingsPage.Create(const AView: ILanguageSettingsView;
