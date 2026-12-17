@@ -207,6 +207,7 @@ type
     procedure Attach(APresenter: TFilePanelPresenter);
     procedure ConfigureFileActions(const AActions: IActionDispatcher; const APanelId, AClipboardCaption: string);
     procedure SetAddressHistoryLimit(ALimit: Integer);
+    procedure ApplyDirectoryWatch;
     procedure ConfigureSystemContextMenu(const AService: ISystemContextMenu);
     procedure ShowSystemMenuFromKeyboard;
     procedure ConfigureColumnWidths(const AStore: IFileColumnWidthStore; const ASkin, APanel: string);
@@ -556,6 +557,16 @@ begin
             FPresenter.Refresh;
         end);
     end);
+end;
+
+procedure TFilePanelFrame.ApplyDirectoryWatch;
+begin
+  if not Assigned(FPresenter) then
+    Exit;
+  if DirectoryWatchEnabled then
+    StartDirectoryWatch(FPresenter.CurrentLocation.Path)
+  else if Assigned(FDirectoryWatch) then
+    FDirectoryWatch.Stop;
 end;
 
 procedure TFilePanelFrame.ShowDetails(const ARows: TArray<TFileDetailRow>);

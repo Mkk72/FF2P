@@ -1713,6 +1713,99 @@ object SettingsForm: TSettingsForm
                 Text = 'These options will appear with the feature.'
               end
             end
+            object AutoRefreshPage: TLayout
+              Align = Client
+              Visible = False
+              object AutoRefreshGroup: TLabel
+                Align = Top
+                Size.Height = 26.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.Font.Style = [fsBold]
+                TextSettings.FontColor = xFF2563EB
+                TextSettings.VertAlign = Center
+                Text = 'Auto refresh'
+              end
+              object AutoRefreshDivider: TRectangle
+                Align = Top
+                Size.Height = 1.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 2.000000000000000000
+                Margins.Bottom = 8.000000000000000000
+                Fill.Color = xFFE7ECF3
+                Stroke.Kind = None
+              end
+              object AutoRefreshEnabledCheck: TCheckBox
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Update panels automatically'
+                IsChecked = True
+                OnChange = DirectoryWatchChange
+              end
+              object AutoRefreshHint: TLabel
+                Align = Top
+                Size.Height = 36.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 10.000000000000000000
+                TextSettings.FontColor = xFF5B687A
+                TextSettings.WordWrap = True
+                Text = 'Local folders are watched for changes and the panel refreshes automatically.'
+              end
+              object AutoRefreshMissingGroup: TLabel
+                Align = Top
+                Size.Height = 26.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 10.000000000000000000
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.Font.Style = [fsBold]
+                TextSettings.FontColor = xFF2563EB
+                TextSettings.VertAlign = Center
+                Text = 'Other refresh options'
+              end
+              object AutoRefreshMissingDivider: TRectangle
+                Align = Top
+                Size.Height = 1.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 2.000000000000000000
+                Margins.Bottom = 8.000000000000000000
+                Fill.Color = xFFE7ECF3
+                Stroke.Kind = None
+              end
+              object AutoRefreshNetworkCheck: TCheckBox
+                Align = Top
+                Size.Height = 24.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Watch network drives'
+                Enabled = False
+              end
+              object AutoRefreshNotificationCheck: TCheckBox
+                Align = Top
+                Size.Height = 24.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Show refresh notification'
+                Enabled = False
+              end
+              object AutoRefreshDelayCheck: TCheckBox
+                Align = Top
+                Size.Height = 24.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Refresh delay'
+                Enabled = False
+              end
+              object AutoRefreshMissingHint: TLabel
+                Align = Top
+                Size.Height = 18.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 10.000000000000000000
+                TextSettings.FontColor = xFF5B687A
+                Text = 'These options will appear with the feature.'
+              end
+            end
             object MiscPage: TLayout
               Align = Client
               Visible = False

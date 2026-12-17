@@ -108,6 +108,9 @@ procedure SaveGeneralSettings(const AFileName: string;
 function LoadDirectoryHistorySettings(const AFileName: string): TDirectoryHistorySettings;
 procedure SaveDirectoryHistorySettings(const AFileName: string;
   const ASettings: TDirectoryHistorySettings);
+function LoadDirectoryWatchSettings(const AFileName: string): TDirectoryWatchSettings;
+procedure SaveDirectoryWatchSettings(const AFileName: string;
+  const ASettings: TDirectoryWatchSettings);
 
 implementation
 
@@ -1063,6 +1066,35 @@ begin
     Ini.WriteInteger('Navigation', 'RecentLimit',
       EnsureRange(ASettings.RecentLimit, MinDirectoryHistoryLimit,
         MaxDirectoryHistoryLimit));
+    Ini.UpdateFile;
+  finally
+    Ini.Free;
+  end;
+end;
+
+function LoadDirectoryWatchSettings(const AFileName: string): TDirectoryWatchSettings;
+var
+  Ini: TMemIniFile;
+begin
+  Result := DefaultDirectoryWatchSettings;
+  if not TFile.Exists(AFileName) then
+    Exit;
+  Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
+  try
+    Result.Enabled := Ini.ReadBool('DirectoryWatch', 'Enabled', Result.Enabled);
+  finally
+    Ini.Free;
+  end;
+end;
+
+procedure SaveDirectoryWatchSettings(const AFileName: string;
+  const ASettings: TDirectoryWatchSettings);
+var
+  Ini: TMemIniFile;
+begin
+  Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
+  try
+    Ini.WriteBool('DirectoryWatch', 'Enabled', ASettings.Enabled);
     Ini.UpdateFile;
   finally
     Ini.Free;

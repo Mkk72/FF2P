@@ -2725,6 +2725,7 @@ var
   AppliedGeneral: TGeneralSettings;
   AppliedExternalPrograms: TExternalProgramSettings;
   AppliedDirectoryHistory: TDirectoryHistorySettings;
+  AppliedDirectoryWatch: TDirectoryWatchSettings;
   AppliedConfirmations: TConfirmationSettings;
   AppliedLanguage: string;
   MultiForm: TMultiRenameForm;
@@ -2732,7 +2733,7 @@ var
   Key: Word;
   KeyChar: WideChar;
   Changes, ViewChanges, ColorChanges, FormatChanges, GeneralChanges, ExternalChanges,
-    DirectoryHistoryChanges, LanguageChanges,
+    DirectoryHistoryChanges, DirectoryWatchChanges, LanguageChanges,
     ConfirmationChanges: Integer;
   Theme: TAppTheme;
   PanelFrame: TFilePanelFrame;
@@ -2750,6 +2751,7 @@ begin
   GeneralChanges := 0;
   ExternalChanges := 0;
   DirectoryHistoryChanges := 0;
+  DirectoryWatchChanges := 0;
   LanguageChanges := 0;
   ConfirmationChanges := 0;
   AppliedLanguage := '';
@@ -2763,6 +2765,7 @@ begin
   Bindings.General := DefaultGeneralSettings;
   Bindings.ExternalPrograms := DefaultExternalProgramSettings;
   Bindings.DirectoryHistory := DefaultDirectoryHistorySettings;
+  Bindings.DirectoryWatch := DefaultDirectoryWatchSettings;
   Bindings.LanguageCode := 'en';
   SetLength(Bindings.LanguageOptions, 2);
   Bindings.LanguageOptions[0].Code := 'en';
@@ -2810,6 +2813,12 @@ begin
     begin
       AppliedDirectoryHistory := ASettings;
       Inc(DirectoryHistoryChanges);
+    end;
+  Bindings.OnDirectoryWatchChanged :=
+    procedure(ASettings: TDirectoryWatchSettings)
+    begin
+      AppliedDirectoryWatch := ASettings;
+      Inc(DirectoryWatchChanges);
     end;
   Bindings.OnLanguageChanged :=
     procedure(ACode: string)
@@ -2940,6 +2949,15 @@ begin
     Check((DirectoryHistoryChanges = 1) and
       (AppliedDirectoryHistory.RecentLimit = 10),
       'directory history page applies the recent limit immediately');
+    Dialog.SelectSectionIndex(14);
+    Check(Dialog.AutoRefreshPage.Visible and
+      Dialog.AutoRefreshEnabledCheck.IsChecked and
+      not Dialog.AutoRefreshNetworkCheck.Enabled,
+      'auto refresh page shows the automatic switch and gray network option');
+    Dialog.AutoRefreshEnabledCheck.IsChecked := False;
+    Dialog.DirectoryWatchChange(Dialog.AutoRefreshEnabledCheck);
+    Check((DirectoryWatchChanges = 1) and not AppliedDirectoryWatch.Enabled,
+      'auto refresh page applies the switch immediately');
     Dialog.SelectSectionIndex(10);
     Dialog.LanguageCombo.ItemIndex := 1;
     Dialog.LanguageChange(Dialog.LanguageCombo);
@@ -3012,7 +3030,7 @@ begin
   finally
     BookmarkButton.Free;
   end;
-  WriteSmokeLine('Settings FMX Tests Found: 36; Passed: 36');
+  WriteSmokeLine('Settings FMX Tests Found: 38; Passed: 38');
 end;
 
 procedure CheckSelectionSkin(AForm: TWorkspaceForm; AHost: TFrameHost; AActivity: TWorkspaceActivity;

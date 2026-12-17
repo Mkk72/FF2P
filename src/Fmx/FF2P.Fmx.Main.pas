@@ -101,6 +101,7 @@ type
     FFormatSettings: TFileFormatSettings;
     FGeneralSettings: TGeneralSettings;
     FDirectoryHistory: TDirectoryHistorySettings;
+    FDirectoryWatch: TDirectoryWatchSettings;
     FMultiRenameExecutor: IMultiRenameExecutor;
     FMultiRenameTemplates: TArray<TMultiRenameTemplate>;
     FAltSearchList: TControl;
@@ -162,6 +163,7 @@ type
     procedure SetFormatSettings(const AFormat: TFileFormatSettings);
     procedure SetGeneralSettings(const ASettings: TGeneralSettings);
     procedure SetDirectoryHistorySettings(const ASettings: TDirectoryHistorySettings);
+    procedure SetDirectoryWatchSettings(const ASettings: TDirectoryWatchSettings);
     procedure ConfigureMultiRename(const AExecutor: IMultiRenameExecutor;
       const ATemplates: TArray<TMultiRenameTemplate>);
     procedure ShowMultiRenameDialog;
@@ -337,6 +339,7 @@ begin
   FFormatSettings := DefaultFileFormatSettings;
   FGeneralSettings := DefaultGeneralSettings;
   FDirectoryHistory := DefaultDirectoryHistorySettings;
+  FDirectoryWatch := DefaultDirectoryWatchSettings;
   FBars := DefaultWorkspaceBars;
   FCommandBarHeight := 32;
   FPresenter := TWorkspacePresenter.Create(Self, ASource);
@@ -488,6 +491,8 @@ begin
   FHost.Mount(ASkin);
   for Frame in FHost.FileFrames do
     Frame.SetAddressHistoryLimit(FDirectoryHistory.RecentLimit);
+  for Frame in FHost.FileFrames do
+    Frame.ApplyDirectoryWatch;
   FSkinBindings := System.Copy(ASkin.Bindings);
   FHost.ReplaceBindings(MergeKeyBindings(FSkinBindings, FKeyBindingOverrides));
   if Assigned(FCopy) then
@@ -810,6 +815,18 @@ begin
       Frame.SetAddressHistoryLimit(FDirectoryHistory.RecentLimit);
 end;
 
+procedure TWorkspaceForm.SetDirectoryWatchSettings(
+  const ASettings: TDirectoryWatchSettings);
+var
+  Frame: TFilePanelFrame;
+begin
+  FDirectoryWatch := ASettings;
+  DirectoryWatchEnabled := ASettings.Enabled;
+  if Assigned(FHost) then
+    for Frame in FHost.FileFrames do
+      Frame.ApplyDirectoryWatch;
+end;
+
 procedure TWorkspaceForm.ConfigureMultiRename(const AExecutor: IMultiRenameExecutor;
   const ATemplates: TArray<TMultiRenameTemplate>);
 begin
@@ -995,6 +1012,7 @@ begin
   else
     Bindings.ExternalPrograms := DefaultExternalProgramSettings;
   Bindings.DirectoryHistory := FDirectoryHistory;
+  Bindings.DirectoryWatch := FDirectoryWatch;
   if SettingsFile <> '' then
     Bindings.LanguageCode := LoadUiLanguageCode(SettingsFile)
   else
@@ -1097,6 +1115,13 @@ begin
       SetDirectoryHistorySettings(ASettings);
       if SettingsFile <> '' then
         SaveDirectoryHistorySettings(SettingsFile, FDirectoryHistory);
+    end;
+  Bindings.OnDirectoryWatchChanged :=
+    procedure(ASettings: TDirectoryWatchSettings)
+    begin
+      SetDirectoryWatchSettings(ASettings);
+      if SettingsFile <> '' then
+        SaveDirectoryWatchSettings(SettingsFile, FDirectoryWatch);
     end;
   Dialog := TSettingsForm.Create(Self);
   try

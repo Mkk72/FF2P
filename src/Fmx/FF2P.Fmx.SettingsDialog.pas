@@ -33,7 +33,7 @@ type
     IFilePanelsSettingsView, IIconsSettingsView, IIgnoreListSettingsView,
     IFontsSettingsView, IColorsSettingsView,
     IFormatsSettingsView, IGeneralSettingsView, IExternalProgramsSettingsView,
-    IDirectoryHistorySettingsView, ILanguageSettingsView,
+    IDirectoryHistorySettingsView, IDirectoryWatchSettingsView, ILanguageSettingsView,
     ISkinSettingsView, IMiscSettingsView)
     Background: TRectangle;
     ContentLayout: TLayout;
@@ -215,6 +215,17 @@ type
     DirectoryHistoryStorageCheck: TCheckBox;
     DirectoryHistoryScrollCheck: TCheckBox;
     DirectoryHistoryMissingHint: TLabel;
+    AutoRefreshPage: TLayout;
+    AutoRefreshGroup: TLabel;
+    AutoRefreshDivider: TRectangle;
+    AutoRefreshEnabledCheck: TCheckBox;
+    AutoRefreshHint: TLabel;
+    AutoRefreshMissingGroup: TLabel;
+    AutoRefreshMissingDivider: TRectangle;
+    AutoRefreshNetworkCheck: TCheckBox;
+    AutoRefreshNotificationCheck: TCheckBox;
+    AutoRefreshDelayCheck: TCheckBox;
+    AutoRefreshMissingHint: TLabel;
     IgnoreListPage: TLayout;
     IgnoreGroup: TLabel;
     IgnoreDivider: TRectangle;
@@ -279,6 +290,7 @@ type
     procedure GeneralChange(Sender: TObject);
     procedure ExternalProgramsChange(Sender: TObject);
     procedure DirectoryHistoryChange(Sender: TObject);
+    procedure DirectoryWatchChange(Sender: TObject);
     procedure ViewerBrowseClick(Sender: TObject);
     procedure EditorBrowseClick(Sender: TObject);
     procedure ColorsChange(Sender: TObject);
@@ -351,6 +363,8 @@ type
     function SelectedExternalPrograms: TExternalProgramSettings;
     procedure ShowDirectoryHistory(const ASettings: TDirectoryHistorySettings);
     function SelectedDirectoryHistory: TDirectoryHistorySettings;
+    procedure ShowDirectoryWatch(const ASettings: TDirectoryWatchSettings);
+    function SelectedDirectoryWatch: TDirectoryWatchSettings;
     procedure ShowLanguage(const AOptions: TLanguageOptions; const ACode: string);
     function SelectedLanguageCode: string;
   end;
@@ -590,6 +604,21 @@ begin
     'Remember scroll position');
   DirectoryHistoryMissingHint.Text := UiText(FLanguage, 'settings.directory_history.missing_hint',
     'These options will appear with the feature.');
+  AutoRefreshGroup.Text := UiText(FLanguage, 'settings.group.auto_refresh', 'Auto refresh');
+  AutoRefreshEnabledCheck.Text := UiText(FLanguage, 'settings.auto_refresh.enabled',
+    'Update panels automatically');
+  AutoRefreshHint.Text := UiText(FLanguage, 'settings.auto_refresh.hint',
+    'Local folders are watched for changes and the panel refreshes automatically.');
+  AutoRefreshMissingGroup.Text := UiText(FLanguage, 'settings.auto_refresh.missing_group',
+    'Other refresh options');
+  AutoRefreshNetworkCheck.Text := UiText(FLanguage, 'settings.auto_refresh.missing_network',
+    'Watch network drives');
+  AutoRefreshNotificationCheck.Text := UiText(FLanguage, 'settings.auto_refresh.missing_notification',
+    'Show refresh notification');
+  AutoRefreshDelayCheck.Text := UiText(FLanguage, 'settings.auto_refresh.missing_delay',
+    'Refresh delay');
+  AutoRefreshMissingHint.Text := UiText(FLanguage, 'settings.auto_refresh.missing_hint',
+    'These options will appear with the feature.');
   MiscGroup.Text := UiText(FLanguage, 'settings.group.misc', 'Confirmation');
   ConfirmRecycleCheck.Text := UiText(FLanguage, 'settings.misc.confirm_recycle',
     'Ask before moving items to Recycle Bin');
@@ -675,7 +704,7 @@ begin
   FOnKeyBindingsChanged := ABindings.OnKeyBindingsChanged;
   ViewerEdit.OnChange := ExternalProgramsChange;
   EditorEdit.OnChange := ExternalProgramsChange;
-  SetLength(FPages, 13);
+  SetLength(FPages, 14);
   FPages[0] := TViewWindowSettingsPage.Create(Self, ABindings.Bars,
     ABindings.OnBarsChanged, Self, ABindings.Skins, ABindings.ActiveSkin,
     ABindings.OnSkinChanged);
@@ -702,6 +731,8 @@ begin
   FPages[11] := TQuickSearchSettingsPage.Create;
   FPages[12] := TDirectoryHistorySettingsPage.Create(Self, ABindings.DirectoryHistory,
     ABindings.OnDirectoryHistoryChanged);
+  FPages[13] := TDirectoryWatchSettingsPage.Create(Self, ABindings.DirectoryWatch,
+    ABindings.OnDirectoryWatchChanged);
   FPresenter := TSettingsPresenter.Create(Self, FLanguage, FPages);
   FPresenter.Initialize;
 end;
@@ -763,6 +794,13 @@ begin
 end;
 
 procedure TSettingsForm.DirectoryHistoryChange(Sender: TObject);
+begin
+  if FUpdatingPage then
+    Exit;
+  NotifyPageChanged;
+end;
+
+procedure TSettingsForm.DirectoryWatchChange(Sender: TObject);
 begin
   if FUpdatingPage then
     Exit;
@@ -888,7 +926,7 @@ function TSettingsForm.PageLinks: TArray<TControl>;
 begin
   Result := [ViewBarsPage, FilePanelsPage, IconsPage, FontsPage, IgnoreListPage,
     ColorsPage, LanguagePage, MiscPage, FormatsPage, GeneralPage, ViewerEditorPage,
-    QuickSearchPage, DirectoryHistoryPage];
+    QuickSearchPage, DirectoryHistoryPage, AutoRefreshPage];
 end;
 
 function TSettingsForm.PageIds: TArray<string>;
@@ -897,7 +935,8 @@ begin
     SettingsIconsSectionId, SettingsFontsSectionId, SettingsIgnoreListSectionId,
     SettingsColorsSectionId, SettingsLanguageSectionId, SettingsMiscSectionId,
     SettingsFormatsSectionId, SettingsGeneralSectionId, SettingsViewerEditorSectionId,
-    SettingsQuickSearchSectionId, SettingsDirectoryHistorySectionId];
+    SettingsQuickSearchSectionId, SettingsDirectoryHistorySectionId,
+    SettingsAutoRefreshSectionId];
 end;
 
 procedure TSettingsForm.ShowSections(const AItems: TSettingsSectionItems;
@@ -1336,6 +1375,22 @@ function TSettingsForm.SelectedDirectoryHistory: TDirectoryHistorySettings;
 begin
   Result := DefaultDirectoryHistorySettings;
   Result.RecentLimit := Round(DirectoryHistoryBox.Value);
+end;
+
+procedure TSettingsForm.ShowDirectoryWatch(const ASettings: TDirectoryWatchSettings);
+begin
+  FUpdatingPage := True;
+  try
+    AutoRefreshEnabledCheck.IsChecked := ASettings.Enabled;
+  finally
+    FUpdatingPage := False;
+  end;
+end;
+
+function TSettingsForm.SelectedDirectoryWatch: TDirectoryWatchSettings;
+begin
+  Result := DefaultDirectoryWatchSettings;
+  Result.Enabled := AutoRefreshEnabledCheck.IsChecked;
 end;
 
 function TSettingsForm.SelectedGeneralSettings: TGeneralSettings;

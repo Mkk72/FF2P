@@ -579,6 +579,7 @@ var
   FileFormats: TFileFormatSettings;
   GeneralSettings: TGeneralSettings;
   DirectoryHistory: TDirectoryHistorySettings;
+  DirectoryWatch: TDirectoryWatchSettings;
   DriveTop, DriveBottom: Integer;
   SmokeDriver: TFileOperationModalDriver;
   ClipboardWriter: TProc<string>;
@@ -652,6 +653,7 @@ begin
   FileFormats := DefaultFileFormatSettings;
   GeneralSettings := DefaultGeneralSettings;
   DirectoryHistory := DefaultDirectoryHistorySettings;
+  DirectoryWatch := DefaultDirectoryWatchSettings;
   DriveTop := 1;
   DriveBottom := 1;
   if not ASmoke then
@@ -662,6 +664,7 @@ begin
       FileFormats := LoadFileFormats(SettingsName);
       GeneralSettings := LoadGeneralSettings(SettingsName);
       DirectoryHistory := LoadDirectoryHistorySettings(SettingsName);
+      DirectoryWatch := LoadDirectoryWatchSettings(SettingsName);
       LoadDrivePadding(SettingsName, DriveTop, DriveBottom);
       Language := LoadUiLanguage(TPath.Combine(ExtractFilePath(ParamStr(0)), 'languages'),
         LoadUiLanguageCode(SettingsName));
@@ -676,9 +679,11 @@ begin
   WorkspaceForm.SetFormatSettings(FileFormats);
   WorkspaceForm.SetGeneralSettings(GeneralSettings);
   WorkspaceForm.SetDirectoryHistorySettings(DirectoryHistory);
+  if ASmoke then
+    DirectoryWatch.Enabled := False;
+  WorkspaceForm.SetDirectoryWatchSettings(DirectoryWatch);
   SmokeDriver := nil;
   SelectionMaskDialogEnabled := not ASmoke;
-  DirectoryWatchEnabled := not ASmoke;
   if ASmoke then
     SmokeDriver := TFileOperationModalDriver.Create(WorkspaceForm);
   SystemContextMenu := nil;

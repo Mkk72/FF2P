@@ -167,6 +167,13 @@ type
     function SelectedDirectoryHistory: TDirectoryHistorySettings;
   end;
 
+  TTestDirectoryWatchView = class(TInterfacedObject, IDirectoryWatchSettingsView)
+  public
+    Shown, Next: TDirectoryWatchSettings;
+    procedure ShowDirectoryWatch(const ASettings: TDirectoryWatchSettings);
+    function SelectedDirectoryWatch: TDirectoryWatchSettings;
+  end;
+
   TTestKeyBindingsView = class(TInterfacedObject, IKeyBindingsView)
   public
     Rows: TKeyBindingRows;
@@ -1459,6 +1466,17 @@ begin
   Result := Next;
 end;
 
+procedure TTestDirectoryWatchView.ShowDirectoryWatch(
+  const ASettings: TDirectoryWatchSettings);
+begin
+  Shown := ASettings;
+end;
+
+function TTestDirectoryWatchView.SelectedDirectoryWatch: TDirectoryWatchSettings;
+begin
+  Result := Next;
+end;
+
 procedure TTestKeyBindingsView.ShowKeyBindings(const ARows: TKeyBindingRows;
   const ASelectedId: string);
 begin
@@ -1960,6 +1978,49 @@ begin
   Writeln('Directory History Settings Tests Found: 4; Passed: 4');
 end;
 
+procedure CheckDirectoryWatchSettingsPage;
+var
+  View: TTestDirectoryWatchView;
+  Page: TDirectoryWatchSettingsPage;
+  Initial, Next, Applied, Loaded: TDirectoryWatchSettings;
+  Changes: Integer;
+  Root, FileName: string;
+begin
+  Initial := DefaultDirectoryWatchSettings;
+  View := TTestDirectoryWatchView.Create;
+  Changes := 0;
+  Applied := Initial;
+  Page := TDirectoryWatchSettingsPage.Create(View, Initial,
+    procedure(ASettings: TDirectoryWatchSettings)
+    begin
+      Applied := ASettings;
+      Inc(Changes);
+    end);
+  Page.Load;
+  Check(View.Shown.Enabled,
+    'directory watch page shows automatic refresh enabled by default');
+  Next := Initial;
+  Next.Enabled := False;
+  View.Next := Next;
+  Page.Changed;
+  Check((Changes = 1) and not Applied.Enabled,
+    'directory watch page applies the automatic refresh switch');
+  Page.Reset;
+  Check((Changes = 2) and View.Shown.Enabled,
+    'directory watch reset restores automatic refresh');
+  Root := CreateSmokeRoot('DirectoryWatchSettings');
+  try
+    FileName := TPath.Combine(Root, 'ff2p.ini');
+    SaveDirectoryWatchSettings(FileName, Next);
+    Loaded := LoadDirectoryWatchSettings(FileName);
+    Check(not Loaded.Enabled,
+      'directory watch settings round-trip through ff2p.ini');
+  finally
+    RemoveSmokeRoot(Root);
+  end;
+  Writeln('Directory Watch Settings Tests Found: 4; Passed: 4');
+end;
+
 procedure CheckMultiRename;
 var
   Settings: TMultiRenameSettings;
@@ -2423,6 +2484,7 @@ begin
   CheckGeneralSettings;
   CheckExternalProgramSettingsPage;
   CheckDirectoryHistorySettingsPage;
+  CheckDirectoryWatchSettingsPage;
   CheckMultiRename;
   CheckKeyBindings;
   CheckSettingsSchema;

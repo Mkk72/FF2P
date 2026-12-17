@@ -23,6 +23,7 @@ const
   SettingsViewerEditorSectionId = 'viewer-editor';
   SettingsQuickSearchSectionId = 'quick-search';
   SettingsDirectoryHistorySectionId = 'directory-history';
+  SettingsAutoRefreshSectionId = 'auto-refresh';
   SettingsColorsSectionId = 'colors';
   SettingsLanguageSectionId = 'language';
   SettingsMiscSectionId = 'misc';
@@ -43,8 +44,13 @@ type
     HistoryLimit: Integer;
   end;
 
+  TDirectoryWatchSettings = record
+    Enabled: Boolean;
+  end;
+
 function DefaultConfirmationSettings: TConfirmationSettings;
 function DefaultGeneralSettings: TGeneralSettings;
+function DefaultDirectoryWatchSettings: TDirectoryWatchSettings;
 function ShouldConfirmDelete(const ASettings: TConfirmationSettings;
   APermanent: Boolean): Boolean;
 
@@ -122,6 +128,11 @@ type
     function SelectedDirectoryHistory: TDirectoryHistorySettings;
   end;
 
+  IDirectoryWatchSettingsView = interface
+    procedure ShowDirectoryWatch(const ASettings: TDirectoryWatchSettings);
+    function SelectedDirectoryWatch: TDirectoryWatchSettings;
+  end;
+
   ILanguageSettingsView = interface
     procedure ShowLanguage(const AOptions: TLanguageOptions; const ACode: string);
     function SelectedLanguageCode: string;
@@ -160,6 +171,7 @@ type
     General: TGeneralSettings;
     ExternalPrograms: TExternalProgramSettings;
     DirectoryHistory: TDirectoryHistorySettings;
+    DirectoryWatch: TDirectoryWatchSettings;
     LanguageCode: string;
     LanguageOptions: TLanguageOptions;
     Skins: TArray<string>;
@@ -174,6 +186,7 @@ type
     OnGeneralChanged: TProc<TGeneralSettings>;
     OnExternalProgramsChanged: TProc<TExternalProgramSettings>;
     OnDirectoryHistoryChanged: TProc<TDirectoryHistorySettings>;
+    OnDirectoryWatchChanged: TProc<TDirectoryWatchSettings>;
     OnLanguageChanged: TProc<string>;
     OnSkinChanged: TProc<string>;
     OnConfirmationsChanged: TProc<TConfirmationSettings>;
@@ -353,6 +366,22 @@ type
     constructor Create(const AView: IDirectoryHistorySettingsView;
       const AInitial: TDirectoryHistorySettings;
       const AOnChanged: TProc<TDirectoryHistorySettings>);
+    function SectionId: string;
+    procedure Load;
+    procedure Reset;
+    procedure Changed;
+  end;
+
+  TDirectoryWatchSettingsPage = class(TInterfacedObject, ISettingsPage)
+  private
+    FView: IDirectoryWatchSettingsView;
+    FSettings: TDirectoryWatchSettings;
+    FOnChanged: TProc<TDirectoryWatchSettings>;
+    procedure Store(const ASettings: TDirectoryWatchSettings);
+  public
+    constructor Create(const AView: IDirectoryWatchSettingsView;
+      const AInitial: TDirectoryWatchSettings;
+      const AOnChanged: TProc<TDirectoryWatchSettings>);
     function SectionId: string;
     procedure Load;
     procedure Reset;
@@ -1093,6 +1122,51 @@ begin
   Store(FView.SelectedDirectoryHistory);
 end;
 
+constructor TDirectoryWatchSettingsPage.Create(
+  const AView: IDirectoryWatchSettingsView;
+  const AInitial: TDirectoryWatchSettings;
+  const AOnChanged: TProc<TDirectoryWatchSettings>);
+begin
+  inherited Create;
+  FView := AView;
+  FSettings := AInitial;
+  FOnChanged := AOnChanged;
+end;
+
+function TDirectoryWatchSettingsPage.SectionId: string;
+begin
+  Result := SettingsAutoRefreshSectionId;
+end;
+
+procedure TDirectoryWatchSettingsPage.Store(
+  const ASettings: TDirectoryWatchSettings);
+begin
+  if FSettings.Enabled = ASettings.Enabled then
+    Exit;
+  FSettings := ASettings;
+  if Assigned(FOnChanged) then
+    FOnChanged(FSettings);
+end;
+
+procedure TDirectoryWatchSettingsPage.Load;
+begin
+  FView.ShowDirectoryWatch(FSettings);
+end;
+
+procedure TDirectoryWatchSettingsPage.Reset;
+var
+  Defaults: TDirectoryWatchSettings;
+begin
+  Defaults := DefaultDirectoryWatchSettings;
+  FView.ShowDirectoryWatch(Defaults);
+  Store(Defaults);
+end;
+
+procedure TDirectoryWatchSettingsPage.Changed;
+begin
+  Store(FView.SelectedDirectoryWatch);
+end;
+
 constructor TLanguageSettingsPage.Create(const AView: ILanguageSettingsView;
   const AOptions: TLanguageOptions; const ACode: string;
   const AOnChanged: TProc<string>);
@@ -1329,6 +1403,11 @@ begin
   Result.SaveSessionOnExit := True;
   Result.AltSearchEnabled := True;
   Result.HistoryLimit := 25;
+end;
+
+function DefaultDirectoryWatchSettings: TDirectoryWatchSettings;
+begin
+  Result.Enabled := True;
 end;
 
 function ShouldConfirmDelete(const ASettings: TConfirmationSettings;
