@@ -15,10 +15,12 @@ uses
   FMX.StdCtrls,
   FMX.Grid,
   FMX.Graphics,
+  FMX.Objects,
   FF2P.Presentation.FileView,
   FF2P.Presentation.Copy,
   FF2P.Core.Bookmarks,
   FF2P.Presentation.BookmarkEditor,
+  FF2P.Presentation.Bookmarks,
   FF2P.Fmx.BookmarkDrag;
 
 type
@@ -28,6 +30,7 @@ type
     AliasColumn: TStringColumn;
     AddressColumn: TStringColumn;
     StatusLabel: TLabel;
+    InsertLine: TRectangle;
     procedure OpenRow(Sender: TObject);
     procedure RowKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar; Shift: TShiftState);
     procedure EditDone(Sender: TObject; const ACol, ARow: Integer);
@@ -36,6 +39,9 @@ type
     procedure DropOver(Sender: TObject; const Data: TDragObject; const Point: TPointF;
       var Operation: TDragOperation);
     procedure DropItem(Sender: TObject; const Data: TDragObject; const Point: TPointF);
+    procedure GridMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Single);
+    procedure GridMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Single);
+    procedure GridDragLeave(Sender: TObject);
   private
     FPresenter: TBookmarkDirectoryPresenter;
     FPeerGroup: TFunc<string>;
@@ -44,6 +50,12 @@ type
     FAppearance: TFilePanelAppearance;
     FUpdating: Boolean;
     FKeys: TDictionary<Word, TProc>;
+    FGesture: TBookmarkDragGesture;
+    FPendingDragId: string;
+    procedure BeginPendingDrag;
+    procedure ClearInsertLine;
+    procedure ShowRowInsertLine(const ALineRect: TRectF);
+    function ItemBounds(out AIds: TArray<string>; out ABounds: TArray<TRectF>): Boolean;
     procedure EditCurrentCell;
     function IdAt(ARow: Integer): string;
     function SelectedId: string;
@@ -68,6 +80,7 @@ uses
 
 destructor TBookmarkEditPane.Destroy;
 begin
+  TThread.RemoveQueuedEvents(nil, BeginPendingDrag);
   FKeys.Free;
   FPresenter.Free;
   inherited;
@@ -82,8 +95,12 @@ begin
   FPrompt := TFileCommandPrompt.Create(Self);
   Rows.OnDblClick := OpenRow;
   Rows.OnKeyDown := RowKeyDown;
+  Rows.OnMouseDown := GridMouseDown;
+  Rows.OnMouseMove := GridMouseMove;
+  Rows.AutoCapture := True;
   Rows.OnDragOver := DropOver;
   Rows.OnDragDrop := DropItem;
+  Rows.OnDragLeave := GridDragLeave;
   FKeys := TDictionary<Word, TProc>.Create;
   FKeys.Add(vkReturn,
     procedure begin OpenRow(Rows); end);
@@ -136,6 +153,7 @@ var
   Index, Cursor: Integer;
   Previous: string;
 begin
+  ClearInsertLine;
   Previous := SelectedId;
   Cursor := Rows.Row;
   FItems := AItems;
@@ -244,30 +262,169 @@ procedure TBookmarkEditPane.DropOver(Sender: TObject; const Data: TDragObject; c
   var Operation: TDragOperation);
 var
   Drag: TBookmarkDrop;
+  Row, Gap: Integer;
+  Target: TBookmark;
+  Rect: TRect;
+  AbsPoint: TPointF;
+  Ids: TArray<string>;
+  Bounds: TArray<TRectF>;
+  Items: TArray<TBookmarkDropItem>;
+  LineRect: TRectF;
 begin
   Operation := TDragOperation.None;
-  if TryBookmarkDrag(Data, Drag) and (Drag.LinkId <> '') then
-    Operation := TDragOperation.Move;
-end;
-
-procedure TBookmarkEditPane.DropItem(Sender: TObject; const Data: TDragObject; const Point: TPointF);
-var
-  Drag: TBookmarkDrop;
-  Row: Integer;
-  Target: TBookmark;
-  Parent: string;
-begin
+  ClearInsertLine;
   if not TryBookmarkDrag(Data, Drag) or (Drag.LinkId = '') then
     Exit;
-  Parent := FPresenter.GroupId;
+  Operation := TDragOperation.Move;
+  AbsPoint := Rows.LocalToAbsolute(Point);
   Row := Rows.RowByPoint(Point.X, Point.Y);
   if Row >= 0 then
   begin
     Target := FPresenter.Item(IdAt(Row));
     if (Target.Id <> '') and (Target.Kind = bkFolder) then
-      Parent := Target.Id;
+    begin
+      Rect := Rows.CellRect(0, Row);
+      if BookmarkDropAction(TRectF.Create(Rect.Left, Rect.Top, Rect.Right, Rect.Bottom),
+        Point, True, True) = bdaInto then
+        Exit;
+    end;
   end;
-  FPresenter.Move(Drag.LinkId, Parent);
+  if not ItemBounds(Ids, Bounds) then
+    Exit;
+  Items := BookmarkDropItems(Ids, Bounds, True);
+  Gap := BookmarkDropGap(Items, AbsPoint.Y);
+  LineRect := BookmarkInsertLineRect(Rows.AbsoluteRect, Bounds, Gap, True);
+  ShowRowInsertLine(LineRect);
+end;
+
+procedure TBookmarkEditPane.DropItem(Sender: TObject; const Data: TDragObject; const Point: TPointF);
+var
+  Drag: TBookmarkDrop;
+  Row, Gap: Integer;
+  Target: TBookmark;
+  Action: TBookmarkDropAction;
+  Parent: string;
+  Rect: TRect;
+  AbsPoint: TPointF;
+  Ids: TArray<string>;
+  Bounds: TArray<TRectF>;
+  Items: TArray<TBookmarkDropItem>;
+begin
+  ClearInsertLine;
+  if not TryBookmarkDrag(Data, Drag) or (Drag.LinkId = '') then
+    Exit;
+  Parent := FPresenter.GroupId;
+  AbsPoint := Rows.LocalToAbsolute(Point);
+  Row := Rows.RowByPoint(Point.X, Point.Y);
+  if Row >= 0 then
+  begin
+    Target := FPresenter.Item(IdAt(Row));
+    if (Target.Id <> '') and (Target.Kind = bkFolder) then
+    begin
+      Rect := Rows.CellRect(0, Row);
+      Action := BookmarkDropAction(TRectF.Create(Rect.Left, Rect.Top, Rect.Right, Rect.Bottom),
+        Point, True, True);
+      if Action = bdaInto then
+      begin
+        FPresenter.Reorder(Drag.LinkId, Target.Id, MaxInt);
+        Exit;
+      end;
+    end;
+  end;
+  ItemBounds(Ids, Bounds);
+  Items := BookmarkDropItems(Ids, Bounds, True);
+  Gap := BookmarkInsertIndex(Items, AbsPoint.Y, Drag.LinkId);
+  FPresenter.Reorder(Drag.LinkId, Parent, Gap);
+end;
+
+procedure TBookmarkEditPane.GridMouseDown(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Single);
+var
+  Row: Integer;
+begin
+  FGesture.Arm('', X, Y);
+  if Button = TMouseButton.mbLeft then
+  begin
+    Row := Rows.RowByPoint(X, Y);
+    FGesture.Arm(IdAt(Row), X, Y);
+  end;
+end;
+
+procedure TBookmarkEditPane.GridMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Single);
+var
+  Id: string;
+begin
+  if not (ssLeft in Shift) then
+  begin
+    FGesture.Arm('', X, Y);
+    Exit;
+  end;
+  Id := FGesture.Take(X, Y);
+  if (Id = '') or (FPendingDragId <> '') then
+    Exit;
+  FPendingDragId := Id;
+  TThread.ForceQueue(nil, BeginPendingDrag);
+end;
+
+procedure TBookmarkEditPane.BeginPendingDrag;
+var
+  Id: string;
+begin
+  Id := FPendingDragId;
+  FPendingDragId := '';
+  if Id <> '' then
+    StartLinkDrag(Id, Rows);
+end;
+
+procedure TBookmarkEditPane.GridDragLeave(Sender: TObject);
+begin
+  ClearInsertLine;
+end;
+
+procedure TBookmarkEditPane.ClearInsertLine;
+begin
+  if Assigned(InsertLine) then
+    InsertLine.Visible := False;
+end;
+
+procedure TBookmarkEditPane.ShowRowInsertLine(const ALineRect: TRectF);
+var
+  Local: TPointF;
+begin
+  if not Assigned(InsertLine) then
+    Exit;
+  Local := Self.AbsoluteToLocal(PointF(ALineRect.Left, ALineRect.Top));
+  InsertLine.Position.X := Local.X;
+  InsertLine.Position.Y := Local.Y;
+  InsertLine.Width := ALineRect.Width;
+  InsertLine.Height := ALineRect.Height;
+  InsertLine.Visible := True;
+  InsertLine.BringToFront;
+end;
+
+function TBookmarkEditPane.ItemBounds(out AIds: TArray<string>;
+  out ABounds: TArray<TRectF>): Boolean;
+var
+  Index, Count: Integer;
+  Rect: TRect;
+  TopLeft, BottomRight: TPointF;
+begin
+  SetLength(AIds, Length(FItems));
+  SetLength(ABounds, Length(FItems));
+  Count := 0;
+  for Index := 0 to High(FItems) do
+    if FItems[Index].Id <> '' then
+    begin
+      Rect := Rows.CellRect(0, Index);
+      TopLeft := Rows.LocalToAbsolute(PointF(Rect.Left, Rect.Top));
+      BottomRight := Rows.LocalToAbsolute(PointF(Rect.Right, Rect.Bottom));
+      AIds[Count] := FItems[Index].Id;
+      ABounds[Count] := TRectF.Create(TopLeft.X, TopLeft.Y, BottomRight.X, BottomRight.Y);
+      Inc(Count);
+    end;
+  SetLength(AIds, Count);
+  SetLength(ABounds, Count);
+  Result := Count > 0;
 end;
 
 end.

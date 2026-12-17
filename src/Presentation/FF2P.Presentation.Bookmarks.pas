@@ -27,6 +27,13 @@ type
     function Take(AX, AY: Single): string;
   end;
 
+  TBookmarkDropItem = record
+    Id: string;
+    Center: Single;
+  end;
+
+  TBookmarkDropAction = (bdaBefore, bdaAfter, bdaInto);
+
   IBookmarksView = interface
     procedure ShowBookmarks(const AItems: TArray<TBookmark>);
     procedure ShowBookmarkStatus(const AMessage: string);
@@ -61,12 +68,13 @@ type
     function CanPaste: Boolean;
     procedure PasteBookmark(const ATarget: string);
     procedure Move(const AId, AParentId: string);
+    procedure Reorder(const AId, AParentId: string; AIndex: Integer);
     procedure Remove(const AId: string);
     procedure PinFolder(const APath: string);
     procedure DropFolder(const APath, AHoveredId: string; const AAlias: string = '');
     procedure RefuseGroupDrop;
     procedure DropLink(const AId, AHoveredId: string);
-    function DraggableLink(const AId: string): string;
+    function DraggableItem(const AId: string): string;
   end;
 
 function DefaultBookmarkMenuSettings: TBookmarkMenuSettings;
@@ -84,6 +92,15 @@ function BookmarkDestination(const ABindings: TArray<TSkinBinding>;
   const AFrameId, AActiveId: string): string;
 
 function BookmarkDragAlias(const ADirectory: string): string;
+function BookmarkDropAction(const ABounds: TRectF; const APoint: TPointF;
+  AVertical, AFolder: Boolean; AEdgeRatio: Single = 0.25): TBookmarkDropAction;
+function BookmarkDropGap(const AItems: TArray<TBookmarkDropItem>; APointer: Single): Integer;
+function BookmarkInsertIndex(const AItems: TArray<TBookmarkDropItem>; APointer: Single;
+  const ADraggedId: string): Integer;
+function BookmarkDropItems(const AIds: TArray<string>; const ABounds: TArray<TRectF>;
+  AVertical: Boolean): TArray<TBookmarkDropItem>;
+function BookmarkInsertLineRect(const AHost: TRectF; const AItemRects: TArray<TRectF>;
+  AGap: Integer; AVertical: Boolean): TRectF;
 
 implementation
 
@@ -261,6 +278,14 @@ begin
     end);
 end;
 
+procedure TBookmarkPresenter.Reorder(const AId, AParentId: string; AIndex: Integer);
+begin
+  Apply(procedure
+    begin
+      FBookmarks.MoveTo(AId, AParentId, AIndex);
+    end);
+end;
+
 procedure TBookmarkPresenter.Remove(const AId: string);
 begin
   Apply(procedure
@@ -331,7 +356,7 @@ begin
   end;
 end;
 
-function TBookmarkPresenter.DraggableLink(const AId: string): string;
+function TBookmarkPresenter.DraggableItem(const AId: string): string;
 var
   Items: TArray<TBookmark>;
   Index: Integer;
@@ -339,7 +364,7 @@ begin
   Result := '';
   Items := FBookmarks.Snapshot;
   Index := BookmarkIndex(Items, AId);
-  if (Index >= 0) and (Items[Index].Kind = bkLink) then
+  if Index >= 0 then
     Result := AId;
 end;
 
@@ -370,7 +395,7 @@ procedure TBookmarkPresenter.DropLink(const AId, AHoveredId: string);
 var
   ParentId: string;
 begin
-  if DraggableLink(AId) = '' then
+  if DraggableItem(AId) = '' then
     Exit;
   ParentId := DropParent(AHoveredId);
   if ParentId <> BookmarkParent(FBookmarks.Snapshot, AId) then
@@ -380,6 +405,120 @@ end;
 function BookmarkDragAlias(const ADirectory: string): string;
 begin
   Result := ADirectory.Replace('\', '').Replace('/', '');
+end;
+
+function BookmarkDropAction(const ABounds: TRectF; const APoint: TPointF;
+  AVertical, AFolder: Boolean; AEdgeRatio: Single): TBookmarkDropAction;
+var
+  Edge, Middle: Single;
+begin
+  if AVertical then
+  begin
+    Edge := Min(ABounds.Height * AEdgeRatio, 10);
+    if APoint.Y < ABounds.Top + Edge then
+      Exit(bdaBefore);
+    if APoint.Y > ABounds.Bottom - Edge then
+      Exit(bdaAfter);
+    if AFolder then
+      Exit(bdaInto);
+    Middle := (ABounds.Top + ABounds.Bottom) / 2;
+    if APoint.Y < Middle then
+      Result := bdaBefore
+    else
+      Result := bdaAfter;
+    Exit;
+  end;
+  Edge := Min(ABounds.Width * AEdgeRatio, 10);
+  if APoint.X < ABounds.Left + Edge then
+    Exit(bdaBefore);
+  if APoint.X > ABounds.Right - Edge then
+    Exit(bdaAfter);
+  if AFolder then
+    Exit(bdaInto);
+  Middle := (ABounds.Left + ABounds.Right) / 2;
+  if APoint.X < Middle then
+    Result := bdaBefore
+  else
+    Result := bdaAfter;
+end;
+
+function BookmarkDropGap(const AItems: TArray<TBookmarkDropItem>; APointer: Single): Integer;
+var
+  Item: TBookmarkDropItem;
+begin
+  Result := 0;
+  for Item in AItems do
+    if Item.Center < APointer then
+      Inc(Result);
+end;
+
+function BookmarkInsertIndex(const AItems: TArray<TBookmarkDropItem>; APointer: Single;
+  const ADraggedId: string): Integer;
+var
+  Item: TBookmarkDropItem;
+begin
+  Result := 0;
+  for Item in AItems do
+    if (Item.Id <> ADraggedId) and (Item.Center < APointer) then
+      Inc(Result);
+end;
+
+function BookmarkDropItems(const AIds: TArray<string>; const ABounds: TArray<TRectF>;
+  AVertical: Boolean): TArray<TBookmarkDropItem>;
+var
+  Index: Integer;
+begin
+  if Length(AIds) <> Length(ABounds) then
+    raise EArgumentException.Create('Bookmark drop items need matching identifiers and bounds');
+  SetLength(Result, Length(AIds));
+  for Index := 0 to High(Result) do
+  begin
+    Result[Index].Id := AIds[Index];
+    if AVertical then
+      Result[Index].Center := (ABounds[Index].Top + ABounds[Index].Bottom) / 2
+    else
+      Result[Index].Center := (ABounds[Index].Left + ABounds[Index].Right) / 2;
+  end;
+end;
+
+function BookmarkInsertLineRect(const AHost: TRectF; const AItemRects: TArray<TRectF>;
+  AGap: Integer; AVertical: Boolean): TRectF;
+const
+  LineThickness = 2;
+var
+  Count: Integer;
+  Position: Single;
+begin
+  Result := RectF(0, 0, 0, 0);
+  Count := Length(AItemRects);
+  if Count = 0 then
+    Exit;
+  if AGap < 0 then
+    AGap := 0;
+  if AGap > Count then
+    AGap := Count;
+  if AVertical then
+  begin
+    if AGap = 0 then
+      Position := AItemRects[0].Top
+    else if AGap >= Count then
+      Position := AItemRects[Count - 1].Bottom
+    else
+      Position := (AItemRects[AGap - 1].Bottom + AItemRects[AGap].Top) / 2;
+    Result := TRectF.Create(AHost.Left, Position - LineThickness / 2,
+      AHost.Right, Position + LineThickness / 2);
+  end
+  else
+  begin
+    if AGap = 0 then
+      Position := AItemRects[0].Left
+    else if AGap >= Count then
+      Position := AItemRects[Count - 1].Right
+    else
+      Position := (AItemRects[AGap - 1].Right + AItemRects[AGap].Left) / 2;
+    Result := TRectF.Create(Position - LineThickness / 2, AItemRects[0].Top,
+      Position + LineThickness / 2, AItemRects[0].Bottom);
+  end;
 end;
 
 end.

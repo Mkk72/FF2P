@@ -16,6 +16,7 @@ type
     PanelGlow: TGlowEffect;
     Scroll: TVertScrollBox;
     Items: TFlowLayout;
+    InsertLine: TRectangle;
   end;
 
 implementation

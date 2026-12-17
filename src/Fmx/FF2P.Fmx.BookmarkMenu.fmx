@@ -33,5 +33,15 @@ object BookmarkMenuFrame: TBookmarkMenuFrame
         VerticalGap = 0.000000000000000000
       end
     end
+    object InsertLine: TRectangle
+      HitTest = False
+      Size.Width = 100.000000000000000000
+      Size.Height = 2.000000000000000000
+      Size.PlatformDefault = False
+      Fill.Color = xFF2563EB
+      Fill.Kind = Solid
+      Stroke.Kind = None
+      Visible = False
+    end
   end
 end

@@ -338,6 +338,122 @@ begin
     'existing INI receives missing layout keys and keeps existing choices');
 end;
 
+procedure CheckReorder(const AFileName: string);
+var
+  Bookmarks, Reloaded: IBookmarks;
+  Group, Nested, A, B, C, D: string;
+  Items, Before: TArray<TBookmark>;
+begin
+  Bookmarks := TBookmarkManager.Create(TBookmarkJsonStore.Create(AFileName));
+  A := Bookmarks.Add(bkLink, '', 'A', 'C:\a');
+  B := Bookmarks.Add(bkLink, '', 'B', 'C:\b');
+  C := Bookmarks.Add(bkLink, '', 'C', 'C:\c');
+  Bookmarks.MoveTo(C, '', 0);
+  Items := BookmarkChildren(Bookmarks.Snapshot, '');
+  Check((Length(Items) = 3) and (Items[0].Id = C) and (Items[1].Id = A) and (Items[2].Id = B),
+    'reorder moves a bookmark to the first position');
+  Bookmarks.MoveTo(C, '', 2);
+  Items := BookmarkChildren(Bookmarks.Snapshot, '');
+  Check((Items[0].Id = A) and (Items[1].Id = B) and (Items[2].Id = C),
+    'reorder moves a bookmark to the last position');
+  Bookmarks.MoveTo(A, '', 99);
+  Items := BookmarkChildren(Bookmarks.Snapshot, '');
+  Check((Items[0].Id = B) and (Items[1].Id = C) and (Items[2].Id = A),
+    'reorder clamps an index past the end');
+
+  Group := Bookmarks.Add(bkFolder, '', 'Group', '');
+  Nested := Bookmarks.Add(bkFolder, Group, 'Nested', '');
+  D := Bookmarks.Add(bkLink, Nested, 'D', 'C:\d');
+  Bookmarks.MoveTo(C, Group, 2);
+  Items := BookmarkChildren(Bookmarks.Snapshot, Group);
+  Check((Length(Items) = 2) and (Items[0].Id = Nested) and (Items[1].Id = C) and
+    (BookmarkParent(Bookmarks.Snapshot, C) = Group),
+    'reorder moves an item into another group and appends it');
+  Bookmarks.MoveTo(Group, '', 0);
+  Items := BookmarkChildren(Bookmarks.Snapshot, '');
+  Check((Items[0].Id = Group) and (Items[1].Id = B) and (Items[2].Id = A) and
+    (BookmarkChildren(Bookmarks.Snapshot, Nested)[0].Id = D),
+    'reorder moves a group as a whole and keeps its subtree');
+
+  Before := Bookmarks.Snapshot;
+  try
+    Bookmarks.MoveTo(Group, Nested, 0);
+  except
+    on EArgumentException do
+      ;
+  end;
+  Check((Length(Bookmarks.Snapshot) = Length(Before)) and
+    (BookmarkParent(Bookmarks.Snapshot, Group) = '') and
+    (BookmarkParent(Bookmarks.Snapshot, Nested) = Group),
+    'reorder rejects a group moved into its descendant');
+  try
+    Bookmarks.MoveTo(B, 'missing', 0);
+  except
+    on EArgumentException do
+      ;
+  end;
+  Check(BookmarkParent(Bookmarks.Snapshot, B) = '',
+    'reorder rejects an unknown parent and keeps the item in place');
+
+  Reloaded := TBookmarkManager.Create(TBookmarkJsonStore.Create(AFileName));
+  Items := BookmarkChildren(Reloaded.Snapshot, '');
+  Check((Length(Items) = 3) and (Items[0].Id = Group) and (Items[1].Id = B) and
+    (Items[2].Id = A) and (BookmarkChildren(Reloaded.Snapshot, Group)[1].Id = C) and
+    (BookmarkChildren(Reloaded.Snapshot, Nested)[0].Id = D),
+    'reload preserves the new order of every group');
+end;
+
+procedure CheckDropGeometry;
+var
+  Items: TArray<TBookmarkDropItem>;
+  Bounds, Bars: TArray<TRectF>;
+  Line: TRectF;
+  FrameBounds: TRectF;
+begin
+  SetLength(Items, 3);
+  Items[0].Id := 'a';
+  Items[0].Center := 0;
+  Items[1].Id := 'b';
+  Items[1].Center := 10;
+  Items[2].Id := 'c';
+  Items[2].Center := 20;
+  Check((BookmarkInsertIndex(Items, -1, 'b') = 0) and
+    (BookmarkInsertIndex(Items, 15, 'b') = 1) and
+    (BookmarkInsertIndex(Items, 25, 'b') = 2) and
+    (BookmarkDropGap(Items, 15) = 2),
+    'drop geometry maps the pointer to a visible gap and an insertion index');
+  FrameBounds := TRectF.Create(0, 0, 100, 30);
+  Check((BookmarkDropAction(FrameBounds, PointF(50, 2), True, True) = bdaBefore) and
+    (BookmarkDropAction(FrameBounds, PointF(50, 28), True, True) = bdaAfter) and
+    (BookmarkDropAction(FrameBounds, PointF(50, 15), True, True) = bdaInto) and
+    (BookmarkDropAction(FrameBounds, PointF(50, 15), True, False) <> bdaInto),
+    'vertical drop geometry separates folder center from edge insertion');
+  Check((BookmarkDropAction(FrameBounds, PointF(2, 15), False, True) = bdaBefore) and
+    (BookmarkDropAction(FrameBounds, PointF(98, 15), False, True) = bdaAfter) and
+    (BookmarkDropAction(FrameBounds, PointF(50, 15), False, True) = bdaInto),
+    'horizontal drop geometry separates folder center from edge insertion');
+  FrameBounds := TRectF.Create(0, 0, 300, 30);
+  Check(BookmarkDropAction(FrameBounds, PointF(11, 15), False, True) = bdaInto,
+    'wide folder buttons cap the insertion edge so the center stays a folder target');
+  SetLength(Bounds, 2);
+  Bounds[0] := TRectF.Create(0, 0, 100, 20);
+  Bounds[1] := TRectF.Create(0, 30, 100, 50);
+  Items := BookmarkDropItems(['x', 'y'], Bounds, True);
+  Check((Items[0].Center = 10) and (Items[1].Center = 40),
+    'drop items derive centers from their bounds');
+  Line := BookmarkInsertLineRect(TRectF.Create(0, 0, 100, 60), Bounds, 1, True);
+  Check((Line.Left = 0) and (Line.Right = 100) and
+    (Abs((Line.Top + Line.Bottom) / 2 - 25) < 0.5),
+    'vertical insert line sits between item bounds');
+  SetLength(Bars, 2);
+  Bars[0] := TRectF.Create(0, 0, 40, 20);
+  Bars[1] := TRectF.Create(60, 0, 100, 20);
+  Line := BookmarkInsertLineRect(TRectF.Create(0, 0, 100, 20), Bars, 1, False);
+  Check((Abs((Line.Left + Line.Right) / 2 - 50) < 0.5) and
+    (Line.Top = 0) and (Line.Bottom = 20),
+    'horizontal insert line sits between item bounds');
+end;
+
 procedure CheckLanguage(const ARoot: string);
 var
   Catalog: IUiLanguage;
@@ -373,6 +489,8 @@ begin
     CheckFolderDrop(TPath.Combine(Root, 'drop.json'));
     CheckBookmarkBatch(TPath.Combine(Root, 'batch.json'));
     CheckWindowsDocumentBookmarks(TPath.Combine(Root, 'windows.json'));
+    CheckReorder(TPath.Combine(Root, 'reorder.json'));
+    CheckDropGeometry;
     Check((BookmarkMenuWidth(36, 144, 420) = 144) and (BookmarkMenuWidth(180, 144, 420) = 216) and
       (BookmarkMenuWidth(1000, 144, 420) = 420), 'bookmark menu adapts to text within its width limit');
     PopupSize := BookmarkPopupSize([TSizeF.Create(144, 200), TSizeF.Create(420, 60)]);
@@ -384,7 +502,7 @@ begin
       'top bookmark layout uses real widths, gap and padding');
     CheckBookmarkIni(TPath.Combine(Root, 'ff2p.ini'));
     CheckLanguage(Root);
-    Writeln('Bookmark Headless Tests Found: 33; Passed: 33');
+    Writeln('Bookmark Headless Tests Found: 48; Passed: 48');
   finally
     RemoveSmokeRoot(Root);
   end;

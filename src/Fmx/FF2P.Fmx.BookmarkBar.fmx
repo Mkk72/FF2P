@@ -51,6 +51,16 @@ object BookmarkBarFrame: TBookmarkBarFrame
     HitTest = True
     Visible = False
   end
+  object InsertLine: TRectangle
+    HitTest = False
+    Size.Width = 2.000000000000000000
+    Size.Height = 2.000000000000000000
+    Size.PlatformDefault = False
+    Fill.Color = xFF2563EB
+    Fill.Kind = Solid
+    Stroke.Kind = None
+    Visible = False
+  end
   object StatusText: TLabel
     Align = Bottom
     Visible = False

@@ -33,6 +33,7 @@ type
     procedure Add(AKind: TBookmarkKind; const ATitle, AAddress: string);
     procedure Edit(const AId, ATitle, AAddress: string);
     procedure Move(const AId, ATargetGroup: string);
+    procedure Reorder(const AId, AParentId: string; AIndex: Integer);
     procedure EditCell(const AId, AValue: string; AAddress: Boolean);
     procedure ToggleMark(const AId: string);
     function Marked(const AId: string): Boolean;
@@ -169,6 +170,15 @@ begin
     Apply(procedure
       begin
         FModel.Move(AId, ATargetGroup);
+      end);
+end;
+
+procedure TBookmarkDirectoryPresenter.Reorder(const AId, AParentId: string; AIndex: Integer);
+begin
+  if AId <> '' then
+    Apply(procedure
+      begin
+        FModel.MoveTo(AId, AParentId, AIndex);
       end);
 end;
 

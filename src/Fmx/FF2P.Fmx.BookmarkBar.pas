@@ -29,6 +29,9 @@ type
   TPendingBookmarkDrop = record
     Payload: TBookmarkDrop;
     Target: string;
+    ParentId: string;
+    Index: Integer;
+    Reorder: Boolean;
   end;
 
   TBookmarkBarFrame = class(TFrame, IBookmarksView)
@@ -38,6 +41,7 @@ type
     EditButton: TSpeedButton;
     EditGlow: TGlowEffect;
     GroupPopup: TPopup;
+    InsertLine: TRectangle;
     StatusText: TLabel;
     BookmarkContextMenu: TPopupMenu;
     CopyBookmarkItem: TMenuItem;
@@ -93,6 +97,12 @@ type
     procedure ResizePopup;
     procedure ConfigureDrop(AControl: TControl; const ATarget: string);
     procedure ApplyPendingDrops;
+    function HostVertical(AHost: TFlowLayout): Boolean;
+    function DropItems(AHost: TFlowLayout): TArray<TBookmarkDropItem>;
+    function ResolveBookmarkDrop(AControl: TControl; const Data: TDragObject;
+      const Point: TPointF; out APending: TPendingBookmarkDrop): Boolean;
+    procedure ShowInsertLine(AHost: TFlowLayout; APointer: Single);
+    procedure ClearInsertLines;
     procedure FolderDragOver(Sender: TObject; const Data: TDragObject; const Point: TPointF;
       var Operation: TDragOperation);
     procedure FolderDropped(Sender: TObject; const Data: TDragObject; const Point: TPointF);
@@ -245,6 +255,7 @@ begin
   AControl.OnMouseDown := OpenBookmarkContext;
   AControl.OnDragOver := FolderDragOver;
   AControl.OnDragDrop := FolderDropped;
+  AControl.OnDragLeave := DragButtonLeft;
 end;
 
 procedure TBookmarkBarFrame.Attach(APresenter: TBookmarkPresenter);
@@ -313,6 +324,8 @@ end;
 
 procedure TBookmarkBarFrame.ShowBookmarks(const AItems: TArray<TBookmark>);
 begin
+  ClearInsertLines;
+  CancelDragHover;
   GroupPopup.IsOpen := False;
   GroupPopup.PlacementTarget := TopButtons;
   TrimMenus(0);
@@ -414,10 +427,7 @@ begin
         Frame.Button.OnMouseLeave := LeaveButton;
         Frame.Glow.GlowColor := FSettings.ButtonGlowColor;
         Frame.Glow.Softness := FSettings.ButtonGlowWidth;
-        if Entry.Kind = bkLink then
-          FLinkDrag.AttachRow(Frame.Button, Entry.Id)
-        else
-          Frame.Button.OnMouseDown := OpenBookmarkContext;
+        FLinkDrag.AttachRow(Frame.Button, Entry.Id);
         if ALevel >= 0 then
           Frame.Height := FSettings.RowHeight;
         RowHeight := Frame.Height;
@@ -602,6 +612,7 @@ begin
   Operation := TDragOperation.None;
   if TryBookmarkDrag(Data, Drop) then
   begin
+    CancelAutoClose;
     if Drop.LinkId <> '' then
       Operation := TDragOperation.Move
     else
@@ -614,16 +625,33 @@ procedure TBookmarkBarFrame.DragOverButton(Sender: TObject; const Data: TDragObj
 var
   Button: TRectangle;
   Index: Integer;
+  Host: TFlowLayout;
+  Pending: TPendingBookmarkDrop;
+  AbsPoint: TPointF;
 begin
   FolderDragOver(Sender, Data, Point, Operation);
   if Operation = TDragOperation.None then
+  begin
+    ClearInsertLines;
     Exit;
+  end;
   Button := TRectangle(Sender);
+  Host := TFlowLayout(TBookmarkButtonFrame(Button.Owner).Parent);
+  if ResolveBookmarkDrop(Button, Data, Point, Pending) and Pending.Reorder then
+  begin
+    AbsPoint := Button.LocalToAbsolute(Point);
+    if HostVertical(Host) then
+      ShowInsertLine(Host, AbsPoint.Y)
+    else
+      ShowInsertLine(Host, AbsPoint.X);
+  end
+  else
+    ClearInsertLines;
   if Button = FDragHover then
     Exit;
   CancelDragHover;
   Index := BookmarkIndex(FItems, Button.TagString);
-  if (Index >= 0) and (FItems[Index].Kind = bkFolder) then
+  if (Index >= 0) and (FItems[Index].Kind = bkFolder) and not Pending.Reorder then
   begin
     FDragHover := Button;
     DragHoverTimer.Enabled := True;
@@ -638,6 +666,7 @@ end;
 
 procedure TBookmarkBarFrame.DragButtonLeft(Sender: TObject);
 begin
+  ClearInsertLines;
   if Sender = FDragHover then
     CancelDragHover;
 end;
@@ -655,11 +684,17 @@ end;
 procedure TBookmarkBarFrame.FolderDropped(Sender: TObject; const Data: TDragObject; const Point: TPointF);
 var
   Pending: TPendingBookmarkDrop;
+  Control: TControl;
 begin
   CancelDragHover;
-  if not TryBookmarkDrag(Data, Pending.Payload) then
-    Exit;
-  Pending.Target := TControl(Sender).TagString;
+  ClearInsertLines;
+  Control := TControl(Sender);
+  if not ResolveBookmarkDrop(Control, Data, Point, Pending) then
+  begin
+    if not TryBookmarkDrag(Data, Pending.Payload) then
+      Exit;
+    Pending.Target := Control.TagString;
+  end;
   FPendingDrops.Enqueue(Pending);
   if FPendingDrops.Count = 1 then
     TThread.ForceQueue(nil, ApplyPendingDrops);
@@ -676,10 +711,150 @@ begin
     if Pending.Payload.Group then
       FPresenter.RefuseGroupDrop
     else if Pending.Payload.LinkId <> '' then
-      FPresenter.DropLink(Pending.Payload.LinkId, Pending.Target)
+    begin
+      if Pending.Reorder then
+        FPresenter.Reorder(Pending.Payload.LinkId, Pending.ParentId, Pending.Index)
+      else
+        FPresenter.DropLink(Pending.Payload.LinkId, Pending.Target);
+    end
     else
       FPresenter.DropFolder(Pending.Payload.Path, Pending.Target, Pending.Payload.Alias);
   end;
+end;
+
+function TBookmarkBarFrame.HostVertical(AHost: TFlowLayout): Boolean;
+begin
+  Result := (AHost <> TopButtons) or (FOrientation = aoVertical);
+end;
+
+function TBookmarkBarFrame.DropItems(AHost: TFlowLayout): TArray<TBookmarkDropItem>;
+var
+  Index: Integer;
+  Ids: TArray<string>;
+  Bounds: TArray<TRectF>;
+begin
+  SetLength(Ids, AHost.ChildrenCount);
+  SetLength(Bounds, AHost.ChildrenCount);
+  for Index := 0 to AHost.ChildrenCount - 1 do
+  begin
+    Ids[Index] := TBookmarkButtonFrame(AHost.Children[Index]).Button.TagString;
+    Bounds[Index] := TBookmarkButtonFrame(AHost.Children[Index]).Button.AbsoluteRect;
+  end;
+  Result := BookmarkDropItems(Ids, Bounds, HostVertical(AHost));
+end;
+
+function TBookmarkBarFrame.ResolveBookmarkDrop(AControl: TControl;
+  const Data: TDragObject; const Point: TPointF;
+  out APending: TPendingBookmarkDrop): Boolean;
+var
+  Drop: TBookmarkDrop;
+  Button: TRectangle;
+  Host: TFlowLayout;
+  Index: Integer;
+  Item: TBookmark;
+  AbsPoint: TPointF;
+  Action: TBookmarkDropAction;
+  Items: TArray<TBookmarkDropItem>;
+  Vertical: Boolean;
+  Pointer: Single;
+begin
+  Result := False;
+  APending := Default(TPendingBookmarkDrop);
+  if not TryBookmarkDrag(Data, Drop) or (Drop.LinkId = '') then
+    Exit;
+  APending.Payload := Drop;
+  Result := True;
+  if (AControl is TRectangle) and Assigned(AControl.Owner) and
+    (AControl.Owner is TBookmarkButtonFrame) then
+  begin
+    Button := TRectangle(AControl);
+    Host := TFlowLayout(TBookmarkButtonFrame(Button.Owner).Parent);
+    Index := BookmarkIndex(FItems, Button.TagString);
+    if (Index >= 0) and Assigned(Host) then
+    begin
+      Item := FItems[Index];
+      AbsPoint := Button.LocalToAbsolute(Point);
+      Action := BookmarkDropAction(Button.AbsoluteRect, AbsPoint,
+        HostVertical(Host), Item.Kind = bkFolder);
+      if Action = bdaInto then
+      begin
+        APending.Target := Item.Id;
+        Exit;
+      end;
+      Items := DropItems(Host);
+      Vertical := HostVertical(Host);
+      if Vertical then
+        Pointer := AbsPoint.Y
+      else
+        Pointer := AbsPoint.X;
+      APending.Reorder := True;
+      APending.ParentId := Item.ParentId;
+      APending.Index := BookmarkInsertIndex(Items, Pointer, Drop.LinkId);
+      APending.Target := Item.Id;
+      Exit;
+    end;
+  end;
+  APending.Target := AControl.TagString;
+end;
+
+procedure TBookmarkBarFrame.ShowInsertLine(AHost: TFlowLayout; APointer: Single);
+var
+  Line: TRectangle;
+  LineParent: TControl;
+  Menu: TBookmarkMenuFrame;
+  Index: Integer;
+  Gap: Integer;
+  Bounds: TArray<TRectF>;
+  LineRect: TRectF;
+  Local: TPointF;
+begin
+  ClearInsertLines;
+  if (AHost = nil) or (AHost.ChildrenCount = 0) then
+    Exit;
+  Line := InsertLine;
+  LineParent := Self;
+  if AHost <> TopButtons then
+  begin
+    Menu := nil;
+    for Index := 0 to FMenus.Count - 1 do
+      if FMenus[Index].Items = AHost then
+      begin
+        Menu := FMenus[Index];
+        Break;
+      end;
+    if Assigned(Menu) then
+    begin
+      Line := Menu.InsertLine;
+      LineParent := Menu.Card;
+    end;
+  end;
+  if (Line = nil) or (LineParent = nil) then
+    Exit;
+
+  SetLength(Bounds, AHost.ChildrenCount);
+  for Index := 0 to AHost.ChildrenCount - 1 do
+    Bounds[Index] := TBookmarkButtonFrame(AHost.Children[Index]).Button.AbsoluteRect;
+  Gap := BookmarkDropGap(DropItems(AHost), APointer);
+  LineRect := BookmarkInsertLineRect(AHost.AbsoluteRect, Bounds, Gap, HostVertical(AHost));
+  Local := LineParent.AbsoluteToLocal(PointF(LineRect.Left, LineRect.Top));
+  Line.Position.X := Local.X;
+  Line.Position.Y := Local.Y;
+  Line.Width := LineRect.Width;
+  Line.Height := LineRect.Height;
+  Line.Visible := True;
+  Line.BringToFront;
+end;
+
+procedure TBookmarkBarFrame.ClearInsertLines;
+var
+  Index: Integer;
+begin
+  if Assigned(InsertLine) then
+    InsertLine.Visible := False;
+  if Assigned(FMenus) then
+    for Index := 0 to FMenus.Count - 1 do
+      if Assigned(FMenus[Index].InsertLine) then
+        FMenus[Index].InsertLine.Visible := False;
 end;
 
 end.

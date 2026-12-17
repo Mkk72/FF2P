@@ -898,11 +898,15 @@ var
   Split: TSplitHorizontalFrame;
   Left, Right: TBookmarkEditPane;
   NormalLeft: TFilePanelPresenter;
-  LeftPath, Target: string;
+  LeftPath, Target, Link1, Link2: string;
   Entries: TArray<TBookmark>;
   Index: Integer;
   Key: Word;
   KeyChar: WideChar;
+  Drag: TDragObject;
+  Operation: TDragOperation;
+  Rect: TRect;
+  Point: TPointF;
 begin
   NormalBar := TBookmarkBarFrame(FindFrameOfType(AForm.WorkspaceArea, TBookmarkBarFrame));
   NormalLeft := AHost.FindFilePanel('files.left');
@@ -939,12 +943,45 @@ begin
   Check((Entries[Index].Title = 'Edited') and (Entries[Index].Address = 'C:\changed'),
     'bookmark editor saves the name and target together');
 
+  Check(Assigned(Left.Rows.OnMouseDown) and Assigned(Left.Rows.OnMouseMove),
+    'bookmark editor rows start drags');
+  Link1 := AModel.Add(bkLink, '', 'Editor A', 'C:\a');
+  Link2 := AModel.Add(bkLink, '', 'Editor B', 'C:\b');
+  Rect := Left.Rows.CellRect(0, 1);
+  Point := PointF(4, Rect.Top + 1);
+  Drag := BookmarkDragData('', Left.Rows, Link2);
+  Operation := TDragOperation.None;
+  Left.Rows.OnDragOver(Left.Rows, Drag, Point, Operation);
+  Check((Operation = TDragOperation.Move) and Left.InsertLine.Visible and
+    (Left.InsertLine.Width > Left.InsertLine.Height),
+    'dragging a bookmark row in the editor shows a horizontal insert line');
+  Left.Rows.OnDragDrop(Left.Rows, Drag, Point);
+  Entries := BookmarkChildren(AModel.Snapshot, '');
+  Check((Length(Entries) = 3) and (Entries[0].Id = Target) and
+    (Entries[1].Id = Link2) and (Entries[2].Id = Link1) and
+    not Left.InsertLine.Visible,
+    'dropping a bookmark row reorders the editor pane');
+  Rect := Right.Rows.CellRect(0, Right.Rows.RowCount - 1);
+  Point := PointF(4, Rect.Bottom + 3);
+  Drag := BookmarkDragData('', Left.Rows, Link1);
+  Operation := TDragOperation.None;
+  Right.Rows.OnDragOver(Right.Rows, Drag, Point, Operation);
+  Check((Operation = TDragOperation.Move) and Right.InsertLine.Visible and
+    (Right.InsertLine.Width > Right.InsertLine.Height),
+    'dragging a bookmark row over the peer editor shows an insert line');
+  Right.Rows.OnDragDrop(Right.Rows, Drag, Point);
+  Entries := BookmarkChildren(AModel.Snapshot, Target);
+  Check((Length(Entries) = 2) and (Entries[0].Title = 'Edited') and
+    (Entries[1].Id = Link1),
+    'dropping a bookmark row in the peer editor moves it into that group');
+
   EditBar.EditButton.OnClick(EditBar.EditButton);
   Check(AForm.WorkspaceArea.Visible and not AForm.BookmarkEditorArea.Visible and
     (AHost.FindFilePanel('files.left') = NormalLeft) and
     SameText(NormalLeft.CurrentLocation.Path, LeftPath), 'closing bookmark editor restores the original file panels');
+  AModel.Remove(Link2);
   AModel.Remove(Target);
-  WriteSmokeLine('Bookmark editor tests found: 4; passed: 4');
+  WriteSmokeLine('Bookmark editor tests found: 9; passed: 9');
 end;
 
 type
@@ -995,7 +1032,7 @@ procedure RunBookmarkFmxSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
 var
   Tree: TBookmarkTreeFrame;
   Bar: TBookmarkBarFrame;
-  GroupId, NestedId, RightPath, LeftPath, RootLink: string;
+  GroupId, NestedId, RightPath, LeftPath, RootLink, ReorderLinkId, MenuLinkId: string;
   TargetButton: TRectangle;
   FullTitle: string;
   PopupMenu: TBookmarkMenuFrame;
@@ -1174,13 +1211,50 @@ begin
       Check(TargetButton.ShowHint and (TargetButton.Hint = FullTitle) and
         (TBookmarkButtonFrame(TargetButton.Owner).Caption.TextSettings.Trimming = TTextTrimming.Character),
         'truncated top bookmark retains its full tooltip');
+
+      Check(Assigned(Bar.TopButton(0).OnMouseMove) and Assigned(Bar.TopButton(0).OnMouseDown),
+        'bookmark folder buttons capture mouse input for dragging');
+      ReorderLinkId := ABookmarks.Add(bkLink, '', 'Reorder link', 'D:\work\reorder');
+      TargetButton := Bar.TopButton(0);
+      Drag := BookmarkDragData('', Bar, ReorderLinkId);
+      Operation := TDragOperation.None;
+      TargetButton.OnDragOver(TargetButton, Drag,
+        PointF(TargetButton.Width - 1, TargetButton.Height / 2), Operation);
+      Check(Bar.InsertLine.Visible and (Bar.InsertLine.Width < Bar.InsertLine.Height) and
+        (Operation = TDragOperation.Move),
+        'dragging a bookmark between bar buttons shows a vertical insert line');
+      TargetButton.OnDragDrop(TargetButton, Drag,
+        PointF(TargetButton.Width - 1, TargetButton.Height / 2));
+      CheckSynchronize;
+      Items := BookmarkChildren(ABookmarks.Snapshot, '');
+      Check((Length(Items) > 1) and (Items[1].Id = ReorderLinkId),
+        'dropping a bookmark after a bar item reorders the group');
+
+      MenuLinkId := ABookmarks.Add(bkLink, GroupId, 'Menu reorder', 'D:\work\menu-reorder');
+      Bar.TopButton(0).OnMouseEnter(Bar.TopButton(0));
+      TargetButton := Bar.MenuButton(0, 0);
+      PopupMenu := TBookmarkMenuFrame(TBookmarkButtonFrame(TargetButton.Owner).Parent.Owner);
+      Drag := BookmarkDragData('', Bar, MenuLinkId);
+      Operation := TDragOperation.None;
+      TargetButton.OnDragOver(TargetButton, Drag, PointF(6, 1), Operation);
+      Check(Bar.GroupPopup.IsOpen and (Bar.MenuCount = 1) and
+        PopupMenu.InsertLine.Visible and (PopupMenu.InsertLine.Width > PopupMenu.InsertLine.Height),
+        'dragging above a menu item shows a horizontal insert line');
+      TargetButton.OnDragDrop(TargetButton, Drag, PointF(6, 1));
+      CheckSynchronize;
+      Items := BookmarkChildren(ABookmarks.Snapshot, GroupId);
+      Check((Length(Items) > 0) and (Items[0].Id = MenuLinkId) and
+        not Bar.GroupPopup.IsOpen and not Bar.InsertLine.Visible,
+        'dropping above a menu item reorders inside the group and closes the menu');
+      ABookmarks.Remove(MenuLinkId);
+      ABookmarks.Remove(ReorderLinkId);
     finally
       Bar.Free;
     end;
   finally
     Tree.Free;
   end;
-  WriteSmokeLine('Bookmark FMX Tests Found: 22; Passed: 22');
+  WriteSmokeLine('Bookmark FMX Tests Found: 27; Passed: 27');
 end;
 
 procedure RequireSkin(AForm: TWorkspaceForm; const AFileName: string);

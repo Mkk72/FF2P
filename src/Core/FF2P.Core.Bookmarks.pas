@@ -31,6 +31,7 @@ type
     procedure Rename(const AId, ATitle: string);
     procedure Edit(const AId, ATitle, AAddress: string);
     procedure Move(const AId, AParentId: string);
+    procedure MoveTo(const AId, AParentId: string; AIndex: Integer);
     procedure Remove(const AId: string);
     procedure CopyItems(const AIds: TArray<string>; const AParentId: string);
     procedure MoveItems(const AIds: TArray<string>; const AParentId: string);
@@ -56,6 +57,7 @@ type
     procedure Rename(const AId, ATitle: string);
     procedure Edit(const AId, ATitle, AAddress: string);
     procedure Move(const AId, AParentId: string);
+    procedure MoveTo(const AId, AParentId: string; AIndex: Integer);
     procedure Remove(const AId: string);
     procedure CopyItems(const AIds: TArray<string>; const AParentId: string);
     procedure MoveItems(const AIds: TArray<string>; const AParentId: string);
@@ -366,6 +368,69 @@ end;
 procedure TBookmarkManager.Move(const AId, AParentId: string);
 begin
   MoveItems([AId], AParentId);
+end;
+
+procedure TBookmarkManager.MoveTo(const AId, AParentId: string; AIndex: Integer);
+var
+  Items, Reordered: TArray<TBookmark>;
+  Siblings: TArray<string>;
+  Item: TBookmark;
+  SourceIndex, SiblingCount, Position, Index: Integer;
+
+  function IndexInReordered(const AId: string): Integer;
+  begin
+    for Result := 0 to High(Reordered) do
+      if Reordered[Result].Id = AId then
+        Exit;
+    Result := -1;
+  end;
+
+  procedure InsertAt(APosition: Integer);
+  var
+    I: Integer;
+  begin
+    SetLength(Items, Length(Reordered) + 1);
+    for I := 0 to APosition - 1 do
+      Items[I] := Reordered[I];
+    Items[APosition] := Item;
+    for I := APosition to High(Reordered) do
+      Items[I + 1] := Reordered[I];
+  end;
+
+begin
+  Items := Snapshot;
+  SourceIndex := RequireBookmark(Items, AId);
+  Item := Items[SourceIndex];
+  Item.ParentId := AParentId;
+
+  SetLength(Reordered, Length(Items) - 1);
+  Position := 0;
+  for Index := 0 to High(Items) do
+    if Index <> SourceIndex then
+    begin
+      Reordered[Position] := Items[Index];
+      Inc(Position);
+    end;
+
+  for Index := 0 to High(Reordered) do
+    if Reordered[Index].ParentId = AParentId then
+      Siblings := Siblings + [Reordered[Index].Id];
+
+  SiblingCount := Length(Siblings);
+  if AIndex < 0 then
+    AIndex := 0;
+  if AIndex > SiblingCount then
+    AIndex := SiblingCount;
+
+  if SiblingCount = 0 then
+    Position := Length(Reordered)
+  else if AIndex = 0 then
+    Position := IndexInReordered(Siblings[0])
+  else
+    Position := IndexInReordered(Siblings[AIndex - 1]) + 1;
+
+  InsertAt(Position);
+  Commit(Items);
 end;
 
 procedure TBookmarkManager.MoveItems(const AIds: TArray<string>; const AParentId: string);
