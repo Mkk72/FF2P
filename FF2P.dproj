@@ -10,6 +10,7 @@
     <Platform Condition="'$(Platform)'==''">Win64</Platform>
     <DCC_ExeOutput>.</DCC_ExeOutput>
     <DCC_DcuOutput>$(TEMP)\FF2P\$(Platform)\$(Config)\app</DCC_DcuOutput>
+    <Icon_MainIcon>FF2P.ico</Icon_MainIcon>
   </PropertyGroup>
   <ItemGroup>
     <DelphiCompile Include="$(MainSource)">

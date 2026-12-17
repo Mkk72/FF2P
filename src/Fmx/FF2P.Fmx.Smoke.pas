@@ -613,7 +613,8 @@ begin
             for X := 0 to Bitmap.Width - 1 do
             begin
               Pixel := Data.GetPixel(X, Y);
-              if Integer(Pixel and $FF) > Integer((Pixel shr 16) and $FF) + 80 then
+              if (X >= Round(LeftFrame.NameColumn.Width)) and
+                (Integer(Pixel and $FF) > Integer((Pixel shr 16) and $FF) + 80) then
                 Inc(StrongBlue);
             end;
         finally

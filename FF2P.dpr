@@ -134,6 +134,8 @@ uses
   FF2P.Fmx.FileDrag in 'src\Fmx\FF2P.Fmx.FileDrag.pas',
   FF2P.Fmx.Startup in 'src\Fmx\FF2P.Fmx.Startup.pas';
 
+{$R *.res}
+
 begin
   RunApplication;
 end.
