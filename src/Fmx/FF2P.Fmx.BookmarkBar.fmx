@@ -56,7 +56,7 @@ object BookmarkBarFrame: TBookmarkBarFrame
     Size.Width = 2.000000000000000000
     Size.Height = 2.000000000000000000
     Size.PlatformDefault = False
-    Fill.Color = xFF2563EB
+    Fill.Color = xFFFF7A00
     Fill.Kind = Solid
     Stroke.Kind = None
     Visible = False
