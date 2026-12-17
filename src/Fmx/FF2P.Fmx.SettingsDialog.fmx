@@ -629,6 +629,219 @@ object SettingsForm: TSettingsForm
                 Text = 'Fonts, DPI scaling and preview will appear with the feature.'
               end
             end
+            object FormatsPage: TLayout
+              Align = Client
+              Visible = False
+              object FormatsDateGroup: TLabel
+                Align = Top
+                Size.Height = 26.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.Font.Style = [fsBold]
+                TextSettings.FontColor = xFF2563EB
+                TextSettings.VertAlign = Center
+                Text = 'Date and time'
+              end
+              object FormatsDateDivider: TRectangle
+                Align = Top
+                Size.Height = 1.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 2.000000000000000000
+                Margins.Bottom = 8.000000000000000000
+                Fill.Color = xFFE7ECF3
+                Stroke.Kind = None
+              end
+              object FormatsDateRow: TLayout
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                object FormatsDateLabel: TLabel
+                  Align = Left
+                  Size.Width = 280.000000000000000000
+                  Size.PlatformDefault = False
+                  Text = 'Date order'
+                end
+                object FormatsDateCombo: TComboBox
+                  Align = Right
+                  Size.Width = 170.000000000000000000
+                  Size.Height = 24.000000000000000000
+                  Size.PlatformDefault = False
+                  OnChange = FormatsChange
+                end
+              end
+              object FormatsTimeRow: TLayout
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                object FormatsTimeLabel: TLabel
+                  Align = Left
+                  Size.Width = 280.000000000000000000
+                  Size.PlatformDefault = False
+                  Text = 'Time format'
+                end
+                object FormatsTimeCombo: TComboBox
+                  Align = Right
+                  Size.Width = 170.000000000000000000
+                  Size.Height = 24.000000000000000000
+                  Size.PlatformDefault = False
+                  OnChange = FormatsChange
+                end
+              end
+              object FormatsNumbersGroup: TLabel
+                Align = Top
+                Size.Height = 26.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 10.000000000000000000
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.Font.Style = [fsBold]
+                TextSettings.FontColor = xFF2563EB
+                TextSettings.VertAlign = Center
+                Text = 'Numbers and sizes'
+              end
+              object FormatsNumbersDivider: TRectangle
+                Align = Top
+                Size.Height = 1.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 2.000000000000000000
+                Margins.Bottom = 8.000000000000000000
+                Fill.Color = xFFE7ECF3
+                Stroke.Kind = None
+              end
+              object FormatsThousandsRow: TLayout
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                object FormatsThousandsLabel: TLabel
+                  Align = Left
+                  Size.Width = 280.000000000000000000
+                  Size.PlatformDefault = False
+                  Text = 'Thousands separator'
+                end
+                object FormatsThousandsCombo: TComboBox
+                  Align = Right
+                  Size.Width = 170.000000000000000000
+                  Size.Height = 24.000000000000000000
+                  Size.PlatformDefault = False
+                  OnChange = FormatsChange
+                end
+              end
+              object FormatsDecimalRow: TLayout
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                object FormatsDecimalLabel: TLabel
+                  Align = Left
+                  Size.Width = 280.000000000000000000
+                  Size.PlatformDefault = False
+                  Text = 'Decimal separator'
+                end
+                object FormatsDecimalCombo: TComboBox
+                  Align = Right
+                  Size.Width = 170.000000000000000000
+                  Size.Height = 24.000000000000000000
+                  Size.PlatformDefault = False
+                  OnChange = FormatsChange
+                end
+              end
+              object FormatsPanelSizeRow: TLayout
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                object FormatsPanelSizeLabel: TLabel
+                  Align = Left
+                  Size.Width = 280.000000000000000000
+                  Size.PlatformDefault = False
+                  Text = 'Panel size units'
+                end
+                object FormatsPanelSizeCombo: TComboBox
+                  Align = Right
+                  Size.Width = 170.000000000000000000
+                  Size.Height = 24.000000000000000000
+                  Size.PlatformDefault = False
+                  OnChange = FormatsChange
+                end
+              end
+              object FormatsStatusSizeRow: TLayout
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                object FormatsStatusSizeLabel: TLabel
+                  Align = Left
+                  Size.Width = 280.000000000000000000
+                  Size.PlatformDefault = False
+                  Text = 'Status size units'
+                end
+                object FormatsStatusSizeCombo: TComboBox
+                  Align = Right
+                  Size.Width = 170.000000000000000000
+                  Size.Height = 24.000000000000000000
+                  Size.PlatformDefault = False
+                  OnChange = FormatsChange
+                end
+              end
+              object FormatsHint: TLabel
+                Align = Top
+                Size.Height = 18.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 10.000000000000000000
+                TextSettings.FontColor = xFF5B687A
+                Text = 'Date and number formats apply immediately.'
+              end
+              object FormatsMissingGroup: TLabel
+                Align = Top
+                Size.Height = 26.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 10.000000000000000000
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.Font.Style = [fsBold]
+                TextSettings.FontColor = xFF2563EB
+                TextSettings.VertAlign = Center
+                Text = 'Columns'
+              end
+              object FormatsMissingDivider: TRectangle
+                Align = Top
+                Size.Height = 1.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 2.000000000000000000
+                Margins.Bottom = 8.000000000000000000
+                Fill.Color = xFFE7ECF3
+                Stroke.Kind = None
+              end
+              object FormatsExtensionCheck: TCheckBox
+                Align = Top
+                Size.Height = 24.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Extension as a separate column'
+                Enabled = False
+              end
+              object FormatsSeparatorsCheck: TCheckBox
+                Align = Top
+                Size.Height = 24.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Position column separators'
+                Enabled = False
+              end
+              object FormatsAlignCheck: TCheckBox
+                Align = Top
+                Size.Height = 24.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Align values by width'
+                Enabled = False
+              end
+              object FormatsMissingHint: TLabel
+                Align = Top
+                Size.Height = 18.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 10.000000000000000000
+                TextSettings.FontColor = xFF5B687A
+                Text = 'Column separator, alignment and extension options will appear with the feature.'
+              end
+            end
             object IgnoreListPage: TLayout
               Align = Client
               Visible = False

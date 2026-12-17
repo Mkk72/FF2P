@@ -28,7 +28,7 @@ uses
 type
   TSettingsForm = class(TForm, ISettingsView, IBarsSettingsView,
     IFilePanelsSettingsView, IIgnoreListSettingsView, IFontsSettingsView, IColorsSettingsView,
-    ILanguageSettingsView, ISkinSettingsView, IMiscSettingsView)
+    IFormatsSettingsView, ILanguageSettingsView, ISkinSettingsView, IMiscSettingsView)
     Background: TRectangle;
     ContentLayout: TLayout;
     Sidebar: TRectangle;
@@ -102,6 +102,36 @@ type
     DpiScaleCheck: TCheckBox;
     CtrlWheelCheck: TCheckBox;
     FontsMissingHint: TLabel;
+    FormatsPage: TLayout;
+    FormatsDateGroup: TLabel;
+    FormatsDateDivider: TRectangle;
+    FormatsDateRow: TLayout;
+    FormatsDateLabel: TLabel;
+    FormatsDateCombo: TComboBox;
+    FormatsTimeRow: TLayout;
+    FormatsTimeLabel: TLabel;
+    FormatsTimeCombo: TComboBox;
+    FormatsNumbersGroup: TLabel;
+    FormatsNumbersDivider: TRectangle;
+    FormatsThousandsRow: TLayout;
+    FormatsThousandsLabel: TLabel;
+    FormatsThousandsCombo: TComboBox;
+    FormatsDecimalRow: TLayout;
+    FormatsDecimalLabel: TLabel;
+    FormatsDecimalCombo: TComboBox;
+    FormatsPanelSizeRow: TLayout;
+    FormatsPanelSizeLabel: TLabel;
+    FormatsPanelSizeCombo: TComboBox;
+    FormatsStatusSizeRow: TLayout;
+    FormatsStatusSizeLabel: TLabel;
+    FormatsStatusSizeCombo: TComboBox;
+    FormatsHint: TLabel;
+    FormatsMissingGroup: TLabel;
+    FormatsMissingDivider: TRectangle;
+    FormatsExtensionCheck: TCheckBox;
+    FormatsSeparatorsCheck: TCheckBox;
+    FormatsAlignCheck: TCheckBox;
+    FormatsMissingHint: TLabel;
     IgnoreListPage: TLayout;
     IgnoreGroup: TLabel;
     IgnoreDivider: TRectangle;
@@ -161,6 +191,7 @@ type
     procedure FilePanelsChange(Sender: TObject);
     procedure IgnoreChange(Sender: TObject);
     procedure FontsChange(Sender: TObject);
+    procedure FormatsChange(Sender: TObject);
     procedure ColorsChange(Sender: TObject);
     procedure LanguageChange(Sender: TObject);
     procedure SkinChange(Sender: TObject);
@@ -221,6 +252,8 @@ type
     procedure ShowFontSettings(const AAppearance: TFilePanelAppearance);
     function TrySelectedFontSettings(const ACurrent: TFilePanelAppearance;
       out AUpdated: TFilePanelAppearance): Boolean;
+    procedure ShowFormats(const ASettings: TFileFormatSettings);
+    function SelectedFormats: TFileFormatSettings;
     procedure ShowLanguage(const AOptions: TLanguageOptions; const ACode: string);
     function SelectedLanguageCode: string;
   end;
@@ -244,6 +277,8 @@ begin
 end;
 
 procedure TSettingsForm.ApplyLanguage(const ALanguage: IUiLanguage);
+var
+  UpdatingPage: Boolean;
 begin
   FLanguage := ALanguage;
   Caption := UiText(FLanguage, 'settings.caption', 'Settings');
@@ -290,6 +325,65 @@ begin
     'Ctrl+mouse wheel changes list scale');
   FontsMissingHint.Text := UiText(FLanguage, 'settings.fonts.missing_hint',
     'Fonts, DPI scaling and preview will appear with the feature.');
+  FormatsDateGroup.Text := UiText(FLanguage, 'settings.group.formats_date',
+    'Date and time');
+  FormatsDateLabel.Text := UiText(FLanguage, 'settings.formats.date_order',
+    'Date order');
+  FormatsTimeLabel.Text := UiText(FLanguage, 'settings.formats.time_format',
+    'Time format');
+  FormatsNumbersGroup.Text := UiText(FLanguage, 'settings.formats.numbers_group',
+    'Numbers and sizes');
+  FormatsThousandsLabel.Text := UiText(FLanguage, 'settings.formats.thousands',
+    'Thousands separator');
+  FormatsDecimalLabel.Text := UiText(FLanguage, 'settings.formats.decimal',
+    'Decimal separator');
+  FormatsPanelSizeLabel.Text := UiText(FLanguage, 'settings.formats.panel_size',
+    'Panel size units');
+  FormatsStatusSizeLabel.Text := UiText(FLanguage, 'settings.formats.status_size',
+    'Status size units');
+  FormatsHint.Text := UiText(FLanguage, 'settings.formats.hint',
+    'Date and number formats apply immediately.');
+  FormatsMissingGroup.Text := UiText(FLanguage, 'settings.formats.missing_group',
+    'Columns');
+  FormatsExtensionCheck.Text := UiText(FLanguage, 'settings.formats.missing_extension',
+    'Extension as a separate column');
+  FormatsSeparatorsCheck.Text := UiText(FLanguage, 'settings.formats.missing_separators',
+    'Position column separators');
+  FormatsAlignCheck.Text := UiText(FLanguage, 'settings.formats.missing_align',
+    'Align values by width');
+  FormatsMissingHint.Text := UiText(FLanguage, 'settings.formats.missing_hint',
+    'Column separator, alignment and extension options will appear with the feature.');
+  UpdatingPage := FUpdatingPage;
+  FUpdatingPage := True;
+  try
+  FormatsDateCombo.Items.Clear;
+  FormatsDateCombo.Items.Add(UiText(FLanguage, 'settings.formats.date_dmy', 'DD.MM.YYYY'));
+  FormatsDateCombo.Items.Add(UiText(FLanguage, 'settings.formats.date_ymd', 'YYYY-MM-DD'));
+  FormatsDateCombo.Items.Add(UiText(FLanguage, 'settings.formats.date_mdy', 'MM/DD/YYYY'));
+  FormatsTimeCombo.Items.Clear;
+  FormatsTimeCombo.Items.Add(UiText(FLanguage, 'settings.formats.time_24', '24 hours'));
+  FormatsTimeCombo.Items.Add(UiText(FLanguage, 'settings.formats.time_12',
+    '12 hours (AM/PM)'));
+  FormatsThousandsCombo.Items.Clear;
+  FormatsThousandsCombo.Items.Add(UiText(FLanguage, 'settings.formats.thousands_space', 'Space'));
+  FormatsThousandsCombo.Items.Add(UiText(FLanguage, 'settings.formats.thousands_comma', 'Comma'));
+  FormatsThousandsCombo.Items.Add(UiText(FLanguage, 'settings.formats.thousands_none', 'None'));
+  FormatsDecimalCombo.Items.Clear;
+  FormatsDecimalCombo.Items.Add(UiText(FLanguage, 'settings.formats.decimal_dot', 'Dot'));
+  FormatsDecimalCombo.Items.Add(UiText(FLanguage, 'settings.formats.decimal_comma', 'Comma'));
+  FormatsPanelSizeCombo.Items.Clear;
+  FormatsPanelSizeCombo.Items.Add(UiText(FLanguage, 'settings.formats.size_kb', 'KB'));
+  FormatsPanelSizeCombo.Items.Add(UiText(FLanguage, 'settings.formats.size_bytes', 'Bytes'));
+  FormatsPanelSizeCombo.Items.Add(UiText(FLanguage, 'settings.formats.size_auto',
+    'Automatic units'));
+  FormatsStatusSizeCombo.Items.Clear;
+  FormatsStatusSizeCombo.Items.Add(UiText(FLanguage, 'settings.formats.size_kb', 'KB'));
+  FormatsStatusSizeCombo.Items.Add(UiText(FLanguage, 'settings.formats.size_bytes', 'Bytes'));
+  FormatsStatusSizeCombo.Items.Add(UiText(FLanguage, 'settings.formats.size_auto',
+    'Automatic units'));
+  finally
+    FUpdatingPage := UpdatingPage;
+  end;
   MiscGroup.Text := UiText(FLanguage, 'settings.group.misc', 'Confirmation');
   ConfirmRecycleCheck.Text := UiText(FLanguage, 'settings.misc.confirm_recycle',
     'Ask before moving items to Recycle Bin');
@@ -373,7 +467,7 @@ begin
   FKeyBindingModel := TKeyBindingsModel.Create(ABindings.KeyBindings,
     ABindings.KeyBindingOverrides);
   FOnKeyBindingsChanged := ABindings.OnKeyBindingsChanged;
-  SetLength(FPages, 7);
+  SetLength(FPages, 8);
   FPages[0] := TViewWindowSettingsPage.Create(Self, ABindings.Bars,
     ABindings.OnBarsChanged, Self, ABindings.Skins, ABindings.ActiveSkin,
     ABindings.OnSkinChanged);
@@ -389,6 +483,8 @@ begin
     ABindings.LanguageCode, ABindings.OnLanguageChanged);
   FPages[6] := TMiscSettingsPage.Create(Self, ABindings.Confirmations,
     ABindings.OnConfirmationsChanged);
+  FPages[7] := TFormatsSettingsPage.Create(Self, ABindings.FileFormats,
+    ABindings.OnFileFormatsChanged);
   FPresenter := TSettingsPresenter.Create(Self, FLanguage, FPages);
   FPresenter.Initialize;
 end;
@@ -415,6 +511,13 @@ begin
 end;
 
 procedure TSettingsForm.FontsChange(Sender: TObject);
+begin
+  if FUpdatingPage then
+    Exit;
+  NotifyPageChanged;
+end;
+
+procedure TSettingsForm.FormatsChange(Sender: TObject);
 begin
   if FUpdatingPage then
     Exit;
@@ -517,14 +620,14 @@ end;
 function TSettingsForm.PageLinks: TArray<TControl>;
 begin
   Result := [ViewBarsPage, FilePanelsPage, FontsPage, IgnoreListPage, ColorsPage,
-    LanguagePage, MiscPage];
+    LanguagePage, MiscPage, FormatsPage];
 end;
 
 function TSettingsForm.PageIds: TArray<string>;
 begin
   Result := [SettingsViewWindowSectionId, SettingsFilePanelsSectionId,
     SettingsFontsSectionId, SettingsIgnoreListSectionId, SettingsColorsSectionId,
-    SettingsLanguageSectionId, SettingsMiscSectionId];
+    SettingsLanguageSectionId, SettingsMiscSectionId, SettingsFormatsSectionId];
 end;
 
 procedure TSettingsForm.ShowSections(const AItems: TSettingsSectionItems;
@@ -858,6 +961,44 @@ begin
     Value := 32;
   AUpdated.ColumnsPaddingBottom := Value;
   Result := True;
+end;
+
+procedure TSettingsForm.ShowFormats(const ASettings: TFileFormatSettings);
+begin
+  FUpdatingPage := True;
+  try
+    FormatsDateCombo.ItemIndex := Ord(ASettings.DateOrder);
+    FormatsTimeCombo.ItemIndex := Ord(ASettings.TimeFormat);
+    FormatsThousandsCombo.ItemIndex := Ord(ASettings.ThousandSeparator);
+    FormatsDecimalCombo.ItemIndex := Ord(ASettings.DecimalSeparator);
+    FormatsPanelSizeCombo.ItemIndex := Ord(ASettings.PanelSize);
+    FormatsStatusSizeCombo.ItemIndex := Ord(ASettings.StatusSize);
+  finally
+    FUpdatingPage := False;
+  end;
+end;
+
+function TSettingsForm.SelectedFormats: TFileFormatSettings;
+begin
+  Result := DefaultFileFormatSettings;
+  if (FormatsDateCombo.ItemIndex >= 0) and
+    (FormatsDateCombo.ItemIndex <= Ord(High(TFileDateFormat))) then
+    Result.DateOrder := TFileDateFormat(FormatsDateCombo.ItemIndex);
+  if (FormatsTimeCombo.ItemIndex >= 0) and
+    (FormatsTimeCombo.ItemIndex <= Ord(High(TFileTimeFormat))) then
+    Result.TimeFormat := TFileTimeFormat(FormatsTimeCombo.ItemIndex);
+  if (FormatsThousandsCombo.ItemIndex >= 0) and
+    (FormatsThousandsCombo.ItemIndex <= Ord(High(TFileSeparator))) then
+    Result.ThousandSeparator := TFileSeparator(FormatsThousandsCombo.ItemIndex);
+  if (FormatsDecimalCombo.ItemIndex >= 0) and
+    (FormatsDecimalCombo.ItemIndex <= Ord(High(TFileDecimalSeparator))) then
+    Result.DecimalSeparator := TFileDecimalSeparator(FormatsDecimalCombo.ItemIndex);
+  if (FormatsPanelSizeCombo.ItemIndex >= 0) and
+    (FormatsPanelSizeCombo.ItemIndex <= Ord(High(TFileSizeMode))) then
+    Result.PanelSize := TFileSizeMode(FormatsPanelSizeCombo.ItemIndex);
+  if (FormatsStatusSizeCombo.ItemIndex >= 0) and
+    (FormatsStatusSizeCombo.ItemIndex <= Ord(High(TFileSizeMode))) then
+    Result.StatusSize := TFileSizeMode(FormatsStatusSizeCombo.ItemIndex);
 end;
 
 procedure TSettingsForm.ShowLanguage(const AOptions: TLanguageOptions;

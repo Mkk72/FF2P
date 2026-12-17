@@ -84,6 +84,7 @@ type
     FVisible: TArray<TFileEntry>;
     FRevealedPath: string;
     FDisplay: TFileViewSettings;
+    FFormat: TFileFormatSettings;
     FDetails: IFileDetailsView;
     FSummary: IFileSummaryView;
     FViewStore: IFileViewStore;
@@ -140,6 +141,7 @@ type
     procedure ConfigureViewProfile(const AId: string; const AStore: IFileViewStore);
     procedure SortBy(AColumn: TFileSort; AAdditive: Boolean);
     procedure ChangeView(const ASettings: TFileViewSettings);
+    procedure SetFormatSettings(const AFormat: TFileFormatSettings);
     procedure ToggleDetailColumn(AColumn: TDetailColumn);
     procedure ToggleFileIcons;
     procedure ToggleFolderIcons;
@@ -211,6 +213,7 @@ begin
   inherited Create;
   FId := AId;
   FDisplay := DefaultFileViewSettings;
+  FFormat := DefaultFileFormatSettings;
   FView := AView;
   FJobs := AJobs;
   FBranchJobs := ABranchJobs;
@@ -723,7 +726,7 @@ end;
 procedure TFilePanelPresenter.UpdateSummary;
 begin
   if Assigned(FSummary) then
-    FSummary.ShowSummary(FileSummaryText(FVisible, FSelection.Marks));
+    FSummary.ShowSummary(FileSummaryText(FVisible, FSelection.Marks, FFormat));
 end;
 
 procedure TFilePanelPresenter.ConfigureDetails(const AView: IFileDetailsView);
@@ -915,6 +918,15 @@ begin
     FDetails.ShowViewSettings(FDisplay);
 end;
 
+procedure TFilePanelPresenter.SetFormatSettings(const AFormat: TFileFormatSettings);
+begin
+  if SameFileFormatSettings(FFormat, AFormat) then
+    Exit;
+  FFormat := AFormat;
+  RenderDirectory(VisibleEntries(DisplayEntries, FDisplay, FRevealedPath), True);
+  UpdateSummary;
+end;
+
 procedure TFilePanelPresenter.ResetFolderSizes;
 begin
   if Assigned(FSizeRequest) then
@@ -1000,7 +1012,7 @@ begin
     end;
   if FMeasurePending = 0 then
   begin
-    FView.ShowStatus(Format('Selected size: %s', [FileSizeText(FMeasureTotal)]));
+    FView.ShowStatus(Format('Selected size: %s', [FileSizeText(FMeasureTotal, FFormat)]));
     Exit;
   end;
   FView.ShowStatus('Calculating selected size...');
@@ -1030,7 +1042,7 @@ begin
       begin
         FSizeRequest := nil;
         RenderDirectory(VisibleEntries(FDirectory.Entries, FDisplay, FRevealedPath), True);
-        FView.ShowStatus(Format('Selected size: %s', [FileSizeText(FMeasureTotal)]));
+        FView.ShowStatus(Format('Selected size: %s', [FileSizeText(FMeasureTotal, FFormat)]));
       end;
     end);
 end;
@@ -1058,10 +1070,10 @@ begin
   SetLength(Details, Length(FVisible));
   for Index := 0 to High(FVisible) do
   begin
-    Details[Index] := FileDetail(FVisible[Index], FDisplay.RowColors);
+    Details[Index] := FileDetail(FVisible[Index], FDisplay.RowColors, FFormat);
     Details[Index].Icon := FileRowIcon(FVisible[Index], FDisplay);
     if FVisible[Index].IsDirectory and FFolderSizes.TryGetValue(FVisible[Index].Location.Path, FolderSize) then
-      Details[Index].SizeText := FileSizeText(FolderSize);
+      Details[Index].SizeText := FileSizeText(FolderSize, FFormat);
     Rows[Index] := FileDisplayName(FVisible[Index]);
     if FSearchActive then
     begin

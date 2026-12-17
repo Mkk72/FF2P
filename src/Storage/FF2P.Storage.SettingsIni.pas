@@ -88,6 +88,9 @@ function LoadBookmarkMenuSettings(const AFileName: string): TBookmarkMenuSetting
 function LoadFilePanelAppearance(const AFileName: string): TFilePanelAppearance;
 procedure SaveFilePanelAppearance(const AFileName: string;
   const AAppearance: TFilePanelAppearance);
+function LoadFileFormats(const AFileName: string): TFileFormatSettings;
+procedure SaveFileFormats(const AFileName: string;
+  const AFormat: TFileFormatSettings);
 procedure LoadDrivePadding(const AFileName: string; out ATop, ABottom: Integer);
 function LoadFileRowHeight(const AFileName: string): Integer;
 function LoadWorkspaceBars(const AFileName: string): TWorkspaceBars;
@@ -114,6 +117,7 @@ const
   DriveSection = 'DriveButtons';
   BarsSection = 'Bars';
   ConfirmationSection = 'Confirmations';
+  FormatsSection = 'FileFormats';
 
 procedure SaveIniAtomically(AIni: TMemIniFile; const AFileName: string);
 var
@@ -699,6 +703,101 @@ begin
     Ini.WriteBool(FileSection, 'SelectedTextBold', AAppearance.SelectedTextBold);
     Ini.WriteString(FileSection, 'HeaderActiveColor', '#' +
       IntToHex(AAppearance.HeaderActiveColor, 8));
+    Ini.UpdateFile;
+  finally
+    Ini.Free;
+  end;
+end;
+
+function FileDateFormatKey(const AValue: TFileDateFormat): string;
+begin
+  case AValue of
+    fdfYearMonthDay: Result := 'YMD';
+    fdfMonthDayYear: Result := 'MDY';
+  else
+    Result := 'DMY';
+  end;
+end;
+
+function FileSeparatorKey(const AValue: TFileSeparator): string;
+begin
+  case AValue of
+    fssComma: Result := 'Comma';
+    fssNone: Result := 'None';
+  else
+    Result := 'Space';
+  end;
+end;
+
+function FileSizeModeKey(const AValue: TFileSizeMode): string;
+begin
+  case AValue of
+    fsmAuto: Result := 'Auto';
+    fsmKilo: Result := 'KB';
+  else
+    Result := 'Bytes';
+  end;
+end;
+
+function LoadFileFormats(const AFileName: string): TFileFormatSettings;
+var
+  Ini: TMemIniFile;
+  Text: string;
+begin
+  Result := DefaultFileFormatSettings;
+  if not TFile.Exists(AFileName) then
+    Exit;
+  Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
+  try
+    Text := Ini.ReadString(FormatsSection, 'DateOrder', 'DMY');
+    if SameText(Text, 'YMD') then
+      Result.DateOrder := fdfYearMonthDay
+    else if SameText(Text, 'MDY') then
+      Result.DateOrder := fdfMonthDayYear;
+    if SameText(Ini.ReadString(FormatsSection, 'TimeFormat', '24'), '12') then
+      Result.TimeFormat := ftf12Hour;
+    Text := Ini.ReadString(FormatsSection, 'ThousandSeparator', 'Space');
+    if SameText(Text, 'Comma') then
+      Result.ThousandSeparator := fssComma
+    else if SameText(Text, 'None') then
+      Result.ThousandSeparator := fssNone;
+    if SameText(Ini.ReadString(FormatsSection, 'DecimalSeparator', 'Dot'), 'Comma') then
+      Result.DecimalSeparator := fdsComma;
+    Text := Ini.ReadString(FormatsSection, 'PanelSize', 'Bytes');
+    if SameText(Text, 'Auto') then
+      Result.PanelSize := fsmAuto
+    else if SameText(Text, 'KB') then
+      Result.PanelSize := fsmKilo;
+    Text := Ini.ReadString(FormatsSection, 'StatusSize', 'KB');
+    if SameText(Text, 'Bytes') then
+      Result.StatusSize := fsmBytes
+    else if SameText(Text, 'Auto') then
+      Result.StatusSize := fsmAuto;
+  finally
+    Ini.Free;
+  end;
+end;
+
+procedure SaveFileFormats(const AFileName: string;
+  const AFormat: TFileFormatSettings);
+var
+  Ini: TMemIniFile;
+begin
+  Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
+  try
+    Ini.WriteString(FormatsSection, 'DateOrder', FileDateFormatKey(AFormat.DateOrder));
+    if AFormat.TimeFormat = ftf12Hour then
+      Ini.WriteString(FormatsSection, 'TimeFormat', '12')
+    else
+      Ini.WriteString(FormatsSection, 'TimeFormat', '24');
+    Ini.WriteString(FormatsSection, 'ThousandSeparator',
+      FileSeparatorKey(AFormat.ThousandSeparator));
+    if AFormat.DecimalSeparator = fdsComma then
+      Ini.WriteString(FormatsSection, 'DecimalSeparator', 'Comma')
+    else
+      Ini.WriteString(FormatsSection, 'DecimalSeparator', 'Dot');
+    Ini.WriteString(FormatsSection, 'PanelSize', FileSizeModeKey(AFormat.PanelSize));
+    Ini.WriteString(FormatsSection, 'StatusSize', FileSizeModeKey(AFormat.StatusSize));
     Ini.UpdateFile;
   finally
     Ini.Free;

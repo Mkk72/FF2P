@@ -540,6 +540,7 @@ var
   SplitRatios: ISplitRatioStore;
   Language: IUiLanguage;
   Appearance: TFilePanelAppearance;
+  FileFormats: TFileFormatSettings;
   DriveTop, DriveBottom: Integer;
   SmokeDriver: TFileOperationModalDriver;
   ClipboardWriter: TProc<string>;
@@ -610,6 +611,7 @@ begin
     end;
   MenuSettings := DefaultBookmarkMenuSettings;
   Appearance := DefaultFilePanelAppearance;
+  FileFormats := DefaultFileFormatSettings;
   DriveTop := 1;
   DriveBottom := 1;
   if not ASmoke then
@@ -617,6 +619,7 @@ begin
     try
       MenuSettings := LoadBookmarkMenuSettings(SettingsName);
       Appearance := LoadFilePanelAppearance(SettingsName);
+      FileFormats := LoadFileFormats(SettingsName);
       LoadDrivePadding(SettingsName, DriveTop, DriveBottom);
       Language := LoadUiLanguage(TPath.Combine(ExtractFilePath(ParamStr(0)), 'languages'),
         LoadUiLanguageCode(SettingsName));
@@ -628,6 +631,7 @@ begin
   end;
   WorkspaceForm.ApplyLanguage(Language);
   WorkspaceForm.SetAppearance(Appearance);
+  WorkspaceForm.SetFormatSettings(FileFormats);
   SmokeDriver := nil;
   SelectionMaskDialogEnabled := not ASmoke;
   DirectoryWatchEnabled := not ASmoke;

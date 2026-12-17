@@ -38,6 +38,21 @@ type
     HeaderActiveColor: Cardinal;
   end;
 
+  TFileDateFormat = (fdfDayMonthYear, fdfYearMonthDay, fdfMonthDayYear);
+  TFileTimeFormat = (ftf24Hour, ftf12Hour);
+  TFileSeparator = (fssSpace, fssComma, fssNone);
+  TFileDecimalSeparator = (fdsDot, fdsComma);
+  TFileSizeMode = (fsmKilo, fsmBytes, fsmAuto);
+
+  TFileFormatSettings = record
+    DateOrder: TFileDateFormat;
+    TimeFormat: TFileTimeFormat;
+    ThousandSeparator: TFileSeparator;
+    DecimalSeparator: TFileDecimalSeparator;
+    PanelSize: TFileSizeMode;
+    StatusSize: TFileSizeMode;
+  end;
+
   TFileViewSettings = record
     Sort: TFileSort;
     Reverse: Boolean;
@@ -126,14 +141,24 @@ function SetFileVisibility(const ASettings: TFileViewSettings;
 function IgnoreMasksText(const ASettings: TFileViewSettings): string;
 function VisibleEntries(const AEntries: TArray<TFileEntry>;
   const ASettings: TFileViewSettings; const ARevealPath: string = ''): TArray<TFileEntry>;
-function FileSizeText(ASize: Int64): string;
-function FileSizeUnitText(ASize: Int64): string;
-function FileSummaryText(const AEntries: TArray<TFileEntry>; const AMarks: TArray<Boolean>): string;
+function FileSizeText(ASize: Int64): string; overload;
+function FileSizeText(ASize: Int64; const AFormat: TFileFormatSettings): string; overload;
+function FileSizeUnitText(ASize: Int64): string; overload;
+function FileSizeUnitText(ASize: Int64; const AFormat: TFileFormatSettings): string; overload;
+function FileSummaryText(const AEntries: TArray<TFileEntry>;
+  const AMarks: TArray<Boolean>): string; overload;
+function FileSummaryText(const AEntries: TArray<TFileEntry>; const AMarks: TArray<Boolean>;
+  const AFormat: TFileFormatSettings): string; overload;
+function DefaultFileFormatSettings: TFileFormatSettings;
+function SameFileFormatSettings(const ALeft, ARight: TFileFormatSettings): Boolean;
+function FileFormatDateText(const AValue: TDateTime; const AFormat: TFileFormatSettings): string;
 function FileDisplayName(const AEntry: TFileEntry): string;
 procedure ValidateRowColors(const ARules: TArray<TRowColorRule>);
 function FileRowIcon(const AEntry: TFileEntry; const ASettings: TFileViewSettings): TFileRowIcon;
 function FileDetail(const AEntry: TFileEntry;
-  const ARules: TArray<TRowColorRule> = nil): TFileDetailRow;
+  const ARules: TArray<TRowColorRule> = nil): TFileDetailRow; overload;
+function FileDetail(const AEntry: TFileEntry; const ARules: TArray<TRowColorRule>;
+  const AFormat: TFileFormatSettings): TFileDetailRow; overload;
 function FileDetailLines(const AEntries: TArray<TFileEntry>;
   const AHeader: TArray<string>): TArray<string>;
 
@@ -528,25 +553,98 @@ begin
   end;
 end;
 
-function FileSizeText(ASize: Int64): string;
-var
-  Index: Integer;
+function DefaultFileFormatSettings: TFileFormatSettings;
 begin
-  Result := IntToStr(ASize);
-  Index := Length(Result) - 2;
-  while Index > 1 do
-  begin
-    Insert(' ', Result, Index);
-    Dec(Index, 3);
+  Result.DateOrder := fdfDayMonthYear;
+  Result.TimeFormat := ftf24Hour;
+  Result.ThousandSeparator := fssSpace;
+  Result.DecimalSeparator := fdsDot;
+  Result.PanelSize := fsmBytes;
+  Result.StatusSize := fsmKilo;
+end;
+
+function SameFileFormatSettings(const ALeft, ARight: TFileFormatSettings): Boolean;
+begin
+  Result := (ALeft.DateOrder = ARight.DateOrder) and
+    (ALeft.TimeFormat = ARight.TimeFormat) and
+    (ALeft.ThousandSeparator = ARight.ThousandSeparator) and
+    (ALeft.DecimalSeparator = ARight.DecimalSeparator) and
+    (ALeft.PanelSize = ARight.PanelSize) and
+    (ALeft.StatusSize = ARight.StatusSize);
+end;
+
+function ThousandSeparatorChar(const AFormat: TFileFormatSettings): Char;
+begin
+  case AFormat.ThousandSeparator of
+    fssComma: Result := ',';
+    fssNone: Result := #0;
+  else
+    Result := ' ';
   end;
 end;
 
-function FileSizeUnitText(ASize: Int64): string;
+function DecimalSeparatorChar(const AFormat: TFileFormatSettings): Char;
+begin
+  if AFormat.DecimalSeparator = fdsComma then
+    Result := ','
+  else
+    Result := '.';
+end;
+
+function IntegerSizeText(ASize: Int64; const AFormat: TFileFormatSettings): string;
+var
+  Text: string;
+  Separator: Char;
+  Index: Integer;
+  Negative: Boolean;
+begin
+  Negative := ASize < 0;
+  if Negative then
+    ASize := -ASize;
+  Text := IntToStr(ASize);
+  Separator := ThousandSeparatorChar(AFormat);
+  if Separator <> #0 then
+  begin
+    Index := Length(Text) - 2;
+    while Index > 1 do
+    begin
+      Insert(Separator, Text, Index);
+      Dec(Index, 3);
+    end;
+  end;
+  if Negative then
+    Result := '-' + Text
+  else
+    Result := Text;
+end;
+
+function FileSizeText(ASize: Int64): string; overload;
+begin
+  Result := FileSizeText(ASize, DefaultFileFormatSettings);
+end;
+
+function FileSizeText(ASize: Int64; const AFormat: TFileFormatSettings): string; overload;
+begin
+  case AFormat.PanelSize of
+    fsmAuto: Result := FileSizeUnitText(ASize, AFormat);
+    fsmKilo: Result := IntegerSizeText(ASize div 1024, AFormat) + ' KB';
+  else
+    Result := IntegerSizeText(ASize, AFormat);
+  end;
+end;
+
+function FileSizeUnitText(ASize: Int64): string; overload;
+begin
+  Result := FileSizeUnitText(ASize, DefaultFileFormatSettings);
+end;
+
+function FileSizeUnitText(ASize: Int64; const AFormat: TFileFormatSettings): string; overload;
 const
   Units: array[0..4] of string = ('B', 'KB', 'MB', 'GB', 'TB');
 var
   Value: Double;
   Index: Integer;
+  FormatSettings: TFormatSettings;
 begin
   Value := ASize;
   Index := 0;
@@ -555,13 +653,66 @@ begin
     Value := Value / 1024;
     Inc(Index);
   end;
+  FormatSettings := TFormatSettings.Invariant;
+  FormatSettings.DecimalSeparator := DecimalSeparatorChar(AFormat);
   if Index = 0 then
-    Result := Format('%.0f %s', [Value, Units[Index]])
+    Result := Format('%.0f %s', [Value, Units[Index]], FormatSettings)
   else
-    Result := Format('%.2f %s', [Value, Units[Index]]);
+    Result := Format('%.2f %s', [Value, Units[Index]], FormatSettings);
 end;
 
-function FileSummaryText(const AEntries: TArray<TFileEntry>; const AMarks: TArray<Boolean>): string;
+function FileFormatDateText(const AValue: TDateTime;
+  const AFormat: TFileFormatSettings): string;
+var
+  Year, Month, Day, Hour, Minute, Second, Millisecond: Word;
+  DateText, TimeText: string;
+  Hour12: Integer;
+begin
+  DecodeDate(AValue, Year, Month, Day);
+  DecodeTime(AValue, Hour, Minute, Second, Millisecond);
+  case AFormat.DateOrder of
+    fdfYearMonthDay: DateText := Format('%.4d-%.2d-%.2d', [Year, Month, Day]);
+    fdfMonthDayYear: DateText := Format('%.2d/%.2d/%.4d', [Month, Day, Year]);
+  else
+    DateText := Format('%.2d.%.2d.%.4d', [Day, Month, Year]);
+  end;
+  if AFormat.TimeFormat = ftf12Hour then
+  begin
+    if Hour = 0 then
+      Hour12 := 12
+    else if Hour > 12 then
+      Hour12 := Hour - 12
+    else
+      Hour12 := Hour;
+    TimeText := Format('%.2d:%.2d', [Hour12, Minute]);
+    if Hour < 12 then
+      TimeText := TimeText + ' AM'
+    else
+      TimeText := TimeText + ' PM';
+  end
+  else
+    TimeText := Format('%.2d:%.2d', [Hour, Minute]);
+  Result := DateText + ' ' + TimeText;
+end;
+
+function StatusSizeText(ASize: Int64; const AFormat: TFileFormatSettings): string;
+begin
+  case AFormat.StatusSize of
+    fsmBytes: Result := IntegerSizeText(ASize, AFormat) + ' ' + #$0411;
+    fsmAuto: Result := FileSizeUnitText(ASize, AFormat);
+  else
+    Result := IntegerSizeText(ASize div 1024, AFormat) + ' ' + #$041A#$0431;
+  end;
+end;
+
+function FileSummaryText(const AEntries: TArray<TFileEntry>;
+  const AMarks: TArray<Boolean>): string; overload;
+begin
+  Result := FileSummaryText(AEntries, AMarks, DefaultFileFormatSettings);
+end;
+
+function FileSummaryText(const AEntries: TArray<TFileEntry>; const AMarks: TArray<Boolean>;
+  const AFormat: TFileFormatSettings): string; overload;
 var
   Index, Files, Folders, MarkedFiles, MarkedFolders: Integer;
   Bytes, MarkedBytes: Int64;
@@ -592,10 +743,10 @@ begin
         Inc(MarkedBytes, AEntries[Index].SizeBytes);
     end;
   end;
-  Result := Format('%s '#$041A#$0431' '#$0438#$0437' %s '#$041A#$0431', '+
+  Result := Format('%s '#$0438#$0437' %s, '+
     #$0444#$0430#$0439#$043B#$043E#$0432': %d '#$0438#$0437' %d, '+
     #$043F#$0430#$043F#$043E#$043A': %d '#$0438#$0437' %d',
-    [FileSizeText(MarkedBytes div 1024), FileSizeText(Bytes div 1024),
+    [StatusSizeText(MarkedBytes, AFormat), StatusSizeText(Bytes, AFormat),
      MarkedFiles, Files, MarkedFolders, Folders]);
 end;
 
@@ -645,8 +796,8 @@ begin
     Result := FileIcons[ASettings.HideFileIcons];
 end;
 
-function FileDetail(const AEntry: TFileEntry;
-  const ARules: TArray<TRowColorRule>): TFileDetailRow;
+function FileDetail(const AEntry: TFileEntry; const ARules: TArray<TRowColorRule>;
+  const AFormat: TFileFormatSettings): TFileDetailRow; overload;
 var
   Display: string;
 begin
@@ -671,10 +822,17 @@ begin
     end
     else
       Result.Extension := '';
-    Result.SizeText := FileSizeText(AEntry.SizeBytes);
+    Result.SizeText := FileSizeText(AEntry.SizeBytes, AFormat);
   end;
   if AEntry.ModifiedAt > 0 then
-    Result.ModifiedText := FormatDateTime('dd.mm.yyyy hh:nn', TTimeZone.Local.ToLocalTime(AEntry.ModifiedAt));
+    Result.ModifiedText := FileFormatDateText(
+      TTimeZone.Local.ToLocalTime(AEntry.ModifiedAt), AFormat);
+end;
+
+function FileDetail(const AEntry: TFileEntry;
+  const ARules: TArray<TRowColorRule>): TFileDetailRow; overload;
+begin
+  Result := FileDetail(AEntry, ARules, DefaultFileFormatSettings);
 end;
 
 function FileDetailLines(const AEntries: TArray<TFileEntry>;

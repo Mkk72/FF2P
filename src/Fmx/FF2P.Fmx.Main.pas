@@ -93,6 +93,7 @@ type
     FArchiveEngine: IArchiveEngine;
     FArchiveBusy: Boolean;
     FAppearance: TFilePanelAppearance;
+    FFormatSettings: TFileFormatSettings;
     FAltSearchList: TControl;
     FAltSearchPrefix: string;
     FAltSearchDirectories: Boolean;
@@ -149,6 +150,7 @@ type
     procedure ShowCommandStatus(const AText: string);
     procedure RepaintPanels;
     procedure SetAppearance(const AAppearance: TFilePanelAppearance);
+    procedure SetFormatSettings(const AFormat: TFileFormatSettings);
     procedure SetWorkspaceBars(const ABars: TWorkspaceBars);
     property WorkspaceBars: TWorkspaceBars read FBars;
     procedure ShowColorSettingsDialog;
@@ -412,7 +414,10 @@ function TWorkspaceForm.LoadSkin(const AFileName: string): Boolean;
 begin
   Result := FPresenter.LoadSkin(AFileName);
   if Result then
+  begin
     FCurrentSkinPath := ExpandFileName(AFileName);
+    SetFormatSettings(FFormatSettings);
+  end;
 end;
 
 procedure TWorkspaceForm.ConfigureSession(const AStore: IWorkspaceSessionStore);
@@ -748,6 +753,22 @@ begin
   FAppearance := AAppearance;
 end;
 
+procedure TWorkspaceForm.SetFormatSettings(const AFormat: TFileFormatSettings);
+var
+  Id: string;
+  Panel: TFilePanelPresenter;
+begin
+  FFormatSettings := AFormat;
+  if not Assigned(FHost) then
+    Exit;
+  for Id in FHost.FilePanelIds do
+  begin
+    Panel := FHost.FindFilePanel(Id);
+    if Assigned(Panel) then
+      Panel.SetFormatSettings(FFormatSettings);
+  end;
+end;
+
 function TWorkspaceForm.ActiveFilePanel: TFilePanelPresenter;
 var
   Frame: TFilePanelFrame;
@@ -882,6 +903,7 @@ begin
   else
     Bindings.FileView := DefaultFileViewSettings;
   Bindings.Appearance := FAppearance;
+  Bindings.FileFormats := FFormatSettings;
   if SettingsFile <> '' then
     Bindings.LanguageCode := LoadUiLanguageCode(SettingsFile)
   else
@@ -957,6 +979,13 @@ begin
       if FSettingsDirectory <> '' then
         SaveFilePanelAppearance(TPath.Combine(FSettingsDirectory, 'ff2p.ini'),
           FAppearance);
+    end;
+  Bindings.OnFileFormatsChanged :=
+    procedure(AFormats: TFileFormatSettings)
+    begin
+      SetFormatSettings(AFormats);
+      if SettingsFile <> '' then
+        SaveFileFormats(SettingsFile, FFormatSettings);
     end;
   Dialog := TSettingsForm.Create(Self);
   try

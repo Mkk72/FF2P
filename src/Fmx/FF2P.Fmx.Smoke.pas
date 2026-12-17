@@ -2704,9 +2704,10 @@ var
   Bindings: TSettingsBindings;
   AppliedView: TFileViewSettings;
   AppliedAppearance: TFilePanelAppearance;
+  AppliedFormats: TFileFormatSettings;
   AppliedConfirmations: TConfirmationSettings;
   AppliedLanguage: string;
-  Changes, ViewChanges, ColorChanges, LanguageChanges, ConfirmationChanges: Integer;
+  Changes, ViewChanges, ColorChanges, FormatChanges, LanguageChanges, ConfirmationChanges: Integer;
   Theme: TAppTheme;
   PanelFrame: TFilePanelFrame;
   BookmarkButton: TBookmarkButtonFrame;
@@ -2719,6 +2720,7 @@ begin
   Changes := 0;
   ViewChanges := 0;
   ColorChanges := 0;
+  FormatChanges := 0;
   LanguageChanges := 0;
   ConfirmationChanges := 0;
   AppliedLanguage := '';
@@ -2728,6 +2730,7 @@ begin
   Bindings.FileView := DefaultFileViewSettings;
   Bindings.FileView.IgnoreMasks := ['*.log'];
   Bindings.Appearance := DefaultFilePanelAppearance;
+  Bindings.FileFormats := DefaultFileFormatSettings;
   Bindings.LanguageCode := 'en';
   SetLength(Bindings.LanguageOptions, 2);
   Bindings.LanguageOptions[0].Code := 'en';
@@ -2751,6 +2754,12 @@ begin
     begin
       AppliedAppearance := ANewAppearance;
       Inc(ColorChanges);
+    end;
+  Bindings.OnFileFormatsChanged :=
+    procedure(AFormats: TFileFormatSettings)
+    begin
+      AppliedFormats := AFormats;
+      Inc(FormatChanges);
     end;
   Bindings.OnLanguageChanged :=
     procedure(ACode: string)
@@ -2826,6 +2835,15 @@ begin
     Check((AppliedAppearance.RowHeight = DefaultFilePanelAppearance.RowHeight) and
       (AppliedAppearance.MarkColor = $FF112233),
       'fonts reset restores row spacing and keeps colors');
+    Dialog.SelectSectionIndex(5);
+    Dialog.FormatsDateCombo.ItemIndex := 1;
+    Dialog.FormatsChange(Dialog.FormatsDateCombo);
+    Dialog.FormatsPanelSizeCombo.ItemIndex := 2;
+    Dialog.FormatsChange(Dialog.FormatsPanelSizeCombo);
+    Check(Dialog.FormatsPage.Visible and (FormatChanges = 2) and
+      (AppliedFormats.DateOrder = fdfYearMonthDay) and
+      (AppliedFormats.PanelSize = fsmAuto),
+      'formats page applies date order and panel size units immediately');
     Dialog.SelectSectionIndex(10);
     Dialog.LanguageCombo.ItemIndex := 1;
     Dialog.LanguageChange(Dialog.LanguageCombo);
@@ -2876,7 +2894,7 @@ begin
   finally
     BookmarkButton.Free;
   end;
-  WriteSmokeLine('Settings FMX Tests Found: 26; Passed: 26');
+  WriteSmokeLine('Settings FMX Tests Found: 27; Passed: 27');
 end;
 
 procedure CheckSelectionSkin(AForm: TWorkspaceForm; AHost: TFrameHost; AActivity: TWorkspaceActivity;

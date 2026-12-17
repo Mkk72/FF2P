@@ -124,6 +124,13 @@ type
     function TrySelectedColors(out AAppearance: TFilePanelAppearance): Boolean;
   end;
 
+  TTestFormatsView = class(TInterfacedObject, IFormatsSettingsView)
+  public
+    Shown, Next: TFileFormatSettings;
+    procedure ShowFormats(const ASettings: TFileFormatSettings);
+    function SelectedFormats: TFileFormatSettings;
+  end;
+
   TTestKeyBindingsView = class(TInterfacedObject, IKeyBindingsView)
   public
     Rows: TKeyBindingRows;
@@ -1339,6 +1346,16 @@ begin
   Result := HasSelection;
 end;
 
+procedure TTestFormatsView.ShowFormats(const ASettings: TFileFormatSettings);
+begin
+  Shown := ASettings;
+end;
+
+function TTestFormatsView.SelectedFormats: TFileFormatSettings;
+begin
+  Result := Next;
+end;
+
 procedure TTestKeyBindingsView.ShowKeyBindings(const ARows: TKeyBindingRows;
   const ASelectedId: string);
 begin
@@ -1574,6 +1591,117 @@ begin
     State.Free;
   end;
   Writeln('Font Settings Tests Found: 7; Passed: 7');
+end;
+
+procedure CheckFileFormats;
+var
+  Format, Loaded: TFileFormatSettings;
+  Entry: TFileEntry;
+  Stamp: TDateTime;
+  Summary: string;
+  Entries: TArray<TFileEntry>;
+  Root, FileName: string;
+begin
+  Format := DefaultFileFormatSettings;
+  Check((FileSizeText(1234567) = '1 234 567') and
+    (FileSizeText(1234567, Format) = '1 234 567'),
+    'default file size uses space thousands separators');
+  Format.ThousandSeparator := fssComma;
+  Check(FileSizeText(1234567, Format) = '1,234,567',
+    'file size uses the configured thousands separator');
+  Format.ThousandSeparator := fssNone;
+  Format.DecimalSeparator := fdsComma;
+  Format.PanelSize := fsmAuto;
+  Check((FileSizeText(1536, Format) = '1,50 KB') and
+    (FileSizeText(128, Format) = '128 B'),
+    'automatic panel size uses the configured decimal separator');
+  Stamp := EncodeDate(2026, 12, 17) + EncodeTime(13, 5, 0, 0);
+  Format := DefaultFileFormatSettings;
+  Check(FileFormatDateText(Stamp, Format) = '17.12.2026 13:05',
+    'default date format is DD.MM.YYYY 24h');
+  Format.DateOrder := fdfYearMonthDay;
+  Format.TimeFormat := ftf12Hour;
+  Summary := FileFormatDateText(Stamp, Format);
+  Check(Summary.StartsWith('2026-12-17') and Summary.Contains('01:05'),
+    'date order and 12-hour time are applied together');
+  Format.DateOrder := fdfMonthDayYear;
+  Format.TimeFormat := ftf24Hour;
+  Check(FileFormatDateText(Stamp, Format) = '12/17/2026 13:05',
+    'the month-first date order is applied');
+  Entry := Default(TFileEntry);
+  Entry.Name := 'file.bin';
+  Entry.SizeBytes := 1536;
+  Format := DefaultFileFormatSettings;
+  Format.PanelSize := fsmAuto;
+  Check(FileDetail(Entry, nil, Format).SizeText = '1.50 KB',
+    'file detail rows use the configured size format');
+  SetLength(Entries, 3);
+  Entries[0].Name := 'a.bin';
+  Entries[0].SizeBytes := 1024;
+  Entries[1].Name := 'folder';
+  Entries[1].IsDirectory := True;
+  Entries[2].Name := 'b.bin';
+  Entries[2].SizeBytes := 4096;
+  Format := DefaultFileFormatSettings;
+  Format.StatusSize := fsmBytes;
+  Summary := FileSummaryText(Entries, [True, False, False], Format);
+  Check(Summary.StartsWith('1 024 ' + #$0411 + ' ' + #$0438#$0437 + ' 5 120 ' + #$0411),
+    'selection summary uses the configured status size units');
+  Root := CreateSmokeRoot('FileFormats');
+  try
+    FileName := TPath.Combine(Root, 'ff2p.ini');
+    Format := DefaultFileFormatSettings;
+    Format.DateOrder := fdfMonthDayYear;
+    Format.TimeFormat := ftf12Hour;
+    Format.ThousandSeparator := fssComma;
+    Format.DecimalSeparator := fdsComma;
+    Format.PanelSize := fsmAuto;
+    Format.StatusSize := fsmBytes;
+    SaveFileFormats(FileName, Format);
+    Loaded := LoadFileFormats(FileName);
+    Check(SameFileFormatSettings(Loaded, Format),
+      'file format settings round-trip through ff2p.ini');
+  finally
+    RemoveSmokeRoot(Root);
+  end;
+  Writeln('File Format Tests Found: 9; Passed: 9');
+end;
+
+procedure CheckFormatsSettingsPage;
+var
+  View: TTestFormatsView;
+  Page: TFormatsSettingsPage;
+  Initial, Changed, Applied: TFileFormatSettings;
+  Changes: Integer;
+begin
+  Initial := DefaultFileFormatSettings;
+  View := TTestFormatsView.Create;
+  Changes := 0;
+  Applied := Initial;
+  Page := TFormatsSettingsPage.Create(View, Initial,
+    procedure(ASettings: TFileFormatSettings)
+    begin
+      Applied := ASettings;
+      Inc(Changes);
+    end);
+  Page.Load;
+  Check(SameFileFormatSettings(View.Shown, Initial),
+    'formats page shows the current settings');
+  Changed := Initial;
+  Changed.DateOrder := fdfYearMonthDay;
+  Changed.PanelSize := fsmAuto;
+  View.Next := Changed;
+  Page.Changed;
+  Check((Changes = 1) and SameFileFormatSettings(Applied, Changed),
+    'formats page applies changes through the shared callback');
+  Page.Reset;
+  Check((Changes = 2) and SameFileFormatSettings(View.Shown, Initial) and
+    SameFileFormatSettings(Applied, Initial),
+    'formats reset restores the defaults');
+  View.Next := Initial;
+  Page.Changed;
+  Check(Changes = 2, 'formats page does not report unchanged values');
+  Writeln('Format Settings Page Tests Found: 4; Passed: 4');
 end;
 
 procedure CheckRowColors;
@@ -1842,6 +1970,8 @@ begin
   CheckPathHistory;
   CheckSettingsFramework;
   CheckFontSettingsPage;
+  CheckFileFormats;
+  CheckFormatsSettingsPage;
   CheckKeyBindings;
   CheckSettingsSchema;
   CheckConfirmationSettings;

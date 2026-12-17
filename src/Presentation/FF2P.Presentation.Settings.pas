@@ -15,6 +15,7 @@ const
   SettingsFilePanelsSectionId = 'file-panels';
   SettingsIgnoreListSectionId = 'ignore-list';
   SettingsFontsSectionId = 'fonts';
+  SettingsFormatsSectionId = 'columns-format';
   SettingsColorsSectionId = 'colors';
   SettingsLanguageSectionId = 'language';
   SettingsMiscSectionId = 'misc';
@@ -82,6 +83,11 @@ type
       out AUpdated: TFilePanelAppearance): Boolean;
   end;
 
+  IFormatsSettingsView = interface
+    procedure ShowFormats(const ASettings: TFileFormatSettings);
+    function SelectedFormats: TFileFormatSettings;
+  end;
+
   ILanguageSettingsView = interface
     procedure ShowLanguage(const AOptions: TLanguageOptions; const ACode: string);
     function SelectedLanguageCode: string;
@@ -116,6 +122,7 @@ type
     Bars: TWorkspaceBars;
     FileView: TFileViewSettings;
     Appearance: TFilePanelAppearance;
+    FileFormats: TFileFormatSettings;
     LanguageCode: string;
     LanguageOptions: TLanguageOptions;
     Skins: TArray<string>;
@@ -126,6 +133,7 @@ type
     OnBarsChanged: TProc<TWorkspaceBars>;
     OnFileViewChanged: TProc<TFileViewSettings>;
     OnAppearanceChanged: TProc<TFilePanelAppearance>;
+    OnFileFormatsChanged: TProc<TFileFormatSettings>;
     OnLanguageChanged: TProc<string>;
     OnSkinChanged: TProc<string>;
     OnConfirmationsChanged: TProc<TConfirmationSettings>;
@@ -218,6 +226,22 @@ type
     constructor Create(const AView: IFontsSettingsView;
       const AState: TFilePanelAppearanceState;
       const AOnChanged: TProc<TFilePanelAppearance>);
+    function SectionId: string;
+    procedure Load;
+    procedure Reset;
+    procedure Changed;
+  end;
+
+  TFormatsSettingsPage = class(TInterfacedObject, ISettingsPage)
+  private
+    FView: IFormatsSettingsView;
+    FSettings: TFileFormatSettings;
+    FOnChanged: TProc<TFileFormatSettings>;
+    procedure Store(const ASettings: TFileFormatSettings);
+  public
+    constructor Create(const AView: IFormatsSettingsView;
+      const AInitial: TFileFormatSettings;
+      const AOnChanged: TProc<TFileFormatSettings>);
     function SectionId: string;
     procedure Load;
     procedure Reset;
@@ -702,6 +726,49 @@ begin
   Current := FState.Appearance;
   if FView.TrySelectedFontSettings(Current, Updated) then
     Store(Updated);
+end;
+
+constructor TFormatsSettingsPage.Create(const AView: IFormatsSettingsView;
+  const AInitial: TFileFormatSettings;
+  const AOnChanged: TProc<TFileFormatSettings>);
+begin
+  inherited Create;
+  FView := AView;
+  FSettings := AInitial;
+  FOnChanged := AOnChanged;
+end;
+
+function TFormatsSettingsPage.SectionId: string;
+begin
+  Result := SettingsFormatsSectionId;
+end;
+
+procedure TFormatsSettingsPage.Store(const ASettings: TFileFormatSettings);
+begin
+  if SameFileFormatSettings(FSettings, ASettings) then
+    Exit;
+  FSettings := ASettings;
+  if Assigned(FOnChanged) then
+    FOnChanged(FSettings);
+end;
+
+procedure TFormatsSettingsPage.Load;
+begin
+  FView.ShowFormats(FSettings);
+end;
+
+procedure TFormatsSettingsPage.Reset;
+var
+  Defaults: TFileFormatSettings;
+begin
+  Defaults := DefaultFileFormatSettings;
+  FView.ShowFormats(Defaults);
+  Store(Defaults);
+end;
+
+procedure TFormatsSettingsPage.Changed;
+begin
+  Store(FView.SelectedFormats);
 end;
 
 constructor TLanguageSettingsPage.Create(const AView: ILanguageSettingsView;
