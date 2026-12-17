@@ -33,7 +33,7 @@
             "children": [
               {
                 "axis": "vertical",
-                "firstSize": 32,
+                "firstSize": 27,
                 "children": [
                   {
                     "frame": "drives.left",
@@ -41,7 +41,7 @@
                   },
                   {
                     "axis": "vertical",
-                    "firstSize": 40,
+                    "firstSize": 24,
                     "children": [
                       {
                         "frame": "quick.left",
@@ -57,7 +57,7 @@
               },
               {
                 "axis": "vertical",
-                "firstSize": 32,
+                "firstSize": 27,
                 "children": [
                   {
                     "frame": "drives.right",
@@ -65,7 +65,7 @@
                   },
                   {
                     "axis": "vertical",
-                    "firstSize": 40,
+                    "firstSize": 24,
                     "children": [
                       {
                         "frame": "quick.right",

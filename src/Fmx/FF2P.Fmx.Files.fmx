@@ -4,6 +4,154 @@ object FilePanelFrame: TFilePanelFrame
   Size.Height = 420.000000000000000000
   Size.PlatformDefault = False
   TabOrder = 0
+  object AddressScroll: THorzScrollBox
+    Align = Top
+    Size.Height = 22.000000000000000000
+    Size.PlatformDefault = False
+    Tag = 15
+    AutoHide = False
+    ShowScrollBars = False
+    OnResize = ScrollRowsResized
+    object AddressBar: TLayout
+      Size.Width = 420.000000000000000000
+      Size.Height = 22.000000000000000000
+      Size.PlatformDefault = False
+      object AddressBackground: TRectangle
+        Align = Contents
+        Fill.Color = xFFEEF2F7
+        Stroke.Kind = None
+        HitTest = False
+      end
+      object ReturnToFilesButton: TButton
+        Align = Right
+        Size.Width = 115.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Return to files'
+        Visible = False
+        OnClick = ReturnToFilesClick
+      end
+      object AddressHistoryButton: TButton
+        Align = Right
+        Size.Width = 22.000000000000000000
+        Size.PlatformDefault = False
+        Text = #9660
+        Hint = 'Recent folders (Ctrl+Down)'
+        ShowHint = True
+        OnClick = AddressHistoryClick
+      end
+      object FilterToggleButton: TSpeedButton
+        Align = Right
+        Size.Width = 26.000000000000000000
+        Size.PlatformDefault = False
+        StaysPressed = True
+        StyledSettings = []
+        TextSettings.Font.Family = 'Segoe MDL2 Assets'
+        TextSettings.Font.Size = 12.000000000000000000
+        Text = #59164
+        Hint = 'Filter'
+        ShowHint = True
+        OnClick = ChromeToggleClick
+      end
+      object ColumnsToggleButton: TSpeedButton
+        Tag = 1
+        Align = Right
+        Size.Width = 26.000000000000000000
+        Size.PlatformDefault = False
+        StaysPressed = True
+        StyledSettings = []
+        TextSettings.Font.Family = 'Segoe MDL2 Assets'
+        TextSettings.Font.Size = 12.000000000000000000
+        Text = #59561
+        Hint = 'Column settings'
+        ShowHint = True
+        OnClick = ChromeToggleClick
+      end
+      object PathToggleButton: TSpeedButton
+        Tag = 2
+        Align = Right
+        Size.Width = 26.000000000000000000
+        Size.PlatformDefault = False
+        StaysPressed = True
+        StyledSettings = []
+        TextSettings.Font.Family = 'Segoe MDL2 Assets'
+        TextSettings.Font.Size = 12.000000000000000000
+        Text = #59575
+        Hint = 'Path breadcrumbs'
+        ShowHint = True
+        OnClick = ChromeToggleClick
+      end
+      object AddressEdit: TEdit
+        Align = Client
+        Tag = 96
+        TextPrompt = 'Folder path'
+        OnApplyStyleLookup = AddressStyleApplied
+        OnEnter = PanelEntered
+        OnKeyDown = AddressKeyDown
+      end
+    end
+  end
+  object FilterPanel: TRectangle
+    Align = Top
+    Size.Height = 26.000000000000000000
+    Size.PlatformDefault = False
+    Visible = False
+    Padding.Left = 6.000000000000000000
+    Padding.Top = 2.000000000000000000
+    Padding.Right = 6.000000000000000000
+    Padding.Bottom = 2.000000000000000000
+    Fill.Color = xFFF4F7FC
+    Stroke.Kind = None
+    object RefreshButton: TButton
+      Align = Right
+      Size.Width = 69.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Refresh'
+      Hint = 'Reread the file list in the current folder'
+      ShowHint = True
+      OnClick = RefreshClick
+    end
+    object ClearFilterButton: TButton
+      Align = Right
+      Size.Width = 35.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Clr'
+      Hint = 'Clear the file filter'
+      ShowHint = True
+      OnClick = ClearFilterClick
+    end
+    object FilterPresetButton: TButton
+      Align = Right
+      Size.Width = 55.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Preset'
+      OnClick = FilterPresetClick
+    end
+    object FilterEdit: TComboEdit
+      Align = Client
+      Size.PlatformDefault = False
+      OnEnter = FilterEntered
+      OnClosePopup = FilterHistoryClosed
+      OnKeyDown = FilterKeyDown
+    end
+  end
+  object CrumbScroll: THorzScrollBox
+    Align = Top
+    Size.Height = 22.000000000000000000
+    Size.PlatformDefault = False
+    Visible = False
+    AutoHide = False
+    ShowScrollBars = False
+    object CrumbBar: TLayout
+      Size.Width = 420.000000000000000000
+      Size.Height = 22.000000000000000000
+      Size.PlatformDefault = False
+    end
+  end
+  object StatusSlot: TLayout
+    Align = Bottom
+    Size.Height = 20.000000000000000000
+    Size.PlatformDefault = False
+  end
   object ColumnsScroll: THorzScrollBox
     Align = Top
     Size.Height = 24.000000000000000000
@@ -12,6 +160,7 @@ object FilePanelFrame: TFilePanelFrame
     AutoHide = False
     ShowScrollBars = False
     OnResize = ScrollRowsResized
+    Visible = False
     object ColumnsBar: TLayout
       Size.Width = 420.000000000000000000
       Size.Height = 24.000000000000000000
@@ -71,102 +220,13 @@ object FilePanelFrame: TFilePanelFrame
       end
     end
   end
-  object AddressScroll: THorzScrollBox
-    Align = Top
-    Position.Y = 52.000000000000000000
-    Size.Height = 22.000000000000000000
+
+  object AddressHistoryPopup: TPopup
+    Size.Width = 420.000000000000000000
+    Size.Height = 220.000000000000000000
     Size.PlatformDefault = False
-    Tag = 15
-    AutoHide = False
-    ShowScrollBars = False
-    OnResize = ScrollRowsResized
-    object AddressBar: TLayout
-      Size.Width = 420.000000000000000000
-      Size.Height = 22.000000000000000000
-      Size.PlatformDefault = False
-      object AddressBackground: TRectangle
-        Align = Contents
-        Fill.Color = xFFEEF2F7
-        Stroke.Kind = None
-        HitTest = False
-      end
-      object RefreshButton: TButton
-        Align = Right
-        Size.Width = 69.000000000000000000
-        Size.PlatformDefault = False
-        Text = 'Refresh'
-        Hint = 'Reread the file list in the current folder'
-        ShowHint = True
-        OnClick = RefreshClick
-      end
-      object ReturnToFilesButton: TButton
-        Align = Right
-        Size.Width = 115.000000000000000000
-        Size.PlatformDefault = False
-        Text = 'Return to files'
-        Visible = False
-        OnClick = ReturnToFilesClick
-      end
-      object ClearFilterButton: TButton
-        Align = Right
-        Size.Width = 35.000000000000000000
-        Size.PlatformDefault = False
-        Text = 'Clr'
-        Hint = 'Clear the file filter'
-        ShowHint = True
-        OnClick = ClearFilterClick
-      end
-      object FilterPresetButton: TButton
-        Align = Right
-        Size.Width = 55.000000000000000000
-        Size.PlatformDefault = False
-        Text = 'Preset'
-        OnClick = FilterPresetClick
-      end
-      object FilterEdit: TComboEdit
-        Align = Right
-        Size.Width = 110.000000000000000000
-        Size.PlatformDefault = False
-        OnEnter = FilterEntered
-        OnClosePopup = FilterHistoryClosed
-        OnKeyDown = FilterKeyDown
-      end
-      object AddressHistoryButton: TButton
-        Align = Right
-        Size.Width = 22.000000000000000000
-        Size.PlatformDefault = False
-        Text = #9660
-        Hint = 'Recent folders (Ctrl+Down)'
-        ShowHint = True
-        OnClick = AddressHistoryClick
-      end
-      object AddressEdit: TEdit
-        Align = Client
-        Tag = 96
-        TextPrompt = 'Folder path'
-        OnApplyStyleLookup = AddressStyleApplied
-        OnEnter = PanelEntered
-        OnKeyDown = AddressKeyDown
-      end
-    end
-  end
-  object CrumbScroll: THorzScrollBox
-    Align = Top
-    Position.Y = 74.000000000000000000
-    Size.Height = 22.000000000000000000
-    Size.PlatformDefault = False
-    AutoHide = False
-    ShowScrollBars = False
-    object CrumbBar: TLayout
-      Size.Width = 420.000000000000000000
-      Size.Height = 22.000000000000000000
-      Size.PlatformDefault = False
-    end
-  end
-  object StatusSlot: TLayout
-    Align = Bottom
-    Size.Height = 20.000000000000000000
-    Size.PlatformDefault = False
+    Placement = Bottom
+    PlacementTarget = AddressScroll
   end
   object ContextHoldTimer: TTimer
     Enabled = False
@@ -275,7 +335,7 @@ object FilePanelFrame: TFilePanelFrame
     PopupMenu = FileContextMenu
     ReadOnly = True
     RowCount = 0
-    Options = [AlternatingRowBackground, ColumnResize, ColLines, RowSelect, AlwaysShowSelection, Header, HeaderClick]
+    Options = [AlternatingRowBackground, ColumnResize, ColLines, RowSelect, Header, HeaderClick]
     RowHeight = 19.000000000000000000
     OnHeaderClick = GridHeaderClick
     OnDrawColumnHeader = GridHeaderDraw

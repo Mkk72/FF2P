@@ -28,6 +28,8 @@ uses
   FF2P.Presentation.Language,
   FF2P.Presentation.Settings,
   FF2P.Presentation.Theme,
+  FF2P.Presentation.PanelChrome,
+  FF2P.Presentation.PathHistory,
   FF2P.Presentation.FilePanel,
   FF2P.Windows.Navigation,
   FF2P.Windows.Paths;
@@ -1100,6 +1102,38 @@ begin
     'theme spacing and typography follow the shared scale');
 end;
 
+procedure CheckPanelChrome;
+var
+  State: TPanelChromeState;
+begin
+  State := [];
+  State := TogglePanelChrome(State, pcFilter);
+  Check((State = [pcFilter]) and PanelChromeVisible(State, pcFilter, True, False) and
+    not PanelChromeVisible(State, pcFilter, False, False) and
+    not PanelChromeVisible(State, pcFilter, True, True) and
+    PanelChromeButtonVisible(True) and not PanelChromeButtonVisible(False),
+    'panel chrome toggles independently and hides with the path bar or search mode');
+  State := TogglePanelChrome(State, pcFilter);
+  Check((State = []) and not PanelChromeVisible(State, pcFilter, True, False),
+    'second chrome toggle closes the panel');
+end;
+
+procedure CheckPathHistory;
+var
+  Items, Empty: TArray<string>;
+begin
+  Items := ['C:\Users', 'D:\Work', 'D:\0'];
+  Empty := nil;
+  Check((PathHistoryInitialIndex(Items, 'd:\work') = 1) and
+    (PathHistoryInitialIndex(Items, 'Z:\missing') = 0) and
+    (PathHistoryInitialIndex(Empty, '') = -1),
+    'path history selects the current folder or falls back to the first item');
+  Check((PathHistoryPopupHeight(0) = PathHistoryRowHeight) and
+    (PathHistoryPopupHeight(3) = 3 * PathHistoryRowHeight) and
+    (PathHistoryPopupHeight(30) = PathHistoryMaxVisibleRows * PathHistoryRowHeight),
+    'path history popup height follows the visible row limit');
+end;
+
 procedure CheckSettingsFramework;
 var
   Defs: TArray<TSettingsSectionDef>;
@@ -1194,6 +1228,10 @@ begin
   Entry.Name := 'other.zip';
   if FileDetail(Entry, Rules).Background <> 0 then
     raise Exception.Create('FAIL: rows without a matching rule use the theme color');
+  Check((DimmedCursorColor($FF9BCDF7, $FFFFFFFF) = $FFE1F0FD) and
+    (DimmedCursorColor($FF9BCDF7, $FFFFFFFF, 0) = $FF9BCDF7) and
+    (DimmedCursorColor($FF9BCDF7, $FFFFFFFF, 100) = $FFFFFFFF),
+    'inactive cursor color blends toward the row background');
 end;
 
 procedure CheckFileIcons;
@@ -1423,8 +1461,10 @@ begin
   CheckFlatList;
   CheckWorkspaceBars;
   CheckAppTheme;
+  CheckPanelChrome;
+  CheckPathHistory;
   CheckSettingsFramework;
-  Writeln('B2 Headless Tests Found: 51; Passed: 51');
+  Writeln('B2 Headless Tests Found: 56; Passed: 56');
 end;
 
 end.

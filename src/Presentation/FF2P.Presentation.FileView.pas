@@ -107,6 +107,8 @@ function HexColorText(AColor: Cardinal): string;
 function TryParseHexColor(const AText: string; out AColor: Cardinal): Boolean;
 function FileRowBackground(ABase: Cardinal; AMarked, ACursor: Boolean;
   const AAppearance: TFilePanelAppearance): Cardinal;
+function DimmedCursorColor(ACursor, ABackground: Cardinal;
+  ADimPercent: Integer = 70): Cardinal;
 function FileSortDirection(const ASettings: TFileViewSettings; AColumn: TFileSort;
   out AReverse: Boolean): Boolean;
 function ChangeFileSort(const ASettings: TFileViewSettings; AColumn: TFileSort;
@@ -242,6 +244,30 @@ begin
   if AMarked then
     Exit(AAppearance.MarkColor);
   Result := ABase;
+end;
+
+function BlendColorChannel(AFrom, ATo, AToPercent: Integer): Integer;
+begin
+  Result := AFrom + Round((ATo - AFrom) * AToPercent / 100);
+end;
+
+function DimmedCursorColor(ACursor, ABackground: Cardinal;
+  ADimPercent: Integer): Cardinal;
+var
+  DimPercent: Integer;
+begin
+  if ADimPercent < 0 then
+    DimPercent := 0
+  else if ADimPercent > 100 then
+    DimPercent := 100
+  else
+    DimPercent := ADimPercent;
+  Result := (ABackground and $FF000000) or
+    (Cardinal(BlendColorChannel((ACursor shr 16) and $FF,
+      (ABackground shr 16) and $FF, DimPercent)) shl 16) or
+    (Cardinal(BlendColorChannel((ACursor shr 8) and $FF,
+      (ABackground shr 8) and $FF, DimPercent)) shl 8) or
+    Cardinal(BlendColorChannel(ACursor and $FF, ABackground and $FF, DimPercent));
 end;
 
 function FileSortDirection(const ASettings: TFileViewSettings; AColumn: TFileSort;

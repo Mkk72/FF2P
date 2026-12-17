@@ -1,0 +1,19 @@
+object PathHistoryListFrame: TPathHistoryListFrame
+  Align = Client
+  Size.Width = 420.000000000000000000
+  Size.Height = 220.000000000000000000
+  Size.PlatformDefault = False
+  object Surface: TRectangle
+    Align = Client
+    Fill.Color = claWhite
+    Stroke.Kind = None
+    object HistoryList: TListBox
+      Align = Client
+      Size.PlatformDefault = False
+      StyleLookup = 'scrollboxstyle'
+      ItemHeight = 22.000000000000000000
+      OnItemClick = HistoryListClick
+      OnKeyDown = HistoryListKeyDown
+    end
+  end
+end

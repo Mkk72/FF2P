@@ -16,6 +16,7 @@ uses
   FMX.Grid,
   System.Rtti,
   FF2P.Fmx.Files,
+  FF2P.Fmx.PathHistoryList,
   FF2P.Fmx.FileOperationDialog,
   FF2P.Fmx.ViewSettingsDialog,
   FF2P.Fmx.SettingsDialog,
@@ -422,8 +423,9 @@ begin
   RefreshHeight := Bar.RefreshButton.Height;
   RefreshTop := Bar.RefreshButton.AbsoluteRect.Top;
   Check((Abs(RefreshHeight - TDriveButtonFrame(Bar.DriveButtons.Children[0]).ChooseDrive.Height) < 0.5) and
-    (Bar.RefreshButton.AbsoluteRect.Bottom <= Bar.AbsoluteRect.Bottom),
-    'drive Refresh aligns with the drive buttons and stays inside the strip');
+    (Bar.RefreshButton.AbsoluteRect.Bottom <= Bar.AbsoluteRect.Bottom) and
+    (Abs(TDriveButtonFrame(Bar.DriveButtons.Children[0]).Height - Bar.Height) < 0.5),
+    'drive Refresh aligns with the drive buttons and the strip has no bottom gap');
   SetLength(Titles, 30);
   for Index := 0 to High(Titles) do
     Titles[Index] := 'Test drive ' + IntToStr(Index);
@@ -467,25 +469,156 @@ var
 begin
   Split := TSplitHorizontalFrame(FindFrameOfType(AForm.WorkspaceArea, TSplitHorizontalFrame));
   Frame := TFilePanelFrame(FindFrameOfType(Split.FirstSlot, TFilePanelFrame));
-  Split.FirstSlot.Width := 260;
+  Check((Frame.AddressHistoryButton.AbsoluteRect.Right <= Frame.FilterToggleButton.AbsoluteRect.Left + 1) and
+    (Frame.FilterToggleButton.AbsoluteRect.Right <= Frame.ColumnsToggleButton.AbsoluteRect.Left + 1) and
+    (Frame.ColumnsToggleButton.AbsoluteRect.Right <= Frame.PathToggleButton.AbsoluteRect.Left + 1),
+    Format('panel toggle buttons follow the history arrow (history=%g..%g filter=%g..%g columns=%g..%g path=%g..%g)',
+      [Frame.AddressHistoryButton.AbsoluteRect.Left, Frame.AddressHistoryButton.AbsoluteRect.Right,
+       Frame.FilterToggleButton.AbsoluteRect.Left, Frame.FilterToggleButton.AbsoluteRect.Right,
+       Frame.ColumnsToggleButton.AbsoluteRect.Left, Frame.ColumnsToggleButton.AbsoluteRect.Right,
+       Frame.PathToggleButton.AbsoluteRect.Left, Frame.PathToggleButton.AbsoluteRect.Right]));
+  Check(not Frame.FilterPanel.Visible and not Frame.ColumnsScroll.Visible and
+    not Frame.CrumbScroll.Visible and not Frame.FilterToggleButton.IsPressed and
+    not Frame.ColumnsToggleButton.IsPressed and not Frame.PathToggleButton.IsPressed,
+    'file panel filter, column and path frames start hidden');
+  Split.FirstSlot.Width := 150;
   Split.DividerMouseUp(Split.Divider, TMouseButton.mbLeft, [], 0, 0);
   Check(Frame.AddressScroll.ShowScrollBars and
     (Frame.AddressScroll.Height = Frame.AddressBar.Height + Frame.AddressScroll.Tag) and
     (Frame.AddressEdit.Width >= Frame.AddressEdit.Tag),
     'narrow address row reserves scrollbar height and preserves the path field');
-  Check(Frame.ColumnsScroll.ShowScrollBars and
+  Frame.ColumnsToggleButton.OnClick(Frame.ColumnsToggleButton);
+  Check(Frame.ColumnsScroll.Visible and Frame.ColumnsToggleButton.IsPressed and
+    Frame.ColumnsScroll.ShowScrollBars and
     (Frame.ColumnsScroll.Height = Frame.ColumnsBar.Height + Frame.ColumnsScroll.Tag) and
     (Frame.ModeButton.Position.X >= Frame.ModifiedCheck.Position.X + Frame.ModifiedCheck.Width),
-    'column switches remain separate when a file panel is narrow');
+    'column button shows column switches and they stay separate when narrow');
   Frame.ShowSearchMode(True);
-  Check(not Frame.AddressScroll.ShowScrollBars,
-    'the shorter search-results row fits without a scrollbar');
+  Check(not Frame.FilterToggleButton.Enabled and not Frame.ColumnsToggleButton.Enabled and
+    not Frame.PathToggleButton.Enabled and not Frame.ColumnsScroll.Visible and
+    not Frame.FilterPanel.Visible and not Frame.CrumbScroll.Visible,
+    'search results disable panel toggles and hide chrome frames');
   Frame.ShowSearchMode(False);
   Split.DividerDblClick(Split.Divider);
   Check(not Frame.AddressScroll.ShowScrollBars and not Frame.ColumnsScroll.ShowScrollBars and
     (Frame.AddressScroll.Height = Frame.AddressBar.Height) and
     (Frame.ColumnsScroll.Height = Frame.ColumnsBar.Height),
     'widening the panels restores compact address and column rows');
+  Frame.ColumnsToggleButton.OnClick(Frame.ColumnsToggleButton);
+  Check(not Frame.ColumnsScroll.Visible and not Frame.ColumnsToggleButton.IsPressed,
+    'second column button press hides the column frame');
+end;
+
+procedure CheckAddressHistoryDropdown(AFrame: TFilePanelFrame; APanel: TFilePanelPresenter;
+  const ALeftPath, ARightPath: string);
+var
+  Popup: TPopup;
+  List: TPathHistoryListFrame;
+  Index, I: Integer;
+  Key: Word;
+  KeyChar: WideChar;
+begin
+  APanel.Navigate(ARightPath);
+  Check(WaitForDirectory(APanel, ARightPath), 'folder panel visits the path for history');
+  Popup := AFrame.AddressHistoryPopup;
+  Check(Assigned(Popup) and not Popup.IsOpen and not Assigned(AFrame.AddressHistoryList),
+    'address history dropdown starts closed');
+  AFrame.AddressHistoryButton.OnClick(AFrame.AddressHistoryButton);
+  Application.ProcessMessages;
+  List := AFrame.AddressHistoryList;
+  Check(Popup.IsOpen and Assigned(List) and (List.HistoryList.Items.Count >= 2) and
+    (List.HistoryList.ItemIndex >= 0) and
+    (List.Surface.Stroke.Kind = TBrushKind.None) and
+    (Abs(Popup.PopupFormSize.Width - AFrame.AddressScroll.Width) < 1),
+    'address arrow opens a borderless full-width folder list under the address row');
+  Index := -1;
+  for I := 0 to List.HistoryList.Items.Count - 1 do
+    if SameText(List.HistoryList.Items[I], ALeftPath) then
+      Index := I;
+  Check(Index >= 0, 'folder history lists the previously visited path');
+  List.HistoryList.OnItemClick(List.HistoryList, List.HistoryList.ListItems[Index]);
+  Application.ProcessMessages;
+  Check(not Popup.IsOpen and WaitForDirectory(APanel, ALeftPath),
+    'selecting a history row navigates and closes the list');
+  AFrame.ShowAddressHistory;
+  Application.ProcessMessages;
+  List := AFrame.AddressHistoryList;
+  Check(Popup.IsOpen, 'folder history reopens under the address row');
+  Key := vkEscape;
+  KeyChar := #0;
+  List.HistoryListKeyDown(List.HistoryList, Key, KeyChar, []);
+  Check(not Popup.IsOpen and (Key = 0), 'Escape closes the folder history list');
+end;
+
+procedure CheckInactivePanelCursor(AForm: TWorkspaceForm; ALeftPanel, ARightPanel: TFilePanelPresenter);
+var
+  Split: TSplitHorizontalFrame;
+  LeftFrame, RightFrame: TFilePanelFrame;
+  Bitmap: FMX.Graphics.TBitmap;
+  Data: TBitmapData;
+  Pixel: TAlphaColor;
+  PixelR, PixelB, StrongBlue, X, Y: Integer;
+begin
+  Split := TSplitHorizontalFrame(FindFrameOfType(AForm.WorkspaceArea, TSplitHorizontalFrame));
+  LeftFrame := TFilePanelFrame(FindFrameOfType(Split.FirstSlot, TFilePanelFrame));
+  RightFrame := TFilePanelFrame(FindFrameOfType(Split.SecondSlot, TFilePanelFrame));
+  ALeftPanel.Activate;
+  ARightPanel.Activate;
+  Application.ProcessMessages;
+  Check(Assigned(LeftFrame) and Assigned(RightFrame) and
+    not (TGridOption.AlwaysShowSelection in LeftFrame.DetailGrid.Options) and
+    not (TGridOption.AlwaysShowSelection in RightFrame.DetailGrid.Options),
+    'file grids do not force selection highlight in inactive panels');
+  if Assigned(LeftFrame) and Assigned(RightFrame) then
+  begin
+    Bitmap := FMX.Graphics.TBitmap.Create(8, 8);
+    try
+      Bitmap.Clear(TAlphaColors.White);
+      if not Bitmap.Canvas.BeginScene then
+        raise Exception.Create('FAIL: could not draw the inactive cursor row');
+      try
+        LeftFrame.DetailGrid.OnDrawColumnBackground(LeftFrame.DetailGrid, Bitmap.Canvas,
+          LeftFrame.NameColumn, RectF(0, 0, 8, 8), LeftFrame.DetailGrid.Row, TValue.Empty, []);
+      finally
+        Bitmap.Canvas.EndScene;
+      end;
+      if not Bitmap.Map(TMapAccess.Read, Data) then
+        raise Exception.Create('FAIL: could not read the inactive cursor row');
+      try
+        Pixel := Data.GetPixel(4, 4);
+      finally
+        Bitmap.Unmap(Data);
+      end;
+      PixelR := (Pixel shr 16) and $FF;
+      PixelB := Pixel and $FF;
+      Check((PixelR > 200) and (PixelB >= PixelR),
+        'inactive cursor row paints a light pointer');
+    finally
+      Bitmap.Free;
+    end;
+    LeftFrame.DetailGrid.Repaint;
+    Application.ProcessMessages;
+    Bitmap := LeftFrame.DetailGrid.MakeScreenshot;
+    try
+      StrongBlue := 0;
+      if Bitmap.Map(TMapAccess.Read, Data) then
+        try
+          for Y := 0 to Bitmap.Height - 1 do
+            for X := 0 to Bitmap.Width - 1 do
+            begin
+              Pixel := Data.GetPixel(X, Y);
+              if Integer(Pixel and $FF) > Integer((Pixel shr 16) and $FF) + 80 then
+                Inc(StrongBlue);
+            end;
+        finally
+          Bitmap.Unmap(Data);
+        end;
+      Check(StrongBlue < 100,
+        'inactive panel screenshot has no strong blue selection row');
+    finally
+      Bitmap.Free;
+    end;
+  end;
 end;
 
 procedure CheckFileFilter(AFrame: TFilePanelFrame; APanel: TFilePanelPresenter);
@@ -510,11 +643,54 @@ begin
   Check(APanel.ViewSettings.Pattern = '*.txt', 'selecting a recent mask reapplies it');
   AFrame.ClearFilterClick(AFrame.ClearFilterButton);
   AFrame.ShowSearchMode(True);
-  Check(not AFrame.FilterEdit.Visible and not AFrame.ClearFilterButton.Visible,
-    'search results hide the folder filter');
+  Check(not AFrame.FilterPanel.Visible and not AFrame.CrumbScroll.Visible and
+    not AFrame.ColumnsScroll.Visible and not AFrame.FilterToggleButton.Enabled and
+    not AFrame.ColumnsToggleButton.Enabled and not AFrame.PathToggleButton.Enabled,
+    'search results hide chrome panels and disable toggle buttons');
   AFrame.ShowSearchMode(False);
-  Check(AFrame.FilterEdit.Visible and AFrame.ClearFilterButton.Visible,
-    'returning to the folder restores the filter controls');
+  Application.ProcessMessages;
+  Check(AFrame.FilterToggleButton.Visible and AFrame.FilterToggleButton.Enabled and
+    AFrame.ColumnsToggleButton.Visible and AFrame.ColumnsToggleButton.Enabled and
+    AFrame.PathToggleButton.Visible and AFrame.PathToggleButton.Enabled and
+    not AFrame.FilterPanel.Visible and
+    (AFrame.AddressHistoryButton.AbsoluteRect.Right <= AFrame.FilterToggleButton.AbsoluteRect.Left + 1) and
+    (AFrame.FilterToggleButton.AbsoluteRect.Right <= AFrame.ColumnsToggleButton.AbsoluteRect.Left + 1) and
+    (AFrame.ColumnsToggleButton.AbsoluteRect.Right <= AFrame.PathToggleButton.AbsoluteRect.Left + 1),
+    Format('returning to the folder restores chrome buttons in order with the filter panel closed (history=%g..%g filter=%g..%g columns=%g..%g path=%g..%g)',
+      [AFrame.AddressHistoryButton.AbsoluteRect.Left, AFrame.AddressHistoryButton.AbsoluteRect.Right,
+       AFrame.FilterToggleButton.AbsoluteRect.Left, AFrame.FilterToggleButton.AbsoluteRect.Right,
+       AFrame.ColumnsToggleButton.AbsoluteRect.Left, AFrame.ColumnsToggleButton.AbsoluteRect.Right,
+       AFrame.PathToggleButton.AbsoluteRect.Left, AFrame.PathToggleButton.AbsoluteRect.Right]));
+  AFrame.FilterToggleButton.OnClick(AFrame.FilterToggleButton);
+  Check(AFrame.FilterPanel.Visible and AFrame.FilterToggleButton.IsPressed and
+    AFrame.FilterEdit.Visible and AFrame.ClearFilterButton.Visible and AFrame.RefreshButton.Visible,
+    'filter button reveals Clr, Preset, Refresh and the mask field');
+  AFrame.PathToggleButton.OnClick(AFrame.PathToggleButton);
+  Check(AFrame.CrumbScroll.Visible and AFrame.PathToggleButton.IsPressed and
+    (AFrame.CrumbScroll.Height = AFrame.CrumbBar.Height),
+    'path button reveals the breadcrumb path frame');
+  AFrame.ColumnsToggleButton.OnClick(AFrame.ColumnsToggleButton);
+  Application.ProcessMessages;
+  Check(AFrame.ColumnsScroll.Visible and AFrame.ColumnsToggleButton.IsPressed and
+    (AFrame.AddressScroll.AbsoluteRect.Bottom <= AFrame.FilterPanel.AbsoluteRect.Top + 1) and
+    (AFrame.FilterPanel.AbsoluteRect.Bottom <= AFrame.CrumbScroll.AbsoluteRect.Top + 1) and
+    (AFrame.CrumbScroll.AbsoluteRect.Bottom <= AFrame.ColumnsScroll.AbsoluteRect.Top + 1) and
+    (AFrame.ColumnsScroll.AbsoluteRect.Bottom <= AFrame.DetailGrid.AbsoluteRect.Top + 1),
+    Format('column frame opens directly above the file list (address=%g..%g filter=%g..%g crumbs=%g..%g columns=%g..%g grid=%g..%g)',
+      [AFrame.AddressScroll.AbsoluteRect.Top, AFrame.AddressScroll.AbsoluteRect.Bottom,
+       AFrame.FilterPanel.AbsoluteRect.Top, AFrame.FilterPanel.AbsoluteRect.Bottom,
+       AFrame.CrumbScroll.AbsoluteRect.Top, AFrame.CrumbScroll.AbsoluteRect.Bottom,
+       AFrame.ColumnsScroll.AbsoluteRect.Top, AFrame.ColumnsScroll.AbsoluteRect.Bottom,
+       AFrame.DetailGrid.AbsoluteRect.Top, AFrame.DetailGrid.AbsoluteRect.Bottom]));
+  AFrame.FilterToggleButton.OnClick(AFrame.FilterToggleButton);
+  Check(not AFrame.FilterPanel.Visible and not AFrame.FilterToggleButton.IsPressed,
+    'second filter button press hides the filter panel');
+  AFrame.PathToggleButton.OnClick(AFrame.PathToggleButton);
+  Check(not AFrame.CrumbScroll.Visible and not AFrame.PathToggleButton.IsPressed,
+    'second path button press hides breadcrumbs');
+  AFrame.ColumnsToggleButton.OnClick(AFrame.ColumnsToggleButton);
+  Check(not AFrame.ColumnsScroll.Visible and not AFrame.ColumnsToggleButton.IsPressed,
+    'second column button press hides the column frame');
 end;
 
 procedure CheckViewVisibilityControls(AForm: TWorkspaceForm; APanel: TFilePanelPresenter);
@@ -662,10 +838,11 @@ begin
   RightPanel.Navigate(RightDirectory);
   Check(WaitForDirectory(LeftPanel, LeftDirectory) and WaitForDirectory(RightPanel, RightDirectory),
     'independent lookups and stale navigation cancellation');
+  CheckAddressHistoryDropdown(MountedFrame, LeftPanel, LeftDirectory, RightDirectory);
   CheckExternalProgramKeys(AForm, LeftPanel);
 
   LeftPanel.Select(1);
-  RightPanel.Activate;
+  CheckInactivePanelCursor(AForm, LeftPanel, RightPanel);
   Check((Length(LeftPanel.SelectedLocations) = 1) and (Length(RightPanel.SelectedLocations) = 0) and
     (AActivity.ActiveId = 'files.right'), 'focus and selection are independent');
 
@@ -710,7 +887,7 @@ begin
   end;
   Check(AForm.LoadSkin(TPath.Combine(ASkinDirectory, 'commander.json')) and
     (AHost.FilePanelCount = 2), 'skin reload releases the previous tree');
-  WriteSmokeLine('A3 Tests Found: 28; Passed: 28');
+  WriteSmokeLine('A3 Tests Found: 47; Passed: 47');
   WriteSmokeLine('B3 FMX Tests Found: 4; Passed: 4');
 end;
 
@@ -1728,8 +1905,11 @@ begin
   Key := Ord('T');
   KeyChar := 't';
   AForm.KeyDown(Key, KeyChar, [ssCtrl]);
-  Check(Bar.Visible and TControl(Bar.Parent).Visible and (Key = 0) and (Bar.FolderButtons.ChildrenCount = 1),
-    'Ctrl+T pins the current directory in its separate quick folder frame');
+  Check(Bar.Visible and TControl(Bar.Parent).Visible and (Key = 0) and
+    (Bar.FolderButtons.ChildrenCount = 1) and
+    (TDriveButtonFrame(Bar.FolderButtons.Children[0]).Height = 24) and
+    (Abs(TControl(Bar.Parent).Height - 24) < 0.5),
+    'Ctrl+T pins the current directory in a compact quick folder frame');
   Key := Ord('T');
   AForm.KeyDown(Key, KeyChar, [ssCtrl]);
   Check(Bar.FolderButtons.ChildrenCount = 1, 'Ctrl+T leaves an existing pin in place');
@@ -2255,11 +2435,14 @@ begin
     'second quick folders command restores quick folder bars');
 
   ClickWorkspaceMenu(AForm, 'MenuBarPath');
-  Check(not Frame.AddressScroll.Visible and not Frame.CrumbScroll.Visible,
-    'view menu hides the panel path row');
+  Check(not Frame.AddressScroll.Visible and not Frame.FilterToggleButton.Visible and
+    not Frame.ColumnsToggleButton.Visible and not Frame.PathToggleButton.Visible,
+    'view menu hides the panel path row and its chrome buttons');
   ClickWorkspaceMenu(AForm, 'MenuBarPath');
-  Check(Frame.AddressScroll.Visible and Frame.CrumbScroll.Visible,
-    'second path command restores the panel path row');
+  Check(Frame.AddressScroll.Visible and Frame.FilterToggleButton.Visible and
+    Frame.ColumnsToggleButton.Visible and Frame.PathToggleButton.Visible and
+    not Frame.CrumbScroll.Visible,
+    'second path command restores the panel path row with chrome frames closed');
 
   AForm.ShowCopyStatus('bars probe');
   ClickWorkspaceMenu(AForm, 'MenuBarStatus');
@@ -3074,7 +3257,9 @@ begin
   Panel := AHost.FindFilePanel('files.left');
   Frame := TFilePanelFrame(FindFrameOfType(AForm.WorkspaceArea, TFilePanelFrame));
   Panel.Navigate(Root);
-  Check(WaitForDirectory(Panel, Root), 'the Refresh fixture opens in the file panel');
+  Frame.FilterToggleButton.OnClick(Frame.FilterToggleButton);
+  Check(WaitForDirectory(Panel, Root) and Frame.FilterPanel.Visible,
+    'the Refresh fixture opens in the file panel with filter controls');
   Frame.FilterEdit.SetFocus;
   Frame.FilterEdit.Text := '*.txt';
   PressFileOperationKey(AForm, vkReturn);

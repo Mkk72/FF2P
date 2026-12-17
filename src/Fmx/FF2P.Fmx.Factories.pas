@@ -98,6 +98,9 @@ begin
     Frame.RefreshButton.Hint := UiText(FLanguage, 'panel.refresh.hint', 'Reread the file list in the current folder');
     Frame.ClearFilterButton.Hint := UiText(FLanguage, 'panel.filter.clear.hint', 'Clear the file filter');
     Frame.FilterPresetButton.Text := UiText(FLanguage, 'panel.filter.preset', 'Preset');
+    Frame.FilterToggleButton.Hint := UiText(FLanguage, 'panel.filter.toggle', 'Filter');
+    Frame.ColumnsToggleButton.Hint := UiText(FLanguage, 'panel.columns.toggle', 'Column settings');
+    Frame.PathToggleButton.Hint := UiText(FLanguage, 'panel.path.toggle', 'Path breadcrumbs');
     Result.FilePresenter := TFilePanelPresenter.Create(ASpec.Id, Frame,
       FJobs, FNavigator, FOpener, FActivity, FSizeJobs, FBranchJobs);
     Frame.Attach(Result.FilePresenter);

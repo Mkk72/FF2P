@@ -1,7 +1,7 @@
 object DriveBarFrame: TDriveBarFrame
   Align = Client
   Size.Width = 480.000000000000000000
-  Size.Height = 36.000000000000000000
+  Size.Height = 27.000000000000000000
   Size.PlatformDefault = False
   object RefreshSlot: TLayout
     Align = Right
@@ -34,7 +34,7 @@ object DriveBarFrame: TDriveBarFrame
     OnResize = ScrollResized
     object DriveButtons: TFlowLayout
       Size.Width = 1.000000000000000000
-      Size.Height = 28.000000000000000000
+      Size.Height = 27.000000000000000000
       Size.PlatformDefault = False
       HorizontalGap = 0.000000000000000000
       VerticalGap = 0.000000000000000000

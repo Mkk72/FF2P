@@ -111,7 +111,7 @@ const
   QuickFolderButtonMargin = 2;
   QuickFolderMinWidth = 80;
   QuickFolderMaxWidth = 200;
-  QuickFolderButtonHeight = 40;
+  QuickFolderButtonHeight = 24;
 var
   Item: TBookmark;
   Template: TDriveButtonFrame;

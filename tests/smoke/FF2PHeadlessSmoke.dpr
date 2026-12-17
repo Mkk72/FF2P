@@ -48,6 +48,8 @@ uses
   FF2P.Presentation.Language in '..\..\src\Presentation\FF2P.Presentation.Language.pas',
   FF2P.Presentation.Settings in '..\..\src\Presentation\FF2P.Presentation.Settings.pas',
   FF2P.Presentation.Theme in '..\..\src\Presentation\FF2P.Presentation.Theme.pas',
+  FF2P.Presentation.PanelChrome in '..\..\src\Presentation\FF2P.Presentation.PanelChrome.pas',
+  FF2P.Presentation.PathHistory in '..\..\src\Presentation\FF2P.Presentation.PathHistory.pas',
   FF2P.Storage.LanguageIni in '..\..\src\Storage\FF2P.Storage.LanguageIni.pas',
   FF2P.Storage.BookmarkJson in '..\..\src\Storage\FF2P.Storage.BookmarkJson.pas',
   FF2P.Presentation.Bookmarks in '..\..\src\Presentation\FF2P.Presentation.Bookmarks.pas',

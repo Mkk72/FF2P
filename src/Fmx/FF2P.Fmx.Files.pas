@@ -18,6 +18,7 @@ uses
   FMX.Edit,
   FMX.ComboEdit,
   FMX.ListBox,
+  FF2P.Fmx.PathHistoryList,
   FMX.Objects,
   FMX.Grid,
   FMX.Menus,
@@ -27,6 +28,7 @@ uses
   FF2P.Core.FileCommands,
   FF2P.Presentation.FileView,
   FF2P.Presentation.Theme,
+  FF2P.Presentation.PanelChrome,
   FF2P.Core.FileSelection,
   FF2P.Presentation.Selection,
   FF2P.Presentation.FilePanel,
@@ -58,6 +60,8 @@ type
     CrumbScroll: THorzScrollBox;
     CrumbBar: TLayout;
     AddressBackground: TRectangle;
+    FilterPanel: TRectangle;
+    FilterToggleButton, ColumnsToggleButton, PathToggleButton: TSpeedButton;
     RefreshButton: TButton;
     ReturnToFilesButton: TButton;
     AddressEdit: TEdit;
@@ -68,6 +72,7 @@ type
     FilterPresetButton: TButton;
     ModeButton: TButton;
     DetailGrid: TStringGrid;
+    AddressHistoryPopup: TPopup;
     ContextHoldTimer: TTimer;
     FileContextMenu: TPopupMenu;
     SaveClipboardItem: TMenuItem;
@@ -136,6 +141,7 @@ type
     procedure ListOpened(Sender: TObject);
     procedure RefreshClick(Sender: TObject);
     procedure ReturnToFilesClick(Sender: TObject);
+    procedure ChromeToggleClick(Sender: TObject);
   private
     FPresenter: TFilePanelPresenter;
     FActions: IActionDispatcher;
@@ -163,6 +169,7 @@ type
     FLastShownPath: string;
     FDirectoryWatch: TWindowsDirectoryWatcher;
     FAddressHistory: TStringList;
+    FAddressHistoryList: TPathHistoryListFrame;
     FOnOpenPlace: TPlaceChosenEvent;
     FLastEscapeTick: Cardinal;
     FDropRequest: TFileDragRequest;
@@ -170,6 +177,12 @@ type
     FRightHold: TRightHoldDetector;
     FSystemContextMenu: ISystemContextMenu;
     FHoldTracking, FHoldBackground, FHoldPopupDetached: Boolean;
+    FChrome: TPanelChromeState;
+    FPathBarVisible, FSearchActive: Boolean;
+    procedure ApplyChromeVisibility;
+    function EnsureAddressHistoryList: TPathHistoryListFrame;
+    procedure CloseAddressHistory;
+    procedure AddressHistoryPicked(const APath: string);
     procedure ShowSystemContextMenu(ABackground: Boolean; AX, AY: Single);
     procedure StartDirectoryWatch(const APath: string);
     procedure UpdateCrumbs(const APath: string);
@@ -212,6 +225,7 @@ type
     property OnDropFiles: TFileDropEvent read FOnDropFiles write FOnDropFiles;
     property OnDirectoryChanged: TDirectoryChangedEvent read FOnDirectoryChanged write FOnDirectoryChanged;
     property OnOpenPlace: TPlaceChosenEvent read FOnOpenPlace write FOnOpenPlace;
+    property AddressHistoryList: TPathHistoryListFrame read FAddressHistoryList;
   end;
 
 procedure DrawFileWarningIcon(const ACanvas: TCanvas; const ABounds: TRectF;
@@ -227,6 +241,7 @@ uses
   FF2P.Fmx.FilterPresets,
   FF2P.Fmx.SelectionMaskDialog,
   FF2P.Fmx.PathHistoryDialog,
+  FF2P.Presentation.PathHistory,
   FF2P.Fmx.ToolbarIcons,
   FF2P.Core.Operations,
   FF2P.Presentation.SelectionMask,
@@ -257,15 +272,19 @@ begin
   FRightHold := TRightHoldDetector.Create(1000, 4);
   FSettings := DefaultFileViewSettings;
   FDetailedNameWidth := NameColumn.Width;
+  FPathBarVisible := True;
+  FSearchActive := False;
+  FChrome := [];
   FAddressScroll := THorizontalControlRow.Create(AddressScroll, AddressBar,
-    [RefreshButton, ReturnToFilesButton, ClearFilterButton, FilterPresetButton, FilterEdit,
-     AddressHistoryButton], AddressEdit.Tag);
+    [ReturnToFilesButton, AddressHistoryButton, FilterToggleButton, ColumnsToggleButton,
+     PathToggleButton], AddressEdit.Tag);
   FColumnsScroll := THorizontalControlRow.Create(ColumnsScroll, ColumnsBar,
     [ModeButton, FileIconsCheck, FolderIconsCheck, ExtensionCheck, SizeCheck, ModifiedCheck]);
   FLastMask := '*';
   FLastMaskScope := ssAllItems;
   ApplyAppearance(DefaultFilePanelAppearance);
   AddressBackground.Fill.Color := AppTheme.Chrome;
+  ApplyChromeVisibility;
   ScrollRowsResized(Self);
 end;
 
@@ -283,6 +302,12 @@ destructor TFilePanelFrame.Destroy;
 var
   Icon: FMX.Graphics.TBitmap;
 begin
+  CloseAddressHistory;
+  if Assigned(FAddressHistoryList) then
+  begin
+    FAddressHistoryList.Parent := nil;
+    FreeAndNil(FAddressHistoryList);
+  end;
   FreeAndNil(FDirectoryWatch);
   FreeAndNil(FAddressHistory);
   FreeAndNil(FAddressScroll);
@@ -383,27 +408,56 @@ begin
   FocusFileList;
 end;
 
+function TFilePanelFrame.EnsureAddressHistoryList: TPathHistoryListFrame;
+begin
+  if not Assigned(FAddressHistoryList) then
+  begin
+    FAddressHistoryList := TPathHistoryListFrame.Create(Self);
+    FAddressHistoryList.Parent := AddressHistoryPopup;
+    FAddressHistoryList.OnPick := AddressHistoryPicked;
+    FAddressHistoryList.OnCancel := CloseAddressHistory;
+  end;
+  Result := FAddressHistoryList;
+end;
+
+procedure TFilePanelFrame.CloseAddressHistory;
+begin
+  if Assigned(AddressHistoryPopup) and AddressHistoryPopup.IsOpen then
+    AddressHistoryPopup.IsOpen := False;
+end;
+
+procedure TFilePanelFrame.AddressHistoryPicked(const APath: string);
+begin
+  CloseAddressHistory;
+  if Assigned(FPresenter) and (APath <> '') then
+    FPresenter.Navigate(APath);
+  FocusFileList;
+end;
+
 procedure TFilePanelFrame.ShowAddressHistory;
 var
-  Dialog: TPathHistoryForm;
+  List: TPathHistoryListFrame;
   Items: TArray<string>;
   Index: Integer;
 begin
   if (not Assigned(FAddressHistory)) or (FAddressHistory.Count = 0) or
     (not Assigned(FPresenter)) then
     Exit;
+  if Assigned(AddressHistoryPopup) and AddressHistoryPopup.IsOpen then
+  begin
+    CloseAddressHistory;
+    Exit;
+  end;
   SetLength(Items, FAddressHistory.Count);
   for Index := 0 to FAddressHistory.Count - 1 do
     Items[Index] := FAddressHistory[Index];
-  Dialog := TPathHistoryForm.Create(Self);
-  try
-    Dialog.Attach('Folder history', Items, FLastShownPath);
-    if (Dialog.ShowModal = mrOk) and (Dialog.Selected <> '') then
-      FPresenter.Navigate(Dialog.Selected);
-  finally
-    Dialog.Free;
-  end;
-  FocusFileList;
+  List := EnsureAddressHistoryList;
+  List.Attach(Items, FLastShownPath);
+  AddressHistoryPopup.PlacementTarget := AddressScroll;
+  AddressHistoryPopup.PopupFormSize := TSizeF.Create(AddressScroll.Width,
+    PathHistoryPopupHeight(Length(Items)));
+  AddressHistoryPopup.IsOpen := True;
+  List.HistoryList.SetFocus;
 end;
 
 procedure TFilePanelFrame.CrumbClick(Sender: TObject);
@@ -785,13 +839,24 @@ procedure TFilePanelFrame.GridBackground(Sender: TObject; const Canvas: TCanvas;
   const State: TGridDrawStates);
 var
   Saved: TCanvasSaveState;
-  Background: TAlphaColor;
+  Background, BaseBackground: TAlphaColor;
+  Marked, CursorActive, InactiveCursor: Boolean;
 begin
   if (Row < 0) or (Row >= Length(FDetails)) then
     Exit;
-  Background := FileRowBackground(FDetails[Row].Background,
-    (Row < Length(FMarks)) and FMarks[Row],
-    (Row = FCursor) and ((not Assigned(FPresenter)) or FPresenter.IsActive), FAppearance);
+  Marked := (Row < Length(FMarks)) and FMarks[Row];
+  CursorActive := (not Assigned(FPresenter)) or FPresenter.IsActive;
+  InactiveCursor := (Row = FCursor) and not CursorActive;
+  if InactiveCursor and not Marked then
+  begin
+    BaseBackground := FDetails[Row].Background;
+    if (BaseBackground and $FF000000) = 0 then
+      BaseBackground := AppTheme.Surface;
+    Background := DimmedCursorColor(FAppearance.CursorColor, BaseBackground);
+  end
+  else
+    Background := FileRowBackground(FDetails[Row].Background, Marked,
+      (Row = FCursor) and CursorActive, FAppearance);
   if Background = 0 then
     Exit;
   Saved := Canvas.SaveState;
@@ -811,12 +876,38 @@ var
   Layout: TTextLayout;
   Prefix, Text: string;
   X, Side: Single;
-  Marked: Boolean;
+  Marked, InactiveCursor: Boolean;
+  BaseBackground: TAlphaColor;
+  CellBounds: TRectF;
   Saved: TCanvasSaveState;
 begin
   if (Row < 0) or (Row >= Length(FDetails)) then
     Exit;
   Marked := (Row < Length(FMarks)) and FMarks[Row];
+  InactiveCursor := (Row = FCursor) and Assigned(FPresenter) and not FPresenter.IsActive;
+  if InactiveCursor and not Marked then
+  begin
+    BaseBackground := FDetails[Row].Background;
+    if (BaseBackground and $FF000000) = 0 then
+      BaseBackground := AppTheme.Surface;
+    Text := Value.ToString;
+    CellBounds := Bounds;
+    CellBounds.Inflate(3, 3);
+    Saved := Canvas.SaveState;
+    try
+      Canvas.Fill.Kind := TBrushKind.Solid;
+      Canvas.Fill.Color := DimmedCursorColor(FAppearance.CursorColor, BaseBackground);
+      Canvas.FillRect(CellBounds, 0, 0, [], 1);
+      if Text <> '' then
+      begin
+        Canvas.Fill.Color := DetailGrid.TextSettings.FontColor;
+        Canvas.Font.Assign(DetailGrid.TextSettings.Font);
+        Canvas.FillText(Bounds, Text, False, 1, [], TTextAlign.Leading, TTextAlign.Center);
+      end;
+    finally
+      Canvas.RestoreState(Saved);
+    end;
+  end;
   if Marked then
   begin
     Text := Value.ToString;
@@ -1151,9 +1242,45 @@ end;
 
 procedure TFilePanelFrame.ShowPanelBars(APathVisible, AStatusVisible: Boolean);
 begin
-  AddressScroll.Visible := APathVisible;
-  CrumbScroll.Visible := APathVisible;
+  FPathBarVisible := APathVisible;
   StatusSlot.Visible := AStatusVisible;
+  ApplyChromeVisibility;
+end;
+
+procedure TFilePanelFrame.ApplyChromeVisibility;
+begin
+  AddressScroll.Visible := FPathBarVisible;
+  ReturnToFilesButton.Visible := FSearchActive;
+  FilterToggleButton.Visible := PanelChromeButtonVisible(FPathBarVisible);
+  ColumnsToggleButton.Visible := PanelChromeButtonVisible(FPathBarVisible);
+  PathToggleButton.Visible := PanelChromeButtonVisible(FPathBarVisible);
+  FilterToggleButton.Enabled := not FSearchActive;
+  ColumnsToggleButton.Enabled := not FSearchActive;
+  PathToggleButton.Enabled := not FSearchActive;
+  // FMX inserts a newly visible aligned control at the top of its strip, so
+  // reveal the panels from bottom to top to keep columns directly above the grid.
+  FilterPanel.Visible := False;
+  ColumnsScroll.Visible := False;
+  CrumbScroll.Visible := False;
+  if PanelChromeVisible(FChrome, pcColumns, FPathBarVisible, FSearchActive) then
+    ColumnsScroll.Visible := True;
+  if PanelChromeVisible(FChrome, pcPath, FPathBarVisible, FSearchActive) then
+    CrumbScroll.Visible := True;
+  if PanelChromeVisible(FChrome, pcFilter, FPathBarVisible, FSearchActive) then
+    FilterPanel.Visible := True;
+  FilterToggleButton.IsPressed := pcFilter in FChrome;
+  ColumnsToggleButton.IsPressed := pcColumns in FChrome;
+  PathToggleButton.IsPressed := pcPath in FChrome;
+  if Assigned(FAddressScroll) then
+    FAddressScroll.Refresh;
+  if ColumnsScroll.Visible and Assigned(FColumnsScroll) then
+    FColumnsScroll.Refresh;
+end;
+
+procedure TFilePanelFrame.ChromeToggleClick(Sender: TObject);
+begin
+  FChrome := TogglePanelChrome(FChrome, TPanelChromePart(TControl(Sender).Tag));
+  ApplyChromeVisibility;
 end;
 
 procedure TFilePanelFrame.UpdateRowCaption(AIndex: Integer);
@@ -1486,13 +1613,11 @@ end;
 
 procedure TFilePanelFrame.ShowSearchMode(AActive: Boolean);
 begin
-  ReturnToFilesButton.Visible := AActive;
-  RefreshButton.Visible := not AActive;
+  FSearchActive := AActive;
   AddressEdit.ReadOnly := AActive;
-  FilterEdit.Visible := not AActive;
-  ClearFilterButton.Visible := not AActive;
-  FilterPresetButton.Visible := not AActive;
-  FAddressScroll.Refresh;
+  if AActive and FilterEdit.DroppedDown then
+    FilterEdit.CloseDropDown;
+  ApplyChromeVisibility;
 end;
 
 procedure TFilePanelFrame.ReturnToFilesClick(Sender: TObject);
