@@ -1263,6 +1263,147 @@ object SettingsForm: TSettingsForm
                 Text = 'The selected language is applied immediately.'
               end
             end
+            object GeneralPage: TLayout
+              Align = Client
+              Visible = False
+              object GeneralGroup: TLabel
+                Align = Top
+                Size.Height = 26.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.Font.Style = [fsBold]
+                TextSettings.FontColor = xFF2563EB
+                TextSettings.VertAlign = Center
+                Text = 'General'
+              end
+              object GeneralDivider: TRectangle
+                Align = Top
+                Size.Height = 1.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 2.000000000000000000
+                Margins.Bottom = 8.000000000000000000
+                Fill.Color = xFFE7ECF3
+                Stroke.Kind = None
+              end
+              object GeneralSaveSessionCheck: TCheckBox
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Save panels and tabs on exit'
+                IsChecked = True
+                OnChange = GeneralChange
+              end
+              object GeneralAltSearchCheck: TCheckBox
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Quick search by Alt+letter'
+                IsChecked = True
+                OnChange = GeneralChange
+              end
+              object GeneralHistoryRow: TLayout
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                object GeneralHistoryLabel: TLabel
+                  Align = Left
+                  Size.Width = 280.000000000000000000
+                  Size.PlatformDefault = False
+                  Text = 'History limit'
+                end
+                object GeneralHistoryBox: TNumberBox
+                  Align = Right
+                  Size.Width = 110.000000000000000000
+                  Size.PlatformDefault = False
+                  Min = 0
+                  Max = 1000
+                  ValueType = Integer
+                  OnChange = GeneralChange
+                end
+              end
+              object GeneralHint: TLabel
+                Align = Top
+                Size.Height = 18.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 10.000000000000000000
+                TextSettings.FontColor = xFF5B687A
+                Text = 'General changes apply immediately.'
+              end
+              object GeneralMissingGroup: TLabel
+                Align = Top
+                Size.Height = 26.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 10.000000000000000000
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.Font.Style = [fsBold]
+                TextSettings.FontColor = xFF2563EB
+                TextSettings.VertAlign = Center
+                Text = 'Other Total Commander options'
+              end
+              object GeneralMissingDivider: TRectangle
+                Align = Top
+                Size.Height = 1.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 2.000000000000000000
+                Margins.Bottom = 8.000000000000000000
+                Fill.Color = xFFE7ECF3
+                Stroke.Kind = None
+              end
+              object GeneralMultiInstanceCheck: TCheckBox
+                Align = Top
+                Size.Height = 24.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Prevent multiple instances'
+                Enabled = False
+              end
+              object GeneralTrayCheck: TCheckBox
+                Align = Top
+                Size.Height = 24.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Minimize to tray'
+                Enabled = False
+              end
+              object GeneralDriveRootCheck: TCheckBox
+                Align = Top
+                Size.Height = 24.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Go to drive root on drive change'
+                Enabled = False
+              end
+              object GeneralSingleClickCheck: TCheckBox
+                Align = Top
+                Size.Height = 24.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Single-click launch'
+                Enabled = False
+              end
+              object GeneralAutoCompleteCheck: TCheckBox
+                Align = Top
+                Size.Height = 24.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Path autocompletion'
+                Enabled = False
+              end
+              object GeneralNtfsCheck: TCheckBox
+                Align = Top
+                Size.Height = 24.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'NTFS time correction'
+                Enabled = False
+              end
+              object GeneralMissingHint: TLabel
+                Align = Top
+                Size.Height = 18.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 10.000000000000000000
+                TextSettings.FontColor = xFF5B687A
+                Text = 'These options will appear with the feature.'
+              end
+            end
             object MiscPage: TLayout
               Align = Client
               Visible = False

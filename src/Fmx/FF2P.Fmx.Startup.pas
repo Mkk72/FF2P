@@ -31,6 +31,7 @@ uses
   FF2P.Storage.AliasesJson,
   FF2P.Storage.FileViewJson,
   FF2P.Presentation.FileView,
+  FF2P.Presentation.Settings,
   FF2P.Presentation.Bookmarks,
   FF2P.Presentation.Copy,
   FF2P.Presentation.JobManager,
@@ -541,6 +542,7 @@ var
   Language: IUiLanguage;
   Appearance: TFilePanelAppearance;
   FileFormats: TFileFormatSettings;
+  GeneralSettings: TGeneralSettings;
   DriveTop, DriveBottom: Integer;
   SmokeDriver: TFileOperationModalDriver;
   ClipboardWriter: TProc<string>;
@@ -612,6 +614,7 @@ begin
   MenuSettings := DefaultBookmarkMenuSettings;
   Appearance := DefaultFilePanelAppearance;
   FileFormats := DefaultFileFormatSettings;
+  GeneralSettings := DefaultGeneralSettings;
   DriveTop := 1;
   DriveBottom := 1;
   if not ASmoke then
@@ -620,6 +623,7 @@ begin
       MenuSettings := LoadBookmarkMenuSettings(SettingsName);
       Appearance := LoadFilePanelAppearance(SettingsName);
       FileFormats := LoadFileFormats(SettingsName);
+      GeneralSettings := LoadGeneralSettings(SettingsName);
       LoadDrivePadding(SettingsName, DriveTop, DriveBottom);
       Language := LoadUiLanguage(TPath.Combine(ExtractFilePath(ParamStr(0)), 'languages'),
         LoadUiLanguageCode(SettingsName));
@@ -632,6 +636,7 @@ begin
   WorkspaceForm.ApplyLanguage(Language);
   WorkspaceForm.SetAppearance(Appearance);
   WorkspaceForm.SetFormatSettings(FileFormats);
+  WorkspaceForm.SetGeneralSettings(GeneralSettings);
   SmokeDriver := nil;
   SelectionMaskDialogEnabled := not ASmoke;
   DirectoryWatchEnabled := not ASmoke;

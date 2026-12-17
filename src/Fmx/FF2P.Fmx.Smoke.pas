@@ -2719,9 +2719,11 @@ var
   AppliedView: TFileViewSettings;
   AppliedAppearance: TFilePanelAppearance;
   AppliedFormats: TFileFormatSettings;
+  AppliedGeneral: TGeneralSettings;
   AppliedConfirmations: TConfirmationSettings;
   AppliedLanguage: string;
-  Changes, ViewChanges, ColorChanges, FormatChanges, LanguageChanges, ConfirmationChanges: Integer;
+  Changes, ViewChanges, ColorChanges, FormatChanges, GeneralChanges, LanguageChanges,
+    ConfirmationChanges: Integer;
   Theme: TAppTheme;
   PanelFrame: TFilePanelFrame;
   BookmarkButton: TBookmarkButtonFrame;
@@ -2735,6 +2737,7 @@ begin
   ViewChanges := 0;
   ColorChanges := 0;
   FormatChanges := 0;
+  GeneralChanges := 0;
   LanguageChanges := 0;
   ConfirmationChanges := 0;
   AppliedLanguage := '';
@@ -2745,6 +2748,7 @@ begin
   Bindings.FileView.IgnoreMasks := ['*.log'];
   Bindings.Appearance := DefaultFilePanelAppearance;
   Bindings.FileFormats := DefaultFileFormatSettings;
+  Bindings.General := DefaultGeneralSettings;
   Bindings.LanguageCode := 'en';
   SetLength(Bindings.LanguageOptions, 2);
   Bindings.LanguageOptions[0].Code := 'en';
@@ -2774,6 +2778,12 @@ begin
     begin
       AppliedFormats := AFormats;
       Inc(FormatChanges);
+    end;
+  Bindings.OnGeneralChanged :=
+    procedure(ASettings: TGeneralSettings)
+    begin
+      AppliedGeneral := ASettings;
+      Inc(GeneralChanges);
     end;
   Bindings.OnLanguageChanged :=
     procedure(ACode: string)
@@ -2864,6 +2874,15 @@ begin
       (AppliedFormats.DateOrder = fdfYearMonthDay) and
       (AppliedFormats.PanelSize = fsmAuto),
       'formats page applies date order and panel size units immediately');
+    Dialog.SelectSectionIndex(11);
+    Dialog.GeneralSaveSessionCheck.IsChecked := False;
+    Dialog.GeneralChange(Dialog.GeneralSaveSessionCheck);
+    Dialog.GeneralHistoryBox.Value := 10;
+    Dialog.GeneralChange(Dialog.GeneralHistoryBox);
+    Check(Dialog.GeneralPage.Visible and (GeneralChanges = 2) and
+      not AppliedGeneral.SaveSessionOnExit and AppliedGeneral.AltSearchEnabled and
+      (AppliedGeneral.HistoryLimit = 10),
+      'general page applies saving, quick search and history limit immediately');
     Dialog.SelectSectionIndex(10);
     Dialog.LanguageCombo.ItemIndex := 1;
     Dialog.LanguageChange(Dialog.LanguageCombo);
@@ -2914,7 +2933,7 @@ begin
   finally
     BookmarkButton.Free;
   end;
-  WriteSmokeLine('Settings FMX Tests Found: 28; Passed: 28');
+  WriteSmokeLine('Settings FMX Tests Found: 29; Passed: 29');
 end;
 
 procedure CheckSelectionSkin(AForm: TWorkspaceForm; AHost: TFrameHost; AActivity: TWorkspaceActivity;
@@ -3934,6 +3953,7 @@ var
   Saved: TWorkspaceState;
   Tabs: TFolderTabState;
   Action: TCloseAction;
+  General: TGeneralSettings;
 begin
   Two := TPath.Combine(ASkinDirectory, 'commander.json');
   Three := TPath.Combine(ASkinDirectory, 'three-files.json');
@@ -3971,6 +3991,16 @@ begin
   Check((Action <> TCloseAction.caNone) and SameText(Saved.SkinPath, Three) and
     (Saved.ActivePanel = 'files.right') and (Length(Saved.Panels) = 3),
     'normal close writes skin, active panel and all panel entries to the session file');
+  General := DefaultGeneralSettings;
+  General.SaveSessionOnExit := False;
+  AForm.SetGeneralSettings(General);
+  AHost.FocusFilePanel('files.left');
+  AForm.OnClose(AForm, Action);
+  Saved := Store.Load;
+  Check((Saved.ActivePanel = 'files.right') and SameText(Saved.SkinPath, Three),
+    'disabling save on exit keeps the previous session unchanged');
+  AForm.SetGeneralSettings(DefaultGeneralSettings);
+  AHost.FocusFilePanel('files.right');
 
   RequireSkin(AForm, Two);
   AForm.ConfigureSession(Store);
@@ -3989,7 +4019,7 @@ begin
     'restoring keeps the active panel, tab order, active tab and its lock');
   Check(AForm.RestoreWorkspace(Two, Two) and (AHost.FilePanelCount = 2),
     'an explicit skin override takes priority over the saved session');
-  WriteSmokeLine('Workspace Session FMX Tests Found: 7; Passed: 7');
+  WriteSmokeLine('Workspace Session FMX Tests Found: 8; Passed: 8');
 end;
 
 procedure RunToolbarSmoke(AForm: TWorkspaceForm; const ASkinDirectory, ASmokeRoot: string);

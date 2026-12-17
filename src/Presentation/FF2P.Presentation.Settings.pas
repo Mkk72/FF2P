@@ -17,6 +17,7 @@ const
   SettingsIgnoreListSectionId = 'ignore-list';
   SettingsFontsSectionId = 'fonts';
   SettingsFormatsSectionId = 'columns-format';
+  SettingsGeneralSectionId = 'general';
   SettingsColorsSectionId = 'colors';
   SettingsLanguageSectionId = 'language';
   SettingsMiscSectionId = 'misc';
@@ -31,7 +32,14 @@ type
     ConfirmDrag: Boolean;
   end;
 
+  TGeneralSettings = record
+    SaveSessionOnExit: Boolean;
+    AltSearchEnabled: Boolean;
+    HistoryLimit: Integer;
+  end;
+
 function DefaultConfirmationSettings: TConfirmationSettings;
+function DefaultGeneralSettings: TGeneralSettings;
 function ShouldConfirmDelete(const ASettings: TConfirmationSettings;
   APermanent: Boolean): Boolean;
 
@@ -94,6 +102,11 @@ type
     function SelectedFormats: TFileFormatSettings;
   end;
 
+  IGeneralSettingsView = interface
+    procedure ShowGeneralSettings(const ASettings: TGeneralSettings);
+    function SelectedGeneralSettings: TGeneralSettings;
+  end;
+
   ILanguageSettingsView = interface
     procedure ShowLanguage(const AOptions: TLanguageOptions; const ACode: string);
     function SelectedLanguageCode: string;
@@ -129,6 +142,7 @@ type
     FileView: TFileViewSettings;
     Appearance: TFilePanelAppearance;
     FileFormats: TFileFormatSettings;
+    General: TGeneralSettings;
     LanguageCode: string;
     LanguageOptions: TLanguageOptions;
     Skins: TArray<string>;
@@ -140,6 +154,7 @@ type
     OnFileViewChanged: TProc<TFileViewSettings>;
     OnAppearanceChanged: TProc<TFilePanelAppearance>;
     OnFileFormatsChanged: TProc<TFileFormatSettings>;
+    OnGeneralChanged: TProc<TGeneralSettings>;
     OnLanguageChanged: TProc<string>;
     OnSkinChanged: TProc<string>;
     OnConfirmationsChanged: TProc<TConfirmationSettings>;
@@ -263,6 +278,22 @@ type
     constructor Create(const AView: IFormatsSettingsView;
       const AInitial: TFileFormatSettings;
       const AOnChanged: TProc<TFileFormatSettings>);
+    function SectionId: string;
+    procedure Load;
+    procedure Reset;
+    procedure Changed;
+  end;
+
+  TGeneralSettingsPage = class(TInterfacedObject, ISettingsPage)
+  private
+    FView: IGeneralSettingsView;
+    FSettings: TGeneralSettings;
+    FOnChanged: TProc<TGeneralSettings>;
+    procedure Store(const ASettings: TGeneralSettings);
+  public
+    constructor Create(const AView: IGeneralSettingsView;
+      const AInitial: TGeneralSettings;
+      const AOnChanged: TProc<TGeneralSettings>);
     function SectionId: string;
     procedure Load;
     procedure Reset;
@@ -847,6 +878,51 @@ begin
   Store(FView.SelectedFormats);
 end;
 
+constructor TGeneralSettingsPage.Create(const AView: IGeneralSettingsView;
+  const AInitial: TGeneralSettings;
+  const AOnChanged: TProc<TGeneralSettings>);
+begin
+  inherited Create;
+  FView := AView;
+  FSettings := AInitial;
+  FOnChanged := AOnChanged;
+end;
+
+function TGeneralSettingsPage.SectionId: string;
+begin
+  Result := SettingsGeneralSectionId;
+end;
+
+procedure TGeneralSettingsPage.Store(const ASettings: TGeneralSettings);
+begin
+  if (FSettings.SaveSessionOnExit = ASettings.SaveSessionOnExit) and
+    (FSettings.AltSearchEnabled = ASettings.AltSearchEnabled) and
+    (FSettings.HistoryLimit = ASettings.HistoryLimit) then
+    Exit;
+  FSettings := ASettings;
+  if Assigned(FOnChanged) then
+    FOnChanged(FSettings);
+end;
+
+procedure TGeneralSettingsPage.Load;
+begin
+  FView.ShowGeneralSettings(FSettings);
+end;
+
+procedure TGeneralSettingsPage.Reset;
+var
+  Defaults: TGeneralSettings;
+begin
+  Defaults := DefaultGeneralSettings;
+  FView.ShowGeneralSettings(Defaults);
+  Store(Defaults);
+end;
+
+procedure TGeneralSettingsPage.Changed;
+begin
+  Store(FView.SelectedGeneralSettings);
+end;
+
 constructor TLanguageSettingsPage.Create(const AView: ILanguageSettingsView;
   const AOptions: TLanguageOptions; const ACode: string;
   const AOnChanged: TProc<string>);
@@ -1076,6 +1152,13 @@ begin
   Result.ConfirmReadOnly := True;
   Result.ConfirmHiddenSystem := True;
   Result.ConfirmDrag := True;
+end;
+
+function DefaultGeneralSettings: TGeneralSettings;
+begin
+  Result.SaveSessionOnExit := True;
+  Result.AltSearchEnabled := True;
+  Result.HistoryLimit := 25;
 end;
 
 function ShouldConfirmDelete(const ASettings: TConfirmationSettings;

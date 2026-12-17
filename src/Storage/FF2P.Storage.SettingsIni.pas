@@ -98,6 +98,9 @@ procedure SaveWorkspaceBars(const AFileName: string; const ABars: TWorkspaceBars
 function LoadConfirmationSettings(const AFileName: string): TConfirmationSettings;
 procedure SaveConfirmationSettings(const AFileName: string;
   const ASettings: TConfirmationSettings);
+function LoadGeneralSettings(const AFileName: string): TGeneralSettings;
+procedure SaveGeneralSettings(const AFileName: string;
+  const ASettings: TGeneralSettings);
 
 implementation
 
@@ -955,6 +958,43 @@ begin
       ASettings.ConfirmHiddenSystem);
     Ini.WriteBool(ConfirmationSection, 'ConfirmDrag',
       ASettings.ConfirmDrag);
+    Ini.UpdateFile;
+  finally
+    Ini.Free;
+  end;
+end;
+
+function LoadGeneralSettings(const AFileName: string): TGeneralSettings;
+var
+  Ini: TMemIniFile;
+begin
+  Result := DefaultGeneralSettings;
+  if not TFile.Exists(AFileName) then
+    Exit;
+  Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
+  try
+    Result.SaveSessionOnExit := Ini.ReadBool('General', 'SaveSessionOnExit',
+      Result.SaveSessionOnExit);
+    Result.AltSearchEnabled := Ini.ReadBool('General', 'AltSearchEnabled',
+      Result.AltSearchEnabled);
+    Result.HistoryLimit := EnsureRange(Ini.ReadInteger(SharedHistorySection, 'Limit',
+      Result.HistoryLimit), 0, 1000);
+  finally
+    Ini.Free;
+  end;
+end;
+
+procedure SaveGeneralSettings(const AFileName: string;
+  const ASettings: TGeneralSettings);
+var
+  Ini: TMemIniFile;
+begin
+  Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
+  try
+    Ini.WriteBool('General', 'SaveSessionOnExit', ASettings.SaveSessionOnExit);
+    Ini.WriteBool('General', 'AltSearchEnabled', ASettings.AltSearchEnabled);
+    Ini.WriteInteger(SharedHistorySection, 'Limit',
+      EnsureRange(ASettings.HistoryLimit, 0, 1000));
     Ini.UpdateFile;
   finally
     Ini.Free;

@@ -21,6 +21,7 @@ uses
   FF2P.Presentation.Workspace,
   FF2P.Presentation.FilePanel,
   FF2P.Presentation.FileView,
+  FF2P.Presentation.Settings,
   FF2P.Core.Archives,
   FF2P.Core.Operations,
   FF2P.Presentation.CommandLine,
@@ -94,6 +95,7 @@ type
     FArchiveBusy: Boolean;
     FAppearance: TFilePanelAppearance;
     FFormatSettings: TFileFormatSettings;
+    FGeneralSettings: TGeneralSettings;
     FAltSearchList: TControl;
     FAltSearchPrefix: string;
     FAltSearchDirectories: Boolean;
@@ -151,6 +153,7 @@ type
     procedure RepaintPanels;
     procedure SetAppearance(const AAppearance: TFilePanelAppearance);
     procedure SetFormatSettings(const AFormat: TFileFormatSettings);
+    procedure SetGeneralSettings(const ASettings: TGeneralSettings);
     procedure SetWorkspaceBars(const ABars: TWorkspaceBars);
     property WorkspaceBars: TWorkspaceBars read FBars;
     procedure ShowColorSettingsDialog;
@@ -203,7 +206,6 @@ uses
   FF2P.Fmx.ColorSettingsDialog,
   FF2P.Fmx.ViewSettingsDialog,
   FF2P.Fmx.SettingsDialog,
-  FF2P.Presentation.Settings,
   FF2P.Storage.KeyBindingsJson,
   FF2P.Presentation.Theme,
   FF2P.Storage.LanguageIni,
@@ -320,6 +322,8 @@ procedure TWorkspaceForm.Configure(AHost: TFrameHost; const ASource: ISkinSource
 begin
   ApplyTheme;
   FHost := AHost;
+  FFormatSettings := DefaultFileFormatSettings;
+  FGeneralSettings := DefaultGeneralSettings;
   FBars := DefaultWorkspaceBars;
   FCommandBarHeight := 32;
   FPresenter := TWorkspacePresenter.Create(Self, ASource);
@@ -427,6 +431,8 @@ end;
 
 procedure TWorkspaceForm.WorkspaceClosing(Sender: TObject; var Action: TCloseAction);
 begin
+  if not FGeneralSettings.SaveSessionOnExit then
+    Exit;
   if (Action = TCloseAction.caNone) or (FCurrentSkinPath = '') or not Assigned(FSessionStore) then
     Exit;
   try
@@ -515,6 +521,8 @@ var
 begin
   Result := False;
   if not Assigned(FHost) then
+    Exit;
+  if not FGeneralSettings.AltSearchEnabled then
     Exit;
   List := ActiveControl;
   if FAltSearchList <> List then
@@ -769,6 +777,13 @@ begin
   end;
 end;
 
+procedure TWorkspaceForm.SetGeneralSettings(const ASettings: TGeneralSettings);
+begin
+  FGeneralSettings := ASettings;
+  if not FGeneralSettings.AltSearchEnabled then
+    ResetAltSearch;
+end;
+
 function TWorkspaceForm.ActiveFilePanel: TFilePanelPresenter;
 var
   Frame: TFilePanelFrame;
@@ -905,6 +920,7 @@ begin
     Bindings.FileView := DefaultFileViewSettings;
   Bindings.Appearance := FAppearance;
   Bindings.FileFormats := FFormatSettings;
+  Bindings.General := FGeneralSettings;
   if SettingsFile <> '' then
     Bindings.LanguageCode := LoadUiLanguageCode(SettingsFile)
   else
@@ -987,6 +1003,13 @@ begin
       SetFormatSettings(AFormats);
       if SettingsFile <> '' then
         SaveFileFormats(SettingsFile, FFormatSettings);
+    end;
+  Bindings.OnGeneralChanged :=
+    procedure(ASettings: TGeneralSettings)
+    begin
+      SetGeneralSettings(ASettings);
+      if SettingsFile <> '' then
+        SaveGeneralSettings(SettingsFile, FGeneralSettings);
     end;
   Dialog := TSettingsForm.Create(Self);
   try

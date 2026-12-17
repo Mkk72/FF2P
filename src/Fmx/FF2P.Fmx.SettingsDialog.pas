@@ -29,7 +29,8 @@ type
   TSettingsForm = class(TForm, ISettingsView, IBarsSettingsView,
     IFilePanelsSettingsView, IIconsSettingsView, IIgnoreListSettingsView,
     IFontsSettingsView, IColorsSettingsView,
-    IFormatsSettingsView, ILanguageSettingsView, ISkinSettingsView, IMiscSettingsView)
+    IFormatsSettingsView, IGeneralSettingsView, ILanguageSettingsView,
+    ISkinSettingsView, IMiscSettingsView)
     Background: TRectangle;
     ContentLayout: TLayout;
     Sidebar: TRectangle;
@@ -151,6 +152,24 @@ type
     FormatsSeparatorsCheck: TCheckBox;
     FormatsAlignCheck: TCheckBox;
     FormatsMissingHint: TLabel;
+    GeneralPage: TLayout;
+    GeneralGroup: TLabel;
+    GeneralDivider: TRectangle;
+    GeneralSaveSessionCheck: TCheckBox;
+    GeneralAltSearchCheck: TCheckBox;
+    GeneralHistoryRow: TLayout;
+    GeneralHistoryLabel: TLabel;
+    GeneralHistoryBox: TNumberBox;
+    GeneralHint: TLabel;
+    GeneralMissingGroup: TLabel;
+    GeneralMissingDivider: TRectangle;
+    GeneralMultiInstanceCheck: TCheckBox;
+    GeneralTrayCheck: TCheckBox;
+    GeneralDriveRootCheck: TCheckBox;
+    GeneralSingleClickCheck: TCheckBox;
+    GeneralAutoCompleteCheck: TCheckBox;
+    GeneralNtfsCheck: TCheckBox;
+    GeneralMissingHint: TLabel;
     IgnoreListPage: TLayout;
     IgnoreGroup: TLabel;
     IgnoreDivider: TRectangle;
@@ -212,6 +231,7 @@ type
     procedure FontsChange(Sender: TObject);
     procedure FormatsChange(Sender: TObject);
     procedure IconsChange(Sender: TObject);
+    procedure GeneralChange(Sender: TObject);
     procedure ColorsChange(Sender: TObject);
     procedure LanguageChange(Sender: TObject);
     procedure SkinChange(Sender: TObject);
@@ -276,6 +296,8 @@ type
     function SelectedFormats: TFileFormatSettings;
     procedure ShowIcons(const ASettings: TFileViewSettings);
     function SelectedIcons(const ACurrent: TFileViewSettings): TFileViewSettings;
+    procedure ShowGeneralSettings(const ASettings: TGeneralSettings);
+    function SelectedGeneralSettings: TGeneralSettings;
     procedure ShowLanguage(const AOptions: TLanguageOptions; const ACode: string);
     function SelectedLanguageCode: string;
   end;
@@ -443,6 +465,31 @@ begin
   finally
     FUpdatingPage := UpdatingPage;
   end;
+  GeneralGroup.Text := UiText(FLanguage, 'settings.group.general', 'General');
+  GeneralSaveSessionCheck.Text := UiText(FLanguage, 'settings.general.save_session',
+    'Save panels and tabs on exit');
+  GeneralAltSearchCheck.Text := UiText(FLanguage, 'settings.general.alt_search',
+    'Quick search by Alt+letter');
+  GeneralHistoryLabel.Text := UiText(FLanguage, 'settings.general.history_limit',
+    'History limit');
+  GeneralHint.Text := UiText(FLanguage, 'settings.general.hint',
+    'General changes apply immediately.');
+  GeneralMissingGroup.Text := UiText(FLanguage, 'settings.general.missing_group',
+    'Other Total Commander options');
+  GeneralMultiInstanceCheck.Text := UiText(FLanguage, 'settings.general.missing_multi',
+    'Prevent multiple instances');
+  GeneralTrayCheck.Text := UiText(FLanguage, 'settings.general.missing_tray',
+    'Minimize to tray');
+  GeneralDriveRootCheck.Text := UiText(FLanguage, 'settings.general.missing_drive_root',
+    'Go to drive root on drive change');
+  GeneralSingleClickCheck.Text := UiText(FLanguage, 'settings.general.missing_single_click',
+    'Single-click launch');
+  GeneralAutoCompleteCheck.Text := UiText(FLanguage, 'settings.general.missing_autocomplete',
+    'Path autocompletion');
+  GeneralNtfsCheck.Text := UiText(FLanguage, 'settings.general.missing_ntfs',
+    'NTFS time correction');
+  GeneralMissingHint.Text := UiText(FLanguage, 'settings.general.missing_hint',
+    'These options will appear with the feature.');
   MiscGroup.Text := UiText(FLanguage, 'settings.group.misc', 'Confirmation');
   ConfirmRecycleCheck.Text := UiText(FLanguage, 'settings.misc.confirm_recycle',
     'Ask before moving items to Recycle Bin');
@@ -526,7 +573,7 @@ begin
   FKeyBindingModel := TKeyBindingsModel.Create(ABindings.KeyBindings,
     ABindings.KeyBindingOverrides);
   FOnKeyBindingsChanged := ABindings.OnKeyBindingsChanged;
-  SetLength(FPages, 9);
+  SetLength(FPages, 10);
   FPages[0] := TViewWindowSettingsPage.Create(Self, ABindings.Bars,
     ABindings.OnBarsChanged, Self, ABindings.Skins, ABindings.ActiveSkin,
     ABindings.OnSkinChanged);
@@ -546,6 +593,8 @@ begin
     ABindings.OnFileFormatsChanged);
   FPages[8] := TIconsSettingsPage.Create(Self, FFileViewState,
     ABindings.OnFileViewChanged);
+  FPages[9] := TGeneralSettingsPage.Create(Self, ABindings.General,
+    ABindings.OnGeneralChanged);
   FPresenter := TSettingsPresenter.Create(Self, FLanguage, FPages);
   FPresenter.Initialize;
 end;
@@ -586,6 +635,13 @@ begin
 end;
 
 procedure TSettingsForm.IconsChange(Sender: TObject);
+begin
+  if FUpdatingPage then
+    Exit;
+  NotifyPageChanged;
+end;
+
+procedure TSettingsForm.GeneralChange(Sender: TObject);
 begin
   if FUpdatingPage then
     Exit;
@@ -688,7 +744,7 @@ end;
 function TSettingsForm.PageLinks: TArray<TControl>;
 begin
   Result := [ViewBarsPage, FilePanelsPage, IconsPage, FontsPage, IgnoreListPage,
-    ColorsPage, LanguagePage, MiscPage, FormatsPage];
+    ColorsPage, LanguagePage, MiscPage, FormatsPage, GeneralPage];
 end;
 
 function TSettingsForm.PageIds: TArray<string>;
@@ -696,7 +752,7 @@ begin
   Result := [SettingsViewWindowSectionId, SettingsFilePanelsSectionId,
     SettingsIconsSectionId, SettingsFontsSectionId, SettingsIgnoreListSectionId,
     SettingsColorsSectionId, SettingsLanguageSectionId, SettingsMiscSectionId,
-    SettingsFormatsSectionId];
+    SettingsFormatsSectionId, SettingsGeneralSectionId];
 end;
 
 procedure TSettingsForm.ShowSections(const AItems: TSettingsSectionItems;
@@ -1090,6 +1146,33 @@ begin
   if (IconsModeCombo.ItemIndex >= 0) and
     (IconsModeCombo.ItemIndex <= Ord(High(TFileIconMode))) then
     Result.IconMode := TFileIconMode(IconsModeCombo.ItemIndex);
+end;
+
+procedure TSettingsForm.ShowGeneralSettings(const ASettings: TGeneralSettings);
+begin
+  FUpdatingPage := True;
+  try
+    GeneralSaveSessionCheck.IsChecked := ASettings.SaveSessionOnExit;
+    GeneralAltSearchCheck.IsChecked := ASettings.AltSearchEnabled;
+    GeneralHistoryBox.Value := ASettings.HistoryLimit;
+  finally
+    FUpdatingPage := False;
+  end;
+end;
+
+function TSettingsForm.SelectedGeneralSettings: TGeneralSettings;
+var
+  Limit: Integer;
+begin
+  Result := DefaultGeneralSettings;
+  Result.SaveSessionOnExit := GeneralSaveSessionCheck.IsChecked;
+  Result.AltSearchEnabled := GeneralAltSearchCheck.IsChecked;
+  Limit := Round(GeneralHistoryBox.Value);
+  if Limit < 0 then
+    Limit := 0
+  else if Limit > 1000 then
+    Limit := 1000;
+  Result.HistoryLimit := Limit;
 end;
 
 procedure TSettingsForm.ShowLanguage(const AOptions: TLanguageOptions;

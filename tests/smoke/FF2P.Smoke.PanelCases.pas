@@ -138,6 +138,13 @@ type
     function SelectedIcons(const ACurrent: TFileViewSettings): TFileViewSettings;
   end;
 
+  TTestGeneralView = class(TInterfacedObject, IGeneralSettingsView)
+  public
+    Shown, Next: TGeneralSettings;
+    procedure ShowGeneralSettings(const ASettings: TGeneralSettings);
+    function SelectedGeneralSettings: TGeneralSettings;
+  end;
+
   TTestKeyBindingsView = class(TInterfacedObject, IKeyBindingsView)
   public
     Rows: TKeyBindingRows;
@@ -1373,6 +1380,16 @@ begin
   Result := Next;
 end;
 
+procedure TTestGeneralView.ShowGeneralSettings(const ASettings: TGeneralSettings);
+begin
+  Shown := ASettings;
+end;
+
+function TTestGeneralView.SelectedGeneralSettings: TGeneralSettings;
+begin
+  Result := Next;
+end;
+
 procedure TTestKeyBindingsView.ShowKeyBindings(const ARows: TKeyBindingRows;
   const ASelectedId: string);
 begin
@@ -1721,6 +1738,65 @@ begin
   Writeln('Format Settings Page Tests Found: 4; Passed: 4');
 end;
 
+procedure CheckGeneralSettings;
+var
+  View: TTestGeneralView;
+  Page: TGeneralSettingsPage;
+  Initial, Next, Applied, Loaded: TGeneralSettings;
+  Changes: Integer;
+  Root, FileName: string;
+  History: TCommandLineHistoryIni;
+  Values: TArray<string>;
+begin
+  Initial := DefaultGeneralSettings;
+  View := TTestGeneralView.Create;
+  Changes := 0;
+  Applied := Initial;
+  Page := TGeneralSettingsPage.Create(View, Initial,
+    procedure(ASettings: TGeneralSettings)
+    begin
+      Applied := ASettings;
+      Inc(Changes);
+    end);
+  Page.Load;
+  Check(View.Shown.SaveSessionOnExit and View.Shown.AltSearchEnabled and
+    (View.Shown.HistoryLimit = 25),
+    'general page shows the default options');
+  Next := Initial;
+  Next.SaveSessionOnExit := False;
+  Next.AltSearchEnabled := False;
+  Next.HistoryLimit := 10;
+  View.Next := Next;
+  Page.Changed;
+  Check((Changes = 1) and not Applied.SaveSessionOnExit and
+    not Applied.AltSearchEnabled and (Applied.HistoryLimit = 10),
+    'general page applies all options through the callback');
+  Page.Reset;
+  Check((Changes = 2) and View.Shown.SaveSessionOnExit and
+    View.Shown.AltSearchEnabled and (View.Shown.HistoryLimit = 25),
+    'general reset restores the default options');
+  Root := CreateSmokeRoot('GeneralSettings');
+  try
+    FileName := TPath.Combine(Root, 'ff2p.ini');
+    Next.HistoryLimit := 2;
+    SaveGeneralSettings(FileName, Next);
+    Loaded := LoadGeneralSettings(FileName);
+    Check(not Loaded.SaveSessionOnExit and not Loaded.AltSearchEnabled and
+      (Loaded.HistoryLimit = 2),
+      'general settings round-trip through ff2p.ini');
+    History := TCommandLineHistoryIni.Create(FileName);
+    History.Remember('one');
+    History.Remember('two');
+    History.Remember('three');
+    Values := History.Values;
+    Check((Length(Values) = 2) and (Values[0] = 'three'),
+      'the history limit is used by the command line history');
+  finally
+    RemoveSmokeRoot(Root);
+  end;
+  Writeln('General Settings Tests Found: 5; Passed: 5');
+end;
+
 procedure CheckRowColors;
 var
   Rules: TArray<TRowColorRule>;
@@ -2065,6 +2141,7 @@ begin
   CheckFontSettingsPage;
   CheckFileFormats;
   CheckFormatsSettingsPage;
+  CheckGeneralSettings;
   CheckKeyBindings;
   CheckSettingsSchema;
   CheckConfirmationSettings;
