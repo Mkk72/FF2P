@@ -208,6 +208,12 @@ begin
     Result.Detailed := Data.GetValue<Boolean>('detailed', Result.Detailed);
     Result.HideFileIcons := Data.GetValue<Boolean>('hideFileIcons', False);
     Result.HideFolderIcons := Data.GetValue<Boolean>('hideFolderIcons', False);
+    if SameText(Data.GetValue<string>('iconMode', 'all'), 'programs') then
+      Result.IconMode := fimPrograms
+    else if SameText(Data.GetValue<string>('iconMode', 'all'), 'standard') then
+      Result.IconMode := fimStandard
+    else
+      Result.IconMode := fimAll;
     Result.ShowHidden := Data.GetValue<Boolean>('showHidden', Result.ShowHidden);
     Result.ShowSystem := Data.GetValue<Boolean>('showSystem', Result.ShowSystem);
     Result.IgnoreEnabled := Data.GetValue<Boolean>('ignoreEnabled', Result.IgnoreEnabled);
@@ -240,6 +246,12 @@ begin
     Data.AddPair('detailed', TJSONBool.Create(ASettings.Detailed));
     Data.AddPair('hideFileIcons', TJSONBool.Create(ASettings.HideFileIcons));
     Data.AddPair('hideFolderIcons', TJSONBool.Create(ASettings.HideFolderIcons));
+    case ASettings.IconMode of
+      fimPrograms: Data.AddPair('iconMode', 'programs');
+      fimStandard: Data.AddPair('iconMode', 'standard');
+    else
+      Data.AddPair('iconMode', 'all');
+    end;
     Data.AddPair('showHidden', TJSONBool.Create(ASettings.ShowHidden));
     Data.AddPair('showSystem', TJSONBool.Create(ASettings.ShowSystem));
     Data.AddPair('ignoreEnabled', TJSONBool.Create(ASettings.IgnoreEnabled));

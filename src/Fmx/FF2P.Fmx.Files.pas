@@ -258,7 +258,8 @@ uses
 function RowCaption(const ARow: TFileDetailRow; AMarked: Boolean): string;
 const
   MarkPrefix: array[Boolean] of string = ('  ', '+ ');
-  IconGlyphs: array[TFileRowIcon] of string = ('', #$D83D#$DCC4' ', #$D83D#$DCC1' ');
+  IconGlyphs: array[TFileRowIcon] of string =
+    ('', #$D83D#$DCC4' ', #$D83D#$DCC1' ', #$D83D#$DCC4' ');
 begin
   Result := MarkPrefix[AMarked] + IconGlyphs[ARow.Icon] + ARow.Name;
 end;
@@ -985,17 +986,27 @@ begin
 end;
 
 function TFilePanelFrame.RowIcon(const ARow: TFileDetailRow): FMX.Graphics.TBitmap;
-const
-  PerFileIconExtensions: array[0..8] of string =
-    ('exe', 'lnk', 'ico', 'cur', 'scr', 'cpl', 'url', 'website', 'appref-ms');
 var
   FullName, FullPath, CacheKey, Extension: string;
-  Index: Integer;
   PerFile: Boolean;
 begin
   Result := nil;
   if (ARow.Icon = riNone) or not Assigned(FPresenter) or (ARow.Name = '..') then
     Exit;
+  if ARow.Icon = riGeneric then
+  begin
+    CacheKey := 'generic';
+    if FIconCache.TryGetValue(CacheKey, Result) then
+      Exit;
+    Result := FMX.Graphics.TBitmap.Create(32, 32);
+    if not LoadGenericFileIcon(Result) then
+    begin
+      Result.Free;
+      Result := nil;
+    end;
+    FIconCache.AddOrSetValue(CacheKey, Result);
+    Exit;
+  end;
   if ARow.Icon = riFolder then
   begin
     FullPath := TPath.Combine(FPresenter.CurrentLocation.Path, ARow.Name);
@@ -1009,13 +1020,7 @@ begin
       FullName := ARow.Name;
     FullPath := TPath.Combine(FPresenter.CurrentLocation.Path, FullName);
     Extension := LowerCase(ARow.Extension);
-    PerFile := False;
-    for Index := Low(PerFileIconExtensions) to High(PerFileIconExtensions) do
-      if Extension = PerFileIconExtensions[Index] then
-      begin
-        PerFile := True;
-        Break;
-      end;
+    PerFile := IsPerFileIconExtension(Extension);
     if PerFile then
       CacheKey := 'path:' + FullPath
     else

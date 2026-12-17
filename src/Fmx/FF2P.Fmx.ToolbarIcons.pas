@@ -6,6 +6,7 @@ uses FMX.Graphics;
 
 function LoadToolbarIcon(const ASource: string; ABitmap: FMX.Graphics.TBitmap): Boolean;
 function LoadDriveIcon(const APath: string; ABitmap: FMX.Graphics.TBitmap): Boolean;
+function LoadGenericFileIcon(ABitmap: FMX.Graphics.TBitmap): Boolean;
 function LoadStockIcon(AStockId: Integer; ABitmap: FMX.Graphics.TBitmap): Boolean;
 function LoadLinkIcon(const APath: string; ABitmap: FMX.Graphics.TBitmap): Boolean;
 function IsToolbarGlyph(const ASource: string): Boolean;
@@ -186,6 +187,23 @@ begin
   ZeroMemory(@Info, SizeOf(Info));
   if SHGetFileInfo(PChar(APath), 0, Info, SizeOf(Info),
     SHGFI_ICON or SHGFI_LARGEICON) = 0 then
+    Exit;
+  try
+    Result := DrawShellIcon(Info.hIcon, ABitmap);
+  finally
+    if Info.hIcon <> 0 then
+      DestroyIcon(Info.hIcon);
+  end;
+end;
+
+function LoadGenericFileIcon(ABitmap: FMX.Graphics.TBitmap): Boolean;
+var
+  Info: TShFileInfo;
+begin
+  Result := False;
+  ZeroMemory(@Info, SizeOf(Info));
+  if SHGetFileInfo(PChar('file'), FILE_ATTRIBUTE_NORMAL, Info, SizeOf(Info),
+    SHGFI_USEFILEATTRIBUTES or SHGFI_ICON or SHGFI_LARGEICON) = 0 then
     Exit;
   try
     Result := DrawShellIcon(Info.hIcon, ABitmap);

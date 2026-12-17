@@ -23,7 +23,9 @@ type
     Background: Cardinal;
   end;
 
-  TFileRowIcon = (riNone, riFile, riFolder);
+  TFileRowIcon = (riNone, riFile, riFolder, riGeneric);
+
+  TFileIconMode = (fimAll, fimPrograms, fimStandard);
 
   TFileSortKey = record
     Column: TFileSort;
@@ -61,6 +63,7 @@ type
     Detailed: Boolean;
     Hidden: TDetailColumns;
     HideFileIcons, HideFolderIcons: Boolean;
+    IconMode: TFileIconMode;
     ShowHidden, ShowSystem, IgnoreEnabled: Boolean;
     IgnoreMasks: TArray<string>;
     RowColors: TArray<TRowColorRule>;
@@ -155,6 +158,7 @@ function FileFormatDateText(const AValue: TDateTime; const AFormat: TFileFormatS
 function FileDisplayName(const AEntry: TFileEntry): string;
 procedure ValidateRowColors(const ARules: TArray<TRowColorRule>);
 function FileRowIcon(const AEntry: TFileEntry; const ASettings: TFileViewSettings): TFileRowIcon;
+function IsPerFileIconExtension(const AExtension: string): Boolean;
 function FileDetail(const AEntry: TFileEntry;
   const ARules: TArray<TRowColorRule> = nil): TFileDetailRow; overload;
 function FileDetail(const AEntry: TFileEntry; const ARules: TArray<TRowColorRule>;
@@ -351,6 +355,7 @@ begin
   Result := Default(TFileViewSettings);
   Result.Detailed := True;
   Result.IgnoreEnabled := True;
+  Result.IconMode := fimAll;
 end;
 
 function ChangeShowHiddenFiles(const ASettings: TFileViewSettings): TFileViewSettings;
@@ -785,15 +790,40 @@ begin
   Result := 0;
 end;
 
+function IsPerFileIconExtension(const AExtension: string): Boolean;
+var
+  Extension: string;
+begin
+  Extension := LowerCase(AExtension);
+  if (Extension <> '') and (Extension[1] = '.') then
+    Delete(Extension, 1, 1);
+  Result := (Extension = 'exe') or (Extension = 'lnk') or (Extension = 'ico') or
+    (Extension = 'cur') or (Extension = 'scr') or (Extension = 'cpl') or
+    (Extension = 'url') or (Extension = 'website') or (Extension = 'appref-ms');
+end;
+
 function FileRowIcon(const AEntry: TFileEntry; const ASettings: TFileViewSettings): TFileRowIcon;
 const
-  FileIcons: array[Boolean] of TFileRowIcon = (riFile, riNone);
   FolderIcons: array[Boolean] of TFileRowIcon = (riFolder, riNone);
 begin
   if AEntry.IsDirectory then
     Result := FolderIcons[ASettings.HideFolderIcons]
+  else if ASettings.HideFileIcons then
+    Result := riNone
   else
-    Result := FileIcons[ASettings.HideFileIcons];
+  begin
+    case ASettings.IconMode of
+      fimStandard:
+        Result := riGeneric;
+      fimPrograms:
+        if IsPerFileIconExtension(ExtractFileExt(AEntry.Name)) then
+          Result := riFile
+        else
+          Result := riGeneric;
+    else
+      Result := riFile;
+    end;
+  end;
 end;
 
 function FileDetail(const AEntry: TFileEntry; const ARules: TArray<TRowColorRule>;

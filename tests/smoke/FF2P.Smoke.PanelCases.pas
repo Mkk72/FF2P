@@ -131,6 +131,13 @@ type
     function SelectedFormats: TFileFormatSettings;
   end;
 
+  TTestIconsView = class(TInterfacedObject, IIconsSettingsView)
+  public
+    Shown, Next: TFileViewSettings;
+    procedure ShowIcons(const ASettings: TFileViewSettings);
+    function SelectedIcons(const ACurrent: TFileViewSettings): TFileViewSettings;
+  end;
+
   TTestKeyBindingsView = class(TInterfacedObject, IKeyBindingsView)
   public
     Rows: TKeyBindingRows;
@@ -1356,6 +1363,16 @@ begin
   Result := Next;
 end;
 
+procedure TTestIconsView.ShowIcons(const ASettings: TFileViewSettings);
+begin
+  Shown := ASettings;
+end;
+
+function TTestIconsView.SelectedIcons(const ACurrent: TFileViewSettings): TFileViewSettings;
+begin
+  Result := Next;
+end;
+
 procedure TTestKeyBindingsView.ShowKeyBindings(const ARows: TKeyBindingRows;
   const ASelectedId: string);
 begin
@@ -1763,6 +1780,81 @@ begin
     raise Exception.Create('FAIL: folder icon switch affects files');
 end;
 
+procedure CheckIconSettings;
+var
+  Entry: TFileEntry;
+  Settings, Next, Loaded: TFileViewSettings;
+  View: TTestIconsView;
+  Page: TIconsSettingsPage;
+  State: TFileViewSettingsState;
+  Applied: TFileViewSettings;
+  Changes: Integer;
+  Store: IFileViewStore;
+  Root: string;
+begin
+  Entry := Default(TFileEntry);
+  Entry.Name := 'readme.txt';
+  Settings := DefaultFileViewSettings;
+  Check(FileRowIcon(Entry, Settings) = riFile,
+    'default icon mode uses the associated file icon');
+  Settings.IconMode := fimPrograms;
+  Check(FileRowIcon(Entry, Settings) = riGeneric,
+    'programs-only mode uses the generic icon for documents');
+  Entry.Name := 'tool.exe';
+  Check(FileRowIcon(Entry, Settings) = riFile,
+    'programs-only mode keeps executable icons');
+  Settings.IconMode := fimStandard;
+  Check(FileRowIcon(Entry, Settings) = riGeneric,
+    'standard mode uses the generic icon for every file');
+  Settings.HideFileIcons := True;
+  Check(FileRowIcon(Entry, Settings) = riNone,
+    'the icon visibility switch still hides files');
+  Entry.IsDirectory := True;
+  Settings.HideFileIcons := False;
+  Settings.HideFolderIcons := True;
+  Check(FileRowIcon(Entry, Settings) = riNone,
+    'the folder icon visibility switch still works');
+  Settings := DefaultFileViewSettings;
+  View := TTestIconsView.Create;
+  State := TFileViewSettingsState.Create(Settings);
+  Changes := 0;
+  Page := TIconsSettingsPage.Create(View, State,
+    procedure(ASettings: TFileViewSettings)
+    begin
+      Applied := ASettings;
+      Inc(Changes);
+    end);
+  Page.Load;
+  Check((View.Shown.IconMode = fimAll) and not View.Shown.HideFileIcons,
+    'icons page shows the current options');
+  Next := State.Settings;
+  Next.IconMode := fimPrograms;
+  View.Next := Next;
+  Page.Changed;
+  Check((Changes = 1) and (State.Settings.IconMode = fimPrograms) and
+    (Applied.IconMode = fimPrograms),
+    'icons page applies the selected mode');
+  Page.Reset;
+  Check((State.Settings.IconMode = fimAll) and (Changes = 2),
+    'icons reset restores the default mode');
+  Root := CreateSmokeRoot('IconSettings');
+  try
+    Settings := DefaultFileViewSettings;
+    Settings.IconMode := fimPrograms;
+    Settings.HideFileIcons := True;
+    Store := TFileViewJsonStore.Create(Root);
+    Store.Save('profile', Settings);
+    Store := nil;
+    Store := TFileViewJsonStore.Create(Root);
+    Loaded := Store.Load('profile');
+    Check((Loaded.IconMode = fimPrograms) and Loaded.HideFileIcons,
+      'icon mode round-trips through the file view profile');
+  finally
+    RemoveSmokeRoot(Root);
+  end;
+  Writeln('Icon Mode Tests Found: 10; Passed: 10');
+end;
+
 procedure CheckSummary;
 var
   Entries: TArray<TFileEntry>;
@@ -1961,6 +2053,7 @@ begin
   Writeln('Panel Navigation Tests Found: 7; Passed: 7');
   CheckRowColors;
   CheckFileIcons;
+  CheckIconSettings;
   CheckSummary;
   CheckFileVisibility;
   CheckFlatList;

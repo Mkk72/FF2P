@@ -27,7 +27,8 @@ uses
 
 type
   TSettingsForm = class(TForm, ISettingsView, IBarsSettingsView,
-    IFilePanelsSettingsView, IIgnoreListSettingsView, IFontsSettingsView, IColorsSettingsView,
+    IFilePanelsSettingsView, IIconsSettingsView, IIgnoreListSettingsView,
+    IFontsSettingsView, IColorsSettingsView,
     IFormatsSettingsView, ILanguageSettingsView, ISkinSettingsView, IMiscSettingsView)
     Background: TRectangle;
     ContentLayout: TLayout;
@@ -102,6 +103,24 @@ type
     DpiScaleCheck: TCheckBox;
     CtrlWheelCheck: TCheckBox;
     FontsMissingHint: TLabel;
+    IconsPage: TLayout;
+    IconModeGroup: TLabel;
+    IconModeDivider: TRectangle;
+    IconsModeRow: TLayout;
+    IconsModeLabel: TLabel;
+    IconsModeCombo: TComboBox;
+    IconsFileCheck: TCheckBox;
+    IconsFolderCheck: TCheckBox;
+    IconsHint: TLabel;
+    IconsMissingGroup: TLabel;
+    IconsMissingDivider: TRectangle;
+    IconsSpecialFolderCheck: TCheckBox;
+    IconsNetworkCheck: TCheckBox;
+    IconsOverlayCheck: TCheckBox;
+    IconsSizeCheck: TCheckBox;
+    IconsMenuCheck: TCheckBox;
+    IconsDriveCheck: TCheckBox;
+    IconsMissingHint: TLabel;
     FormatsPage: TLayout;
     FormatsDateGroup: TLabel;
     FormatsDateDivider: TRectangle;
@@ -192,6 +211,7 @@ type
     procedure IgnoreChange(Sender: TObject);
     procedure FontsChange(Sender: TObject);
     procedure FormatsChange(Sender: TObject);
+    procedure IconsChange(Sender: TObject);
     procedure ColorsChange(Sender: TObject);
     procedure LanguageChange(Sender: TObject);
     procedure SkinChange(Sender: TObject);
@@ -254,6 +274,8 @@ type
       out AUpdated: TFilePanelAppearance): Boolean;
     procedure ShowFormats(const ASettings: TFileFormatSettings);
     function SelectedFormats: TFileFormatSettings;
+    procedure ShowIcons(const ASettings: TFileViewSettings);
+    function SelectedIcons(const ACurrent: TFileViewSettings): TFileViewSettings;
     procedure ShowLanguage(const AOptions: TLanguageOptions; const ACode: string);
     function SelectedLanguageCode: string;
   end;
@@ -384,6 +406,43 @@ begin
   finally
     FUpdatingPage := UpdatingPage;
   end;
+  IconModeGroup.Text := UiText(FLanguage, 'settings.group.icons', 'File icons');
+  IconsModeLabel.Text := UiText(FLanguage, 'settings.icons.mode', 'Icon display');
+  IconsFileCheck.Text := UiText(FLanguage, 'settings.icons.file_icons',
+    'Show file icons');
+  IconsFolderCheck.Text := UiText(FLanguage, 'settings.icons.folder_icons',
+    'Show folder icons');
+  IconsHint.Text := UiText(FLanguage, 'settings.icons.hint',
+    'Icon display changes apply immediately.');
+  IconsMissingGroup.Text := UiText(FLanguage, 'settings.icons.missing_group',
+    'Special icons');
+  IconsSpecialFolderCheck.Text := UiText(FLanguage, 'settings.icons.missing_special',
+    'Special folder icons');
+  IconsNetworkCheck.Text := UiText(FLanguage, 'settings.icons.missing_network',
+    'Network icons');
+  IconsOverlayCheck.Text := UiText(FLanguage, 'settings.icons.missing_overlays',
+    'Icon overlays');
+  IconsSizeCheck.Text := UiText(FLanguage, 'settings.icons.missing_size',
+    'Icon size and spacing');
+  IconsMenuCheck.Text := UiText(FLanguage, 'settings.icons.missing_menu',
+    'Main menu icons');
+  IconsDriveCheck.Text := UiText(FLanguage, 'settings.icons.missing_drive',
+    'Drive icons');
+  IconsMissingHint.Text := UiText(FLanguage, 'settings.icons.missing_hint',
+    'Special icons, overlays, sizes and menu icons will appear with the feature.');
+  UpdatingPage := FUpdatingPage;
+  FUpdatingPage := True;
+  try
+    IconsModeCombo.Items.Clear;
+    IconsModeCombo.Items.Add(UiText(FLanguage, 'settings.icons.mode_all',
+      'All associated icons'));
+    IconsModeCombo.Items.Add(UiText(FLanguage, 'settings.icons.mode_programs',
+      'Programs and shortcuts only'));
+    IconsModeCombo.Items.Add(UiText(FLanguage, 'settings.icons.mode_standard',
+      'Standard file icon'));
+  finally
+    FUpdatingPage := UpdatingPage;
+  end;
   MiscGroup.Text := UiText(FLanguage, 'settings.group.misc', 'Confirmation');
   ConfirmRecycleCheck.Text := UiText(FLanguage, 'settings.misc.confirm_recycle',
     'Ask before moving items to Recycle Bin');
@@ -467,7 +526,7 @@ begin
   FKeyBindingModel := TKeyBindingsModel.Create(ABindings.KeyBindings,
     ABindings.KeyBindingOverrides);
   FOnKeyBindingsChanged := ABindings.OnKeyBindingsChanged;
-  SetLength(FPages, 8);
+  SetLength(FPages, 9);
   FPages[0] := TViewWindowSettingsPage.Create(Self, ABindings.Bars,
     ABindings.OnBarsChanged, Self, ABindings.Skins, ABindings.ActiveSkin,
     ABindings.OnSkinChanged);
@@ -485,6 +544,8 @@ begin
     ABindings.OnConfirmationsChanged);
   FPages[7] := TFormatsSettingsPage.Create(Self, ABindings.FileFormats,
     ABindings.OnFileFormatsChanged);
+  FPages[8] := TIconsSettingsPage.Create(Self, FFileViewState,
+    ABindings.OnFileViewChanged);
   FPresenter := TSettingsPresenter.Create(Self, FLanguage, FPages);
   FPresenter.Initialize;
 end;
@@ -518,6 +579,13 @@ begin
 end;
 
 procedure TSettingsForm.FormatsChange(Sender: TObject);
+begin
+  if FUpdatingPage then
+    Exit;
+  NotifyPageChanged;
+end;
+
+procedure TSettingsForm.IconsChange(Sender: TObject);
 begin
   if FUpdatingPage then
     Exit;
@@ -619,15 +687,16 @@ end;
 
 function TSettingsForm.PageLinks: TArray<TControl>;
 begin
-  Result := [ViewBarsPage, FilePanelsPage, FontsPage, IgnoreListPage, ColorsPage,
-    LanguagePage, MiscPage, FormatsPage];
+  Result := [ViewBarsPage, FilePanelsPage, IconsPage, FontsPage, IgnoreListPage,
+    ColorsPage, LanguagePage, MiscPage, FormatsPage];
 end;
 
 function TSettingsForm.PageIds: TArray<string>;
 begin
   Result := [SettingsViewWindowSectionId, SettingsFilePanelsSectionId,
-    SettingsFontsSectionId, SettingsIgnoreListSectionId, SettingsColorsSectionId,
-    SettingsLanguageSectionId, SettingsMiscSectionId, SettingsFormatsSectionId];
+    SettingsIconsSectionId, SettingsFontsSectionId, SettingsIgnoreListSectionId,
+    SettingsColorsSectionId, SettingsLanguageSectionId, SettingsMiscSectionId,
+    SettingsFormatsSectionId];
 end;
 
 procedure TSettingsForm.ShowSections(const AItems: TSettingsSectionItems;
@@ -999,6 +1068,28 @@ begin
   if (FormatsStatusSizeCombo.ItemIndex >= 0) and
     (FormatsStatusSizeCombo.ItemIndex <= Ord(High(TFileSizeMode))) then
     Result.StatusSize := TFileSizeMode(FormatsStatusSizeCombo.ItemIndex);
+end;
+
+procedure TSettingsForm.ShowIcons(const ASettings: TFileViewSettings);
+begin
+  FUpdatingPage := True;
+  try
+    IconsModeCombo.ItemIndex := Ord(ASettings.IconMode);
+    IconsFileCheck.IsChecked := not ASettings.HideFileIcons;
+    IconsFolderCheck.IsChecked := not ASettings.HideFolderIcons;
+  finally
+    FUpdatingPage := False;
+  end;
+end;
+
+function TSettingsForm.SelectedIcons(const ACurrent: TFileViewSettings): TFileViewSettings;
+begin
+  Result := ACurrent;
+  Result.HideFileIcons := not IconsFileCheck.IsChecked;
+  Result.HideFolderIcons := not IconsFolderCheck.IsChecked;
+  if (IconsModeCombo.ItemIndex >= 0) and
+    (IconsModeCombo.ItemIndex <= Ord(High(TFileIconMode))) then
+    Result.IconMode := TFileIconMode(IconsModeCombo.ItemIndex);
 end;
 
 procedure TSettingsForm.ShowLanguage(const AOptions: TLanguageOptions;

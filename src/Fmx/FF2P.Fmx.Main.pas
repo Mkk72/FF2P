@@ -866,6 +866,7 @@ begin
     Updated.Hidden := ASettings.Hidden;
     Updated.HideFileIcons := ASettings.HideFileIcons;
     Updated.HideFolderIcons := ASettings.HideFolderIcons;
+    Updated.IconMode := ASettings.IconMode;
     Updated.IgnoreEnabled := ASettings.IgnoreEnabled;
     Updated.IgnoreMasks := Copy(ASettings.IgnoreMasks);
     Panel.ChangeView(Updated);

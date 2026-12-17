@@ -1873,6 +1873,20 @@ begin
   end;
 end;
 
+procedure CheckGenericFileIcon;
+var
+  Bitmap: FMX.Graphics.TBitmap;
+begin
+  Bitmap := FMX.Graphics.TBitmap.Create(32, 32);
+  try
+    Check(LoadGenericFileIcon(Bitmap) and not Bitmap.IsEmpty,
+      'generic file icon loads from the Windows shell');
+  finally
+    Bitmap.Free;
+  end;
+  Writeln('Generic File Icon Tests Found: 1; Passed: 1');
+end;
+
 procedure CheckRowBackground;
 const
   Background = $FFABCDEF;
@@ -2817,6 +2831,12 @@ begin
     Check(Dialog.IgnoreListPage.Visible and (ViewChanges = 2) and
       AppliedView.ShowHidden and (Length(AppliedView.IgnoreMasks) = 2),
       'ignore list page saves masks and keeps other view settings');
+    Dialog.SelectSectionIndex(2);
+    Dialog.IconsModeCombo.ItemIndex := 1;
+    Dialog.IconsChange(Dialog.IconsModeCombo);
+    Check(Dialog.IconsPage.Visible and (ViewChanges = 3) and
+      (AppliedView.IconMode = fimPrograms) and AppliedView.ShowHidden,
+      'icons page applies the chosen icon mode and keeps other view settings');
     Dialog.SelectSectionIndex(4);
     Dialog.MarkColorEdit.Text := '#FF112233';
     Dialog.ColorsChange(Dialog.MarkColorEdit);
@@ -2894,7 +2914,7 @@ begin
   finally
     BookmarkButton.Free;
   end;
-  WriteSmokeLine('Settings FMX Tests Found: 27; Passed: 27');
+  WriteSmokeLine('Settings FMX Tests Found: 28; Passed: 28');
 end;
 
 procedure CheckSelectionSkin(AForm: TWorkspaceForm; AHost: TFrameHost; AActivity: TWorkspaceActivity;
@@ -4250,6 +4270,7 @@ begin
     CheckRowBackground;
     CheckWarningIcon;
     CheckFileRowIcons;
+    CheckGenericFileIcon;
     CheckFileDragGesture;
     CheckFileConfirmationDialog;
     CheckConfiguredFileConfirmation;

@@ -471,6 +471,145 @@ object SettingsForm: TSettingsForm
                 OnChange = FilePanelsChange
               end
             end
+            object IconsPage: TLayout
+              Align = Client
+              Visible = False
+              object IconModeGroup: TLabel
+                Align = Top
+                Size.Height = 26.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.Font.Style = [fsBold]
+                TextSettings.FontColor = xFF2563EB
+                TextSettings.VertAlign = Center
+                Text = 'File icons'
+              end
+              object IconModeDivider: TRectangle
+                Align = Top
+                Size.Height = 1.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 2.000000000000000000
+                Margins.Bottom = 8.000000000000000000
+                Fill.Color = xFFE7ECF3
+                Stroke.Kind = None
+              end
+              object IconsModeRow: TLayout
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                object IconsModeLabel: TLabel
+                  Align = Left
+                  Size.Width = 240.000000000000000000
+                  Size.PlatformDefault = False
+                  Text = 'Icon display'
+                end
+                object IconsModeCombo: TComboBox
+                  Align = Right
+                  Size.Width = 220.000000000000000000
+                  Size.Height = 24.000000000000000000
+                  Size.PlatformDefault = False
+                  OnChange = IconsChange
+                end
+              end
+              object IconsFileCheck: TCheckBox
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Show file icons'
+                IsChecked = True
+                OnChange = IconsChange
+              end
+              object IconsFolderCheck: TCheckBox
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Show folder icons'
+                IsChecked = True
+                OnChange = IconsChange
+              end
+              object IconsHint: TLabel
+                Align = Top
+                Size.Height = 18.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 10.000000000000000000
+                TextSettings.FontColor = xFF5B687A
+                Text = 'Icon display changes apply immediately.'
+              end
+              object IconsMissingGroup: TLabel
+                Align = Top
+                Size.Height = 26.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 10.000000000000000000
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.Font.Style = [fsBold]
+                TextSettings.FontColor = xFF2563EB
+                TextSettings.VertAlign = Center
+                Text = 'Special icons'
+              end
+              object IconsMissingDivider: TRectangle
+                Align = Top
+                Size.Height = 1.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 2.000000000000000000
+                Margins.Bottom = 8.000000000000000000
+                Fill.Color = xFFE7ECF3
+                Stroke.Kind = None
+              end
+              object IconsSpecialFolderCheck: TCheckBox
+                Align = Top
+                Size.Height = 24.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Special folder icons'
+                Enabled = False
+              end
+              object IconsNetworkCheck: TCheckBox
+                Align = Top
+                Size.Height = 24.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Network icons'
+                Enabled = False
+              end
+              object IconsOverlayCheck: TCheckBox
+                Align = Top
+                Size.Height = 24.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Icon overlays'
+                Enabled = False
+              end
+              object IconsSizeCheck: TCheckBox
+                Align = Top
+                Size.Height = 24.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Icon size and spacing'
+                Enabled = False
+              end
+              object IconsMenuCheck: TCheckBox
+                Align = Top
+                Size.Height = 24.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Main menu icons'
+                Enabled = False
+              end
+              object IconsDriveCheck: TCheckBox
+                Align = Top
+                Size.Height = 24.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Drive icons'
+                Enabled = False
+              end
+              object IconsMissingHint: TLabel
+                Align = Top
+                Size.Height = 18.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 10.000000000000000000
+                TextSettings.FontColor = xFF5B687A
+                Text = 'Special icons, overlays, sizes and menu icons will appear with the feature.'
+              end
+            end
             object FontsPage: TLayout
               Align = Client
               Visible = False

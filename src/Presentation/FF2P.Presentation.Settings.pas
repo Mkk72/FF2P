@@ -13,6 +13,7 @@ uses
 const
   SettingsViewWindowSectionId = 'view-window';
   SettingsFilePanelsSectionId = 'file-panels';
+  SettingsIconsSectionId = 'icons';
   SettingsIgnoreListSectionId = 'ignore-list';
   SettingsFontsSectionId = 'fonts';
   SettingsFormatsSectionId = 'columns-format';
@@ -64,6 +65,11 @@ type
   IFilePanelsSettingsView = interface
     procedure ShowFilePanels(const ASettings: TFileViewSettings);
     function SelectedFilePanels: TFileViewSettings;
+  end;
+
+  IIconsSettingsView = interface
+    procedure ShowIcons(const ASettings: TFileViewSettings);
+    function SelectedIcons(const ACurrent: TFileViewSettings): TFileViewSettings;
   end;
 
   IIgnoreListSettingsView = interface
@@ -178,6 +184,21 @@ type
     procedure Store(const ASettings: TFileViewSettings);
   public
     constructor Create(const AView: IFilePanelsSettingsView;
+      const AState: TFileViewSettingsState; const AOnChanged: TProc<TFileViewSettings>);
+    function SectionId: string;
+    procedure Load;
+    procedure Reset;
+    procedure Changed;
+  end;
+
+  TIconsSettingsPage = class(TInterfacedObject, ISettingsPage)
+  private
+    FView: IIconsSettingsView;
+    FState: TFileViewSettingsState;
+    FOnChanged: TProc<TFileViewSettings>;
+    procedure Store(const ASettings: TFileViewSettings);
+  public
+    constructor Create(const AView: IIconsSettingsView;
       const AState: TFileViewSettingsState; const AOnChanged: TProc<TFileViewSettings>);
     function SectionId: string;
     procedure Load;
@@ -550,6 +571,61 @@ end;
 procedure TFilePanelsSettingsPage.Changed;
 begin
   Store(FView.SelectedFilePanels);
+end;
+
+function SameIcons(const ALeft, ARight: TFileViewSettings): Boolean;
+begin
+  Result := (ALeft.HideFileIcons = ARight.HideFileIcons) and
+    (ALeft.HideFolderIcons = ARight.HideFolderIcons) and
+    (ALeft.IconMode = ARight.IconMode);
+end;
+
+constructor TIconsSettingsPage.Create(const AView: IIconsSettingsView;
+  const AState: TFileViewSettingsState; const AOnChanged: TProc<TFileViewSettings>);
+begin
+  inherited Create;
+  FView := AView;
+  FState := AState;
+  FOnChanged := AOnChanged;
+end;
+
+function TIconsSettingsPage.SectionId: string;
+begin
+  Result := SettingsIconsSectionId;
+end;
+
+procedure TIconsSettingsPage.Store(const ASettings: TFileViewSettings);
+begin
+  if SameIcons(FState.Settings, ASettings) then
+    Exit;
+  FState.Settings := ASettings;
+  if Assigned(FOnChanged) then
+    FOnChanged(FState.Settings);
+end;
+
+procedure TIconsSettingsPage.Load;
+begin
+  FView.ShowIcons(FState.Settings);
+end;
+
+procedure TIconsSettingsPage.Reset;
+var
+  Defaults, Updated: TFileViewSettings;
+begin
+  Defaults := DefaultFileViewSettings;
+  Updated := FState.Settings;
+  Updated.HideFileIcons := Defaults.HideFileIcons;
+  Updated.HideFolderIcons := Defaults.HideFolderIcons;
+  Updated.IconMode := Defaults.IconMode;
+  FState.Settings := Updated;
+  FView.ShowIcons(FState.Settings);
+  if Assigned(FOnChanged) then
+    FOnChanged(FState.Settings);
+end;
+
+procedure TIconsSettingsPage.Changed;
+begin
+  Store(FView.SelectedIcons(FState.Settings));
 end;
 
 constructor TIgnoreListSettingsPage.Create(const AView: IIgnoreListSettingsView;
