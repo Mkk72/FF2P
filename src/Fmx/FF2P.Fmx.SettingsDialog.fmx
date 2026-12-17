@@ -1835,13 +1835,13 @@ object SettingsForm: TSettingsForm
                 Size.PlatformDefault = False
                 object ZipLevelLabel: TLabel
                   Align = Left
-                  Size.Width = 180.000000000000000000
+                  Size.Width = 160.000000000000000000
                   Size.PlatformDefault = False
                   Text = 'Compression level'
                 end
                 object ZipLevelBox: TNumberBox
-                  Align = Right
-                  Size.Width = 110.000000000000000000
+                  Align = Left
+                  Size.Width = 320.000000000000000000
                   Size.PlatformDefault = False
                   Min = 0
                   Max = 9
@@ -1962,13 +1962,13 @@ object SettingsForm: TSettingsForm
                 Size.PlatformDefault = False
                 object SevenZipLevelLabel: TLabel
                   Align = Left
-                  Size.Width = 180.000000000000000000
+                  Size.Width = 160.000000000000000000
                   Size.PlatformDefault = False
                   Text = 'Compression level'
                 end
                 object SevenZipLevelBox: TNumberBox
-                  Align = Right
-                  Size.Width = 110.000000000000000000
+                  Align = Left
+                  Size.Width = 320.000000000000000000
                   Size.PlatformDefault = False
                   Min = 0
                   Max = 9
@@ -1982,13 +1982,13 @@ object SettingsForm: TSettingsForm
                 Size.PlatformDefault = False
                 object SevenZipThreadsLabel: TLabel
                   Align = Left
-                  Size.Width = 180.000000000000000000
+                  Size.Width = 160.000000000000000000
                   Size.PlatformDefault = False
                   Text = 'Threads (0 = auto)'
                 end
                 object SevenZipThreadsBox: TNumberBox
-                  Align = Right
-                  Size.Width = 110.000000000000000000
+                  Align = Left
+                  Size.Width = 320.000000000000000000
                   Size.PlatformDefault = False
                   Min = 0
                   Max = 64
