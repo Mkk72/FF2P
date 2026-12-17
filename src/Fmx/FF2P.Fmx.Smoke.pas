@@ -2721,13 +2721,15 @@ var
   AppliedAppearance: TFilePanelAppearance;
   AppliedFormats: TFileFormatSettings;
   AppliedGeneral: TGeneralSettings;
+  AppliedExternalPrograms: TExternalProgramSettings;
   AppliedConfirmations: TConfirmationSettings;
   AppliedLanguage: string;
   MultiForm: TMultiRenameForm;
   MultiEntries: TArray<TFileEntry>;
   Key: Word;
   KeyChar: WideChar;
-  Changes, ViewChanges, ColorChanges, FormatChanges, GeneralChanges, LanguageChanges,
+  Changes, ViewChanges, ColorChanges, FormatChanges, GeneralChanges, ExternalChanges,
+    LanguageChanges,
     ConfirmationChanges: Integer;
   Theme: TAppTheme;
   PanelFrame: TFilePanelFrame;
@@ -2743,6 +2745,7 @@ begin
   ColorChanges := 0;
   FormatChanges := 0;
   GeneralChanges := 0;
+  ExternalChanges := 0;
   LanguageChanges := 0;
   ConfirmationChanges := 0;
   AppliedLanguage := '';
@@ -2754,6 +2757,7 @@ begin
   Bindings.Appearance := DefaultFilePanelAppearance;
   Bindings.FileFormats := DefaultFileFormatSettings;
   Bindings.General := DefaultGeneralSettings;
+  Bindings.ExternalPrograms := DefaultExternalProgramSettings;
   Bindings.LanguageCode := 'en';
   SetLength(Bindings.LanguageOptions, 2);
   Bindings.LanguageOptions[0].Code := 'en';
@@ -2789,6 +2793,12 @@ begin
     begin
       AppliedGeneral := ASettings;
       Inc(GeneralChanges);
+    end;
+  Bindings.OnExternalProgramsChanged :=
+    procedure(ASettings: TExternalProgramSettings)
+    begin
+      AppliedExternalPrograms := ASettings;
+      Inc(ExternalChanges);
     end;
   Bindings.OnLanguageChanged :=
     procedure(ACode: string)
@@ -2888,6 +2898,19 @@ begin
       not AppliedGeneral.SaveSessionOnExit and AppliedGeneral.AltSearchEnabled and
       (AppliedGeneral.HistoryLimit = 10),
       'general page applies saving, quick search and history limit immediately');
+    Dialog.SelectSectionIndex(12);
+    Check(Dialog.ViewerEditorPage.Visible and
+      (Dialog.ViewerEdit.Text = DefaultViewerProgram) and
+      (Dialog.EditorEdit.Text = DefaultEditorProgram),
+      'viewer editor page shows the configured programs');
+    Dialog.ViewerEdit.Text := 'modules\Other.exe';
+    Dialog.ViewerEdit.OnChange(Dialog.ViewerEdit);
+    Dialog.EditorEdit.Text := 'modules\Edit.exe';
+    Dialog.EditorEdit.OnChange(Dialog.EditorEdit);
+    Check((ExternalChanges = 2) and
+      (AppliedExternalPrograms.Viewer = 'modules\Other.exe') and
+      (AppliedExternalPrograms.Editor = 'modules\Edit.exe'),
+      'viewer editor page applies program paths immediately');
     Dialog.SelectSectionIndex(10);
     Dialog.LanguageCombo.ItemIndex := 1;
     Dialog.LanguageChange(Dialog.LanguageCombo);
@@ -2960,7 +2983,7 @@ begin
   finally
     BookmarkButton.Free;
   end;
-  WriteSmokeLine('Settings FMX Tests Found: 31; Passed: 31');
+  WriteSmokeLine('Settings FMX Tests Found: 33; Passed: 33');
 end;
 
 procedure CheckSelectionSkin(AForm: TWorkspaceForm; AHost: TFrameHost; AActivity: TWorkspaceActivity;

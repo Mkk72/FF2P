@@ -5,6 +5,7 @@ interface
 uses
   System.SysUtils,
   FF2P.Presentation.FileView,
+  FF2P.Presentation.ExternalPrograms,
   FF2P.Presentation.KeyBindings,
   FF2P.Presentation.Language,
   FF2P.Presentation.Skin,
@@ -18,6 +19,7 @@ const
   SettingsFontsSectionId = 'fonts';
   SettingsFormatsSectionId = 'columns-format';
   SettingsGeneralSectionId = 'general';
+  SettingsViewerEditorSectionId = 'viewer-editor';
   SettingsColorsSectionId = 'colors';
   SettingsLanguageSectionId = 'language';
   SettingsMiscSectionId = 'misc';
@@ -107,6 +109,11 @@ type
     function SelectedGeneralSettings: TGeneralSettings;
   end;
 
+  IExternalProgramsSettingsView = interface
+    procedure ShowExternalPrograms(const ASettings: TExternalProgramSettings);
+    function SelectedExternalPrograms: TExternalProgramSettings;
+  end;
+
   ILanguageSettingsView = interface
     procedure ShowLanguage(const AOptions: TLanguageOptions; const ACode: string);
     function SelectedLanguageCode: string;
@@ -143,6 +150,7 @@ type
     Appearance: TFilePanelAppearance;
     FileFormats: TFileFormatSettings;
     General: TGeneralSettings;
+    ExternalPrograms: TExternalProgramSettings;
     LanguageCode: string;
     LanguageOptions: TLanguageOptions;
     Skins: TArray<string>;
@@ -155,6 +163,7 @@ type
     OnAppearanceChanged: TProc<TFilePanelAppearance>;
     OnFileFormatsChanged: TProc<TFileFormatSettings>;
     OnGeneralChanged: TProc<TGeneralSettings>;
+    OnExternalProgramsChanged: TProc<TExternalProgramSettings>;
     OnLanguageChanged: TProc<string>;
     OnSkinChanged: TProc<string>;
     OnConfirmationsChanged: TProc<TConfirmationSettings>;
@@ -294,6 +303,22 @@ type
     constructor Create(const AView: IGeneralSettingsView;
       const AInitial: TGeneralSettings;
       const AOnChanged: TProc<TGeneralSettings>);
+    function SectionId: string;
+    procedure Load;
+    procedure Reset;
+    procedure Changed;
+  end;
+
+  TExternalProgramsSettingsPage = class(TInterfacedObject, ISettingsPage)
+  private
+    FView: IExternalProgramsSettingsView;
+    FSettings: TExternalProgramSettings;
+    FOnChanged: TProc<TExternalProgramSettings>;
+    procedure Store(const ASettings: TExternalProgramSettings);
+  public
+    constructor Create(const AView: IExternalProgramsSettingsView;
+      const AInitial: TExternalProgramSettings;
+      const AOnChanged: TProc<TExternalProgramSettings>);
     function SectionId: string;
     procedure Load;
     procedure Reset;
@@ -921,6 +946,52 @@ end;
 procedure TGeneralSettingsPage.Changed;
 begin
   Store(FView.SelectedGeneralSettings);
+end;
+
+constructor TExternalProgramsSettingsPage.Create(
+  const AView: IExternalProgramsSettingsView;
+  const AInitial: TExternalProgramSettings;
+  const AOnChanged: TProc<TExternalProgramSettings>);
+begin
+  inherited Create;
+  FView := AView;
+  FSettings := AInitial;
+  FOnChanged := AOnChanged;
+end;
+
+function TExternalProgramsSettingsPage.SectionId: string;
+begin
+  Result := SettingsViewerEditorSectionId;
+end;
+
+procedure TExternalProgramsSettingsPage.Store(
+  const ASettings: TExternalProgramSettings);
+begin
+  if (FSettings.Viewer = ASettings.Viewer) and
+    (FSettings.Editor = ASettings.Editor) then
+    Exit;
+  FSettings := ASettings;
+  if Assigned(FOnChanged) then
+    FOnChanged(FSettings);
+end;
+
+procedure TExternalProgramsSettingsPage.Load;
+begin
+  FView.ShowExternalPrograms(FSettings);
+end;
+
+procedure TExternalProgramsSettingsPage.Reset;
+var
+  Defaults: TExternalProgramSettings;
+begin
+  Defaults := DefaultExternalProgramSettings;
+  FView.ShowExternalPrograms(Defaults);
+  Store(Defaults);
+end;
+
+procedure TExternalProgramsSettingsPage.Changed;
+begin
+  Store(FView.SelectedExternalPrograms);
 end;
 
 constructor TLanguageSettingsPage.Create(const AView: ILanguageSettingsView;

@@ -445,15 +445,26 @@ procedure ConfigureExternalPrograms(AForm: TWorkspaceForm; AHost: TFrameHost;
   const ALanguage: IUiLanguage);
 var
   Launcher: IExternalProgramLauncher;
-  Viewer, Editor, MessageText: string;
+  MessageText: string;
 begin
-  LoadExternalProgramPaths(ASettingsName, Viewer, Editor);
   Launcher := TWindowsExternalProgramLauncher.Create(ExtractFileDir(ParamStr(0)));
   MessageText := UiText(ALanguage, 'external.file_required', 'Place the cursor on a file');
   AActions.RegisterCommand(ViewFileCommandId,
-    TExternalProgramAction.Create(AHost.TryCursorEntry, Launcher, Viewer, MessageText));
+    TExternalProgramAction.CreateDynamic(AHost.TryCursorEntry, Launcher,
+      function: string
+      var Viewer, Editor: string;
+      begin
+        LoadExternalProgramPaths(ASettingsName, Viewer, Editor);
+        Result := Viewer;
+      end, MessageText));
   AActions.RegisterCommand(EditFileCommandId,
-    TExternalProgramAction.Create(AHost.TryCursorEntry, Launcher, Editor, MessageText));
+    TExternalProgramAction.CreateDynamic(AHost.TryCursorEntry, Launcher,
+      function: string
+      var Viewer, Editor: string;
+      begin
+        LoadExternalProgramPaths(ASettingsName, Viewer, Editor);
+        Result := Editor;
+      end, MessageText));
   AForm.ConfigureActions(AActions);
 end;
 
@@ -464,7 +475,7 @@ var
   Navigator: ILocationNavigator;
   Jobs: ISearchJobs;
   ProgramLauncher: IExternalProgramLauncher;
-  Viewer, Editor, NoFile: string;
+  NoFile: string;
   Templates: ISearchTemplateStore;
   History: ISearchHistoryStore;
   Language: IUiLanguage;
@@ -473,7 +484,6 @@ begin
   Jobs := TThreadSearchJobs.Create(TFileSearch.Create(TWindowsDirectoryReader.Create, TWindowsSearchText.Create));
   Language := ALanguage;
   ProgramLauncher := TWindowsExternalProgramLauncher.Create(ExtractFileDir(ParamStr(0)));
-  LoadExternalProgramPaths(ASettingsName, Viewer, Editor);
   NoFile := UiText(Language, 'external.file_required', 'Place the cursor on a file');
   if AProfileDirectory <> '' then
   begin
@@ -510,8 +520,21 @@ begin
           begin
             Result := Dialog.TrySelectedResult(AEntry);
           end;
-        Dialog.ConfigureResultActions(TExternalProgramAction.Create(Cursor, ProgramLauncher, Viewer, NoFile),
-          TExternalProgramAction.Create(Cursor, ProgramLauncher, Editor, NoFile));
+        Dialog.ConfigureResultActions(
+          TExternalProgramAction.CreateDynamic(Cursor, ProgramLauncher,
+            function: string
+            var Viewer, Editor: string;
+            begin
+              LoadExternalProgramPaths(ASettingsName, Viewer, Editor);
+              Result := Viewer;
+            end, NoFile),
+          TExternalProgramAction.CreateDynamic(Cursor, ProgramLauncher,
+            function: string
+            var Viewer, Editor: string;
+            begin
+              LoadExternalProgramPaths(ASettingsName, Viewer, Editor);
+              Result := Editor;
+            end, NoFile));
         Action := Dialog.ShowModal;
         if Action = mrOk then
         begin

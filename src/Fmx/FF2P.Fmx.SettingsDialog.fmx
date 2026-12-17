@@ -1404,6 +1404,144 @@ object SettingsForm: TSettingsForm
                 Text = 'These options will appear with the feature.'
               end
             end
+            object ViewerEditorPage: TLayout
+              Align = Client
+              Visible = False
+              object ViewerEditorGroup: TLabel
+                Align = Top
+                Size.Height = 26.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.Font.Style = [fsBold]
+                TextSettings.FontColor = xFF2563EB
+                TextSettings.VertAlign = Center
+                Text = 'External viewer and editor'
+              end
+              object ViewerEditorDivider: TRectangle
+                Align = Top
+                Size.Height = 1.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 2.000000000000000000
+                Margins.Bottom = 8.000000000000000000
+                Fill.Color = xFFE7ECF3
+                Stroke.Kind = None
+              end
+              object ViewerRow: TLayout
+                Align = Top
+                Size.Height = 34.000000000000000000
+                Size.PlatformDefault = False
+                object ViewerLabel: TLabel
+                  Align = Left
+                  Size.Width = 140.000000000000000000
+                  Size.PlatformDefault = False
+                  Text = 'Viewer program'
+                end
+                object ViewerBrowseButton: TButton
+                  Align = Right
+                  Size.Width = 100.000000000000000000
+                  Size.PlatformDefault = False
+                  Text = 'Browse...'
+                  OnClick = ViewerBrowseClick
+                end
+                object ViewerEdit: TEdit
+                  Align = Client
+                  Size.PlatformDefault = False
+                end
+              end
+              object EditorRow: TLayout
+                Align = Top
+                Size.Height = 34.000000000000000000
+                Size.PlatformDefault = False
+                object EditorLabel: TLabel
+                  Align = Left
+                  Size.Width = 140.000000000000000000
+                  Size.PlatformDefault = False
+                  Text = 'Editor program'
+                end
+                object EditorBrowseButton: TButton
+                  Align = Right
+                  Size.Width = 100.000000000000000000
+                  Size.PlatformDefault = False
+                  Text = 'Browse...'
+                  OnClick = EditorBrowseClick
+                end
+                object EditorEdit: TEdit
+                  Align = Client
+                  Size.PlatformDefault = False
+                end
+              end
+              object ViewerEditorHint: TLabel
+                Align = Top
+                Size.Height = 36.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 10.000000000000000000
+                TextSettings.FontColor = xFF5B687A
+                TextSettings.WordWrap = True
+                Text = 'Relative paths are resolved from the FF2P folder. F3/F4 are changed in Key bindings.'
+              end
+              object ViewerEditorMissingGroup: TLabel
+                Align = Top
+                Size.Height = 26.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 10.000000000000000000
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.Font.Style = [fsBold]
+                TextSettings.FontColor = xFF2563EB
+                TextSettings.VertAlign = Center
+                Text = 'Other viewer options'
+              end
+              object ViewerEditorMissingDivider: TRectangle
+                Align = Top
+                Size.Height = 1.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 2.000000000000000000
+                Margins.Bottom = 8.000000000000000000
+                Fill.Color = xFFE7ECF3
+                Stroke.Kind = None
+              end
+              object ViewerByTypeCheck: TCheckBox
+                Align = Top
+                Size.Height = 24.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Viewer by file type'
+                Enabled = False
+              end
+              object ViewerShiftF3Check: TCheckBox
+                Align = Top
+                Size.Height = 24.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Shift+F3 view'
+                Enabled = False
+              end
+              object ViewerAltF3Check: TCheckBox
+                Align = Top
+                Size.Height = 24.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Alt+F3 alternative viewer'
+                Enabled = False
+              end
+              object ViewerInternalCheck: TCheckBox
+                Align = Top
+                Size.Height = 24.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Internal viewer'
+                Enabled = False
+              end
+              object ViewerEditorMissingHint: TLabel
+                Align = Top
+                Size.Height = 18.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 10.000000000000000000
+                TextSettings.FontColor = xFF5B687A
+                Text = 'These options will appear with the feature.'
+              end
+              object ProgramDialog: TOpenDialog
+              end
+            end
             object MiscPage: TLayout
               Align = Client
               Visible = False

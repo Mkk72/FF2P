@@ -153,6 +153,13 @@ type
       const AContext: TOperationContext): TOperationOutcome;
   end;
 
+  TTestExternalProgramsView = class(TInterfacedObject, IExternalProgramsSettingsView)
+  public
+    Shown, Next: TExternalProgramSettings;
+    procedure ShowExternalPrograms(const ASettings: TExternalProgramSettings);
+    function SelectedExternalPrograms: TExternalProgramSettings;
+  end;
+
   TTestKeyBindingsView = class(TInterfacedObject, IKeyBindingsView)
   public
     Rows: TKeyBindingRows;
@@ -642,6 +649,10 @@ var
   Bindings: TArray<TSkinBinding>;
   Path, Report, Root, SettingsName, Viewer, Editor: string;
   Directory: Boolean;
+  ProviderPath: string;
+  DynamicAction: TExternalProgramAction;
+  Outcome: TOperationOutcome;
+  Output: TNoOutput;
 begin
   Registry := TCommandRegistry<TSkinBinding, TNoOutput>.Create;
   Dispatch := Registry;
@@ -683,12 +694,26 @@ begin
     (Launcher.Executable = Viewer) and (Launcher.FilePath = Path), 'F3 passes the complete UNC path to the viewer');
   Check(InvokeActionShortcut(Dispatch, Bindings, 'F4', nil) and
     (Launcher.Executable = Editor) and (Launcher.FilePath = Path), 'F4 passes the same cursor path to the selected editor');
+  ProviderPath := Viewer;
+  DynamicAction := TExternalProgramAction.CreateDynamic(Resolve, LaunchPort,
+    function: string
+    begin
+      Result := ProviderPath;
+    end, 'File required');
+  Outcome := DynamicAction.Execute(Bindings[0], Default(TOperationContext), Output);
+  Check((Outcome.Status = osSucceeded) and (Launcher.Executable = Viewer),
+    'the dynamic external action asks the provider for the viewer path');
+  ProviderPath := 'changed\viewer.exe';
+  Outcome := DynamicAction.Execute(Bindings[0], Default(TOperationContext), Output);
+  Check((Outcome.Status = osSucceeded) and
+    (Launcher.Executable = 'changed\viewer.exe'),
+    'changing the viewer setting updates the next external launch');
   Directory := True;
   Check(InvokeActionShortcut(Dispatch, Bindings, 'F4',
     procedure(AMessage: string)
     begin
       Report := AMessage;
-    end) and (Report = 'File required') and (Launcher.Calls = 2),
+    end) and (Report = 'File required') and (Launcher.Calls = 4),
     'directories do not launch external programs');
 end;
 
@@ -1405,6 +1430,17 @@ begin
   Result := TOperationOutcome.Create(osSucceeded);
 end;
 
+procedure TTestExternalProgramsView.ShowExternalPrograms(
+  const ASettings: TExternalProgramSettings);
+begin
+  Shown := ASettings;
+end;
+
+function TTestExternalProgramsView.SelectedExternalPrograms: TExternalProgramSettings;
+begin
+  Result := Next;
+end;
+
 procedure TTestKeyBindingsView.ShowKeyBindings(const ARows: TKeyBindingRows;
   const ASelectedId: string);
 begin
@@ -1810,6 +1846,56 @@ begin
     RemoveSmokeRoot(Root);
   end;
   Writeln('General Settings Tests Found: 5; Passed: 5');
+end;
+
+procedure CheckExternalProgramSettingsPage;
+var
+  View: TTestExternalProgramsView;
+  Page: TExternalProgramsSettingsPage;
+  Initial, Next, Applied, Loaded: TExternalProgramSettings;
+  Changes: Integer;
+  Root, FileName, Viewer, Editor: string;
+begin
+  Initial := DefaultExternalProgramSettings;
+  View := TTestExternalProgramsView.Create;
+  Changes := 0;
+  Applied := Initial;
+  Page := TExternalProgramsSettingsPage.Create(View, Initial,
+    procedure(ASettings: TExternalProgramSettings)
+    begin
+      Applied := ASettings;
+      Inc(Changes);
+    end);
+  Page.Load;
+  Check((View.Shown.Viewer = DefaultViewerProgram) and
+    (View.Shown.Editor = DefaultEditorProgram),
+    'external programs page shows the packaged defaults');
+  Next := Initial;
+  Next.Viewer := 'view\Other.exe';
+  Next.Editor := 'edit\Other.exe';
+  View.Next := Next;
+  Page.Changed;
+  Check((Changes = 1) and (Applied.Viewer = 'view\Other.exe') and
+    (Applied.Editor = 'edit\Other.exe'),
+    'external programs page applies both program paths');
+  Page.Reset;
+  Check((Changes = 2) and (View.Shown.Viewer = DefaultViewerProgram) and
+    (View.Shown.Editor = DefaultEditorProgram),
+    'external programs reset restores the default paths');
+  Root := CreateSmokeRoot('ExternalProgramSettings');
+  try
+    FileName := TPath.Combine(Root, 'ff2p.ini');
+    SaveExternalProgramSettings(FileName, Next);
+    Loaded := LoadExternalProgramSettings(FileName);
+    LoadExternalProgramPaths(FileName, Viewer, Editor);
+    Check((Loaded.Viewer = 'view\Other.exe') and
+      (Loaded.Editor = 'edit\Other.exe') and
+      (Viewer = 'view\Other.exe') and (Editor = 'edit\Other.exe'),
+      'external program settings round-trip through ff2p.ini');
+  finally
+    RemoveSmokeRoot(Root);
+  end;
+  Writeln('External Program Settings Tests Found: 4; Passed: 4');
 end;
 
 procedure CheckMultiRename;
@@ -2273,6 +2359,7 @@ begin
   CheckFileFormats;
   CheckFormatsSettingsPage;
   CheckGeneralSettings;
+  CheckExternalProgramSettingsPage;
   CheckMultiRename;
   CheckKeyBindings;
   CheckSettingsSchema;

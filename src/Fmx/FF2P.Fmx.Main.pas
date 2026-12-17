@@ -23,6 +23,7 @@ uses
   FF2P.Presentation.FileView,
   FF2P.Presentation.Settings,
   FF2P.Presentation.MultiRename,
+  FF2P.Presentation.ExternalPrograms,
   FF2P.Storage.MultiRenameTemplates,
   FF2P.Core.Archives,
   FF2P.Core.Operations,
@@ -973,6 +974,10 @@ begin
   Bindings.FileFormats := FFormatSettings;
   Bindings.General := FGeneralSettings;
   if SettingsFile <> '' then
+    Bindings.ExternalPrograms := LoadExternalProgramSettings(SettingsFile)
+  else
+    Bindings.ExternalPrograms := DefaultExternalProgramSettings;
+  if SettingsFile <> '' then
     Bindings.LanguageCode := LoadUiLanguageCode(SettingsFile)
   else
     Bindings.LanguageCode := 'en';
@@ -1061,6 +1066,12 @@ begin
       SetGeneralSettings(ASettings);
       if SettingsFile <> '' then
         SaveGeneralSettings(SettingsFile, FGeneralSettings);
+    end;
+  Bindings.OnExternalProgramsChanged :=
+    procedure(ASettings: TExternalProgramSettings)
+    begin
+      if SettingsFile <> '' then
+        SaveExternalProgramSettings(SettingsFile, ASettings);
     end;
   Dialog := TSettingsForm.Create(Self);
   try

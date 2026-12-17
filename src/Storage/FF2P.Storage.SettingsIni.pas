@@ -81,6 +81,9 @@ type
 
 procedure SaveIniAtomically(AIni: TMemIniFile; const AFileName: string);
 procedure LoadExternalProgramPaths(const AFileName: string; out AViewer, AEditor: string);
+function LoadExternalProgramSettings(const AFileName: string): TExternalProgramSettings;
+procedure SaveExternalProgramSettings(const AFileName: string;
+  const ASettings: TExternalProgramSettings);
 function LoadCommandShell(const AFileName: string): string;
 function LoadUiLanguageCode(const AFileName: string): string;
 procedure SaveUiLanguageCode(const AFileName, ACode: string);
@@ -857,12 +860,41 @@ end;
 
 procedure LoadExternalProgramPaths(const AFileName: string; out AViewer, AEditor: string);
 var
+  Settings: TExternalProgramSettings;
+begin
+  Settings := LoadExternalProgramSettings(AFileName);
+  AViewer := Settings.Viewer;
+  AEditor := Settings.Editor;
+end;
+
+function LoadExternalProgramSettings(const AFileName: string): TExternalProgramSettings;
+var
+  Ini: TMemIniFile;
+begin
+  Result := DefaultExternalProgramSettings;
+  if not TFile.Exists(AFileName) then
+    Exit;
+  Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
+  try
+    Result.Viewer := Ini.ReadString('ExternalPrograms', 'Viewer',
+      Result.Viewer).Trim;
+    Result.Editor := Ini.ReadString('ExternalPrograms', 'Editor',
+      Result.Editor).Trim;
+  finally
+    Ini.Free;
+  end;
+end;
+
+procedure SaveExternalProgramSettings(const AFileName: string;
+  const ASettings: TExternalProgramSettings);
+var
   Ini: TMemIniFile;
 begin
   Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
   try
-    AViewer := Ini.ReadString('ExternalPrograms', 'Viewer', DefaultViewerProgram).Trim;
-    AEditor := Ini.ReadString('ExternalPrograms', 'Editor', DefaultEditorProgram).Trim;
+    Ini.WriteString('ExternalPrograms', 'Viewer', ASettings.Viewer.Trim);
+    Ini.WriteString('ExternalPrograms', 'Editor', ASettings.Editor.Trim);
+    Ini.UpdateFile;
   finally
     Ini.Free;
   end;

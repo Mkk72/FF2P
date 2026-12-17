@@ -16,10 +16,12 @@ uses
   FMX.Objects,
   FMX.StdCtrls,
   FMX.Edit,
+  FMX.Dialogs,
   FMX.NumberBox,
   FF2P.Fmx.SettingsNavItem,
   FF2P.Fmx.SettingsNavGroup,
   FF2P.Presentation.FileView,
+  FF2P.Presentation.ExternalPrograms,
   FF2P.Presentation.KeyBindings,
   FF2P.Presentation.Language,
   FF2P.Presentation.Settings,
@@ -29,7 +31,8 @@ type
   TSettingsForm = class(TForm, ISettingsView, IBarsSettingsView,
     IFilePanelsSettingsView, IIconsSettingsView, IIgnoreListSettingsView,
     IFontsSettingsView, IColorsSettingsView,
-    IFormatsSettingsView, IGeneralSettingsView, ILanguageSettingsView,
+    IFormatsSettingsView, IGeneralSettingsView, IExternalProgramsSettingsView,
+    ILanguageSettingsView,
     ISkinSettingsView, IMiscSettingsView)
     Background: TRectangle;
     ContentLayout: TLayout;
@@ -170,6 +173,26 @@ type
     GeneralAutoCompleteCheck: TCheckBox;
     GeneralNtfsCheck: TCheckBox;
     GeneralMissingHint: TLabel;
+    ViewerEditorPage: TLayout;
+    ViewerEditorGroup: TLabel;
+    ViewerEditorDivider: TRectangle;
+    ViewerRow: TLayout;
+    ViewerLabel: TLabel;
+    ViewerEdit: TEdit;
+    ViewerBrowseButton: TButton;
+    EditorRow: TLayout;
+    EditorLabel: TLabel;
+    EditorEdit: TEdit;
+    EditorBrowseButton: TButton;
+    ViewerEditorHint: TLabel;
+    ViewerEditorMissingGroup: TLabel;
+    ViewerEditorMissingDivider: TRectangle;
+    ViewerByTypeCheck: TCheckBox;
+    ViewerShiftF3Check: TCheckBox;
+    ViewerAltF3Check: TCheckBox;
+    ViewerInternalCheck: TCheckBox;
+    ViewerEditorMissingHint: TLabel;
+    ProgramDialog: TOpenDialog;
     IgnoreListPage: TLayout;
     IgnoreGroup: TLabel;
     IgnoreDivider: TRectangle;
@@ -232,6 +255,9 @@ type
     procedure FormatsChange(Sender: TObject);
     procedure IconsChange(Sender: TObject);
     procedure GeneralChange(Sender: TObject);
+    procedure ExternalProgramsChange(Sender: TObject);
+    procedure ViewerBrowseClick(Sender: TObject);
+    procedure EditorBrowseClick(Sender: TObject);
     procedure ColorsChange(Sender: TObject);
     procedure LanguageChange(Sender: TObject);
     procedure SkinChange(Sender: TObject);
@@ -298,6 +324,8 @@ type
     function SelectedIcons(const ACurrent: TFileViewSettings): TFileViewSettings;
     procedure ShowGeneralSettings(const ASettings: TGeneralSettings);
     function SelectedGeneralSettings: TGeneralSettings;
+    procedure ShowExternalPrograms(const ASettings: TExternalProgramSettings);
+    function SelectedExternalPrograms: TExternalProgramSettings;
     procedure ShowLanguage(const AOptions: TLanguageOptions; const ACode: string);
     function SelectedLanguageCode: string;
   end;
@@ -490,6 +518,26 @@ begin
     'NTFS time correction');
   GeneralMissingHint.Text := UiText(FLanguage, 'settings.general.missing_hint',
     'These options will appear with the feature.');
+  ViewerEditorGroup.Text := UiText(FLanguage, 'settings.group.viewer_editor',
+    'External viewer and editor');
+  ViewerLabel.Text := UiText(FLanguage, 'settings.viewer_editor.viewer', 'Viewer program');
+  EditorLabel.Text := UiText(FLanguage, 'settings.viewer_editor.editor', 'Editor program');
+  ViewerBrowseButton.Text := UiText(FLanguage, 'settings.viewer_editor.browse', 'Browse...');
+  EditorBrowseButton.Text := UiText(FLanguage, 'settings.viewer_editor.browse', 'Browse...');
+  ViewerEditorHint.Text := UiText(FLanguage, 'settings.viewer_editor.hint',
+    'Relative paths are resolved from the FF2P folder. F3/F4 are changed in Key bindings.');
+  ViewerEditorMissingGroup.Text := UiText(FLanguage, 'settings.viewer_editor.missing_group',
+    'Other viewer options');
+  ViewerByTypeCheck.Text := UiText(FLanguage, 'settings.viewer_editor.missing_types',
+    'Viewer by file type');
+  ViewerShiftF3Check.Text := UiText(FLanguage, 'settings.viewer_editor.missing_shift_f3',
+    'Shift+F3 view');
+  ViewerAltF3Check.Text := UiText(FLanguage, 'settings.viewer_editor.missing_alt_f3',
+    'Alt+F3 alternative viewer');
+  ViewerInternalCheck.Text := UiText(FLanguage, 'settings.viewer_editor.missing_internal',
+    'Internal viewer');
+  ViewerEditorMissingHint.Text := UiText(FLanguage, 'settings.viewer_editor.missing_hint',
+    'These options will appear with the feature.');
   MiscGroup.Text := UiText(FLanguage, 'settings.group.misc', 'Confirmation');
   ConfirmRecycleCheck.Text := UiText(FLanguage, 'settings.misc.confirm_recycle',
     'Ask before moving items to Recycle Bin');
@@ -573,7 +621,9 @@ begin
   FKeyBindingModel := TKeyBindingsModel.Create(ABindings.KeyBindings,
     ABindings.KeyBindingOverrides);
   FOnKeyBindingsChanged := ABindings.OnKeyBindingsChanged;
-  SetLength(FPages, 10);
+  ViewerEdit.OnChange := ExternalProgramsChange;
+  EditorEdit.OnChange := ExternalProgramsChange;
+  SetLength(FPages, 11);
   FPages[0] := TViewWindowSettingsPage.Create(Self, ABindings.Bars,
     ABindings.OnBarsChanged, Self, ABindings.Skins, ABindings.ActiveSkin,
     ABindings.OnSkinChanged);
@@ -595,6 +645,8 @@ begin
     ABindings.OnFileViewChanged);
   FPages[9] := TGeneralSettingsPage.Create(Self, ABindings.General,
     ABindings.OnGeneralChanged);
+  FPages[10] := TExternalProgramsSettingsPage.Create(Self, ABindings.ExternalPrograms,
+    ABindings.OnExternalProgramsChanged);
   FPresenter := TSettingsPresenter.Create(Self, FLanguage, FPages);
   FPresenter.Initialize;
 end;
@@ -646,6 +698,35 @@ begin
   if FUpdatingPage then
     Exit;
   NotifyPageChanged;
+end;
+
+procedure TSettingsForm.ExternalProgramsChange(Sender: TObject);
+begin
+  if FUpdatingPage then
+    Exit;
+  NotifyPageChanged;
+end;
+
+procedure TSettingsForm.ViewerBrowseClick(Sender: TObject);
+begin
+  ProgramDialog.Filter := 'Programs|*.exe|All files|*.*';
+  ProgramDialog.FileName := ViewerEdit.Text;
+  if ProgramDialog.Execute then
+  begin
+    ViewerEdit.Text := ProgramDialog.FileName;
+    NotifyPageChanged;
+  end;
+end;
+
+procedure TSettingsForm.EditorBrowseClick(Sender: TObject);
+begin
+  ProgramDialog.Filter := 'Programs|*.exe|All files|*.*';
+  ProgramDialog.FileName := EditorEdit.Text;
+  if ProgramDialog.Execute then
+  begin
+    EditorEdit.Text := ProgramDialog.FileName;
+    NotifyPageChanged;
+  end;
 end;
 
 procedure TSettingsForm.ColorsChange(Sender: TObject);
@@ -744,7 +825,7 @@ end;
 function TSettingsForm.PageLinks: TArray<TControl>;
 begin
   Result := [ViewBarsPage, FilePanelsPage, IconsPage, FontsPage, IgnoreListPage,
-    ColorsPage, LanguagePage, MiscPage, FormatsPage, GeneralPage];
+    ColorsPage, LanguagePage, MiscPage, FormatsPage, GeneralPage, ViewerEditorPage];
 end;
 
 function TSettingsForm.PageIds: TArray<string>;
@@ -752,7 +833,7 @@ begin
   Result := [SettingsViewWindowSectionId, SettingsFilePanelsSectionId,
     SettingsIconsSectionId, SettingsFontsSectionId, SettingsIgnoreListSectionId,
     SettingsColorsSectionId, SettingsLanguageSectionId, SettingsMiscSectionId,
-    SettingsFormatsSectionId, SettingsGeneralSectionId];
+    SettingsFormatsSectionId, SettingsGeneralSectionId, SettingsViewerEditorSectionId];
 end;
 
 procedure TSettingsForm.ShowSections(const AItems: TSettingsSectionItems;
@@ -1158,6 +1239,23 @@ begin
   finally
     FUpdatingPage := False;
   end;
+end;
+
+procedure TSettingsForm.ShowExternalPrograms(const ASettings: TExternalProgramSettings);
+begin
+  FUpdatingPage := True;
+  try
+    ViewerEdit.Text := ASettings.Viewer;
+    EditorEdit.Text := ASettings.Editor;
+  finally
+    FUpdatingPage := False;
+  end;
+end;
+
+function TSettingsForm.SelectedExternalPrograms: TExternalProgramSettings;
+begin
+  Result.Viewer := ViewerEdit.Text;
+  Result.Editor := EditorEdit.Text;
 end;
 
 function TSettingsForm.SelectedGeneralSettings: TGeneralSettings;

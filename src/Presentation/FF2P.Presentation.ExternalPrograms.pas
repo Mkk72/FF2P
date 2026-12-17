@@ -14,6 +14,12 @@ const
   DefaultEditorProgram = 'Modules\Editor\Npp\notepad++.exe';
 
 type
+  TExternalProgramSettings = record
+    Viewer, Editor: string;
+  end;
+
+  TExternalProgramPathProvider = reference to function: string;
+
   IExternalProgramLauncher = interface
     function Launch(const AExecutable: string; const AFile: TFileLocation): TOperationOutcome;
   end;
@@ -25,12 +31,18 @@ type
     FSource: TFileCursorSource;
     FLauncher: IExternalProgramLauncher;
     FExecutable, FNoFileMessage: string;
+    FExecutableProvider: TExternalProgramPathProvider;
   public
     constructor Create(const ASource: TFileCursorSource; const ALauncher: IExternalProgramLauncher;
       const AExecutable, ANoFileMessage: string);
+    constructor CreateDynamic(const ASource: TFileCursorSource;
+      const ALauncher: IExternalProgramLauncher;
+      const AExecutable: TExternalProgramPathProvider; const ANoFileMessage: string);
     function Execute(const AInput: TSkinBinding; const AContext: TOperationContext;
       out AOutput: TNoOutput): TOperationOutcome;
   end;
+
+function DefaultExternalProgramSettings: TExternalProgramSettings;
 
 implementation
 
@@ -44,17 +56,38 @@ begin
   FNoFileMessage := ANoFileMessage;
 end;
 
+constructor TExternalProgramAction.CreateDynamic(const ASource: TFileCursorSource;
+  const ALauncher: IExternalProgramLauncher;
+  const AExecutable: TExternalProgramPathProvider; const ANoFileMessage: string);
+begin
+  inherited Create;
+  FSource := ASource;
+  FLauncher := ALauncher;
+  FExecutableProvider := AExecutable;
+  FNoFileMessage := ANoFileMessage;
+end;
+
 function TExternalProgramAction.Execute(const AInput: TSkinBinding;
   const AContext: TOperationContext; out AOutput: TNoOutput): TOperationOutcome;
 var
   Entry: TFileEntry;
+  Executable: string;
 begin
   AOutput := Default(TNoOutput);
   if Assigned(AContext.Cancellation) and AContext.Cancellation.IsCancellationRequested then
     Exit(TOperationOutcome.Create(osCancelled));
   if not FSource(AInput.Source, Entry) or Entry.IsDirectory or (Entry.Location.Path = '') then
     Exit(TOperationOutcome.Create(osFailed, FNoFileMessage));
-  Result := FLauncher.Launch(FExecutable, Entry.Location);
+  Executable := FExecutable;
+  if Assigned(FExecutableProvider) then
+    Executable := FExecutableProvider();
+  Result := FLauncher.Launch(Executable, Entry.Location);
+end;
+
+function DefaultExternalProgramSettings: TExternalProgramSettings;
+begin
+  Result.Viewer := DefaultViewerProgram;
+  Result.Editor := DefaultEditorProgram;
 end;
 
 end.
