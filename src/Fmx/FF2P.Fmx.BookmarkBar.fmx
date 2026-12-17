@@ -67,6 +67,11 @@ object BookmarkBarFrame: TBookmarkBarFrame
     Interval = 220
     OnTimer = DragHoverTick
   end
+  object AutoCloseTimer: TTimer
+    Enabled = False
+    Interval = 700
+    OnTimer = AutoCloseTick
+  end
   object BookmarkContextMenu: TPopupMenu
     object RenameBookmarkItem: TMenuItem
       Text = 'Rename'

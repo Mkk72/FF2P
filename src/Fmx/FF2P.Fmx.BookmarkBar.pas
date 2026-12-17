@@ -44,11 +44,13 @@ type
     CutBookmarkItem: TMenuItem;
     RenameBookmarkItem: TMenuItem;
     NewBookmarkFolderItem: TMenuItem;
-    DragHoverTimer: TTimer;
+  DragHoverTimer: TTimer;
+  AutoCloseTimer: TTimer;
     PasteBookmarkItem: TMenuItem;
     DeleteBookmarkItem: TMenuItem;
     EditBookmarkItem: TMenuItem;
-    procedure DragHoverTick(Sender: TObject);
+  procedure DragHoverTick(Sender: TObject);
+  procedure AutoCloseTick(Sender: TObject);
     procedure CutBookmarkClick(Sender: TObject);
     procedure RenameBookmarkClick(Sender: TObject);
     procedure NewBookmarkFolderClick(Sender: TObject);
@@ -83,7 +85,10 @@ type
     procedure HoverButton(Sender: TObject);
     procedure LeaveButton(Sender: TObject);
     procedure OpenMenu(AButton: TRectangle; ALevel: Integer);
-    procedure TrimMenus(AKeep: Integer);
+  procedure TrimMenus(AKeep: Integer);
+  procedure ScheduleAutoClose;
+  procedure CancelAutoClose;
+  procedure MenuMouseEnter(Sender: TObject);
     procedure ResizePopup;
     procedure ConfigureDrop(AControl: TControl; const ATarget: string);
     procedure ApplyPendingDrops;
@@ -453,6 +458,7 @@ var
 begin
   Button := TRectangle(Sender);
   TBookmarkButtonFrame(Button.Owner).ShowHover(True);
+  CancelAutoClose;
   Index := BookmarkIndex(FItems, Button.TagString);
   if (Index >= 0) and (FItems[Index].Kind = bkFolder) then
     OpenMenu(Button, Button.Tag + 1)
@@ -463,6 +469,35 @@ end;
 procedure TBookmarkBarFrame.LeaveButton(Sender: TObject);
 begin
   TBookmarkButtonFrame(TRectangle(Sender).Owner).ShowHover(False);
+  ScheduleAutoClose;
+end;
+
+procedure TBookmarkBarFrame.AutoCloseTick(Sender: TObject);
+begin
+  AutoCloseTimer.Enabled := False;
+  if Assigned(GroupPopup) then
+    GroupPopup.IsOpen := False;
+  TrimMenus(0);
+end;
+
+procedure TBookmarkBarFrame.ScheduleAutoClose;
+begin
+  if Assigned(AutoCloseTimer) and Assigned(GroupPopup) and GroupPopup.IsOpen then
+  begin
+    AutoCloseTimer.Enabled := False;
+    AutoCloseTimer.Enabled := True;
+  end;
+end;
+
+procedure TBookmarkBarFrame.CancelAutoClose;
+begin
+  if Assigned(AutoCloseTimer) then
+    AutoCloseTimer.Enabled := False;
+end;
+
+procedure TBookmarkBarFrame.MenuMouseEnter(Sender: TObject);
+begin
+  CancelAutoClose;
 end;
 
 procedure TBookmarkBarFrame.TopClick(Sender: TObject);
@@ -515,6 +550,8 @@ begin
   Menu.Card.Padding.Bottom := FSettings.PaddingBottom;
   Menu.Card.Padding.Left := FSettings.PaddingLeft;
   Menu.Card.Padding.Right := FSettings.PaddingRight;
+  Menu.OnMouseEnter := MenuMouseEnter;
+  Menu.Card.OnMouseEnter := MenuMouseEnter;
   ConfigureDrop(Menu, AButton.TagString);
   ConfigureDrop(Menu.Card, AButton.TagString);
   ConfigureDrop(Menu.Scroll, AButton.TagString);
