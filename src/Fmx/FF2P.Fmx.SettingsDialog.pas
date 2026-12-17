@@ -349,6 +349,7 @@ type
     FVisibleIds: TArray<string>;
     FVisibleGroupTitles: TArray<string>;
     FNavItems: TArray<TSettingsNavItem>;
+    FNavGroups: TArray<TSettingsNavGroup>;
     FNavNodes: TArray<TFmxObject>;
     FUpdatingPage: Boolean;
     FActiveSectionId: string;
@@ -362,6 +363,7 @@ type
     FOnKeyBindingsChanged: TProc<TKeyBindingOverrides>;
     procedure SectionItemClick(Sender: TObject);
     procedure ClearNavItems;
+    procedure UpdateNavItems(const AItems: TSettingsSectionItems);
     function SameSections(const AItems: TSettingsSectionItems): Boolean;
     function PageLinks: TArray<TControl>;
     function PageIds: TArray<string>;
@@ -1009,6 +1011,7 @@ begin
   for Index := High(FNavNodes) downto 0 do
     FreeAndNil(FNavNodes[Index]);
   SetLength(FNavNodes, 0);
+  SetLength(FNavGroups, 0);
   SetLength(FNavItems, 0);
   SetLength(FVisibleIds, 0);
   SetLength(FVisibleGroupTitles, 0);
@@ -1023,9 +1026,35 @@ begin
     Exit;
   for Index := 0 to High(AItems) do
     if (AItems[Index].Id <> FVisibleIds[Index]) or
-       (AItems[Index].Title <> FNavItems[Index].Title) or
-       (AItems[Index].GroupTitle <> FVisibleGroupTitles[Index]) then
+       ((AItems[Index].GroupTitle <> '') <>
+        (FVisibleGroupTitles[Index] <> '')) then
       Exit(False);
+end;
+
+procedure TSettingsForm.UpdateNavItems(const AItems: TSettingsSectionItems);
+var
+  Index, GroupIndex: Integer;
+  Item: TSettingsSectionItem;
+  LastGroup: string;
+begin
+  GroupIndex := -1;
+  LastGroup := #0;
+  for Index := 0 to High(AItems) do
+  begin
+    Item := AItems[Index];
+    FVisibleIds[Index] := Item.Id;
+    FVisibleGroupTitles[Index] := Item.GroupTitle;
+    if (Item.GroupTitle <> '') and (Item.GroupTitle <> LastGroup) then
+    begin
+      Inc(GroupIndex);
+      if (GroupIndex < Length(FNavGroups)) and
+        (FNavGroups[GroupIndex].CaptionLabel.Text <> Item.GroupTitle) then
+        FNavGroups[GroupIndex].ShowGroup(Item.GroupTitle);
+      LastGroup := Item.GroupTitle;
+    end;
+    if FNavItems[Index].Title <> Item.Title then
+      FNavItems[Index].ShowItem(Item.Title, False);
+  end;
 end;
 
 function TSettingsForm.PageLinks: TArray<TControl>;
@@ -1057,6 +1086,7 @@ begin
   FActiveSectionId := AActiveId;
   if not SameSections(AItems) then
   begin
+    SectionsScroll.ViewportPosition := PointF(0, 0);
     ClearNavItems;
     SetLength(FVisibleIds, Length(AItems));
     SetLength(FVisibleGroupTitles, Length(AItems));
@@ -1074,6 +1104,8 @@ begin
         GroupFrame.ShowGroup(Item.GroupTitle);
         SetLength(FNavNodes, Length(FNavNodes) + 1);
         FNavNodes[High(FNavNodes)] := GroupFrame;
+        SetLength(FNavGroups, Length(FNavGroups) + 1);
+        FNavGroups[High(FNavGroups)] := GroupFrame;
         LastGroup := Item.GroupTitle;
       end;
       NavItem := TSettingsNavItem.Create(nil);
@@ -1088,7 +1120,9 @@ begin
       FNavItems[High(FNavItems)] := NavItem;
     end;
     SectionsScroll.ViewportPosition := PointF(0, 0);
-  end;
+  end
+  else
+    UpdateNavItems(AItems);
   for Index := 0 to High(FNavItems) do
     FNavItems[Index].SetActive(FVisibleIds[Index] = AActiveId);
 end;
