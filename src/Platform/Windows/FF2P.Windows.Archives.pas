@@ -11,6 +11,7 @@ type
   TWindowsArchiveEngine = class(TInterfacedObject, IArchiveEngine)
   private
     FBaseDirectory: string;
+    FSettings: TArchiveSettings;
     FProgress: TArchiveProgressHandler;
     FLastPercent: Integer;
     function SevenZipPath: string;
@@ -19,7 +20,9 @@ type
       out AExitCode: Cardinal): Boolean;
     procedure ParseLastPercent(const AText: string);
   public
-    constructor Create(const ABaseDirectory: string);
+    constructor Create(const ABaseDirectory: string); overload;
+    constructor Create(const ABaseDirectory: string;
+      const ASettings: TArchiveSettings); overload;
     function Pack(const ARequest: TArchivePackRequest): TOperationOutcome;
     function Extract(const ARequest: TArchiveExtractRequest): TOperationOutcome;
     procedure SetProgressHandler(const AHandler: TArchiveProgressHandler);
@@ -35,12 +38,28 @@ uses
 
 constructor TWindowsArchiveEngine.Create(const ABaseDirectory: string);
 begin
+  Create(ABaseDirectory, DefaultArchiveSettings);
+end;
+
+constructor TWindowsArchiveEngine.Create(const ABaseDirectory: string;
+  const ASettings: TArchiveSettings);
+begin
   inherited Create;
   FBaseDirectory := ABaseDirectory;
+  FSettings := ASettings;
 end;
 
 function TWindowsArchiveEngine.SevenZipPath: string;
+var
+  Configured: string;
 begin
+  Configured := FSettings.SevenZipPath.Trim;
+  if Configured <> '' then
+  begin
+    if ExtractFileDrive(Configured) = '' then
+      Configured := TPath.Combine(FBaseDirectory, Configured);
+    Exit(Configured);
+  end;
   if SizeOf(Pointer) = 8 then
     Result := TPath.Combine(FBaseDirectory, 'Modules\Total7zip\64\7z.exe')
   else
@@ -267,6 +286,8 @@ begin
             IntToStr(Max(0, Min(9, ARequest.Compression))) + ' -y -scsUTF-8 ';
           if Assigned(FProgress) then
             Params := Params + '-bsp1 ';
+          if FSettings.SevenZipThreads > 0 then
+            Params := Params + '-mmt=' + IntToStr(FSettings.SevenZipThreads) + ' ';
           if (ARequest.Format = af7z) and ARequest.Sfx then
             Params := Params + '-sfx"' + ExtractFilePath(Tool) + '7z.sfx" ';
           if ARequest.Password <> '' then

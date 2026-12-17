@@ -21,6 +21,7 @@ uses
   FF2P.Fmx.SettingsNavItem,
   FF2P.Fmx.SettingsNavGroup,
   FF2P.Presentation.FileView,
+  FF2P.Core.Archives,
   FF2P.Presentation.ExternalPrograms,
   FF2P.Presentation.PathHistory,
   FF2P.Presentation.KeyBindings,
@@ -33,7 +34,8 @@ type
     IFilePanelsSettingsView, IIconsSettingsView, IIgnoreListSettingsView,
     IFontsSettingsView, IColorsSettingsView,
     IFormatsSettingsView, IGeneralSettingsView, IExternalProgramsSettingsView,
-    IDirectoryHistorySettingsView, IDirectoryWatchSettingsView, ILanguageSettingsView,
+    IDirectoryHistorySettingsView, IDirectoryWatchSettingsView, IArchiveSettingsView,
+    ILanguageSettingsView,
     ISkinSettingsView, IMiscSettingsView)
     Background: TRectangle;
     ContentLayout: TLayout;
@@ -226,6 +228,41 @@ type
     AutoRefreshNotificationCheck: TCheckBox;
     AutoRefreshDelayCheck: TCheckBox;
     AutoRefreshMissingHint: TLabel;
+    ZipPage: TLayout;
+    ZipGroup: TLabel;
+    ZipDivider: TRectangle;
+    ZipLevelRow: TLayout;
+    ZipLevelLabel: TLabel;
+    ZipLevelBox: TNumberBox;
+    ZipHint: TLabel;
+    ZipMissingGroup: TLabel;
+    ZipMissingDivider: TRectangle;
+    Zip83Check: TCheckBox;
+    ZipDamagedCheck: TCheckBox;
+    ZipUnicodeCheck: TCheckBox;
+    ZipMissingHint: TLabel;
+    SevenZipPage: TLayout;
+    SevenZipGroup: TLabel;
+    SevenZipDivider: TRectangle;
+    SevenZipPathRow: TLayout;
+    SevenZipPathLabel: TLabel;
+    SevenZipBrowseButton: TButton;
+    SevenZipPathEdit: TEdit;
+    SevenZipLevelRow: TLayout;
+    SevenZipLevelLabel: TLabel;
+    SevenZipLevelBox: TNumberBox;
+    SevenZipThreadsRow: TLayout;
+    SevenZipThreadsLabel: TLabel;
+    SevenZipThreadsBox: TNumberBox;
+    SevenZipHint: TLabel;
+    SevenZipMissingGroup: TLabel;
+    SevenZipMissingDivider: TRectangle;
+    SevenZipAlgorithmCheck: TCheckBox;
+    SevenZipDictionaryCheck: TCheckBox;
+    SevenZipSolidCheck: TCheckBox;
+    SevenZipEncryptNamesCheck: TCheckBox;
+    SevenZipMemoryLabel: TLabel;
+    SevenZipMissingHint: TLabel;
     IgnoreListPage: TLayout;
     IgnoreGroup: TLabel;
     IgnoreDivider: TRectangle;
@@ -291,6 +328,9 @@ type
     procedure ExternalProgramsChange(Sender: TObject);
     procedure DirectoryHistoryChange(Sender: TObject);
     procedure DirectoryWatchChange(Sender: TObject);
+    procedure ZipChange(Sender: TObject);
+    procedure SevenZipChange(Sender: TObject);
+    procedure SevenZipBrowseClick(Sender: TObject);
     procedure ViewerBrowseClick(Sender: TObject);
     procedure EditorBrowseClick(Sender: TObject);
     procedure ColorsChange(Sender: TObject);
@@ -317,6 +357,7 @@ type
     FLanguageCodes: TArray<string>;
     FFileViewState: TFileViewSettingsState;
     FAppearanceState: TFilePanelAppearanceState;
+    FArchiveState: TArchiveSettingsState;
     FKeyBindingModel: TKeyBindingsModel;
     FOnKeyBindingsChanged: TProc<TKeyBindingOverrides>;
     procedure SectionItemClick(Sender: TObject);
@@ -365,6 +406,10 @@ type
     function SelectedDirectoryHistory: TDirectoryHistorySettings;
     procedure ShowDirectoryWatch(const ASettings: TDirectoryWatchSettings);
     function SelectedDirectoryWatch: TDirectoryWatchSettings;
+    procedure ShowArchiveSettings(const ASettings: TArchiveSettings;
+      AKind: TArchiveSettingsKind);
+    function SelectedArchiveSettings(const ACurrent: TArchiveSettings;
+      AKind: TArchiveSettingsKind): TArchiveSettings;
     procedure ShowLanguage(const AOptions: TLanguageOptions; const ACode: string);
     function SelectedLanguageCode: string;
   end;
@@ -384,6 +429,7 @@ begin
   FreeAndNil(FPresenter);
   FreeAndNil(FFileViewState);
   FreeAndNil(FAppearanceState);
+  FreeAndNil(FArchiveState);
   inherited;
 end;
 
@@ -619,6 +665,35 @@ begin
     'Refresh delay');
   AutoRefreshMissingHint.Text := UiText(FLanguage, 'settings.auto_refresh.missing_hint',
     'These options will appear with the feature.');
+  ZipGroup.Text := UiText(FLanguage, 'settings.group.zip', 'ZIP archiver');
+  ZipLevelLabel.Text := UiText(FLanguage, 'settings.zip.level', 'Compression level');
+  ZipHint.Text := UiText(FLanguage, 'settings.zip.hint',
+    'Default compression level for new ZIP archives.');
+  ZipMissingGroup.Text := UiText(FLanguage, 'settings.zip.missing_group', 'Other ZIP options');
+  Zip83Check.Text := UiText(FLanguage, 'settings.zip.missing_83', 'Use 8.3 names');
+  ZipDamagedCheck.Text := UiText(FLanguage, 'settings.zip.missing_damaged',
+    'Handle incomplete/damaged archives');
+  ZipUnicodeCheck.Text := UiText(FLanguage, 'settings.zip.missing_unicode', 'Unicode names');
+  ZipMissingHint.Text := UiText(FLanguage, 'settings.zip.missing_hint',
+    'These options will appear with the feature.');
+  SevenZipGroup.Text := UiText(FLanguage, 'settings.group.7zip', '7-Zip archiver');
+  SevenZipPathLabel.Text := UiText(FLanguage, 'settings.7zip.path', '7-Zip program');
+  SevenZipBrowseButton.Text := UiText(FLanguage, 'settings.7zip.browse', 'Browse...');
+  SevenZipLevelLabel.Text := UiText(FLanguage, 'settings.7zip.level', 'Compression level');
+  SevenZipThreadsLabel.Text := UiText(FLanguage, 'settings.7zip.threads', 'Threads (0 = auto)');
+  SevenZipHint.Text := UiText(FLanguage, 'settings.7zip.hint',
+    'The path is relative to the FF2P folder. Threads apply to 7z/ZIP/TAR packing.');
+  SevenZipMissingGroup.Text := UiText(FLanguage, 'settings.7zip.missing_group',
+    'Other 7-Zip options');
+  SevenZipAlgorithmCheck.Text := UiText(FLanguage, 'settings.7zip.missing_algorithm', 'Algorithm');
+  SevenZipDictionaryCheck.Text := UiText(FLanguage, 'settings.7zip.missing_dictionary', 'Dictionary size');
+  SevenZipSolidCheck.Text := UiText(FLanguage, 'settings.7zip.missing_solid', 'Solid block');
+  SevenZipEncryptNamesCheck.Text := UiText(FLanguage, 'settings.7zip.missing_encrypt_names',
+    'Encrypt file names');
+  SevenZipMemoryLabel.Text := UiText(FLanguage, 'settings.7zip.missing_memory',
+    'Memory usage is shown only.');
+  SevenZipMissingHint.Text := UiText(FLanguage, 'settings.7zip.missing_hint',
+    'These options will appear with the feature.');
   MiscGroup.Text := UiText(FLanguage, 'settings.group.misc', 'Confirmation');
   ConfirmRecycleCheck.Text := UiText(FLanguage, 'settings.misc.confirm_recycle',
     'Ask before moving items to Recycle Bin');
@@ -699,12 +774,14 @@ begin
   FreeAndNil(FAppearanceState);
   FFileViewState := TFileViewSettingsState.Create(ABindings.FileView);
   FAppearanceState := TFilePanelAppearanceState.Create(ABindings.Appearance);
+  FArchiveState := TArchiveSettingsState.Create(ABindings.Archive);
   FKeyBindingModel := TKeyBindingsModel.Create(ABindings.KeyBindings,
     ABindings.KeyBindingOverrides);
   FOnKeyBindingsChanged := ABindings.OnKeyBindingsChanged;
   ViewerEdit.OnChange := ExternalProgramsChange;
   EditorEdit.OnChange := ExternalProgramsChange;
-  SetLength(FPages, 14);
+  SevenZipPathEdit.OnChange := SevenZipChange;
+  SetLength(FPages, 16);
   FPages[0] := TViewWindowSettingsPage.Create(Self, ABindings.Bars,
     ABindings.OnBarsChanged, Self, ABindings.Skins, ABindings.ActiveSkin,
     ABindings.OnSkinChanged);
@@ -733,6 +810,10 @@ begin
     ABindings.OnDirectoryHistoryChanged);
   FPages[13] := TDirectoryWatchSettingsPage.Create(Self, ABindings.DirectoryWatch,
     ABindings.OnDirectoryWatchChanged);
+  FPages[14] := TArchiveSettingsPage.Create(Self, FArchiveState, askZip,
+    ABindings.OnArchiveChanged);
+  FPages[15] := TArchiveSettingsPage.Create(Self, FArchiveState, askSevenZip,
+    ABindings.OnArchiveChanged);
   FPresenter := TSettingsPresenter.Create(Self, FLanguage, FPages);
   FPresenter.Initialize;
 end;
@@ -805,6 +886,31 @@ begin
   if FUpdatingPage then
     Exit;
   NotifyPageChanged;
+end;
+
+procedure TSettingsForm.ZipChange(Sender: TObject);
+begin
+  if FUpdatingPage then
+    Exit;
+  NotifyPageChanged;
+end;
+
+procedure TSettingsForm.SevenZipChange(Sender: TObject);
+begin
+  if FUpdatingPage then
+    Exit;
+  NotifyPageChanged;
+end;
+
+procedure TSettingsForm.SevenZipBrowseClick(Sender: TObject);
+begin
+  ProgramDialog.Filter := 'Programs|*.exe|All files|*.*';
+  ProgramDialog.FileName := SevenZipPathEdit.Text;
+  if ProgramDialog.Execute then
+  begin
+    SevenZipPathEdit.Text := ProgramDialog.FileName;
+    NotifyPageChanged;
+  end;
 end;
 
 procedure TSettingsForm.ViewerBrowseClick(Sender: TObject);
@@ -926,7 +1032,7 @@ function TSettingsForm.PageLinks: TArray<TControl>;
 begin
   Result := [ViewBarsPage, FilePanelsPage, IconsPage, FontsPage, IgnoreListPage,
     ColorsPage, LanguagePage, MiscPage, FormatsPage, GeneralPage, ViewerEditorPage,
-    QuickSearchPage, DirectoryHistoryPage, AutoRefreshPage];
+    QuickSearchPage, DirectoryHistoryPage, AutoRefreshPage, ZipPage, SevenZipPage];
 end;
 
 function TSettingsForm.PageIds: TArray<string>;
@@ -936,7 +1042,7 @@ begin
     SettingsColorsSectionId, SettingsLanguageSectionId, SettingsMiscSectionId,
     SettingsFormatsSectionId, SettingsGeneralSectionId, SettingsViewerEditorSectionId,
     SettingsQuickSearchSectionId, SettingsDirectoryHistorySectionId,
-    SettingsAutoRefreshSectionId];
+    SettingsAutoRefreshSectionId, SettingsZipSectionId, SettingsSevenZipSectionId];
 end;
 
 procedure TSettingsForm.ShowSections(const AItems: TSettingsSectionItems;
@@ -1391,6 +1497,38 @@ function TSettingsForm.SelectedDirectoryWatch: TDirectoryWatchSettings;
 begin
   Result := DefaultDirectoryWatchSettings;
   Result.Enabled := AutoRefreshEnabledCheck.IsChecked;
+end;
+
+procedure TSettingsForm.ShowArchiveSettings(const ASettings: TArchiveSettings;
+  AKind: TArchiveSettingsKind);
+begin
+  FUpdatingPage := True;
+  try
+    if AKind = askZip then
+      ZipLevelBox.Value := ASettings.ZipCompression
+    else
+    begin
+      SevenZipPathEdit.Text := ASettings.SevenZipPath;
+      SevenZipLevelBox.Value := ASettings.SevenZipCompression;
+      SevenZipThreadsBox.Value := ASettings.SevenZipThreads;
+    end;
+  finally
+    FUpdatingPage := False;
+  end;
+end;
+
+function TSettingsForm.SelectedArchiveSettings(const ACurrent: TArchiveSettings;
+  AKind: TArchiveSettingsKind): TArchiveSettings;
+begin
+  Result := ACurrent;
+  if AKind = askZip then
+    Result.ZipCompression := Round(ZipLevelBox.Value)
+  else
+  begin
+    Result.SevenZipPath := SevenZipPathEdit.Text;
+    Result.SevenZipCompression := Round(SevenZipLevelBox.Value);
+    Result.SevenZipThreads := Round(SevenZipThreadsBox.Value);
+  end;
 end;
 
 function TSettingsForm.SelectedGeneralSettings: TGeneralSettings;

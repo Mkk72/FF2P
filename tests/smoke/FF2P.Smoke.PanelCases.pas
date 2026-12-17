@@ -25,6 +25,7 @@ uses
   System.Generics.Collections,
   FF2P.Core.FilePorts,
   FF2P.Core.FileCommands,
+  FF2P.Core.Archives,
   FF2P.Core.Operations,
   FF2P.Presentation.Workspace,
   FF2P.Presentation.Language,
@@ -172,6 +173,17 @@ type
     Shown, Next: TDirectoryWatchSettings;
     procedure ShowDirectoryWatch(const ASettings: TDirectoryWatchSettings);
     function SelectedDirectoryWatch: TDirectoryWatchSettings;
+  end;
+
+  TTestArchiveSettingsView = class(TInterfacedObject, IArchiveSettingsView)
+  public
+    Shown: TArchiveSettings;
+    ShownKind: TArchiveSettingsKind;
+    Next: TArchiveSettings;
+    procedure ShowArchiveSettings(const ASettings: TArchiveSettings;
+      AKind: TArchiveSettingsKind);
+    function SelectedArchiveSettings(const ACurrent: TArchiveSettings;
+      AKind: TArchiveSettingsKind): TArchiveSettings;
   end;
 
   TTestKeyBindingsView = class(TInterfacedObject, IKeyBindingsView)
@@ -1477,6 +1489,19 @@ begin
   Result := Next;
 end;
 
+procedure TTestArchiveSettingsView.ShowArchiveSettings(
+  const ASettings: TArchiveSettings; AKind: TArchiveSettingsKind);
+begin
+  Shown := ASettings;
+  ShownKind := AKind;
+end;
+
+function TTestArchiveSettingsView.SelectedArchiveSettings(
+  const ACurrent: TArchiveSettings; AKind: TArchiveSettingsKind): TArchiveSettings;
+begin
+  Result := Next;
+end;
+
 procedure TTestKeyBindingsView.ShowKeyBindings(const ARows: TKeyBindingRows;
   const ASelectedId: string);
 begin
@@ -2021,6 +2046,77 @@ begin
   Writeln('Directory Watch Settings Tests Found: 4; Passed: 4');
 end;
 
+procedure CheckArchiveSettingsPage;
+var
+  View: TTestArchiveSettingsView;
+  State: TArchiveSettingsState;
+  ZipPage, SevenZipPage: TArchiveSettingsPage;
+  Settings, Next, Applied, Loaded: TArchiveSettings;
+  Changes: Integer;
+  Root, FileName: string;
+begin
+  Settings := DefaultArchiveSettings;
+  View := TTestArchiveSettingsView.Create;
+  State := TArchiveSettingsState.Create(Settings);
+  Changes := 0;
+  Applied := Settings;
+  ZipPage := TArchiveSettingsPage.Create(View, State, askZip,
+    procedure(ASettings: TArchiveSettings)
+    begin
+      Applied := ASettings;
+      Inc(Changes);
+    end);
+  SevenZipPage := TArchiveSettingsPage.Create(View, State, askSevenZip,
+    procedure(ASettings: TArchiveSettings)
+    begin
+      Applied := ASettings;
+      Inc(Changes);
+    end);
+  ZipPage.Load;
+  Check((View.ShownKind = askZip) and
+    (View.Shown.ZipCompression = DefaultArchiveSettings.ZipCompression),
+    'ZIP page shows the default compression level');
+  Next := State.Settings;
+  Next.ZipCompression := 5;
+  View.Next := Next;
+  ZipPage.Changed;
+  Check((Changes = 1) and (Applied.ZipCompression = 5),
+    'ZIP page applies the default compression level');
+  SevenZipPage.Load;
+  Check((View.ShownKind = askSevenZip) and
+    (View.Shown.SevenZipPath = DefaultArchiveSettings.SevenZipPath) and
+    (View.Shown.SevenZipThreads = DefaultArchiveSettings.SevenZipThreads),
+    '7-Zip page shows the tool path and thread count');
+  Next := State.Settings;
+  Next.SevenZipPath := 'tools\7z.exe';
+  Next.SevenZipCompression := 7;
+  Next.SevenZipThreads := 4;
+  View.Next := Next;
+  SevenZipPage.Changed;
+  Check((Changes = 2) and (Applied.SevenZipPath = 'tools\7z.exe') and
+    (Applied.SevenZipCompression = 7) and (Applied.SevenZipThreads = 4),
+    '7-Zip page applies the path, level and threads');
+  SevenZipPage.Reset;
+  Check((Changes = 3) and (Applied.SevenZipPath = DefaultArchiveSettings.SevenZipPath) and
+    (Applied.SevenZipCompression = DefaultArchiveSettings.SevenZipCompression) and
+    (Applied.SevenZipThreads = DefaultArchiveSettings.SevenZipThreads) and
+    (Applied.ZipCompression = 5),
+    '7-Zip reset restores only the 7-Zip options');
+  Root := CreateSmokeRoot('ArchiveSettings');
+  try
+    FileName := TPath.Combine(Root, 'ff2p.ini');
+    SaveArchiveSettings(FileName, Next);
+    Loaded := LoadArchiveSettings(FileName);
+    Check((Loaded.SevenZipPath = 'tools\7z.exe') and
+      (Loaded.ZipCompression = 5) and (Loaded.SevenZipCompression = 7) and
+      (Loaded.SevenZipThreads = 4),
+      'archive settings round-trip through ff2p.ini');
+  finally
+    RemoveSmokeRoot(Root);
+  end;
+  Writeln('Archive Settings Tests Found: 6; Passed: 6');
+end;
+
 procedure CheckMultiRename;
 var
   Settings: TMultiRenameSettings;
@@ -2485,6 +2581,7 @@ begin
   CheckExternalProgramSettingsPage;
   CheckDirectoryHistorySettingsPage;
   CheckDirectoryWatchSettingsPage;
+  CheckArchiveSettingsPage;
   CheckMultiRename;
   CheckKeyBindings;
   CheckSettingsSchema;

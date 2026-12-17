@@ -20,6 +20,7 @@ uses
   FF2P.Core.FileSearch,
   FF2P.Core.Bookmarks,
   FF2P.Core.FileCommands,
+  FF2P.Core.Archives,
   FF2P.Storage.SkinJson,
   FF2P.Storage.BookmarkJson,
   FF2P.Storage.SettingsIni,
@@ -580,6 +581,7 @@ var
   GeneralSettings: TGeneralSettings;
   DirectoryHistory: TDirectoryHistorySettings;
   DirectoryWatch: TDirectoryWatchSettings;
+  ArchiveSettings: TArchiveSettings;
   DriveTop, DriveBottom: Integer;
   SmokeDriver: TFileOperationModalDriver;
   ClipboardWriter: TProc<string>;
@@ -654,6 +656,7 @@ begin
   GeneralSettings := DefaultGeneralSettings;
   DirectoryHistory := DefaultDirectoryHistorySettings;
   DirectoryWatch := DefaultDirectoryWatchSettings;
+  ArchiveSettings := DefaultArchiveSettings;
   DriveTop := 1;
   DriveBottom := 1;
   if not ASmoke then
@@ -665,6 +668,7 @@ begin
       GeneralSettings := LoadGeneralSettings(SettingsName);
       DirectoryHistory := LoadDirectoryHistorySettings(SettingsName);
       DirectoryWatch := LoadDirectoryWatchSettings(SettingsName);
+      ArchiveSettings := LoadArchiveSettings(SettingsName);
       LoadDrivePadding(SettingsName, DriveTop, DriveBottom);
       Language := LoadUiLanguage(TPath.Combine(ExtractFilePath(ParamStr(0)), 'languages'),
         LoadUiLanguageCode(SettingsName));
@@ -682,6 +686,7 @@ begin
   if ASmoke then
     DirectoryWatch.Enabled := False;
   WorkspaceForm.SetDirectoryWatchSettings(DirectoryWatch);
+  WorkspaceForm.SetArchiveSettings(ArchiveSettings);
   SmokeDriver := nil;
   SelectionMaskDialogEnabled := not ASmoke;
   if ASmoke then

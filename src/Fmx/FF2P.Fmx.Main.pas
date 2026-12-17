@@ -102,6 +102,7 @@ type
     FGeneralSettings: TGeneralSettings;
     FDirectoryHistory: TDirectoryHistorySettings;
     FDirectoryWatch: TDirectoryWatchSettings;
+    FArchiveSettings: TArchiveSettings;
     FMultiRenameExecutor: IMultiRenameExecutor;
     FMultiRenameTemplates: TArray<TMultiRenameTemplate>;
     FAltSearchList: TControl;
@@ -164,6 +165,7 @@ type
     procedure SetGeneralSettings(const ASettings: TGeneralSettings);
     procedure SetDirectoryHistorySettings(const ASettings: TDirectoryHistorySettings);
     procedure SetDirectoryWatchSettings(const ASettings: TDirectoryWatchSettings);
+    procedure SetArchiveSettings(const ASettings: TArchiveSettings);
     procedure ConfigureMultiRename(const AExecutor: IMultiRenameExecutor;
       const ATemplates: TArray<TMultiRenameTemplate>);
     procedure ShowMultiRenameDialog;
@@ -340,6 +342,7 @@ begin
   FGeneralSettings := DefaultGeneralSettings;
   FDirectoryHistory := DefaultDirectoryHistorySettings;
   FDirectoryWatch := DefaultDirectoryWatchSettings;
+  FArchiveSettings := DefaultArchiveSettings;
   FBars := DefaultWorkspaceBars;
   FCommandBarHeight := 32;
   FPresenter := TWorkspacePresenter.Create(Self, ASource);
@@ -827,6 +830,12 @@ begin
       Frame.ApplyDirectoryWatch;
 end;
 
+procedure TWorkspaceForm.SetArchiveSettings(const ASettings: TArchiveSettings);
+begin
+  FArchiveSettings := ASettings;
+  FArchiveEngine := nil;
+end;
+
 procedure TWorkspaceForm.ConfigureMultiRename(const AExecutor: IMultiRenameExecutor;
   const ATemplates: TArray<TMultiRenameTemplate>);
 begin
@@ -1013,6 +1022,7 @@ begin
     Bindings.ExternalPrograms := DefaultExternalProgramSettings;
   Bindings.DirectoryHistory := FDirectoryHistory;
   Bindings.DirectoryWatch := FDirectoryWatch;
+  Bindings.Archive := FArchiveSettings;
   if SettingsFile <> '' then
     Bindings.LanguageCode := LoadUiLanguageCode(SettingsFile)
   else
@@ -1122,6 +1132,13 @@ begin
       SetDirectoryWatchSettings(ASettings);
       if SettingsFile <> '' then
         SaveDirectoryWatchSettings(SettingsFile, FDirectoryWatch);
+    end;
+  Bindings.OnArchiveChanged :=
+    procedure(ASettings: TArchiveSettings)
+    begin
+      SetArchiveSettings(ASettings);
+      if SettingsFile <> '' then
+        SaveArchiveSettings(SettingsFile, FArchiveSettings);
     end;
   Dialog := TSettingsForm.Create(Self);
   try
@@ -1346,7 +1363,8 @@ end;
 function TWorkspaceForm.EnsureArchiveEngine: IArchiveEngine;
 begin
   if not Assigned(FArchiveEngine) then
-    FArchiveEngine := TWindowsArchiveEngine.Create(ExtractFilePath(ParamStr(0)));
+    FArchiveEngine := TWindowsArchiveEngine.Create(ExtractFilePath(ParamStr(0)),
+      FArchiveSettings);
   Result := FArchiveEngine;
 end;
 
@@ -1554,7 +1572,9 @@ begin
     Peer := PeerPanelFor(Frame);
     if Assigned(Peer) and (Peer.CurrentLocation.Path <> '') then
       DestDir := Peer.CurrentLocation.Path;
-    Dialog.Attach(Length(Names), DefaultArchivePath(DestDir, Names, afZip), afZip, 9);
+    Dialog.Attach(Length(Names), DefaultArchivePath(DestDir, Names, afZip), afZip,
+      FArchiveSettings.ZipCompression, FArchiveSettings.ZipCompression,
+      FArchiveSettings.SevenZipCompression);
     if Dialog.ShowModal = mrOk then
     begin
       if not Dialog.KeepPaths then

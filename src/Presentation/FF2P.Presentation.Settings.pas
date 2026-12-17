@@ -7,6 +7,7 @@ uses
   FF2P.Presentation.FileView,
   FF2P.Presentation.ExternalPrograms,
   FF2P.Presentation.PathHistory,
+  FF2P.Core.Archives,
   FF2P.Presentation.KeyBindings,
   FF2P.Presentation.Language,
   FF2P.Presentation.Skin,
@@ -24,6 +25,8 @@ const
   SettingsQuickSearchSectionId = 'quick-search';
   SettingsDirectoryHistorySectionId = 'directory-history';
   SettingsAutoRefreshSectionId = 'auto-refresh';
+  SettingsZipSectionId = 'zip';
+  SettingsSevenZipSectionId = '7zip';
   SettingsColorsSectionId = 'colors';
   SettingsLanguageSectionId = 'language';
   SettingsMiscSectionId = 'misc';
@@ -46,6 +49,16 @@ type
 
   TDirectoryWatchSettings = record
     Enabled: Boolean;
+  end;
+
+  TArchiveSettingsKind = (askZip, askSevenZip);
+
+  TArchiveSettingsState = class
+  private
+    FSettings: TArchiveSettings;
+  public
+    constructor Create(const AInitial: TArchiveSettings);
+    property Settings: TArchiveSettings read FSettings write FSettings;
   end;
 
 function DefaultConfirmationSettings: TConfirmationSettings;
@@ -133,6 +146,13 @@ type
     function SelectedDirectoryWatch: TDirectoryWatchSettings;
   end;
 
+  IArchiveSettingsView = interface
+    procedure ShowArchiveSettings(const ASettings: TArchiveSettings;
+      AKind: TArchiveSettingsKind);
+    function SelectedArchiveSettings(const ACurrent: TArchiveSettings;
+      AKind: TArchiveSettingsKind): TArchiveSettings;
+  end;
+
   ILanguageSettingsView = interface
     procedure ShowLanguage(const AOptions: TLanguageOptions; const ACode: string);
     function SelectedLanguageCode: string;
@@ -172,6 +192,7 @@ type
     ExternalPrograms: TExternalProgramSettings;
     DirectoryHistory: TDirectoryHistorySettings;
     DirectoryWatch: TDirectoryWatchSettings;
+    Archive: TArchiveSettings;
     LanguageCode: string;
     LanguageOptions: TLanguageOptions;
     Skins: TArray<string>;
@@ -187,6 +208,7 @@ type
     OnExternalProgramsChanged: TProc<TExternalProgramSettings>;
     OnDirectoryHistoryChanged: TProc<TDirectoryHistorySettings>;
     OnDirectoryWatchChanged: TProc<TDirectoryWatchSettings>;
+    OnArchiveChanged: TProc<TArchiveSettings>;
     OnLanguageChanged: TProc<string>;
     OnSkinChanged: TProc<string>;
     OnConfirmationsChanged: TProc<TConfirmationSettings>;
@@ -382,6 +404,23 @@ type
     constructor Create(const AView: IDirectoryWatchSettingsView;
       const AInitial: TDirectoryWatchSettings;
       const AOnChanged: TProc<TDirectoryWatchSettings>);
+    function SectionId: string;
+    procedure Load;
+    procedure Reset;
+    procedure Changed;
+  end;
+
+  TArchiveSettingsPage = class(TInterfacedObject, ISettingsPage)
+  private
+    FView: IArchiveSettingsView;
+    FState: TArchiveSettingsState;
+    FKind: TArchiveSettingsKind;
+    FOnChanged: TProc<TArchiveSettings>;
+    procedure Store(const ASettings: TArchiveSettings);
+  public
+    constructor Create(const AView: IArchiveSettingsView;
+      const AState: TArchiveSettingsState; AKind: TArchiveSettingsKind;
+      const AOnChanged: TProc<TArchiveSettings>);
     function SectionId: string;
     procedure Load;
     procedure Reset;
@@ -1165,6 +1204,71 @@ end;
 procedure TDirectoryWatchSettingsPage.Changed;
 begin
   Store(FView.SelectedDirectoryWatch);
+end;
+
+constructor TArchiveSettingsState.Create(const AInitial: TArchiveSettings);
+begin
+  inherited Create;
+  FSettings := AInitial;
+end;
+
+constructor TArchiveSettingsPage.Create(const AView: IArchiveSettingsView;
+  const AState: TArchiveSettingsState; AKind: TArchiveSettingsKind;
+  const AOnChanged: TProc<TArchiveSettings>);
+begin
+  inherited Create;
+  FView := AView;
+  FState := AState;
+  FKind := AKind;
+  FOnChanged := AOnChanged;
+end;
+
+function TArchiveSettingsPage.SectionId: string;
+begin
+  if FKind = askZip then
+    Result := SettingsZipSectionId
+  else
+    Result := SettingsSevenZipSectionId;
+end;
+
+procedure TArchiveSettingsPage.Store(const ASettings: TArchiveSettings);
+begin
+  if (FState.Settings.SevenZipPath = ASettings.SevenZipPath) and
+    (FState.Settings.ZipCompression = ASettings.ZipCompression) and
+    (FState.Settings.SevenZipCompression = ASettings.SevenZipCompression) and
+    (FState.Settings.SevenZipThreads = ASettings.SevenZipThreads) then
+    Exit;
+  FState.Settings := ASettings;
+  if Assigned(FOnChanged) then
+    FOnChanged(ASettings);
+end;
+
+procedure TArchiveSettingsPage.Load;
+begin
+  FView.ShowArchiveSettings(FState.Settings, FKind);
+end;
+
+procedure TArchiveSettingsPage.Reset;
+var
+  Defaults, Updated: TArchiveSettings;
+begin
+  Defaults := DefaultArchiveSettings;
+  Updated := FState.Settings;
+  if FKind = askZip then
+    Updated.ZipCompression := Defaults.ZipCompression
+  else
+  begin
+    Updated.SevenZipPath := Defaults.SevenZipPath;
+    Updated.SevenZipCompression := Defaults.SevenZipCompression;
+    Updated.SevenZipThreads := Defaults.SevenZipThreads;
+  end;
+  FView.ShowArchiveSettings(Updated, FKind);
+  Store(Updated);
+end;
+
+procedure TArchiveSettingsPage.Changed;
+begin
+  Store(FView.SelectedArchiveSettings(FState.Settings, FKind));
 end;
 
 constructor TLanguageSettingsPage.Create(const AView: ILanguageSettingsView;

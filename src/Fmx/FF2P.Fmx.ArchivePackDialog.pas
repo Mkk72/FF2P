@@ -37,6 +37,7 @@ type
     procedure FormatComboChange(Sender: TObject);
     procedure ArchiveEditChange(Sender: TObject);
   private
+    FZipDefault, FSevenZipDefault: Integer;
     function GetArchiveFormat: TArchiveFormat;
     function GetCompression: Integer;
     function GetArchivePath: string;
@@ -48,7 +49,8 @@ type
     function GetSfx: Boolean;
   public
     procedure Attach(const ACount: Integer; const AArchivePath: string;
-      AFormat: TArchiveFormat; ACompression: Integer);
+      AFormat: TArchiveFormat; ACompression: Integer;
+      ADefaultZipCompression: Integer = 9; ADefaultSevenZipCompression: Integer = 9);
     property ArchivePath: string read GetArchivePath;
     property ArchiveFormat: TArchiveFormat read GetArchiveFormat;
     property Compression: Integer read GetCompression;
@@ -69,11 +71,14 @@ uses
 {$R *.fmx}
 
 procedure TArchivePackForm.Attach(const ACount: Integer; const AArchivePath: string;
-  AFormat: TArchiveFormat; ACompression: Integer);
+  AFormat: TArchiveFormat; ACompression: Integer;
+  ADefaultZipCompression: Integer; ADefaultSevenZipCompression: Integer);
 var
   Names: TArray<string>;
   Index: Integer;
 begin
+  FZipDefault := Max(0, Min(9, ADefaultZipCompression));
+  FSevenZipDefault := Max(0, Min(9, ADefaultSevenZipCompression));
   PromptLabel.Text := Format('Pack %d item(s) to archive:', [ACount]);
   FormatCombo.Items.Clear;
   Names := ArchiveFormatNames;
@@ -147,6 +152,11 @@ procedure TArchivePackForm.FormatComboChange(Sender: TObject);
 var
   Extension: string;
 begin
+  if LevelCombo.Items.Count > 0 then
+    case GetArchiveFormat of
+      afZip: LevelCombo.ItemIndex := FZipDefault;
+      af7z: LevelCombo.ItemIndex := FSevenZipDefault;
+    end;
   if ArchiveEdit.Text = '' then
     Exit;
   Extension := LowerCase(ExtractFileExt(ArchiveEdit.Text));

@@ -14,7 +14,8 @@ uses
   FF2P.Presentation.CommandLine,
   FF2P.Presentation.Workspace,
   FF2P.Presentation.FolderTabs,
-  FF2P.Presentation.Settings;
+  FF2P.Presentation.Settings,
+  FF2P.Core.Archives;
 
 type
   TSearchHistoryIni = class(TInterfacedObject, ISearchHistoryStore)
@@ -111,6 +112,8 @@ procedure SaveDirectoryHistorySettings(const AFileName: string;
 function LoadDirectoryWatchSettings(const AFileName: string): TDirectoryWatchSettings;
 procedure SaveDirectoryWatchSettings(const AFileName: string;
   const ASettings: TDirectoryWatchSettings);
+function LoadArchiveSettings(const AFileName: string): TArchiveSettings;
+procedure SaveArchiveSettings(const AFileName: string; const ASettings: TArchiveSettings);
 
 implementation
 
@@ -1095,6 +1098,47 @@ begin
   Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
   try
     Ini.WriteBool('DirectoryWatch', 'Enabled', ASettings.Enabled);
+    Ini.UpdateFile;
+  finally
+    Ini.Free;
+  end;
+end;
+
+function LoadArchiveSettings(const AFileName: string): TArchiveSettings;
+var
+  Ini: TMemIniFile;
+begin
+  Result := DefaultArchiveSettings;
+  if not TFile.Exists(AFileName) then
+    Exit;
+  Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
+  try
+    Result.SevenZipPath := Ini.ReadString('Archives', 'SevenZipPath',
+      Result.SevenZipPath).Trim;
+    Result.ZipCompression := EnsureRange(Ini.ReadInteger('Archives',
+      'ZipCompression', Result.ZipCompression), 0, 9);
+    Result.SevenZipCompression := EnsureRange(Ini.ReadInteger('Archives',
+      'SevenZipCompression', Result.SevenZipCompression), 0, 9);
+    Result.SevenZipThreads := EnsureRange(Ini.ReadInteger('Archives',
+      'SevenZipThreads', Result.SevenZipThreads), 0, 64);
+  finally
+    Ini.Free;
+  end;
+end;
+
+procedure SaveArchiveSettings(const AFileName: string; const ASettings: TArchiveSettings);
+var
+  Ini: TMemIniFile;
+begin
+  Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
+  try
+    Ini.WriteString('Archives', 'SevenZipPath', ASettings.SevenZipPath.Trim);
+    Ini.WriteInteger('Archives', 'ZipCompression',
+      EnsureRange(ASettings.ZipCompression, 0, 9));
+    Ini.WriteInteger('Archives', 'SevenZipCompression',
+      EnsureRange(ASettings.SevenZipCompression, 0, 9));
+    Ini.WriteInteger('Archives', 'SevenZipThreads',
+      EnsureRange(ASettings.SevenZipThreads, 0, 64));
     Ini.UpdateFile;
   finally
     Ini.Free;

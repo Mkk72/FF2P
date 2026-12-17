@@ -58,6 +58,7 @@ uses
   FF2P.Presentation.Skin,
   FF2P.Presentation.ExternalPrograms,
   FF2P.Presentation.PathHistory,
+  FF2P.Core.Archives,
   FF2P.Presentation.CommandLine,
   FF2P.Presentation.ClipboardSave,
   FF2P.Presentation.Copy,
@@ -2726,6 +2727,7 @@ var
   AppliedExternalPrograms: TExternalProgramSettings;
   AppliedDirectoryHistory: TDirectoryHistorySettings;
   AppliedDirectoryWatch: TDirectoryWatchSettings;
+  AppliedArchive: TArchiveSettings;
   AppliedConfirmations: TConfirmationSettings;
   AppliedLanguage: string;
   MultiForm: TMultiRenameForm;
@@ -2733,7 +2735,7 @@ var
   Key: Word;
   KeyChar: WideChar;
   Changes, ViewChanges, ColorChanges, FormatChanges, GeneralChanges, ExternalChanges,
-    DirectoryHistoryChanges, DirectoryWatchChanges, LanguageChanges,
+    DirectoryHistoryChanges, DirectoryWatchChanges, ArchiveChanges, LanguageChanges,
     ConfirmationChanges: Integer;
   Theme: TAppTheme;
   PanelFrame: TFilePanelFrame;
@@ -2752,6 +2754,7 @@ begin
   ExternalChanges := 0;
   DirectoryHistoryChanges := 0;
   DirectoryWatchChanges := 0;
+  ArchiveChanges := 0;
   LanguageChanges := 0;
   ConfirmationChanges := 0;
   AppliedLanguage := '';
@@ -2766,6 +2769,7 @@ begin
   Bindings.ExternalPrograms := DefaultExternalProgramSettings;
   Bindings.DirectoryHistory := DefaultDirectoryHistorySettings;
   Bindings.DirectoryWatch := DefaultDirectoryWatchSettings;
+  Bindings.Archive := DefaultArchiveSettings;
   Bindings.LanguageCode := 'en';
   SetLength(Bindings.LanguageOptions, 2);
   Bindings.LanguageOptions[0].Code := 'en';
@@ -2819,6 +2823,12 @@ begin
     begin
       AppliedDirectoryWatch := ASettings;
       Inc(DirectoryWatchChanges);
+    end;
+  Bindings.OnArchiveChanged :=
+    procedure(ASettings: TArchiveSettings)
+    begin
+      AppliedArchive := ASettings;
+      Inc(ArchiveChanges);
     end;
   Bindings.OnLanguageChanged :=
     procedure(ACode: string)
@@ -2958,6 +2968,30 @@ begin
     Dialog.DirectoryWatchChange(Dialog.AutoRefreshEnabledCheck);
     Check((DirectoryWatchChanges = 1) and not AppliedDirectoryWatch.Enabled,
       'auto refresh page applies the switch immediately');
+    Dialog.SelectSectionIndex(23);
+    Check(Dialog.ZipPage.Visible and
+      (Round(Dialog.ZipLevelBox.Value) = DefaultArchiveSettings.ZipCompression),
+      'ZIP page shows the default compression level');
+    Dialog.ZipLevelBox.Value := 5;
+    Dialog.ZipChange(Dialog.ZipLevelBox);
+    Check((ArchiveChanges = 1) and (AppliedArchive.ZipCompression = 5),
+      'ZIP page applies the default compression level');
+    Dialog.SelectSectionIndex(24);
+    Check(Dialog.SevenZipPage.Visible and
+      (Dialog.SevenZipPathEdit.Text = DefaultArchiveSettings.SevenZipPath) and
+      (Round(Dialog.SevenZipThreadsBox.Value) = 0),
+      '7-Zip page shows the tool path and thread count');
+    Dialog.SevenZipPathEdit.Text := 'tools\7z.exe';
+    Dialog.SevenZipChange(Dialog.SevenZipPathEdit);
+    Dialog.SevenZipLevelBox.Value := 7;
+    Dialog.SevenZipChange(Dialog.SevenZipLevelBox);
+    Dialog.SevenZipThreadsBox.Value := 4;
+    Dialog.SevenZipChange(Dialog.SevenZipThreadsBox);
+    Check((ArchiveChanges = 4) and
+      (AppliedArchive.SevenZipPath = 'tools\7z.exe') and
+      (AppliedArchive.SevenZipCompression = 7) and
+      (AppliedArchive.SevenZipThreads = 4),
+      '7-Zip page applies the path, level and threads');
     Dialog.SelectSectionIndex(10);
     Dialog.LanguageCombo.ItemIndex := 1;
     Dialog.LanguageChange(Dialog.LanguageCombo);
@@ -3030,7 +3064,7 @@ begin
   finally
     BookmarkButton.Free;
   end;
-  WriteSmokeLine('Settings FMX Tests Found: 38; Passed: 38');
+  WriteSmokeLine('Settings FMX Tests Found: 42; Passed: 42');
 end;
 
 procedure CheckSelectionSkin(AForm: TWorkspaceForm; AHost: TFrameHost; AActivity: TWorkspaceActivity;

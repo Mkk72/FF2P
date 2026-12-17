@@ -1806,6 +1806,274 @@ object SettingsForm: TSettingsForm
                 Text = 'These options will appear with the feature.'
               end
             end
+            object ZipPage: TLayout
+              Align = Client
+              Visible = False
+              object ZipGroup: TLabel
+                Align = Top
+                Size.Height = 26.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.Font.Style = [fsBold]
+                TextSettings.FontColor = xFF2563EB
+                TextSettings.VertAlign = Center
+                Text = 'ZIP archiver'
+              end
+              object ZipDivider: TRectangle
+                Align = Top
+                Size.Height = 1.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 2.000000000000000000
+                Margins.Bottom = 8.000000000000000000
+                Fill.Color = xFFE7ECF3
+                Stroke.Kind = None
+              end
+              object ZipLevelRow: TLayout
+                Align = Top
+                Size.Height = 34.000000000000000000
+                Size.PlatformDefault = False
+                object ZipLevelLabel: TLabel
+                  Align = Left
+                  Size.Width = 180.000000000000000000
+                  Size.PlatformDefault = False
+                  Text = 'Compression level'
+                end
+                object ZipLevelBox: TNumberBox
+                  Align = Right
+                  Size.Width = 110.000000000000000000
+                  Size.PlatformDefault = False
+                  Min = 0
+                  Max = 9
+                  ValueType = Integer
+                  OnChange = ZipChange
+                end
+              end
+              object ZipHint: TLabel
+                Align = Top
+                Size.Height = 36.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 10.000000000000000000
+                TextSettings.FontColor = xFF5B687A
+                TextSettings.WordWrap = True
+                Text = 'Default compression level for new ZIP archives.'
+              end
+              object ZipMissingGroup: TLabel
+                Align = Top
+                Size.Height = 26.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 10.000000000000000000
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.Font.Style = [fsBold]
+                TextSettings.FontColor = xFF2563EB
+                TextSettings.VertAlign = Center
+                Text = 'Other ZIP options'
+              end
+              object ZipMissingDivider: TRectangle
+                Align = Top
+                Size.Height = 1.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 2.000000000000000000
+                Margins.Bottom = 8.000000000000000000
+                Fill.Color = xFFE7ECF3
+                Stroke.Kind = None
+              end
+              object Zip83Check: TCheckBox
+                Align = Top
+                Size.Height = 24.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Use 8.3 names'
+                Enabled = False
+              end
+              object ZipDamagedCheck: TCheckBox
+                Align = Top
+                Size.Height = 24.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Handle incomplete/damaged archives'
+                Enabled = False
+              end
+              object ZipUnicodeCheck: TCheckBox
+                Align = Top
+                Size.Height = 24.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Unicode names'
+                Enabled = False
+              end
+              object ZipMissingHint: TLabel
+                Align = Top
+                Size.Height = 18.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 10.000000000000000000
+                TextSettings.FontColor = xFF5B687A
+                Text = 'These options will appear with the feature.'
+              end
+            end
+            object SevenZipPage: TLayout
+              Align = Client
+              Visible = False
+              object SevenZipGroup: TLabel
+                Align = Top
+                Size.Height = 26.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.Font.Style = [fsBold]
+                TextSettings.FontColor = xFF2563EB
+                TextSettings.VertAlign = Center
+                Text = '7-Zip archiver'
+              end
+              object SevenZipDivider: TRectangle
+                Align = Top
+                Size.Height = 1.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 2.000000000000000000
+                Margins.Bottom = 8.000000000000000000
+                Fill.Color = xFFE7ECF3
+                Stroke.Kind = None
+              end
+              object SevenZipPathRow: TLayout
+                Align = Top
+                Size.Height = 34.000000000000000000
+                Size.PlatformDefault = False
+                object SevenZipPathLabel: TLabel
+                  Align = Left
+                  Size.Width = 160.000000000000000000
+                  Size.PlatformDefault = False
+                  Text = '7-Zip program'
+                end
+                object SevenZipBrowseButton: TButton
+                  Align = Right
+                  Size.Width = 100.000000000000000000
+                  Size.PlatformDefault = False
+                  Text = 'Browse...'
+                  OnClick = SevenZipBrowseClick
+                end
+                object SevenZipPathEdit: TEdit
+                  Align = Client
+                  Size.PlatformDefault = False
+                end
+              end
+              object SevenZipLevelRow: TLayout
+                Align = Top
+                Size.Height = 34.000000000000000000
+                Size.PlatformDefault = False
+                object SevenZipLevelLabel: TLabel
+                  Align = Left
+                  Size.Width = 180.000000000000000000
+                  Size.PlatformDefault = False
+                  Text = 'Compression level'
+                end
+                object SevenZipLevelBox: TNumberBox
+                  Align = Right
+                  Size.Width = 110.000000000000000000
+                  Size.PlatformDefault = False
+                  Min = 0
+                  Max = 9
+                  ValueType = Integer
+                  OnChange = SevenZipChange
+                end
+              end
+              object SevenZipThreadsRow: TLayout
+                Align = Top
+                Size.Height = 34.000000000000000000
+                Size.PlatformDefault = False
+                object SevenZipThreadsLabel: TLabel
+                  Align = Left
+                  Size.Width = 180.000000000000000000
+                  Size.PlatformDefault = False
+                  Text = 'Threads (0 = auto)'
+                end
+                object SevenZipThreadsBox: TNumberBox
+                  Align = Right
+                  Size.Width = 110.000000000000000000
+                  Size.PlatformDefault = False
+                  Min = 0
+                  Max = 64
+                  ValueType = Integer
+                  OnChange = SevenZipChange
+                end
+              end
+              object SevenZipHint: TLabel
+                Align = Top
+                Size.Height = 36.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 10.000000000000000000
+                TextSettings.FontColor = xFF5B687A
+                TextSettings.WordWrap = True
+                Text = 'The path is relative to the FF2P folder. Threads apply to 7z/ZIP/TAR packing.'
+              end
+              object SevenZipMissingGroup: TLabel
+                Align = Top
+                Size.Height = 26.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 10.000000000000000000
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.Font.Style = [fsBold]
+                TextSettings.FontColor = xFF2563EB
+                TextSettings.VertAlign = Center
+                Text = 'Other 7-Zip options'
+              end
+              object SevenZipMissingDivider: TRectangle
+                Align = Top
+                Size.Height = 1.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 2.000000000000000000
+                Margins.Bottom = 8.000000000000000000
+                Fill.Color = xFFE7ECF3
+                Stroke.Kind = None
+              end
+              object SevenZipAlgorithmCheck: TCheckBox
+                Align = Top
+                Size.Height = 24.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Algorithm'
+                Enabled = False
+              end
+              object SevenZipDictionaryCheck: TCheckBox
+                Align = Top
+                Size.Height = 24.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Dictionary size'
+                Enabled = False
+              end
+              object SevenZipSolidCheck: TCheckBox
+                Align = Top
+                Size.Height = 24.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Solid block'
+                Enabled = False
+              end
+              object SevenZipEncryptNamesCheck: TCheckBox
+                Align = Top
+                Size.Height = 24.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Encrypt file names'
+                Enabled = False
+              end
+              object SevenZipMemoryLabel: TLabel
+                Align = Top
+                Size.Height = 18.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 10.000000000000000000
+                TextSettings.FontColor = xFF5B687A
+                Text = 'Memory usage is shown only.'
+              end
+              object SevenZipMissingHint: TLabel
+                Align = Top
+                Size.Height = 18.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 10.000000000000000000
+                TextSettings.FontColor = xFF5B687A
+                Text = 'These options will appear with the feature.'
+              end
+            end
             object MiscPage: TLayout
               Align = Client
               Visible = False

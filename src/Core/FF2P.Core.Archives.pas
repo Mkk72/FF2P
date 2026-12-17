@@ -12,6 +12,13 @@ type
   TArchiveOverwrite = (aoOverwrite, aoSkip, aoRename);
   TArchiveProgressHandler = reference to procedure(const APercent: Integer);
 
+  TArchiveSettings = record
+    SevenZipPath: string;
+    ZipCompression: Integer;
+    SevenZipCompression: Integer;
+    SevenZipThreads: Integer;
+  end;
+
   TArchivePackRequest = record
     ArchivePath: string;
     BaseDirectory: string;
@@ -54,12 +61,21 @@ function BuildExtractRequest(const AArchivePath, ADestination: string;
   AOverwrite: TArchiveOverwrite; AEachToOwnFolder: Boolean;
   const AMask: string = ''; const APassword: string = ''): TArchiveExtractRequest;
 function IsArchiveFile(const AFileName: string): Boolean;
+function DefaultArchiveSettings: TArchiveSettings;
 
 implementation
 
 const
   FormatNames: array[TArchiveFormat] of string = ('ZIP', 'RAR', 'TAR', '7ZIP', 'TGZ');
   FormatExtensions: array[TArchiveFormat] of string = ('zip', 'rar', 'tar', '7z', 'tgz');
+
+function DefaultArchiveSettings: TArchiveSettings;
+begin
+  Result.SevenZipPath := 'Modules\Total7zip\64\7z.exe';
+  Result.ZipCompression := 9;
+  Result.SevenZipCompression := 9;
+  Result.SevenZipThreads := 0;
+end;
 
 function ArchiveFormatNames: TArray<string>;
 var
