@@ -205,6 +205,7 @@ type
     procedure SelectSection(const AId: string);
     procedure ChangeActivePage;
     procedure ResetActivePage;
+    procedure ResetAllPages;
     property ActiveId: string read FActiveId;
   end;
 
@@ -770,6 +771,20 @@ begin
   Page := FindPage(FActiveId);
   if Assigned(Page) then
     Page.Reset;
+end;
+
+procedure TSettingsPresenter.ResetAllPages;
+var
+  Page: ISettingsPage;
+  Index: Integer;
+begin
+  for Index := 0 to High(FPages) do
+  begin
+    Page := FPages[Index];
+    if Assigned(Page) then
+      Page.Reset;
+  end;
+  UpdateView;
 end;
 
 end.

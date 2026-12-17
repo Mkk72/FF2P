@@ -108,6 +108,7 @@ type
     Footer: TLayout;
     HelpButton: TButton;
     ResetButton: TButton;
+    ResetAllButton: TButton;
     CloseButton: TButton;
     procedure SearchChange(Sender: TObject);
     procedure BarsChange(Sender: TObject);
@@ -117,6 +118,7 @@ type
     procedure LanguageChange(Sender: TObject);
     procedure SkinChange(Sender: TObject);
     procedure ResetClick(Sender: TObject);
+    procedure ResetAllClick(Sender: TObject);
     procedure CloseClick(Sender: TObject);
     procedure HelpClick(Sender: TObject);
   private
@@ -189,6 +191,7 @@ begin
   SearchEdit.TextPrompt := UiText(FLanguage, 'settings.search', 'Search settings');
   HelpButton.Text := UiText(FLanguage, 'settings.help', 'Help');
   ResetButton.Text := UiText(FLanguage, 'settings.reset', 'Reset section');
+  ResetAllButton.Text := UiText(FLanguage, 'settings.reset_all', 'Reset all settings');
   CloseButton.Text := UiText(FLanguage, 'settings.close', 'Close');
   ViewPanelsGroup.Text := UiText(FLanguage, 'settings.group.panel_bars', 'Panel bars');
   ButtonsCheck.Text := UiText(FLanguage, 'viewsettings.bar_buttons', 'Action buttons');
@@ -673,6 +676,12 @@ procedure TSettingsForm.ResetClick(Sender: TObject);
 begin
   if Assigned(FPresenter) then
     FPresenter.ResetActivePage;
+end;
+
+procedure TSettingsForm.ResetAllClick(Sender: TObject);
+begin
+  if Assigned(FPresenter) then
+    FPresenter.ResetAllPages;
 end;
 
 procedure TSettingsForm.CloseClick(Sender: TObject);

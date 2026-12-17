@@ -112,6 +112,14 @@ object SettingsForm: TSettingsForm
             Text = 'Reset section'
             OnClick = ResetClick
           end
+          object ResetAllButton: TButton
+            Align = Right
+            Size.Width = 164.000000000000000000
+            Size.PlatformDefault = False
+            Margins.Right = 10.000000000000000000
+            Text = 'Reset all settings'
+            OnClick = ResetAllClick
+          end
         end
         object PageCard: TRectangle
           Align = Client
