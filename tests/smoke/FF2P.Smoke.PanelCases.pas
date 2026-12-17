@@ -19,6 +19,7 @@ uses
   FF2P.Core.CommandRegistry,
   FF2P.Presentation.FolderTabs,
   FF2P.Presentation.FileView,
+  FF2P.Presentation.MultiRename,
   FF2P.Presentation.Cancellation,
   FF2P.Presentation.SplitRatio,
   System.Generics.Collections,
@@ -143,6 +144,13 @@ type
     Shown, Next: TGeneralSettings;
     procedure ShowGeneralSettings(const ASettings: TGeneralSettings);
     function SelectedGeneralSettings: TGeneralSettings;
+  end;
+
+  TTestMultiRenamePort = class(TInterfacedObject, IFileRename)
+  public
+    Calls: TArray<string>;
+    function Rename(const ASource: TFileLocation; const ANewName: string;
+      const AContext: TOperationContext): TOperationOutcome;
   end;
 
   TTestKeyBindingsView = class(TInterfacedObject, IKeyBindingsView)
@@ -1390,6 +1398,13 @@ begin
   Result := Next;
 end;
 
+function TTestMultiRenamePort.Rename(const ASource: TFileLocation;
+  const ANewName: string; const AContext: TOperationContext): TOperationOutcome;
+begin
+  Calls := Calls + [ASource.Path + ' -> ' + ANewName];
+  Result := TOperationOutcome.Create(osSucceeded);
+end;
+
 procedure TTestKeyBindingsView.ShowKeyBindings(const ARows: TKeyBindingRows;
   const ASelectedId: string);
 begin
@@ -1797,6 +1812,122 @@ begin
   Writeln('General Settings Tests Found: 5; Passed: 5');
 end;
 
+procedure CheckMultiRename;
+var
+  Settings: TMultiRenameSettings;
+  Entries, Single: TArray<TFileEntry>;
+  Existing: TArray<string>;
+  Plan: TMultiRenamePlan;
+  Port: TTestMultiRenamePort;
+  Executor: TMultiRenameExecutor;
+  Outcome: TMultiRenameOutcome;
+begin
+  SetLength(Entries, 3);
+  Entries[0].Name := '1.png';
+  Entries[0].Location.Path := 'C:\src\1.png';
+  Entries[1].Name := '2.png';
+  Entries[1].Location.Path := 'C:\src\2.png';
+  Entries[2].Name := '3.png';
+  Entries[2].Location.Path := 'C:\src\3.png';
+  Existing := ['1.png', '2.png', '3.png', 'other.txt'];
+  Settings := DefaultMultiRenameSettings;
+  Plan := BuildMultiRenamePlan(Entries, Settings, Existing);
+  Check((Plan.ChangedCount = 0) and (Plan.ErrorCount = 0) and
+    (Plan.ConflictCount = 0) and (Plan.Items[0].NewName = '1.png'),
+    'the default mask leaves names unchanged');
+  Settings.NameMask := '[N]_[C]';
+  Settings.CounterDigits := 2;
+  Plan := BuildMultiRenamePlan(Entries, Settings, Existing);
+  Check((Plan.ChangedCount = 3) and (Plan.Items[0].NewName = '1_01.png') and
+    (Plan.Items[2].NewName = '3_03.png'),
+    'the name mask applies the padded counter per item');
+  SetLength(Single, 1);
+  Single[0].Name := 'data.txt';
+  Single[0].Location.Path := 'C:\src\data.txt';
+  Settings := DefaultMultiRenameSettings;
+  Settings.SearchText := 'a';
+  Settings.ReplaceText := 'x';
+  Plan := BuildMultiRenamePlan(Single, Settings, ['data.txt']);
+  Check(Plan.Items[0].NewName = 'dxtx.txt',
+    'search and replace runs after the mask');
+  Settings := DefaultMultiRenameSettings;
+  Settings.CaseMode := mrcUpper;
+  Plan := BuildMultiRenamePlan(Single, Settings, ['data.txt']);
+  Check(Plan.Items[0].NewName = 'DATA.TXT',
+    'case conversion applies to the whole generated name');
+  Settings := DefaultMultiRenameSettings;
+  Settings.NameMask := '[N2-]';
+  Settings.ExtensionMask := '[E1-2]';
+  Plan := BuildMultiRenamePlan(Single, Settings, ['data.txt']);
+  Check(Plan.Items[0].NewName = 'ata.tx',
+    'name and extension range placeholders select substrings');
+  Entries[0].Name := 'a.txt';
+  Entries[0].Location.Path := 'C:\src\a.txt';
+  SetLength(Entries, 2);
+  Entries[1].Name := 'b.txt';
+  Entries[1].Location.Path := 'C:\src\b.txt';
+  Settings := DefaultMultiRenameSettings;
+  Settings.NameMask := 'x';
+  Plan := BuildMultiRenamePlan(Entries, Settings, ['a.txt', 'b.txt']);
+  Check((Plan.ConflictCount = 2) and (Plan.ChangedCount = 0) and
+    Plan.Items[0].Conflict and Plan.Items[1].Conflict,
+    'duplicate new names are reported as conflicts');
+  SetLength(Single, 1);
+  Single[0].Name := 'a.txt';
+  Single[0].Location.Path := 'C:\src\a.txt';
+  Settings := DefaultMultiRenameSettings;
+  Settings.NameMask := 'b';
+  Plan := BuildMultiRenamePlan(Single, Settings, ['a.txt', 'b.txt']);
+  Check((Plan.ConflictCount = 1) and Plan.Items[0].Conflict and
+    (Plan.ChangedCount = 0),
+    'an existing destination name is reported as a conflict');
+  Settings := DefaultMultiRenameSettings;
+  Settings.NameMask := 'bad:name';
+  Plan := BuildMultiRenamePlan(Single, Settings, ['a.txt']);
+  Check((Plan.ErrorCount = 1) and not Plan.Items[0].Valid,
+    'invalid file name characters are rejected');
+  Settings := DefaultMultiRenameSettings;
+  Settings.NameMask := '[Q]';
+  Plan := BuildMultiRenamePlan(Single, Settings, ['a.txt']);
+  Check((Plan.ErrorCount = 1) and not Plan.Items[0].Valid,
+    'unknown placeholders are reported');
+  Single[0].Name := 'file123.txt';
+  Single[0].Location.Path := 'C:\src\file123.txt';
+  Settings := DefaultMultiRenameSettings;
+  Settings.SearchText := '\d+';
+  Settings.ReplaceText := '#';
+  Settings.UseRegex := True;
+  Plan := BuildMultiRenamePlan(Single, Settings, ['file123.txt']);
+  Check((Plan.ErrorCount = 0) and (Plan.Items[0].NewName = 'file#.txt'),
+    'the regex search replaces the matched part of the name');
+  Settings.SearchText := '[';
+  Plan := BuildMultiRenamePlan(Single, Settings, ['file123.txt']);
+  Check((Plan.ErrorCount = 1) and not Plan.Items[0].Valid and
+    (Plan.Items[0].Error <> ''),
+    'an invalid regular expression is reported in the preview');
+  SetLength(Entries, 2);
+  Entries[0].Name := 'f1.txt';
+  Entries[0].Location.Path := 'C:\src\f1.txt';
+  Entries[1].Name := 'f2.txt';
+  Entries[1].Location.Path := 'C:\src\f2.txt';
+  Settings := DefaultMultiRenameSettings;
+  Settings.NameMask := '[C]';
+  Plan := BuildMultiRenamePlan(Entries, Settings, ['f1.txt', 'f2.txt']);
+  Port := TTestMultiRenamePort.Create;
+  Executor := TMultiRenameExecutor.Create(Port);
+  Outcome := Executor.Execute(Plan);
+  Check((Outcome.Succeeded = 2) and (Outcome.Failed = 0) and
+    (Length(Port.Calls) = 2) and (Port.Calls[0] = 'C:\src\f1.txt -> 1.txt') and
+    (Port.Calls[1] = 'C:\src\f2.txt -> 2.txt') and Executor.CanUndo,
+    'the executor applies the previewed names through the rename port');
+  Outcome := Executor.Undo;
+  Check((Outcome.Succeeded = 2) and (Outcome.Failed = 0) and
+    (Length(Port.Calls) = 4) and (Port.Calls[2] = 'C:\src\2.txt -> f2.txt') and
+    (Port.Calls[3] = 'C:\src\1.txt -> f1.txt') and not Executor.CanUndo,
+    'undo restores the renamed items in reverse order');
+  Writeln('Multi-Rename Tests Found: 13; Passed: 13');
+end;
+
 procedure CheckRowColors;
 var
   Rules: TArray<TRowColorRule>;
@@ -2142,6 +2273,7 @@ begin
   CheckFileFormats;
   CheckFormatsSettingsPage;
   CheckGeneralSettings;
+  CheckMultiRename;
   CheckKeyBindings;
   CheckSettingsSchema;
   CheckConfirmationSettings;

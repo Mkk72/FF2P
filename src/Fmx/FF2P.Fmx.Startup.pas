@@ -32,6 +32,8 @@ uses
   FF2P.Storage.FileViewJson,
   FF2P.Presentation.FileView,
   FF2P.Presentation.Settings,
+  FF2P.Presentation.MultiRename,
+  FF2P.Storage.MultiRenameTemplates,
   FF2P.Presentation.Bookmarks,
   FF2P.Presentation.Copy,
   FF2P.Presentation.JobManager,
@@ -253,6 +255,8 @@ var
   Prompt: IFileCommandPrompt;
   Frame: TFilePanelFrame;
   Clipboard: IFileClipboard;
+  MultiExecutor: IMultiRenameExecutor;
+  Templates: TArray<TMultiRenameTemplate>;
 begin
   Settings := Default(TShellSettings);
   Settings.MutationRoot := ASmokeRoot;
@@ -287,6 +291,10 @@ begin
     TCopyJobs.Create(Dispatcher), Prompt, nil,
     TFileConflictPrompt.Create(Application.MainForm, ALanguage), TWindowsConflictMetadata.Create);
   AForm.ConfigureCopy(Copy);
+  MultiExecutor := TMultiRenameExecutor.Create(TShellFileOperations.Create(Settings));
+  Templates := LoadMultiRenameTemplates(TPath.Combine(ExtractFilePath(ParamStr(0)),
+    'presets\total-commander\rename-patterns'));
+  AForm.ConfigureMultiRename(MultiExecutor, Templates);
   QueuePanel := TQueuePanelFrame.Create(AForm);
   AForm.ConfigureQueuePanel(QueuePanel);
   QueuePanel.Attach(CreateQueueControl(Copy), ALanguage);

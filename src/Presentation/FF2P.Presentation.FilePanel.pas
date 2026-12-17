@@ -193,6 +193,7 @@ type
     function CurrentLocation: TFileLocation;
     function SelectedLocations: TArray<TFileLocation>;
     function SelectedEntries: TArray<TFileEntry>;
+    function AllEntries: TArray<TFileEntry>;
     function ResolveDestination(const APath: string; out ALocation: TFileLocation): Boolean;
     function TryCursorEntry(out AEntry: TFileEntry): Boolean;
     property SelectionPresenter: TSelectionPresenter read FSelectionPresenter;
@@ -1223,6 +1224,11 @@ begin
   finally
     Entries.Free;
   end;
+end;
+
+function TFilePanelPresenter.AllEntries: TArray<TFileEntry>;
+begin
+  Result := FVisible;
 end;
 
 function TFilePanelPresenter.SelectedLocations: TArray<TFileLocation>;

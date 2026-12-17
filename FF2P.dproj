@@ -107,6 +107,10 @@
       <Form>SettingsForm</Form>
       <FormType>fmx</FormType>
     </DCCReference>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.MultiRenameDialog.pas">
+      <Form>MultiRenameForm</Form>
+      <FormType>fmx</FormType>
+    </DCCReference>
     <DCCReference Include="src\Fmx\FF2P.Fmx.KeyBindingsDialog.pas">
       <Form>KeyBindingsForm</Form>
       <FormType>fmx</FormType>
@@ -162,6 +166,7 @@
       <DesignClass>TFrame</DesignClass>
     </DCCReference>
     <DCCReference Include="src\Storage\FF2P.Storage.SettingsIni.pas"/>
+    <DCCReference Include="src\Storage\FF2P.Storage.MultiRenameTemplates.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.Language.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.Settings.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.KeyBindings.pas"/>
@@ -265,6 +270,8 @@
     <DCCReference Include="src\Presentation\FF2P.Presentation.FileVerbs.pas"/>
     <DCCReference Include="src\Core\FF2P.Core.FileClipboard.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.CopyJobs.pas"/>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.MultiRename.pas"/>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.Regex.pas"/>
     <DCCReference Include="src\Fmx\FF2P.Fmx.CopyPanels.pas"/>
     <DCCReference Include="src\Fmx\FF2P.Fmx.Shortcuts.pas"/>
     <DCCReference Include="src\Core\FF2P.Core.FileSelection.pas"/>

@@ -84,6 +84,11 @@ object WorkspaceForm: TWorkspaceForm
         Tag = 105
         OnClick = WorkspaceMenuClick
       end
+      object MenuMultiRename: TMenuItem
+        Text = 'Multi-rename (Ctrl+M)'
+        Tag = 147
+        OnClick = WorkspaceMenuClick
+      end
       object MenuDirectory: TMenuItem
         Text = 'New folder (F7)'
         Tag = 106

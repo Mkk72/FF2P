@@ -21,6 +21,7 @@ uses
   FF2P.Fmx.FileConflictDialog,
   FF2P.Fmx.ViewSettingsDialog,
   FF2P.Fmx.SettingsDialog,
+  FF2P.Fmx.MultiRenameDialog,
   FF2P.Fmx.KeyBindingsDialog,
   FF2P.Fmx.QueuePanel,
   FF2P.Presentation.JobManager,
@@ -2722,6 +2723,8 @@ var
   AppliedGeneral: TGeneralSettings;
   AppliedConfirmations: TConfirmationSettings;
   AppliedLanguage: string;
+  MultiForm: TMultiRenameForm;
+  MultiEntries: TArray<TFileEntry>;
   Changes, ViewChanges, ColorChanges, FormatChanges, GeneralChanges, LanguageChanges,
     ConfirmationChanges: Integer;
   Theme: TAppTheme;
@@ -2908,6 +2911,26 @@ begin
   finally
     Dialog.Free;
   end;
+  MultiForm := TMultiRenameForm.Create(nil);
+  try
+    SetLength(MultiEntries, 2);
+    MultiEntries[0].Name := '1.png';
+    MultiEntries[0].Location.Path := 'C:\preview\1.png';
+    MultiEntries[1].Name := '2.png';
+    MultiEntries[1].Location.Path := 'C:\preview\2.png';
+    MultiForm.Attach(MultiEntries, ['1.png', '2.png', 'other.txt'], nil, nil, nil);
+    Check((MultiForm.PreviewGrid.RowCount = 2) and
+      (MultiForm.PreviewGrid.Cells[0, 0] = '1.png') and
+      (MultiForm.PreviewGrid.Cells[2, 0] = '1.png'),
+      'multi-rename dialog shows the initial preview rows');
+    MultiForm.NameMaskEdit.Text := '[N]_[C]';
+    MultiForm.NameMaskEdit.OnChange(MultiForm.NameMaskEdit);
+    Check((MultiForm.PreviewGrid.Cells[2, 0] = '1_1.png') and
+      (MultiForm.PreviewGrid.Cells[2, 1] = '2_2.png'),
+      'multi-rename parameters update the preview immediately');
+  finally
+    MultiForm.Free;
+  end;
   CheckKeyBindingsDialog;
   Theme := AppTheme;
   Check((AForm.Background.Fill.Color = Theme.Canvas) and
@@ -2933,7 +2956,7 @@ begin
   finally
     BookmarkButton.Free;
   end;
-  WriteSmokeLine('Settings FMX Tests Found: 29; Passed: 29');
+  WriteSmokeLine('Settings FMX Tests Found: 31; Passed: 31');
 end;
 
 procedure CheckSelectionSkin(AForm: TWorkspaceForm; AHost: TFrameHost; AActivity: TWorkspaceActivity;

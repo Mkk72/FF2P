@@ -1,0 +1,403 @@
+object MultiRenameForm: TMultiRenameForm
+  Caption = 'Multi-rename'
+  ClientWidth = 940
+  ClientHeight = 620
+  Position = ScreenCenter
+  object RootLayout: TLayout
+    Align = Client
+    Padding.Left = 12.000000000000000000
+    Padding.Right = 12.000000000000000000
+    Padding.Top = 10.000000000000000000
+    Padding.Bottom = 10.000000000000000000
+    object TopPanel: TLayout
+      Align = Top
+      Size.Height = 190.000000000000000000
+      Size.PlatformDefault = False
+      object MaskGroup: TLayout
+        Align = None
+        Position.X = 0.000000000000000000
+        Position.Y = 0.000000000000000000
+        Size.Width = 290.000000000000000000
+        Size.Height = 190.000000000000000000
+        Size.PlatformDefault = False
+        object NameMaskLabel: TLabel
+          Position.X = 0.000000000000000000
+          Position.Y = 0.000000000000000000
+          Size.Width = 280.000000000000000000
+          Size.Height = 18.000000000000000000
+          Size.PlatformDefault = False
+          Text = 'File name mask'
+        end
+        object NameMaskEdit: TEdit
+          Position.X = 0.000000000000000000
+          Position.Y = 20.000000000000000000
+          Size.Width = 280.000000000000000000
+          Size.Height = 26.000000000000000000
+          Size.PlatformDefault = False
+          Text = '[N]'
+        end
+        object ExtMaskLabel: TLabel
+          Position.X = 0.000000000000000000
+          Position.Y = 54.000000000000000000
+          Size.Width = 280.000000000000000000
+          Size.Height = 18.000000000000000000
+          Size.PlatformDefault = False
+          Text = 'Extension'
+        end
+        object ExtMaskEdit: TEdit
+          Position.X = 0.000000000000000000
+          Position.Y = 74.000000000000000000
+          Size.Width = 280.000000000000000000
+          Size.Height = 26.000000000000000000
+          Size.PlatformDefault = False
+          Text = '[E]'
+        end
+        object NameTokenButton: TButton
+          Position.X = 0.000000000000000000
+          Position.Y = 106.000000000000000000
+          Size.Width = 64.000000000000000000
+          Size.Height = 26.000000000000000000
+          Size.PlatformDefault = False
+          Text = '[N]'
+          Tag = 1
+          OnClick = PlaceholderClick
+        end
+        object ExtTokenButton: TButton
+          Position.X = 70.000000000000000000
+          Position.Y = 106.000000000000000000
+          Size.Width = 64.000000000000000000
+          Size.Height = 26.000000000000000000
+          Size.PlatformDefault = False
+          Text = '[E]'
+          Tag = 2
+          OnClick = PlaceholderClick
+        end
+        object CounterTokenButton: TButton
+          Position.X = 140.000000000000000000
+          Position.Y = 106.000000000000000000
+          Size.Width = 64.000000000000000000
+          Size.Height = 26.000000000000000000
+          Size.PlatformDefault = False
+          Text = '[C]'
+          Tag = 3
+          OnClick = PlaceholderClick
+        end
+        object DateTokenButton: TButton
+          Position.X = 210.000000000000000000
+          Position.Y = 106.000000000000000000
+          Size.Width = 64.000000000000000000
+          Size.Height = 26.000000000000000000
+          Size.PlatformDefault = False
+          Text = '[YMD]'
+          Tag = 4
+          OnClick = PlaceholderClick
+        end
+        object TimeTokenButton: TButton
+          Position.X = 0.000000000000000000
+          Position.Y = 136.000000000000000000
+          Size.Width = 64.000000000000000000
+          Size.Height = 26.000000000000000000
+          Size.PlatformDefault = False
+          Text = '[hms]'
+          Tag = 5
+          OnClick = PlaceholderClick
+        end
+        object NameRangeTokenButton: TButton
+          Position.X = 70.000000000000000000
+          Position.Y = 136.000000000000000000
+          Size.Width = 64.000000000000000000
+          Size.Height = 26.000000000000000000
+          Size.PlatformDefault = False
+          Text = '[N2-]'
+          Tag = 6
+          OnClick = PlaceholderClick
+        end
+        object ExtRangeTokenButton: TButton
+          Position.X = 140.000000000000000000
+          Position.Y = 136.000000000000000000
+          Size.Width = 64.000000000000000000
+          Size.Height = 26.000000000000000000
+          Size.PlatformDefault = False
+          Text = '[E1-2]'
+          Tag = 7
+          OnClick = PlaceholderClick
+        end
+        object PluginTokenButton: TButton
+          Position.X = 210.000000000000000000
+          Position.Y = 136.000000000000000000
+          Size.Width = 64.000000000000000000
+          Size.Height = 26.000000000000000000
+          Size.PlatformDefault = False
+          Text = '[=?]'
+          Enabled = False
+        end
+      end
+      object ReplaceGroup: TLayout
+        Align = None
+        Position.X = 310.000000000000000000
+        Position.Y = 0.000000000000000000
+        Size.Width = 300.000000000000000000
+        Size.Height = 190.000000000000000000
+        Size.PlatformDefault = False
+        object SearchLabel: TLabel
+          Position.X = 0.000000000000000000
+          Position.Y = 0.000000000000000000
+          Size.Width = 290.000000000000000000
+          Size.Height = 18.000000000000000000
+          Size.PlatformDefault = False
+          Text = 'Search for'
+        end
+        object SearchEdit: TEdit
+          Position.X = 0.000000000000000000
+          Position.Y = 20.000000000000000000
+          Size.Width = 290.000000000000000000
+          Size.Height = 26.000000000000000000
+          Size.PlatformDefault = False
+        end
+        object ReplaceLabel: TLabel
+          Position.X = 0.000000000000000000
+          Position.Y = 54.000000000000000000
+          Size.Width = 290.000000000000000000
+          Size.Height = 18.000000000000000000
+          Size.PlatformDefault = False
+          Text = 'Replace with'
+        end
+        object ReplaceEdit: TEdit
+          Position.X = 0.000000000000000000
+          Position.Y = 74.000000000000000000
+          Size.Width = 290.000000000000000000
+          Size.Height = 26.000000000000000000
+          Size.PlatformDefault = False
+        end
+        object ReplaceOnceCheck: TCheckBox
+          Position.X = 0.000000000000000000
+          Position.Y = 106.000000000000000000
+          Size.Width = 70.000000000000000000
+          Size.Height = 24.000000000000000000
+          Size.PlatformDefault = False
+          Text = '1x'
+          OnChange = PreviewChanged
+        end
+        object ReplaceExtensionCheck: TCheckBox
+          Position.X = 74.000000000000000000
+          Position.Y = 106.000000000000000000
+          Size.Width = 60.000000000000000000
+          Size.Height = 24.000000000000000000
+          Size.PlatformDefault = False
+          Text = '[E]'
+          OnChange = PreviewChanged
+        end
+        object RegexCheck: TCheckBox
+          Position.X = 138.000000000000000000
+          Position.Y = 106.000000000000000000
+          Size.Width = 80.000000000000000000
+          Size.Height = 24.000000000000000000
+          Size.PlatformDefault = False
+          Text = 'RegEx'
+          OnChange = PreviewChanged
+        end
+        object SubstituteCheck: TCheckBox
+          Position.X = 222.000000000000000000
+          Position.Y = 106.000000000000000000
+          Size.Width = 78.000000000000000000
+          Size.Height = 24.000000000000000000
+          Size.PlatformDefault = False
+          Text = 'Subst.'
+          OnChange = PreviewChanged
+        end
+        object CaseLabel: TLabel
+          Position.X = 0.000000000000000000
+          Position.Y = 138.000000000000000000
+          Size.Width = 200.000000000000000000
+          Size.Height = 18.000000000000000000
+          Size.PlatformDefault = False
+          Text = 'Upper/lower case'
+        end
+        object CaseCombo: TComboBox
+          Position.X = 0.000000000000000000
+          Position.Y = 158.000000000000000000
+          Size.Width = 200.000000000000000000
+          Size.Height = 26.000000000000000000
+          Size.PlatformDefault = False
+          OnChange = PreviewChanged
+        end
+      end
+      object CounterGroup: TLayout
+        Align = None
+        Position.X = 620.000000000000000000
+        Position.Y = 0.000000000000000000
+        Size.Width = 300.000000000000000000
+        Size.Height = 190.000000000000000000
+        Size.PlatformDefault = False
+        object CounterLabel: TLabel
+          Position.X = 0.000000000000000000
+          Position.Y = 0.000000000000000000
+          Size.Width = 280.000000000000000000
+          Size.Height = 18.000000000000000000
+          Size.PlatformDefault = False
+          Text = 'Counter parameters [C]'
+        end
+        object CounterStartLabel: TLabel
+          Position.X = 0.000000000000000000
+          Position.Y = 26.000000000000000000
+          Size.Width = 80.000000000000000000
+          Size.Height = 18.000000000000000000
+          Size.PlatformDefault = False
+          Text = 'Start at'
+        end
+        object CounterStartEdit: TNumberBox
+          Position.X = 0.000000000000000000
+          Position.Y = 46.000000000000000000
+          Size.Width = 80.000000000000000000
+          Size.Height = 26.000000000000000000
+          Size.PlatformDefault = False
+          Min = -1000000
+          Max = 1000000
+          ValueType = Integer
+          OnChange = PreviewChanged
+        end
+        object CounterStepLabel: TLabel
+          Position.X = 92.000000000000000000
+          Position.Y = 26.000000000000000000
+          Size.Width = 80.000000000000000000
+          Size.Height = 18.000000000000000000
+          Size.PlatformDefault = False
+          Text = 'Step'
+        end
+        object CounterStepEdit: TNumberBox
+          Position.X = 92.000000000000000000
+          Position.Y = 46.000000000000000000
+          Size.Width = 80.000000000000000000
+          Size.Height = 26.000000000000000000
+          Size.PlatformDefault = False
+          Min = -1000000
+          Max = 1000000
+          ValueType = Integer
+          OnChange = PreviewChanged
+        end
+        object CounterDigitsLabel: TLabel
+          Position.X = 184.000000000000000000
+          Position.Y = 26.000000000000000000
+          Size.Width = 80.000000000000000000
+          Size.Height = 18.000000000000000000
+          Size.PlatformDefault = False
+          Text = 'Digits'
+        end
+        object CounterDigitsEdit: TNumberBox
+          Position.X = 184.000000000000000000
+          Position.Y = 46.000000000000000000
+          Size.Width = 80.000000000000000000
+          Size.Height = 26.000000000000000000
+          Size.PlatformDefault = False
+          Min = 1
+          Max = 12
+          ValueType = Integer
+          OnChange = PreviewChanged
+        end
+        object TemplatesLabel: TLabel
+          Position.X = 0.000000000000000000
+          Position.Y = 84.000000000000000000
+          Size.Width = 280.000000000000000000
+          Size.Height = 18.000000000000000000
+          Size.PlatformDefault = False
+          Text = 'F2 Operation templates'
+        end
+        object TemplatesCombo: TComboBox
+          Position.X = 0.000000000000000000
+          Position.Y = 104.000000000000000000
+          Size.Width = 280.000000000000000000
+          Size.Height = 26.000000000000000000
+          Size.PlatformDefault = False
+          OnChange = TemplateChanged
+        end
+        object HintLabel: TLabel
+          Position.X = 0.000000000000000000
+          Position.Y = 140.000000000000000000
+          Size.Width = 280.000000000000000000
+          Size.Height = 40.000000000000000000
+          Size.PlatformDefault = False
+          Text = 'Preview updates automatically.'
+          TextSettings.WordWrap = True
+        end
+      end
+    end
+    object BottomPanel: TLayout
+      Align = Bottom
+      Size.Height = 56.000000000000000000
+      Size.PlatformDefault = False
+      object StatusLabel: TLabel
+        Position.X = 0.000000000000000000
+        Position.Y = 12.000000000000000000
+        Size.Width = 460.000000000000000000
+        Size.Height = 36.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Click Execute to rename.'
+        TextSettings.WordWrap = True
+      end
+      object ExecuteButton: TButton
+        Align = Right
+        Size.Width = 110.000000000000000000
+        Size.PlatformDefault = False
+        Margins.Right = 8.000000000000000000
+        Text = 'Execute'
+        Default = True
+        OnClick = ExecuteClick
+      end
+      object UndoButton: TButton
+        Align = Right
+        Size.Width = 90.000000000000000000
+        Size.PlatformDefault = False
+        Margins.Right = 8.000000000000000000
+        Text = 'Undo'
+        OnClick = UndoClick
+      end
+      object ProtocolButton: TButton
+        Align = Right
+        Size.Width = 100.000000000000000000
+        Size.PlatformDefault = False
+        Margins.Right = 8.000000000000000000
+        Text = 'Log'
+        OnClick = ProtocolClick
+      end
+      object CloseButton: TButton
+        Align = Right
+        Size.Width = 90.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Close'
+        Cancel = True
+        OnClick = CloseClick
+      end
+    end
+    object PreviewGrid: TStringGrid
+      Align = Client
+      Size.PlatformDefault = False
+      ReadOnly = True
+      RowCount = 0
+      Options = [AlternatingRowBackground, ColumnResize, ColLines, RowSelect, Header]
+      object OldNameColumn: TStringColumn
+        Header = 'Old name'
+        Width = 170.000000000000000000
+      end
+      object ExtensionColumn: TStringColumn
+        Header = 'Ext'
+        Width = 55.000000000000000000
+      end
+      object NewNameColumn: TStringColumn
+        Header = 'New name'
+        Width = 170.000000000000000000
+      end
+      object SizeColumn: TStringColumn
+        Header = 'Size'
+        Width = 80.000000000000000000
+      end
+      object ModifiedColumn: TStringColumn
+        Header = 'Date'
+        Width = 140.000000000000000000
+      end
+      object LocationColumn: TStringColumn
+        Header = 'Location'
+        Width = 240.000000000000000000
+      end
+    end
+  end
+end

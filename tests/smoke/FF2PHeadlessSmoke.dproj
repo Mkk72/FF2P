@@ -65,6 +65,8 @@
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Bookmarks.pas"/>
     <DCCReference Include="FF2P.Smoke.PanelCases.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Copy.pas"/>
+    <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.MultiRename.pas"/>
+    <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Regex.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.JobManager.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.TemplatePicker.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Search.pas"/>

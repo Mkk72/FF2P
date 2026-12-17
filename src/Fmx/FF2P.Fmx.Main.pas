@@ -22,6 +22,8 @@ uses
   FF2P.Presentation.FilePanel,
   FF2P.Presentation.FileView,
   FF2P.Presentation.Settings,
+  FF2P.Presentation.MultiRename,
+  FF2P.Storage.MultiRenameTemplates,
   FF2P.Core.Archives,
   FF2P.Core.Operations,
   FF2P.Presentation.CommandLine,
@@ -96,6 +98,8 @@ type
     FAppearance: TFilePanelAppearance;
     FFormatSettings: TFileFormatSettings;
     FGeneralSettings: TGeneralSettings;
+    FMultiRenameExecutor: IMultiRenameExecutor;
+    FMultiRenameTemplates: TArray<TMultiRenameTemplate>;
     FAltSearchList: TControl;
     FAltSearchPrefix: string;
     FAltSearchDirectories: Boolean;
@@ -154,6 +158,9 @@ type
     procedure SetAppearance(const AAppearance: TFilePanelAppearance);
     procedure SetFormatSettings(const AFormat: TFileFormatSettings);
     procedure SetGeneralSettings(const ASettings: TGeneralSettings);
+    procedure ConfigureMultiRename(const AExecutor: IMultiRenameExecutor;
+      const ATemplates: TArray<TMultiRenameTemplate>);
+    procedure ShowMultiRenameDialog;
     procedure SetWorkspaceBars(const ABars: TWorkspaceBars);
     property WorkspaceBars: TWorkspaceBars read FBars;
     procedure ShowColorSettingsDialog;
@@ -203,6 +210,7 @@ uses
   FF2P.Fmx.DriveChooser,
   FF2P.Fmx.ArchivePackDialog,
   FF2P.Fmx.ArchiveUnpackDialog,
+  FF2P.Fmx.MultiRenameDialog,
   FF2P.Fmx.ColorSettingsDialog,
   FF2P.Fmx.ViewSettingsDialog,
   FF2P.Fmx.SettingsDialog,
@@ -782,6 +790,49 @@ begin
   FGeneralSettings := ASettings;
   if not FGeneralSettings.AltSearchEnabled then
     ResetAltSearch;
+end;
+
+procedure TWorkspaceForm.ConfigureMultiRename(const AExecutor: IMultiRenameExecutor;
+  const ATemplates: TArray<TMultiRenameTemplate>);
+begin
+  FMultiRenameExecutor := AExecutor;
+  FMultiRenameTemplates := ATemplates;
+end;
+
+procedure TWorkspaceForm.ShowMultiRenameDialog;
+var
+  Frame: TFilePanelFrame;
+  Panel: TFilePanelPresenter;
+  Entries, All: TArray<TFileEntry>;
+  ExistingNames: TArray<string>;
+  Index: Integer;
+  Dialog: TMultiRenameForm;
+begin
+  if BookmarkEditorArea.Visible or not Assigned(FHost) then
+    Exit;
+  Frame := FHost.ActiveFileFrame;
+  if not Assigned(Frame) then
+    Exit;
+  Panel := FHost.FilePanelForList(Frame.DetailGrid);
+  if not Assigned(Panel) then
+    Exit;
+  Entries := Panel.SelectedEntries;
+  if Length(Entries) = 0 then
+    Exit;
+  All := Panel.AllEntries;
+  ExistingNames := nil;
+  for Index := 0 to High(All) do
+    if All[Index].Name <> '..' then
+      ExistingNames := ExistingNames + [All[Index].Name];
+  Dialog := TMultiRenameForm.Create(Self);
+  try
+    Dialog.Attach(Entries, ExistingNames, FMultiRenameExecutor,
+      FMultiRenameTemplates, FMenuLanguage);
+    Dialog.ShowModal;
+  finally
+    Dialog.Free;
+  end;
+  Panel.Refresh;
 end;
 
 function TWorkspaceForm.ActiveFilePanel: TFilePanelPresenter;
@@ -1857,6 +1908,7 @@ begin
   case AAction of
     2: begin Close; Exit; end;
     6: begin ToggleBookmarkEditor; Exit; end;
+    147: begin ShowMultiRenameDialog; Exit; end;
   end;
   if BookmarkEditorArea.Visible then
     Exit;
@@ -2101,6 +2153,13 @@ end;
 procedure TWorkspaceForm.WorkspaceKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar;
   Shift: TShiftState);
 begin
+  if not BookmarkEditorArea.Visible and (Key = Ord('M')) and (Shift = [ssCtrl]) then
+  begin
+    ShowMultiRenameDialog;
+    Key := 0;
+    KeyChar := #0;
+    Exit;
+  end;
   if not BookmarkEditorArea.Visible and Assigned(FCopy) and (Key <> 0) and
     (FCopy.InvokeKey(ShortcutName(Key, Shift)) or InvokeSearchKey(ShortcutName(Key, Shift)) or
       InvokeActionKey(ShortcutName(Key, Shift))) then

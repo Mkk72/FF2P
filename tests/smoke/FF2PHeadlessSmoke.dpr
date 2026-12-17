@@ -58,6 +58,8 @@ uses
   FF2P.Presentation.Bookmarks in '..\..\src\Presentation\FF2P.Presentation.Bookmarks.pas',
   FF2P.Smoke.PanelCases in 'FF2P.Smoke.PanelCases.pas',
   FF2P.Presentation.Copy in '..\..\src\Presentation\FF2P.Presentation.Copy.pas',
+  FF2P.Presentation.MultiRename in '..\..\src\Presentation\FF2P.Presentation.MultiRename.pas',
+  FF2P.Presentation.Regex in '..\..\src\Presentation\FF2P.Presentation.Regex.pas',
   FF2P.Presentation.TemplatePicker in '..\..\src\Presentation\FF2P.Presentation.TemplatePicker.pas',
   FF2P.Presentation.Search in '..\..\src\Presentation\FF2P.Presentation.Search.pas',
   FF2P.Storage.SearchTemplates in '..\..\src\Storage\FF2P.Storage.SearchTemplates.pas',
