@@ -18,11 +18,17 @@ type
 
 implementation
 
+const
+  WindowsAttributes: array[TFileAttribute] of DWORD = (
+    FILE_ATTRIBUTE_READONLY, FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_SYSTEM,
+    FILE_ATTRIBUTE_ARCHIVE, FILE_ATTRIBUTE_COMPRESSED, FILE_ATTRIBUTE_ENCRYPTED);
+
 function TWindowsConflictMetadata.TryDescribe(const ASource, ADestination: TFileLocation;
   out AConflict: TTransferConflict): Boolean;
 var
   SourcePath, DestinationPath: string;
   SourceAttributes, DestinationAttributes: DWORD;
+  Attribute: TFileAttribute;
 begin
   Result := False;
   AConflict := Default(TTransferConflict);
@@ -39,6 +45,14 @@ begin
   SourceAttributes := GetFileAttributesW(PWideChar(SourcePath));
   if SourceAttributes <> INVALID_FILE_ATTRIBUTES then
     AConflict.SourceIsDirectory := (SourceAttributes and FILE_ATTRIBUTE_DIRECTORY) <> 0;
+  for Attribute := Low(TFileAttribute) to High(TFileAttribute) do
+  begin
+    if (SourceAttributes <> INVALID_FILE_ATTRIBUTES) and
+      (SourceAttributes and WindowsAttributes[Attribute] <> 0) then
+      Include(AConflict.SourceAttributes, Attribute);
+    if DestinationAttributes and WindowsAttributes[Attribute] <> 0 then
+      Include(AConflict.DestinationAttributes, Attribute);
+  end;
   if SameText(SourcePath, DestinationPath) then
   begin
     AConflict.Kind := ckSameFile;

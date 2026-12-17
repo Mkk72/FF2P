@@ -23,6 +23,8 @@ type
     SourceIsDirectory: Boolean;
     DestinationIsDirectory: Boolean;
     SameLocation: Boolean;
+    SourceAttributes: TFileAttributes;
+    DestinationAttributes: TFileAttributes;
   end;
 
   IConflictMetadata = interface

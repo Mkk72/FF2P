@@ -118,6 +118,10 @@ type
     MiscDivider: TRectangle;
     ConfirmRecycleCheck: TCheckBox;
     ConfirmPermanentCheck: TCheckBox;
+    ConfirmOverwriteCheck: TCheckBox;
+    ConfirmReadOnlyCheck: TCheckBox;
+    ConfirmHiddenSystemCheck: TCheckBox;
+    ConfirmDragCheck: TCheckBox;
     ConfirmHint: TLabel;
     KeysGroup: TLabel;
     KeysDivider: TRectangle;
@@ -240,6 +244,14 @@ begin
     'Ask before moving items to Recycle Bin');
   ConfirmPermanentCheck.Text := UiText(FLanguage, 'settings.misc.confirm_permanent',
     'Ask before permanent deletion (Shift+Delete)');
+  ConfirmOverwriteCheck.Text := UiText(FLanguage, 'settings.misc.confirm_overwrite',
+    'Ask before overwriting existing files');
+  ConfirmReadOnlyCheck.Text := UiText(FLanguage, 'settings.misc.confirm_readonly',
+    'Ask before overwriting or deleting read-only files');
+  ConfirmHiddenSystemCheck.Text := UiText(FLanguage, 'settings.misc.confirm_hidden',
+    'Ask before overwriting or deleting hidden or system files');
+  ConfirmDragCheck.Text := UiText(FLanguage, 'settings.misc.confirm_drag',
+    'Ask before drag and drop operations');
   ConfirmHint.Text := UiText(FLanguage, 'settings.misc.hint',
     'Confirmation changes apply immediately.');
   KeysGroup.Text := UiText(FLanguage, 'settings.group.keys', 'Keys and mouse');
@@ -610,6 +622,10 @@ begin
   try
     ConfirmRecycleCheck.IsChecked := ASettings.ConfirmRecycleDelete;
     ConfirmPermanentCheck.IsChecked := ASettings.ConfirmPermanentDelete;
+    ConfirmOverwriteCheck.IsChecked := ASettings.ConfirmOverwrite;
+    ConfirmReadOnlyCheck.IsChecked := ASettings.ConfirmReadOnly;
+    ConfirmHiddenSystemCheck.IsChecked := ASettings.ConfirmHiddenSystem;
+    ConfirmDragCheck.IsChecked := ASettings.ConfirmDrag;
   finally
     FUpdatingPage := False;
   end;
@@ -619,6 +635,10 @@ function TSettingsForm.SelectedConfirmations: TConfirmationSettings;
 begin
   Result.ConfirmRecycleDelete := ConfirmRecycleCheck.IsChecked;
   Result.ConfirmPermanentDelete := ConfirmPermanentCheck.IsChecked;
+  Result.ConfirmOverwrite := ConfirmOverwriteCheck.IsChecked;
+  Result.ConfirmReadOnly := ConfirmReadOnlyCheck.IsChecked;
+  Result.ConfirmHiddenSystem := ConfirmHiddenSystemCheck.IsChecked;
+  Result.ConfirmDrag := ConfirmDragCheck.IsChecked;
 end;
 
 procedure TSettingsForm.ShowFilePanels(const ASettings: TFileViewSettings);

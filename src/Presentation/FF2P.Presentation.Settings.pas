@@ -22,6 +22,10 @@ type
   TConfirmationSettings = record
     ConfirmRecycleDelete: Boolean;
     ConfirmPermanentDelete: Boolean;
+    ConfirmOverwrite: Boolean;
+    ConfirmReadOnly: Boolean;
+    ConfirmHiddenSystem: Boolean;
+    ConfirmDrag: Boolean;
   end;
 
 function DefaultConfirmationSettings: TConfirmationSettings;
@@ -830,6 +834,10 @@ function DefaultConfirmationSettings: TConfirmationSettings;
 begin
   Result.ConfirmRecycleDelete := True;
   Result.ConfirmPermanentDelete := True;
+  Result.ConfirmOverwrite := True;
+  Result.ConfirmReadOnly := True;
+  Result.ConfirmHiddenSystem := True;
+  Result.ConfirmDrag := True;
 end;
 
 function ShouldConfirmDelete(const ASettings: TConfirmationSettings;
@@ -859,7 +867,11 @@ end;
 procedure TMiscSettingsPage.Store(const ASettings: TConfirmationSettings);
 begin
   if (ASettings.ConfirmRecycleDelete = FSettings.ConfirmRecycleDelete) and
-    (ASettings.ConfirmPermanentDelete = FSettings.ConfirmPermanentDelete) then
+    (ASettings.ConfirmPermanentDelete = FSettings.ConfirmPermanentDelete) and
+    (ASettings.ConfirmOverwrite = FSettings.ConfirmOverwrite) and
+    (ASettings.ConfirmReadOnly = FSettings.ConfirmReadOnly) and
+    (ASettings.ConfirmHiddenSystem = FSettings.ConfirmHiddenSystem) and
+    (ASettings.ConfirmDrag = FSettings.ConfirmDrag) then
     Exit;
   FSettings := ASettings;
   if Assigned(FOnChanged) then

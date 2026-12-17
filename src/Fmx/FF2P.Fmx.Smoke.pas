@@ -2034,6 +2034,7 @@ var
   Decision: TFileDecision;
   Response: TModalResult;
   Transfer, DefaultDecline, PermanentQuestion: Boolean;
+  WarningLayout: Boolean;
 begin
   Request := Default(TFileConfirmation);
   Request.Kind := fpTransfer;
@@ -2100,7 +2101,21 @@ begin
   Decision := Prompt.Confirm(Request);
   Check(DefaultDecline and PermanentQuestion and (Decision.Mode = tmCancel),
     'permanent delete asks to confirm deletion without the Recycle Bin');
-  Writeln('Configured File Confirmation Tests Found: 5; Passed: 5');
+  WarningLayout := False;
+  Prompt := TFileCommandPrompt.Create(nil, nil,
+    function(Dialog: TFileOperationForm): TModalResult
+    begin
+      WarningLayout := not Dialog.NameEdit.Visible and not Dialog.QueueButton.Visible and
+        not Dialog.CancelButton.Visible and Dialog.DeclineButton.Visible and
+        Dialog.DeclineButton.Default and (Dialog.RunButton.Text = 'Yes') and
+        (Dialog.DeclineButton.Text = 'No') and
+        (Dialog.Description.Text = 'Perform?');
+      Result := mrNo;
+    end);
+  Check((not Prompt.ConfirmWarning('files.copy', 'Copy', 'confirmation.drag_drop',
+    'Perform?')) and WarningLayout,
+    'warning confirmation shows Yes/No with a safe No default');
+  Writeln('Configured File Confirmation Tests Found: 6; Passed: 6');
 end;
 
 function TQueuePanelControlFixture.JobSnapshots: TArray<TFileJobSnapshot>;
@@ -2645,8 +2660,9 @@ var
   Bindings: TSettingsBindings;
   AppliedView: TFileViewSettings;
   AppliedAppearance: TFilePanelAppearance;
+  AppliedConfirmations: TConfirmationSettings;
   AppliedLanguage: string;
-  Changes, ViewChanges, ColorChanges, LanguageChanges: Integer;
+  Changes, ViewChanges, ColorChanges, LanguageChanges, ConfirmationChanges: Integer;
   Theme: TAppTheme;
   PanelFrame: TFilePanelFrame;
   BookmarkButton: TBookmarkButtonFrame;
@@ -2660,9 +2676,11 @@ begin
   ViewChanges := 0;
   ColorChanges := 0;
   LanguageChanges := 0;
+  ConfirmationChanges := 0;
   AppliedLanguage := '';
   Bindings := Default(TSettingsBindings);
   Bindings.Bars := Initial;
+  Bindings.Confirmations := DefaultConfirmationSettings;
   Bindings.FileView := DefaultFileViewSettings;
   Bindings.FileView.IgnoreMasks := ['*.log'];
   Bindings.Appearance := DefaultFilePanelAppearance;
@@ -2695,6 +2713,12 @@ begin
     begin
       AppliedLanguage := ACode;
       Inc(LanguageChanges);
+    end;
+  Bindings.OnConfirmationsChanged :=
+    procedure(ASettings: TConfirmationSettings)
+    begin
+      AppliedConfirmations := ASettings;
+      Inc(ConfirmationChanges);
     end;
   Dialog := TSettingsForm.Create(nil);
   try
@@ -2764,6 +2788,12 @@ begin
     Check(Dialog.MiscPage.Visible and Assigned(Dialog.KeysButton.OnClick) and
       (Dialog.KeysButton.Text <> '') and (Dialog.KeysGroup.Text <> ''),
       'misc page exposes the key bindings editor button');
+    Dialog.ConfirmOverwriteCheck.IsChecked := False;
+    Dialog.MiscChange(Dialog.ConfirmOverwriteCheck);
+    Check((ConfirmationChanges = 1) and not AppliedConfirmations.ConfirmOverwrite and
+      AppliedConfirmations.ConfirmReadOnly and AppliedConfirmations.ConfirmHiddenSystem and
+      AppliedConfirmations.ConfirmDrag,
+      'misc page applies operation confirmations immediately');
   finally
     Dialog.Free;
   end;
@@ -2792,7 +2822,7 @@ begin
   finally
     BookmarkButton.Free;
   end;
-  WriteSmokeLine('Settings FMX Tests Found: 23; Passed: 23');
+  WriteSmokeLine('Settings FMX Tests Found: 24; Passed: 24');
 end;
 
 procedure CheckSelectionSkin(AForm: TWorkspaceForm; AHost: TFrameHost; AActivity: TWorkspaceActivity;

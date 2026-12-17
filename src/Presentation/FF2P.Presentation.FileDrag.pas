@@ -15,6 +15,7 @@ type
     Kind: TFileDragKind;
     SourcePanelId: string;
     RightButton: Boolean;
+    FromClipboard: Boolean;
   end;
 
 function DragKindFromModifiers(ACtrl, AShift: Boolean; const ADefault: TFileDragKind): TFileDragKind;

@@ -792,6 +792,38 @@ object SettingsForm: TSettingsForm
                 IsChecked = True
                 OnChange = MiscChange
               end
+              object ConfirmOverwriteCheck: TCheckBox
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Ask before overwriting existing files'
+                IsChecked = True
+                OnChange = MiscChange
+              end
+              object ConfirmReadOnlyCheck: TCheckBox
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Ask before overwriting or deleting read-only files'
+                IsChecked = True
+                OnChange = MiscChange
+              end
+              object ConfirmHiddenSystemCheck: TCheckBox
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Ask before overwriting or deleting hidden or system files'
+                IsChecked = True
+                OnChange = MiscChange
+              end
+              object ConfirmDragCheck: TCheckBox
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Ask before drag and drop operations'
+                IsChecked = True
+                OnChange = MiscChange
+              end
               object ConfirmHint: TLabel
                 Align = Top
                 Size.Height = 20.000000000000000000

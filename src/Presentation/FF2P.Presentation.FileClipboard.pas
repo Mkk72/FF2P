@@ -123,6 +123,7 @@ begin
     Request.Kind := fdkMove
   else
     Request.Kind := fdkCopy;
+  Request.FromClipboard := True;
   FStart(Request, FActivePanelId(), Destination);
   Result := TOperationOutcome.Create(osSucceeded, Format(FSuccessMessage, [Length(Sources)]));
 end;

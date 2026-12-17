@@ -83,6 +83,8 @@ type
     function AskText(const ACaption, AInitial: string; out AText: string;
       AAllowEmpty: Boolean): Boolean;
     function Confirm(const ARequest: TFileConfirmation): TFileDecision;
+    function ConfirmWarning(const ACaptionKey, ACaptionDefault, AMessageKey,
+      AMessageDefault: string): Boolean;
   end;
 
 function EditBookmarkFields(AOwner: TComponent; var AAlias, AAddress: string; AFolder: Boolean): Boolean;
@@ -538,6 +540,41 @@ begin
         Dialog.TimeEdit.Text, Result.ModifiedAt) then
         Result.SetModified := False;
     end;
+  finally
+    Dialog.Free;
+  end;
+end;
+
+function TFileCommandPrompt.ConfirmWarning(const ACaptionKey, ACaptionDefault,
+  AMessageKey, AMessageDefault: string): Boolean;
+var
+  Dialog: TFileOperationForm;
+begin
+  Result := False;
+  Dialog := TFileOperationForm.Create(FOwner);
+  try
+    ApplyLanguage(Dialog);
+    Dialog.Caption := UiText(FLanguage, ACaptionKey, ACaptionDefault);
+    Dialog.Description.Text := UiText(FLanguage, AMessageKey, AMessageDefault);
+    Dialog.Description.TextSettings.WordWrap := True;
+    Dialog.Description.Size.Height := 96;
+    Dialog.NameEdit.Visible := False;
+    Dialog.AddressEdit.Visible := False;
+    Dialog.SummaryLabel.Visible := False;
+    Dialog.ConflictLabel.Visible := False;
+    Dialog.ConflictCombo.Visible := False;
+    Dialog.QueueButton.Visible := False;
+    Dialog.CancelButton.Visible := False;
+    Dialog.RunButton.Text := UiText(FLanguage, 'common.yes', 'Yes');
+    Dialog.DeclineButton.Visible := True;
+    Dialog.DeclineButton.Text := UiText(FLanguage, 'common.no', 'No');
+    Dialog.DeclineButton.Default := True;
+    Dialog.RunButton.Default := False;
+    Dialog.ClientHeight := 170;
+    Dialog.RunButton.Position.Y := 126;
+    Dialog.DeclineButton.Position.Y := 126;
+    Dialog.ActiveControl := Dialog.DeclineButton;
+    Result := FShowDialog(Dialog) = mrOk;
   finally
     Dialog.Free;
   end;

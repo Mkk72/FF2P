@@ -821,6 +821,14 @@ begin
       'ConfirmRecycleDelete', Result.ConfirmRecycleDelete);
     Result.ConfirmPermanentDelete := Ini.ReadBool(ConfirmationSection,
       'ConfirmPermanentDelete', Result.ConfirmPermanentDelete);
+    Result.ConfirmOverwrite := Ini.ReadBool(ConfirmationSection,
+      'ConfirmOverwrite', Result.ConfirmOverwrite);
+    Result.ConfirmReadOnly := Ini.ReadBool(ConfirmationSection,
+      'ConfirmReadOnly', Result.ConfirmReadOnly);
+    Result.ConfirmHiddenSystem := Ini.ReadBool(ConfirmationSection,
+      'ConfirmHiddenSystem', Result.ConfirmHiddenSystem);
+    Result.ConfirmDrag := Ini.ReadBool(ConfirmationSection,
+      'ConfirmDrag', Result.ConfirmDrag);
   finally
     Ini.Free;
   end;
@@ -837,6 +845,14 @@ begin
       ASettings.ConfirmRecycleDelete);
     Ini.WriteBool(ConfirmationSection, 'ConfirmPermanentDelete',
       ASettings.ConfirmPermanentDelete);
+    Ini.WriteBool(ConfirmationSection, 'ConfirmOverwrite',
+      ASettings.ConfirmOverwrite);
+    Ini.WriteBool(ConfirmationSection, 'ConfirmReadOnly',
+      ASettings.ConfirmReadOnly);
+    Ini.WriteBool(ConfirmationSection, 'ConfirmHiddenSystem',
+      ASettings.ConfirmHiddenSystem);
+    Ini.WriteBool(ConfirmationSection, 'ConfirmDrag',
+      ASettings.ConfirmDrag);
     Ini.UpdateFile;
   finally
     Ini.Free;

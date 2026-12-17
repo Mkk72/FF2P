@@ -440,6 +440,34 @@ begin
   end;
 end;
 
+procedure CheckConfirmationSettings;
+var
+  Root, FileName: string;
+  Settings, Loaded, Defaults: TConfirmationSettings;
+begin
+  Root := CreateSmokeRoot('ConfirmSettings');
+  try
+    FileName := TPath.Combine(Root, 'ff2p.ini');
+    Defaults := DefaultConfirmationSettings;
+    Check(Defaults.ConfirmOverwrite and Defaults.ConfirmReadOnly and
+      Defaults.ConfirmHiddenSystem and Defaults.ConfirmDrag and
+      Defaults.ConfirmRecycleDelete and Defaults.ConfirmPermanentDelete,
+      'operation confirmations default to enabled');
+    Settings := Defaults;
+    Settings.ConfirmOverwrite := False;
+    Settings.ConfirmReadOnly := False;
+    Settings.ConfirmHiddenSystem := False;
+    Settings.ConfirmDrag := False;
+    SaveConfirmationSettings(FileName, Settings);
+    Loaded := LoadConfirmationSettings(FileName);
+    Check(not Loaded.ConfirmOverwrite and not Loaded.ConfirmReadOnly and
+      not Loaded.ConfirmHiddenSystem and not Loaded.ConfirmDrag,
+      'operation confirmation settings round-trip through ff2p.ini');
+  finally
+    RemoveSmokeRoot(Root);
+  end;
+end;
+
 procedure RunPanelSmoke;
 var
   JobsObject: TTestJobs;
@@ -1679,7 +1707,8 @@ begin
   CheckSettingsFramework;
   CheckKeyBindings;
   CheckSettingsSchema;
-  Writeln('B2 Headless Tests Found: 73; Passed: 73');
+  CheckConfirmationSettings;
+  Writeln('B2 Headless Tests Found: 75; Passed: 75');
 end;
 
 end.

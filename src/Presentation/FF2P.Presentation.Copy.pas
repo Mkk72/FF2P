@@ -72,6 +72,8 @@ type
 
   IFileCommandPrompt = interface
     function Confirm(const ARequest: TFileConfirmation): TFileDecision;
+    function ConfirmWarning(const ACaptionKey, ACaptionDefault, AMessageKey,
+      AMessageDefault: string): Boolean;
   end;
 
   TFileCommandSpec = record
@@ -437,6 +439,17 @@ begin
     end;
 end;
 
+function EntriesHaveAttribute(const AEntries: TArray<TFileEntry>;
+  const AAttributes: TFileAttributes): Boolean;
+var
+  Entry: TFileEntry;
+begin
+  for Entry in AEntries do
+    if (Entry.Attributes * AAttributes) <> [] then
+      Exit(True);
+  Result := False;
+end;
+
 procedure TWorkspaceCopyPresenter.PrepareJobSources(var AJob: TFileJob;
   const AEntries: TArray<TFileEntry>);
 var
@@ -592,6 +605,22 @@ begin
       Exit;
   end;
 
+  if Job.Spec.PromptKind = fpDelete then
+  begin
+    if FConfirmations.ConfirmReadOnly and
+      EntriesHaveAttribute(Source.SelectedEntries, [fatReadOnly]) then
+      if not FPrompt.ConfirmWarning(Job.Spec.Id, Job.Spec.Caption,
+        'confirmation.readonly.items',
+        'The selection contains read-only items. Continue?') then
+        Exit;
+    if FConfirmations.ConfirmHiddenSystem and
+      EntriesHaveAttribute(Source.SelectedEntries, [fatHidden, fatSystem]) then
+      if not FPrompt.ConfirmWarning(Job.Spec.Id, Job.Spec.Caption,
+        'confirmation.hidden_system.items',
+        'The selection contains hidden or system items. Continue?') then
+        Exit;
+  end;
+
   ReplaceConfirmed := False;
   RenameConfirmed := False;
   ItemPolicies := nil;
@@ -613,7 +642,21 @@ begin
         KeptPolicies := KeptPolicies + [Decision.ConflictPolicy];
         Continue;
       end;
-      if ApplyAll then
+      if FConfirmations.ConfirmReadOnly and
+        ([fatReadOnly] * Conflict.DestinationAttributes <> []) then
+        if not FPrompt.ConfirmWarning(Job.Spec.Id, Job.Spec.Caption,
+          'confirmation.readonly.overwrite',
+          'The destination file is read-only. Overwrite it?') then
+          Continue;
+      if FConfirmations.ConfirmHiddenSystem and
+        ([fatHidden, fatSystem] * Conflict.DestinationAttributes <> []) then
+        if not FPrompt.ConfirmWarning(Job.Spec.Id, Job.Spec.Caption,
+          'confirmation.hidden_system.overwrite',
+          'The destination file is hidden or system. Overwrite it?') then
+          Continue;
+      if not FConfirmations.ConfirmOverwrite then
+        ConflictAction := caReplace
+      else if ApplyAll then
         ConflictAction := SavedAction
       else
       begin
@@ -1169,6 +1212,10 @@ begin
     TryFileCommand(CreateShortcutCommandId, Spec)
   else
     TryFileCommand(CopyFilesCommandId, Spec);
+  if not ARequest.FromClipboard and FConfirmations.ConfirmDrag and Assigned(FPrompt) then
+    if not FPrompt.ConfirmWarning(Spec.Id, Spec.Caption, 'confirmation.drag_drop',
+      'Perform this drag and drop operation?') then
+      Exit;
   Job.Spec := Spec;
   Job.SourceId := ARequest.SourcePanelId;
   Job.TargetId := ATargetPanelId;

@@ -9,6 +9,8 @@ uses
   FF2P.Core.FileCommandContext,
   FF2P.Core.Operations,
   FF2P.Presentation.Copy,
+  FF2P.Presentation.FileDrag,
+  FF2P.Presentation.Settings,
   FF2P.Presentation.Cancellation,
   FF2P.Presentation.JobManager,
   FF2P.Presentation.Skin,
@@ -64,11 +66,16 @@ type
   TPromptFixture = class(TInterfacedObject, IFileCommandPrompt)
   public
     Calls: Integer;
+    WarningCalls: Integer;
+    RejectWarnings: Boolean;
+    LastWarningKey: string;
     Mode: TTransferMode;
     Policy: TConflictPolicy;
     Last: TFileConfirmation;
     Destination: string;
     function Confirm(const ARequest: TFileConfirmation): TFileDecision;
+    function ConfirmWarning(const ACaptionKey, ACaptionDefault, AMessageKey,
+      AMessageDefault: string): Boolean;
   end;
 
   TConflictPromptFixture = class(TInterfacedObject, IFileConflictPrompt)
@@ -81,6 +88,8 @@ type
   TConflictMetadataFixture = class(TInterfacedObject, IConflictMetadata)
   public
     HasConflict: Boolean;
+    SourceAttributes: TFileAttributes;
+    DestinationAttributes: TFileAttributes;
     function TryDescribe(const ASource, ADestination: TFileLocation;
       out AConflict: TTransferConflict): Boolean;
   end;
@@ -101,6 +110,8 @@ begin
     AConflict.Kind := ckSameFile;
     AConflict.Source := ASource;
     AConflict.Destination := ADestination;
+    AConflict.SourceAttributes := SourceAttributes;
+    AConflict.DestinationAttributes := DestinationAttributes;
   end;
 end;
 
@@ -115,6 +126,14 @@ begin
     Result.Value := Destination;
   if ARequest.Kind = fpName then
     Result.Value := 'new-name';
+end;
+
+function TPromptFixture.ConfirmWarning(const ACaptionKey, ACaptionDefault,
+  AMessageKey, AMessageDefault: string): Boolean;
+begin
+  Inc(WarningCalls);
+  LastWarningKey := AMessageKey;
+  Result := not RejectWarnings;
 end;
 
 function TPanelFixture.Bindings: TArray<TSkinBinding>;
@@ -710,6 +729,129 @@ begin
   Writeln('Queue Panel Integration Tests Found: 26; Passed: 26');
 end;
 
+procedure CheckConfirmationPrompts;
+var
+  Panels: TPanelFixture;
+  View: TViewFixture;
+  Jobs: TJobFixture;
+  Prompt: TPromptFixture;
+  ConflictPrompt: TConflictPromptFixture;
+  Metadata: TConflictMetadataFixture;
+  Presenter: TWorkspaceCopyPresenter;
+  Binding: TSkinBinding;
+  Request: TFileDragRequest;
+  Confirmations: TConfirmationSettings;
+begin
+  Panels := TPanelFixture.Create;
+  View := TViewFixture.Create;
+  Jobs := TJobFixture.Create;
+  Prompt := TPromptFixture.Create;
+  ConflictPrompt := TConflictPromptFixture.Create;
+  Metadata := TConflictMetadataFixture.Create;
+  Presenter := TWorkspaceCopyPresenter.Create(View, Panels, Jobs, Prompt, nil,
+    ConflictPrompt, Metadata);
+  try
+    Panels.Ids := ['files.left', 'files.right'];
+    Panels.Active := 'files.left';
+    Panels.Left.Directory := Location('C:\source');
+    Panels.Right.Directory := Location('D:\target');
+    Panels.Left.Selected := [Location('C:\source\a.txt')];
+    Panels.Left.CursorEntry.Location := Location('C:\source\a.txt');
+    Panels.Left.CursorEntry.Name := 'a.txt';
+    Panels.Left.SelectedEntries := [Panels.Left.CursorEntry];
+    Binding := Default(TSkinBinding);
+    Binding.CommandId := CopyFilesCommandId;
+    Binding.Source := 'active';
+    Binding.Destination := 'peer';
+    Metadata.HasConflict := True;
+    Prompt.Mode := tmForeground;
+    Prompt.Policy := cpKeepBoth;
+    ConflictPrompt.Decision.Action := caReplace;
+    ConflictPrompt.Decision.ApplyToAll := False;
+
+    Metadata.DestinationAttributes := [fatReadOnly];
+    Presenter.Invoke(Binding);
+    Check((Prompt.WarningCalls = 1) and
+      (Prompt.LastWarningKey = 'confirmation.readonly.overwrite') and
+      (ConflictPrompt.Calls = 1) and (Jobs.Submissions = 1) and
+      (Length(Jobs.Request.ItemPolicies) = 1) and
+      (Jobs.Request.ItemPolicies[0] = cpReplace),
+      'a read-only destination requires confirmation before overwriting');
+    Jobs.Completion(TOperationOutcome.Create(osSucceeded));
+
+    Prompt.RejectWarnings := True;
+    Prompt.WarningCalls := 0;
+    ConflictPrompt.Calls := 0;
+    Presenter.Invoke(Binding);
+    Check((Prompt.WarningCalls = 1) and (ConflictPrompt.Calls = 0) and
+      (Jobs.Submissions = 1) and (View.Status <> ''),
+      'declining the read-only confirmation skips that file');
+    Prompt.RejectWarnings := False;
+
+    Confirmations := Presenter.Confirmations;
+    Confirmations.ConfirmOverwrite := False;
+    Presenter.Confirmations := Confirmations;
+    Prompt.WarningCalls := 0;
+    ConflictPrompt.Calls := 0;
+    Presenter.Invoke(Binding);
+    Check((Prompt.WarningCalls = 1) and (ConflictPrompt.Calls = 0) and
+      (Jobs.Submissions = 2) and (Length(Jobs.Request.ItemPolicies) = 1) and
+      (Jobs.Request.ItemPolicies[0] = cpReplace),
+      'disabling overwrite confirmation replaces without the conflict prompt');
+    Jobs.Completion(TOperationOutcome.Create(osSucceeded));
+    Confirmations.ConfirmOverwrite := True;
+    Presenter.Confirmations := Confirmations;
+
+    Metadata.DestinationAttributes := [fatHidden];
+    Prompt.WarningCalls := 0;
+    ConflictPrompt.Calls := 0;
+    Presenter.Invoke(Binding);
+    Check((Prompt.WarningCalls = 1) and
+      (Prompt.LastWarningKey = 'confirmation.hidden_system.overwrite') and
+      (ConflictPrompt.Calls = 1) and (Jobs.Submissions = 3),
+      'a hidden destination requires confirmation before overwriting');
+    Jobs.Completion(TOperationOutcome.Create(osSucceeded));
+
+    Panels.Left.CursorEntry.Attributes := [fatReadOnly];
+    Panels.Left.SelectedEntries := [Panels.Left.CursorEntry];
+    Binding := Default(TSkinBinding);
+    Binding.CommandId := DeleteFilesCommandId;
+    Binding.Source := 'active';
+    Prompt.RejectWarnings := True;
+    Prompt.WarningCalls := 0;
+    Presenter.Invoke(Binding);
+    Check((Prompt.WarningCalls = 1) and
+      (Prompt.LastWarningKey = 'confirmation.readonly.items') and
+      (Jobs.Submissions = 3),
+      'deleting a read-only item waits for confirmation');
+    Prompt.RejectWarnings := False;
+
+    Request := Default(TFileDragRequest);
+    Request.Sources := [Location('C:\source\a.txt')];
+    Request.Destination := Location('D:\target');
+    Request.Kind := fdkCopy;
+    Request.SourcePanelId := 'files.left';
+    Panels.Left.CursorEntry.Attributes := [];
+    Panels.Left.SelectedEntries := [Panels.Left.CursorEntry];
+    Prompt.RejectWarnings := True;
+    Prompt.WarningCalls := 0;
+    Presenter.DropFiles(Request, 'files.right', Request.Destination);
+    Check((Prompt.WarningCalls = 1) and
+      (Prompt.LastWarningKey = 'confirmation.drag_drop') and (Jobs.Submissions = 3),
+      'declining drag confirmation does not start a copy');
+    Prompt.RejectWarnings := False;
+    Request.FromClipboard := True;
+    Prompt.WarningCalls := 0;
+    Presenter.DropFiles(Request, 'files.right', Request.Destination);
+    Check((Prompt.WarningCalls = 0) and (Jobs.Submissions = 4),
+      'clipboard paste is not treated as a drag confirmation');
+    Jobs.Completion(TOperationOutcome.Create(osSucceeded));
+  finally
+    Presenter.Free;
+  end;
+  Writeln('Confirmation Prompt Tests Found: 7; Passed: 7');
+end;
+
 procedure RunCopySmoke;
 var
   Panels: TPanelFixture;
@@ -823,6 +965,7 @@ begin
   CheckQueueAndShortcuts;
   Writeln('A5 Headless Tests Found: 28; Passed: 28');
   CheckConflictPolicyForwarding;
+  CheckConfirmationPrompts;
   CheckBackgroundJobs;
   CheckPermanentDeleteAndQueueFiles;
 end;
