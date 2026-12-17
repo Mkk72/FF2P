@@ -89,6 +89,7 @@ type
   procedure ScheduleAutoClose;
   procedure CancelAutoClose;
   procedure MenuMouseEnter(Sender: TObject);
+  procedure MenuMouseLeave(Sender: TObject);
     procedure ResizePopup;
     procedure ConfigureDrop(AControl: TControl; const ATarget: string);
     procedure ApplyPendingDrops;
@@ -500,6 +501,11 @@ begin
   CancelAutoClose;
 end;
 
+procedure TBookmarkBarFrame.MenuMouseLeave(Sender: TObject);
+begin
+  ScheduleAutoClose;
+end;
+
 procedure TBookmarkBarFrame.TopClick(Sender: TObject);
 var
   Button: TRectangle;
@@ -552,6 +558,10 @@ begin
   Menu.Card.Padding.Right := FSettings.PaddingRight;
   Menu.OnMouseEnter := MenuMouseEnter;
   Menu.Card.OnMouseEnter := MenuMouseEnter;
+  Menu.OnMouseLeave := MenuMouseLeave;
+  Menu.Card.OnMouseLeave := MenuMouseLeave;
+  Menu.Scroll.OnMouseLeave := MenuMouseLeave;
+  Menu.Items.OnMouseLeave := MenuMouseLeave;
   ConfigureDrop(Menu, AButton.TagString);
   ConfigureDrop(Menu.Card, AButton.TagString);
   ConfigureDrop(Menu.Scroll, AButton.TagString);
