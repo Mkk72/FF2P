@@ -26,7 +26,7 @@ uses
 type
   TSettingsForm = class(TForm, ISettingsView, IBarsSettingsView,
     IFilePanelsSettingsView, IIgnoreListSettingsView, IColorsSettingsView,
-    ILanguageSettingsView, ISkinSettingsView)
+    ILanguageSettingsView, ISkinSettingsView, IMiscSettingsView)
     Background: TRectangle;
     ContentLayout: TLayout;
     Sidebar: TRectangle;
@@ -104,6 +104,12 @@ type
     LanguageDivider: TRectangle;
     LanguageCombo: TComboBox;
     LanguageHint: TLabel;
+    MiscPage: TLayout;
+    MiscGroup: TLabel;
+    MiscDivider: TRectangle;
+    ConfirmRecycleCheck: TCheckBox;
+    ConfirmPermanentCheck: TCheckBox;
+    ConfirmHint: TLabel;
     PlaceholderLabel: TLabel;
     Footer: TLayout;
     HelpButton: TButton;
@@ -117,6 +123,7 @@ type
     procedure ColorsChange(Sender: TObject);
     procedure LanguageChange(Sender: TObject);
     procedure SkinChange(Sender: TObject);
+    procedure MiscChange(Sender: TObject);
     procedure ResetClick(Sender: TObject);
     procedure ResetAllClick(Sender: TObject);
     procedure CloseClick(Sender: TObject);
@@ -156,6 +163,8 @@ type
     function SelectedBars: TWorkspaceBars;
     procedure ShowSkins(const AItems: TArray<string>; const AActive: string);
     function SelectedSkin: string;
+    procedure ShowConfirmations(const ASettings: TConfirmationSettings);
+    function SelectedConfirmations: TConfirmationSettings;
     procedure ShowFilePanels(const ASettings: TFileViewSettings);
     function SelectedFilePanels: TFileViewSettings;
     procedure ShowIgnoreList(AEnabled: Boolean; const AMasks: string);
@@ -206,6 +215,13 @@ begin
   SkinGroup.Text := UiText(FLanguage, 'settings.group.skin', 'Skin');
   SkinHint.Text := UiText(FLanguage, 'settings.skin.hint',
     'Main window layout skin. Changes apply immediately.');
+  MiscGroup.Text := UiText(FLanguage, 'settings.group.misc', 'Confirmation');
+  ConfirmRecycleCheck.Text := UiText(FLanguage, 'settings.misc.confirm_recycle',
+    'Ask before moving items to Recycle Bin');
+  ConfirmPermanentCheck.Text := UiText(FLanguage, 'settings.misc.confirm_permanent',
+    'Ask before permanent deletion (Shift+Delete)');
+  ConfirmHint.Text := UiText(FLanguage, 'settings.misc.hint',
+    'Confirmation changes apply immediately.');
   FileDisplayGroup.Text := UiText(FLanguage, 'settings.group.file_display', 'File display');
   HiddenCheck.Text := UiText(FLanguage, 'viewsettings.hidden', 'Show hidden files');
   SystemCheck.Text := UiText(FLanguage, 'viewsettings.system', 'Show system files');
@@ -251,7 +267,7 @@ begin
   FreeAndNil(FPresenter);
   FreeAndNil(FFileViewState);
   FFileViewState := TFileViewSettingsState.Create(ABindings.FileView);
-  SetLength(FPages, 5);
+  SetLength(FPages, 6);
   FPages[0] := TViewWindowSettingsPage.Create(Self, ABindings.Bars,
     ABindings.OnBarsChanged, Self, ABindings.Skins, ABindings.ActiveSkin,
     ABindings.OnSkinChanged);
@@ -263,6 +279,8 @@ begin
     ABindings.OnAppearanceChanged);
   FPages[4] := TLanguageSettingsPage.Create(Self, ABindings.LanguageOptions,
     ABindings.LanguageCode, ABindings.OnLanguageChanged);
+  FPages[5] := TMiscSettingsPage.Create(Self, ABindings.Confirmations,
+    ABindings.OnConfirmationsChanged);
   FPresenter := TSettingsPresenter.Create(Self, FLanguage, FPages);
   FPresenter.Initialize;
 end;
@@ -302,6 +320,11 @@ begin
 end;
 
 procedure TSettingsForm.SkinChange(Sender: TObject);
+begin
+  NotifyPageChanged;
+end;
+
+procedure TSettingsForm.MiscChange(Sender: TObject);
 begin
   NotifyPageChanged;
 end;
@@ -357,13 +380,15 @@ end;
 
 function TSettingsForm.PageLinks: TArray<TControl>;
 begin
-  Result := [ViewBarsPage, FilePanelsPage, IgnoreListPage, ColorsPage, LanguagePage];
+  Result := [ViewBarsPage, FilePanelsPage, IgnoreListPage, ColorsPage, LanguagePage,
+    MiscPage];
 end;
 
 function TSettingsForm.PageIds: TArray<string>;
 begin
   Result := [SettingsViewWindowSectionId, SettingsFilePanelsSectionId,
-    SettingsIgnoreListSectionId, SettingsColorsSectionId, SettingsLanguageSectionId];
+    SettingsIgnoreListSectionId, SettingsColorsSectionId, SettingsLanguageSectionId,
+    SettingsMiscSectionId];
 end;
 
 procedure TSettingsForm.ShowSections(const AItems: TSettingsSectionItems;
@@ -515,6 +540,23 @@ begin
     Result := SkinCombo.Items[SkinCombo.ItemIndex]
   else
     Result := '';
+end;
+
+procedure TSettingsForm.ShowConfirmations(const ASettings: TConfirmationSettings);
+begin
+  FUpdatingPage := True;
+  try
+    ConfirmRecycleCheck.IsChecked := ASettings.ConfirmRecycleDelete;
+    ConfirmPermanentCheck.IsChecked := ASettings.ConfirmPermanentDelete;
+  finally
+    FUpdatingPage := False;
+  end;
+end;
+
+function TSettingsForm.SelectedConfirmations: TConfirmationSettings;
+begin
+  Result.ConfirmRecycleDelete := ConfirmRecycleCheck.IsChecked;
+  Result.ConfirmPermanentDelete := ConfirmPermanentCheck.IsChecked;
 end;
 
 procedure TSettingsForm.ShowFilePanels(const ASettings: TFileViewSettings);

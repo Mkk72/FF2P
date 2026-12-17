@@ -12,7 +12,8 @@ uses
   FF2P.Presentation.Search,
   FF2P.Presentation.CommandLine,
   FF2P.Presentation.Workspace,
-  FF2P.Presentation.FolderTabs;
+  FF2P.Presentation.FolderTabs,
+  FF2P.Presentation.Settings;
 
 type
   TSearchHistoryIni = class(TInterfacedObject, ISearchHistoryStore)
@@ -91,6 +92,9 @@ procedure LoadDrivePadding(const AFileName: string; out ATop, ABottom: Integer);
 function LoadFileRowHeight(const AFileName: string): Integer;
 function LoadWorkspaceBars(const AFileName: string): TWorkspaceBars;
 procedure SaveWorkspaceBars(const AFileName: string; const ABars: TWorkspaceBars);
+function LoadConfirmationSettings(const AFileName: string): TConfirmationSettings;
+procedure SaveConfirmationSettings(const AFileName: string;
+  const ASettings: TConfirmationSettings);
 
 implementation
 
@@ -109,6 +113,7 @@ const
   FileSection = 'FilePanels';
   DriveSection = 'DriveButtons';
   BarsSection = 'Bars';
+  ConfirmationSection = 'Confirmations';
 
 procedure SaveIniAtomically(AIni: TMemIniFile; const AFileName: string);
 var
@@ -797,6 +802,41 @@ begin
   Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
   try
     Ini.WriteString('UI', 'Language', ACode);
+    Ini.UpdateFile;
+  finally
+    Ini.Free;
+  end;
+end;
+
+function LoadConfirmationSettings(const AFileName: string): TConfirmationSettings;
+var
+  Ini: TMemIniFile;
+begin
+  Result := DefaultConfirmationSettings;
+  if not TFile.Exists(AFileName) then
+    Exit;
+  Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
+  try
+    Result.ConfirmRecycleDelete := Ini.ReadBool(ConfirmationSection,
+      'ConfirmRecycleDelete', Result.ConfirmRecycleDelete);
+    Result.ConfirmPermanentDelete := Ini.ReadBool(ConfirmationSection,
+      'ConfirmPermanentDelete', Result.ConfirmPermanentDelete);
+  finally
+    Ini.Free;
+  end;
+end;
+
+procedure SaveConfirmationSettings(const AFileName: string;
+  const ASettings: TConfirmationSettings);
+var
+  Ini: TMemIniFile;
+begin
+  Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
+  try
+    Ini.WriteBool(ConfirmationSection, 'ConfirmRecycleDelete',
+      ASettings.ConfirmRecycleDelete);
+    Ini.WriteBool(ConfirmationSection, 'ConfirmPermanentDelete',
+      ASettings.ConfirmPermanentDelete);
     Ini.UpdateFile;
   finally
     Ini.Free;

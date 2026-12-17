@@ -890,6 +890,18 @@ begin
   end;
   Bindings.Skins := Skins;
   Bindings.ActiveSkin := ExtractFileName(FCurrentSkinPath);
+  if Assigned(FCopy) then
+    Bindings.Confirmations := FCopy.Confirmations
+  else
+    Bindings.Confirmations := DefaultConfirmationSettings;
+  Bindings.OnConfirmationsChanged :=
+    procedure(ASettings: TConfirmationSettings)
+    begin
+      if Assigned(FCopy) then
+        FCopy.Confirmations := ASettings;
+      if SettingsFile <> '' then
+        SaveConfirmationSettings(SettingsFile, ASettings);
+    end;
   Bindings.OnSkinChanged :=
     procedure(ASkin: string)
     begin
@@ -1436,6 +1448,9 @@ procedure TWorkspaceForm.ConfigureMenuPaths(const ASkinDirectory, ASettingsDirec
 begin
   FSkinDirectory := ASkinDirectory;
   FSettingsDirectory := ASettingsDirectory;
+  if Assigned(FCopy) and (FSettingsDirectory <> '') then
+    FCopy.Confirmations := LoadConfirmationSettings(
+      TPath.Combine(FSettingsDirectory, 'ff2p.ini'));
 end;
 
 function TWorkspaceForm.HandleSelectionMaskKey(AKey: Word; AAlt: Boolean): Boolean;

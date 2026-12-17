@@ -16,7 +16,8 @@ uses
   FF2P.Presentation.Workspace,
   FF2P.Presentation.TransferConflicts,
   FF2P.Presentation.FileDrag,
-  FF2P.Presentation.JobManager;
+  FF2P.Presentation.JobManager,
+  FF2P.Presentation.Settings;
 
 type
   TCopyPanelSnapshot = record
@@ -128,6 +129,7 @@ type
     FPanels: IWorkspaceCopyPanels;
     FJobs: ICopyJobs;
     FPrompt: IFileCommandPrompt;
+    FConfirmations: TConfirmationSettings;
     FConflictPrompt: IFileConflictPrompt;
     FMetadata: IConflictMetadata;
     FRequest: IPausableCancellation;
@@ -174,6 +176,8 @@ type
     function RemoveQueuedFiles(const ARowIds: TArray<Integer>): Boolean;
     procedure DropFiles(const ARequest: TFileDragRequest;
       const ATargetPanelId: string; const ADestination: TFileLocation);
+    property Confirmations: TConfirmationSettings read FConfirmations
+      write FConfirmations;
   end;
 
   TWorkspaceQueueControl = class(TInterfacedObject, IQueuePanelControl)
@@ -349,6 +353,7 @@ begin
   FPanels := APanels;
   FJobs := AJobs;
   FPrompt := APrompt;
+  FConfirmations := DefaultConfirmationSettings;
   FConflictPrompt := AConflictPrompt;
   FMetadata := AMetadata;
   FProgressView := AProgressView;
@@ -552,6 +557,12 @@ begin
     Decision := Default(TFileDecision);
     Decision.Mode := tmForeground;
     Decision.Value := Target.Directory.Path;
+  end
+  else if (Job.Spec.PromptKind = fpDelete) and
+    not ShouldConfirmDelete(FConfirmations, Confirmation.PermanentDelete) then
+  begin
+    Decision := Default(TFileDecision);
+    Decision.Mode := tmForeground;
   end
   else
     Decision := FPrompt.Confirm(Confirmation);

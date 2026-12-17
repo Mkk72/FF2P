@@ -688,6 +688,55 @@ object SettingsForm: TSettingsForm
                 Text = 'The selected language is applied immediately.'
               end
             end
+            object MiscPage: TLayout
+              Align = Client
+              Visible = False
+              object MiscGroup: TLabel
+                Align = Top
+                Size.Height = 26.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.Font.Style = [fsBold]
+                TextSettings.FontColor = xFF2563EB
+                TextSettings.VertAlign = Center
+                Text = 'Confirmation'
+              end
+              object MiscDivider: TRectangle
+                Align = Top
+                Size.Height = 1.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 2.000000000000000000
+                Margins.Bottom = 8.000000000000000000
+                Fill.Color = xFFE7ECF3
+                Stroke.Kind = None
+              end
+              object ConfirmRecycleCheck: TCheckBox
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Ask before moving items to Recycle Bin'
+                IsChecked = True
+                OnChange = MiscChange
+              end
+              object ConfirmPermanentCheck: TCheckBox
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Ask before permanent deletion (Shift+Delete)'
+                IsChecked = True
+                OnChange = MiscChange
+              end
+              object ConfirmHint: TLabel
+                Align = Top
+                Size.Height = 20.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 10.000000000000000000
+                TextSettings.FontColor = xFF5B687A
+                Text = 'Confirmation changes apply immediately.'
+              end
+            end
             object PlaceholderLabel: TLabel
               Align = Top
               Size.Height = 34.000000000000000000

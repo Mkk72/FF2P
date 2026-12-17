@@ -14,6 +14,17 @@ const
   SettingsIgnoreListSectionId = 'ignore-list';
   SettingsColorsSectionId = 'colors';
   SettingsLanguageSectionId = 'language';
+  SettingsMiscSectionId = 'misc';
+
+type
+  TConfirmationSettings = record
+    ConfirmRecycleDelete: Boolean;
+    ConfirmPermanentDelete: Boolean;
+  end;
+
+function DefaultConfirmationSettings: TConfirmationSettings;
+function ShouldConfirmDelete(const ASettings: TConfirmationSettings;
+  APermanent: Boolean): Boolean;
 
 type
   TSettingsSectionDef = record
@@ -68,6 +79,11 @@ type
     function SelectedSkin: string;
   end;
 
+  IMiscSettingsView = interface
+    procedure ShowConfirmations(const ASettings: TConfirmationSettings);
+    function SelectedConfirmations: TConfirmationSettings;
+  end;
+
   ISettingsPage = interface
     function SectionId: string;
     procedure Load;
@@ -83,11 +99,13 @@ type
     LanguageOptions: TLanguageOptions;
     Skins: TArray<string>;
     ActiveSkin: string;
+    Confirmations: TConfirmationSettings;
     OnBarsChanged: TProc<TWorkspaceBars>;
     OnFileViewChanged: TProc<TFileViewSettings>;
     OnAppearanceChanged: TProc<TFilePanelAppearance>;
     OnLanguageChanged: TProc<string>;
     OnSkinChanged: TProc<string>;
+    OnConfirmationsChanged: TProc<TConfirmationSettings>;
   end;
 
   TViewWindowSettingsPage = class(TInterfacedObject, ISettingsPage)
@@ -177,6 +195,22 @@ type
     constructor Create(const AView: ILanguageSettingsView;
       const AOptions: TLanguageOptions; const ACode: string;
       const AOnChanged: TProc<string>);
+    function SectionId: string;
+    procedure Load;
+    procedure Reset;
+    procedure Changed;
+  end;
+
+  TMiscSettingsPage = class(TInterfacedObject, ISettingsPage)
+  private
+    FView: IMiscSettingsView;
+    FSettings: TConfirmationSettings;
+    FOnChanged: TProc<TConfirmationSettings>;
+    procedure Store(const ASettings: TConfirmationSettings);
+  public
+    constructor Create(const AView: IMiscSettingsView;
+      const AInitial: TConfirmationSettings;
+      const AOnChanged: TProc<TConfirmationSettings>);
     function SectionId: string;
     procedure Load;
     procedure Reset;
@@ -785,6 +819,65 @@ begin
       Page.Reset;
   end;
   UpdateView;
+end;
+
+function DefaultConfirmationSettings: TConfirmationSettings;
+begin
+  Result.ConfirmRecycleDelete := True;
+  Result.ConfirmPermanentDelete := True;
+end;
+
+function ShouldConfirmDelete(const ASettings: TConfirmationSettings;
+  APermanent: Boolean): Boolean;
+begin
+  if APermanent then
+    Result := ASettings.ConfirmPermanentDelete
+  else
+    Result := ASettings.ConfirmRecycleDelete;
+end;
+
+constructor TMiscSettingsPage.Create(const AView: IMiscSettingsView;
+  const AInitial: TConfirmationSettings;
+  const AOnChanged: TProc<TConfirmationSettings>);
+begin
+  inherited Create;
+  FView := AView;
+  FSettings := AInitial;
+  FOnChanged := AOnChanged;
+end;
+
+function TMiscSettingsPage.SectionId: string;
+begin
+  Result := SettingsMiscSectionId;
+end;
+
+procedure TMiscSettingsPage.Store(const ASettings: TConfirmationSettings);
+begin
+  if (ASettings.ConfirmRecycleDelete = FSettings.ConfirmRecycleDelete) and
+    (ASettings.ConfirmPermanentDelete = FSettings.ConfirmPermanentDelete) then
+    Exit;
+  FSettings := ASettings;
+  if Assigned(FOnChanged) then
+    FOnChanged(FSettings);
+end;
+
+procedure TMiscSettingsPage.Load;
+begin
+  FView.ShowConfirmations(FSettings);
+end;
+
+procedure TMiscSettingsPage.Reset;
+var
+  Defaults: TConfirmationSettings;
+begin
+  Defaults := DefaultConfirmationSettings;
+  FView.ShowConfirmations(Defaults);
+  Store(Defaults);
+end;
+
+procedure TMiscSettingsPage.Changed;
+begin
+  Store(FView.SelectedConfirmations);
 end;
 
 end.
