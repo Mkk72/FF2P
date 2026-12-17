@@ -26,6 +26,7 @@ type
     FHistory: ICommandLineHistory;
     FLaunch: TCommandLauncher;
     FDirectory, FBaseDraft, FDirectoryDraft: string;
+    FInsertedPath: string;
   public
     constructor Create(const AView: ICommandLineView; const AHistory: ICommandLineHistory;
       const ALaunch: TCommandLauncher);
@@ -33,16 +34,27 @@ type
     procedure InsertDirectory(const ADraft, ADirectory: string);
     procedure InsertEntry(const ADraft, ADirectory, AName, APath: string);
     procedure Submit(const ADraft, ADirectory: string);
+    property InsertedPath: string read FInsertedPath;
   end;
 
 implementation
+
+function ContainsWhitespace(const AText: string): Boolean;
+var
+  Index: Integer;
+begin
+  Result := False;
+  for Index := 1 to Length(AText) do
+    if AText[Index] <= ' ' then
+      Exit(True);
+end;
 
 function AppendPath(const ADraft, APath: string): string;
 begin
   Result := ADraft.TrimRight;
   if Result <> '' then
     Result := Result + ' ';
-  Result := Result + QuotedStr(APath);
+  Result := Result + APath;
 end;
 
 constructor TCommandLinePresenter.Create(const AView: ICommandLineView; const AHistory: ICommandLineHistory;
@@ -71,7 +83,8 @@ begin
   if (FDirectory = '') or (ADraft <> FDirectoryDraft) then
     FBaseDraft := ADraft;
   FDirectory := ADirectory;
-  FDirectoryDraft := AppendPath(FBaseDraft, IncludeTrailingPathDelimiter(ADirectory));
+  FInsertedPath := IncludeTrailingPathDelimiter(ADirectory);
+  FDirectoryDraft := AppendPath(FBaseDraft, FInsertedPath);
   FView.ShowCommandDraft(FDirectoryDraft);
 end;
 
@@ -87,23 +100,31 @@ begin
     Name := APath;
   end;
   FDirectory := '';
+  FInsertedPath := Name;
   FView.ShowCommandDraft(AppendPath(Draft, Name));
 end;
 
 procedure TCommandLinePresenter.Submit(const ADraft, ADirectory: string);
 var
   Outcome: TOperationOutcome;
+  Command: string;
 begin
   if ADraft.Trim = '' then
     Exit;
-  Outcome := FLaunch(ADraft, ADirectory);
+  Command := ADraft;
+  if (FInsertedPath <> '') and ContainsWhitespace(FInsertedPath) and
+    (Pos(FInsertedPath, Command) > 0) then
+    Command := StringReplace(Command, FInsertedPath, QuotedStr(FInsertedPath),
+      [rfReplaceAll]);
+  Outcome := FLaunch(Command, ADirectory);
   FView.ShowCommandStatus(Outcome.MessageText);
   if Outcome.Status <> osSucceeded then
     Exit;
   FDirectory := '';
+  FInsertedPath := '';
   FView.ShowCommandDraft('');
   try
-    FHistory.Remember(ADraft);
+    FHistory.Remember(Command);
     LoadHistory;
   except
     on Error: Exception do

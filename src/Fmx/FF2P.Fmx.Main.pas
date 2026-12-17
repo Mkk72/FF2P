@@ -70,6 +70,7 @@ type
   private
     FCommandBar: TCommandBarFrame;
     FCommandLine: TCommandLinePresenter;
+  FCommandLineEscapeTick: Cardinal;
     FHost: TFrameHost;
     FPresenter: TWorkspacePresenter;
     FSessionStore: IWorkspaceSessionStore;
@@ -118,6 +119,7 @@ type
     function ArchiveSelectionNames(APanel: TFilePanelPresenter; out ABaseDir: string): TArray<string>;
     function EnsureArchiveEngine: IArchiveEngine;
     function HandleCommandLineKey(AKey: Word; AShift: TShiftState): Boolean;
+  function HandleCommandLineEscape(AKey: Word): Boolean;
     function ActiveFilePanel: TFilePanelPresenter;
     procedure RunMenuAction(AAction: NativeInt);
     procedure RunMenuShortcut(const AShortcut: string);
@@ -216,6 +218,8 @@ begin
   case AMessage of
     WM_KEYDOWN:
       if Form.HandleSelectionMaskKey(Word(AKey), False) then
+        Exit(0)
+      else if Form.HandleCommandLineEscape(Word(AKey)) then
         Exit(0);
     WM_CONTEXTMENU:
       if (AKeyData = -1) and Form.ShowFileSystemContextMenu then
@@ -564,6 +568,34 @@ begin
   FCommandLine.LoadHistory;
 end;
 
+function TWorkspaceForm.HandleCommandLineEscape(AKey: Word): Boolean;
+begin
+  Result := False;
+  if (AKey <> vkEscape) or BookmarkEditorArea.Visible or not Assigned(FHost) then
+    Exit;
+  if (GetKeyState(VK_SHIFT) < 0) or (GetKeyState(VK_CONTROL) < 0) or
+    (GetKeyState(VK_MENU) < 0) then
+    Exit;
+  if ActiveControl <> CommandLineEdit then
+    Exit;
+  Result := True;
+  if CommandLineEdit.DroppedDown then
+  begin
+    CommandLineEdit.CloseDropDown;
+    FCommandLineEscapeTick := 0;
+    Exit;
+  end;
+  if (FCommandLineEscapeTick <> 0) and
+    (GetTickCount - FCommandLineEscapeTick <= 600) then
+  begin
+    FCommandLineEscapeTick := 0;
+    CommandLineEdit.Text := '';
+    CommandLineEdit.SelStart := 0;
+  end
+  else
+    FCommandLineEscapeTick := GetTickCount;
+end;
+
 procedure TWorkspaceForm.ShowCommandDraft(const AText: string);
 begin
   CommandLineEdit.Text := AText;
@@ -611,6 +643,11 @@ begin
   Result := False;
   if not Assigned(FCommandLine) then
     Exit;
+  if (AShift = []) and (AKey = vkEscape) and (ActiveControl = CommandLineEdit) then
+  begin
+    Result := HandleCommandLineEscape(AKey);
+    Exit;
+  end;
   if (AShift = []) and (AKey = vkReturn) and (ActiveControl = CommandLineEdit) and
     not CommandLineEdit.DroppedDown then
   begin

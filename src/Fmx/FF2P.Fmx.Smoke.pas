@@ -3937,32 +3937,34 @@ begin
   Panel.Select(1);
   AForm.CommandLineEdit.Text := '';
   Press(vkReturn, [ssCtrl]);
-  Check((AForm.CommandLineEdit.Text = QuotedStr(FileName)) and (AReadCommand() = ''),
+  Check((AForm.CommandLineEdit.Text = FileName) and (AReadCommand() = ''),
     'Ctrl+Enter copies the cursor name into the draft without launching it');
 
   AForm.CommandLineEdit.Text := 'Get-Item';
   Press(Ord('P'), [ssCtrl]);
-  Check(AForm.CommandLineEdit.Text = 'Get-Item ' + QuotedStr(IncludeTrailingPathDelimiter(Root)),
-    'Ctrl+P appends the quoted current directory to the typed command');
+  Check(AForm.CommandLineEdit.Text = 'Get-Item ' + IncludeTrailingPathDelimiter(Root),
+    'Ctrl+P appends the clean current directory to the typed command');
   Press(vkReturn, [ssCtrl]);
-  Expected := 'Get-Item ' + QuotedStr(Path);
+  Expected := 'Get-Item ' + Path;
   Check(AForm.CommandLineEdit.Text = Expected,
     'Ctrl+P followed by Ctrl+Enter composes a single full path with spaces and apostrophes');
   Press(vkReturn, []);
-  Check((AReadCommand() = Expected) and (AReadDirectory() = Root) and (AForm.CommandLineEdit.Text = ''),
-    'Enter submits typed text in the active panel directory and clears the draft');
+  Check((AReadCommand() = 'Get-Item ' + QuotedStr(Path)) and (AReadDirectory() = Root) and
+    (AForm.CommandLineEdit.Text = ''),
+    'Enter quotes paths with spaces on submit, runs the command and clears the draft');
 
   History := TCommandLineHistoryIni.Create(TPath.Combine(ASmokeRoot, 'ff2p.ini'));
   Values := History.Values;
-  Check((Length(Values) = 1) and (Values[0] = Expected) and
-    (AForm.CommandLineEdit.Items.IndexOf(Expected) >= 0), 'the command appears in the combo and survives reopening the INI');
+  Check((Length(Values) = 1) and (Values[0] = 'Get-Item ' + QuotedStr(Path)) and
+    (AForm.CommandLineEdit.Items.IndexOf('Get-Item ' + QuotedStr(Path)) >= 0),
+    'the quoted command appears in the combo and survives reopening the INI');
   AForm.CommandHistoryClick(nil);
   Check(AForm.CommandLineEdit.DroppedDown, 'the command history arrow opens the combo');
   Application.ProcessMessages;
   AForm.CommandLineEdit.CloseDropDown;
   Application.ProcessMessages;
   ClickWorkspaceMenu(AForm, 'MenuCommandDirectory');
-  Check(AForm.CommandLineEdit.Text = QuotedStr(IncludeTrailingPathDelimiter(Root)),
+  Check(AForm.CommandLineEdit.Text = IncludeTrailingPathDelimiter(Root),
     'the Start menu inserts the active folder into PowerShell');
   AForm.CommandLineEdit.Text := 'Get-Location';
   ClickWorkspaceMenu(AForm, 'MenuCommandRun');
@@ -3971,7 +3973,15 @@ begin
   AHost.FocusFilePanel('files.left');
   Application.ProcessMessages;
   Check(not AForm.CommandLineEdit.DroppedDown, 'the command history closes before leaving the command line');
-  WriteSmokeLine('Command Line FMX Tests Found: 11; Passed: 11');
+  AForm.CommandLineEdit.SetFocus;
+  Application.ProcessMessages;
+  AForm.CommandLineEdit.Text := 'Get-Item';
+  Press(vkEscape, []);
+  Check(AForm.CommandLineEdit.Text = 'Get-Item',
+    'the first Escape keeps the command line draft');
+  Press(vkEscape, []);
+  Check(AForm.CommandLineEdit.Text = '', 'a double Escape clears the command line draft');
+  WriteSmokeLine('Command Line FMX Tests Found: 13; Passed: 13');
 end;
 
 procedure RunSelectionFmxSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
