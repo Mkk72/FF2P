@@ -17,6 +17,7 @@ uses
   FMX.Graphics,
   FMX.Objects,
   FF2P.Presentation.FileView,
+  FF2P.Presentation.Language,
   FF2P.Presentation.Copy,
   FF2P.Core.Bookmarks,
   FF2P.Presentation.BookmarkEditor,
@@ -49,6 +50,7 @@ type
     FPrompt: IFileNamePrompt;
     FAppearance: TFilePanelAppearance;
     FUpdating: Boolean;
+    FLanguage: IUiLanguage;
     FKeys: TDictionary<Word, TProc>;
     FGesture: TBookmarkDragGesture;
     FPendingDragId: string;
@@ -63,7 +65,9 @@ type
   public
     destructor Destroy; override;
     procedure CreateFolderNamed(const AName: string);
-    procedure Attach(APresenter: TBookmarkDirectoryPresenter; const AAppearance: TFilePanelAppearance);
+    procedure Attach(APresenter: TBookmarkDirectoryPresenter;
+      const AAppearance: TFilePanelAppearance; const ALanguage: IUiLanguage = nil);
+    procedure ApplyLanguage(const ALanguage: IUiLanguage);
     procedure SetPeer(const APeer: TFunc<string>);
     procedure Reset;
     function GroupId: string;
@@ -87,12 +91,13 @@ begin
 end;
 
 procedure TBookmarkEditPane.Attach(APresenter: TBookmarkDirectoryPresenter;
-  const AAppearance: TFilePanelAppearance);
+  const AAppearance: TFilePanelAppearance; const ALanguage: IUiLanguage);
 begin
   FPresenter := APresenter;
   FAppearance := AAppearance;
+  FLanguage := ALanguage;
   Rows.RowHeight := AAppearance.RowHeight;
-  FPrompt := TFileCommandPrompt.Create(Self);
+  FPrompt := TFileCommandPrompt.Create(Self, ALanguage);
   Rows.OnDblClick := OpenRow;
   Rows.OnKeyDown := RowKeyDown;
   Rows.OnMouseDown := GridMouseDown;
@@ -119,6 +124,17 @@ begin
   FKeys.Add(vkF8,
     procedure begin FPresenter.RemoveSelection(SelectedId); end);
   FKeys.Add(vkDelete, FKeys[vkF8]);
+end;
+
+procedure TBookmarkEditPane.ApplyLanguage(const ALanguage: IUiLanguage);
+begin
+  FLanguage := ALanguage;
+  AliasColumn.Header := UiText(ALanguage, 'bookmark.alias', 'Alias');
+  AddressColumn.Header := UiText(ALanguage, 'bookmark.target_path', 'Target path');
+  if Assigned(FPrompt) then
+    FPrompt := TFileCommandPrompt.Create(Self, ALanguage);
+  if Assigned(FPresenter) then
+    FPresenter.Refresh;
 end;
 
 procedure TBookmarkEditPane.SetPeer(const APeer: TFunc<string>);
@@ -159,7 +175,7 @@ begin
   FItems := AItems;
   PathLabel.Text := APath;
   if APath = '' then
-    PathLabel.Text := 'Bookmarks';
+    PathLabel.Text := UiText(FLanguage, 'bookmark.title', 'Bookmarks');
   FUpdating := True;
   Rows.BeginUpdate;
   try
@@ -216,7 +232,8 @@ procedure TBookmarkEditPane.CreateFolder;
 var
   Name: string;
 begin
-  if FPrompt.AskName('Create bookmark folder', '', Name) then
+  if FPrompt.AskName(UiText(FLanguage, 'bookmark.create_folder_prompt',
+    'Create bookmark folder'), '', Name) then
     CreateFolderNamed(Name);
 end;
 

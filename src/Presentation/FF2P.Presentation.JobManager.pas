@@ -3,7 +3,8 @@ unit FF2P.Presentation.JobManager;
 interface
 
 uses
-  System.SysUtils;
+  System.SysUtils,
+  FF2P.Presentation.Language;
 
 type
   TFileJobState = (jsRunning, jsPaused, jsQueued);
@@ -80,13 +81,16 @@ type
     FSelectedIds: TArray<Integer>;
     FCursorRowId: Integer;
     FState: TQueuePanelState;
+    FLanguage: IUiLanguage;
     function IndexOfRow(ARowId: Integer): Integer;
     function ActiveSnapshot: TFileJobSnapshot;
     function HasActiveSnapshot: Boolean;
     function RemovableSelectedIds: TArray<Integer>;
     procedure SetSelected(ARowId: Integer; AValue: Boolean);
   public
-    constructor Create(const AView: IQueuePanelView; const AControl: IQueuePanelControl);
+    constructor Create(const AView: IQueuePanelView; const AControl: IQueuePanelControl;
+      const ALanguage: IUiLanguage = nil);
+    procedure SetLanguage(const ALanguage: IUiLanguage);
     procedure Refresh;
     procedure Pause;
     procedure Resume;
@@ -102,8 +106,10 @@ type
 
 function FormatByteRate(ABytesPerSecond: Double): string;
 function QueueFileSizeText(const AFile: TQueueFileSnapshot): string;
-function QueueSummaryText(const ASummary: TQueuePanelSummary): string;
-function QueueJobStatusText(const AJob: TFileJobSnapshot): string;
+function QueueSummaryText(const ASummary: TQueuePanelSummary;
+  const ALanguage: IUiLanguage = nil): string;
+function QueueJobStatusText(const AJob: TFileJobSnapshot;
+  const ALanguage: IUiLanguage = nil): string;
 function FormatEstimate(const ASeconds: Double): string;
 
 implementation
@@ -172,7 +178,8 @@ begin
       (TotalSeconds mod 3600) div 60, TotalSeconds mod 60]);
 end;
 
-function QueueSummaryText(const ASummary: TQueuePanelSummary): string;
+function QueueSummaryText(const ASummary: TQueuePanelSummary;
+  const ALanguage: IUiLanguage): string;
 var
   Estimate: string;
 begin
@@ -180,18 +187,20 @@ begin
     Estimate := FormatEstimate(ASummary.EstimatedSeconds)
   else
     Estimate := '--';
-  Result := Format('Selected: %d (%s)   Transferred: %d (%s)   Remaining: %d (%s)   ETA: %s',
+  Result := Format(UiText(ALanguage, 'jobs.summary',
+    'Selected: %d (%s)   Transferred: %d (%s)   Remaining: %d (%s)   ETA: %s'),
     [ASummary.SelectedCount, FormatBytes(ASummary.SelectedBytes),
      ASummary.TransferredCount, FormatBytes(ASummary.TransferredBytes),
      ASummary.RemainingCount, FormatBytes(ASummary.RemainingBytes), Estimate]);
 end;
 
-function QueueJobStatusText(const AJob: TFileJobSnapshot): string;
+function QueueJobStatusText(const AJob: TFileJobSnapshot;
+  const ALanguage: IUiLanguage): string;
 var
   Caption, Counters: string;
 begin
   if AJob.State = jsPaused then
-    Caption := 'Paused'
+    Caption := UiText(ALanguage, 'jobs.paused', 'Paused')
   else if AJob.Running <> '' then
     Caption := AJob.Running
   else
@@ -199,7 +208,8 @@ begin
   Result := Caption;
   if AJob.Total > 0 then
   begin
-    Counters := Format('%d processed, %d left (%d done, %d skipped, %d failed)',
+    Counters := Format(UiText(ALanguage, 'jobs.counters',
+      '%d processed, %d left (%d done, %d skipped, %d failed)'),
       [AJob.Processed, AJob.Total - AJob.Processed, AJob.Succeeded,
        AJob.Skipped, AJob.Failed]);
     if Result <> '' then
@@ -215,12 +225,19 @@ begin
 end;
 
 constructor TQueuePanelPresenter.Create(const AView: IQueuePanelView;
-  const AControl: IQueuePanelControl);
+  const AControl: IQueuePanelControl; const ALanguage: IUiLanguage);
 begin
   inherited Create;
   FView := AView;
   FControl := AControl;
+  FLanguage := ALanguage;
   FCursorRowId := 0;
+  Refresh;
+end;
+
+procedure TQueuePanelPresenter.SetLanguage(const ALanguage: IUiLanguage);
+begin
+  FLanguage := ALanguage;
   Refresh;
 end;
 
@@ -470,9 +487,9 @@ begin
     end;
   end;
   FState.Summary := Summary;
-  FState.SummaryText := QueueSummaryText(Summary);
+  FState.SummaryText := QueueSummaryText(Summary, FLanguage);
   if HasActive then
-    FState.StatusText := QueueJobStatusText(Active);
+    FState.StatusText := QueueJobStatusText(Active, FLanguage);
   if Assigned(FView) then
     FView.ShowQueue(FState);
 end;

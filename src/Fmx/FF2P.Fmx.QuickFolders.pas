@@ -19,6 +19,7 @@ uses
   FF2P.Core.Bookmarks,
   FF2P.Presentation.Bookmarks,
   FF2P.Presentation.Copy,
+  FF2P.Presentation.Language,
   FF2P.Presentation.Skin,
   FF2P.Fmx.FrameHost,
   FF2P.Fmx.DriveButton,
@@ -43,6 +44,7 @@ type
     FItems: TArray<TBookmark>;
     FOpenId, FRemoveId, FContextId: string;
     FVisibilityChanged: TProc<Boolean>;
+    FLanguage: IUiLanguage;
     procedure OpenFolderMenu(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Single);
     procedure Pick(Sender: TObject);
     procedure CloseFolder(Sender: TObject);
@@ -55,14 +57,17 @@ type
     procedure BindStripHeight(const AChanged: TProc<Single>);
     procedure ShowBookmarks(const AItems: TArray<TBookmark>);
     procedure ShowBookmarkStatus(const AMessage: string);
+    procedure ApplyLanguage(const ALanguage: IUiLanguage);
   end;
 
   TQuickFoldersFactory = class(TInterfacedObject, IFrameFactory)
   private
     FStore: TQuickBookmarkStoreFactory;
     FNavigate: TSkinOpenLocation;
+    FLanguage: IUiLanguage;
   public
-    constructor Create(const AStore: TQuickBookmarkStoreFactory; const ANavigate: TSkinOpenLocation);
+    constructor Create(const AStore: TQuickBookmarkStoreFactory;
+      const ANavigate: TSkinOpenLocation; const ALanguage: IUiLanguage);
     function MakeFrame(const ASpec: TFrameSpec): TFrameInstance;
   end;
 
@@ -177,6 +182,12 @@ begin
   ShowHint := AMessage <> '';
 end;
 
+procedure TQuickFoldersFrame.ApplyLanguage(const ALanguage: IUiLanguage);
+begin
+  FLanguage := ALanguage;
+  RenameFolderItem.Text := UiText(ALanguage, 'bookmark.rename', 'Rename');
+end;
+
 procedure TQuickFoldersFrame.OpenFolderMenu(Sender: TObject; Button: TMouseButton;
   Shift: TShiftState; X, Y: Single);
 var
@@ -202,8 +213,9 @@ begin
   Index := BookmarkIndex(FItems, FContextId);
   if Index < 0 then
     Exit;
-  Prompt := TFileCommandPrompt.Create(Self);
-  if Prompt.AskName('Rename quick folder', FItems[Index].Title, Name) then
+  Prompt := TFileCommandPrompt.Create(Self, FLanguage);
+  if Prompt.AskName(UiText(FLanguage, 'bookmark.rename_quick',
+    'Rename quick folder'), FItems[Index].Title, Name) then
     FPresenter.Rename(FContextId, Name);
 end;
 
@@ -248,11 +260,12 @@ begin
 end;
 
 constructor TQuickFoldersFactory.Create(const AStore: TQuickBookmarkStoreFactory;
-  const ANavigate: TSkinOpenLocation);
+  const ANavigate: TSkinOpenLocation; const ALanguage: IUiLanguage);
 begin
   inherited Create;
   FStore := AStore;
   FNavigate := ANavigate;
+  FLanguage := ALanguage;
 end;
 
 function TQuickFoldersFactory.MakeFrame(const ASpec: TFrameSpec): TFrameInstance;
@@ -262,6 +275,7 @@ begin
   Result := Default(TFrameInstance);
   Frame := TQuickFoldersFrame.Create(nil);
   try
+    Frame.ApplyLanguage(FLanguage);
     Frame.TagString := ASpec.Id;
     Frame.Attach(TBookmarkPresenter.Create(ASpec.Id, Frame,
       TBookmarkManager.Create(FStore(ASpec.SkinId + '--' + ASpec.Id)), FNavigate));

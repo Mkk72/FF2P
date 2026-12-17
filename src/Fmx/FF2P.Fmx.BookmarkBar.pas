@@ -20,6 +20,7 @@ uses
   FF2P.Presentation.Bookmarks,
   FF2P.Presentation.Copy,
   FF2P.Presentation.Skin,
+  FF2P.Presentation.Language,
   FF2P.Fmx.BookmarkDrag,
   FF2P.Fmx.BookmarkMenu,
   FF2P.Fmx.BookmarkButton,
@@ -81,6 +82,7 @@ type
     FDragHover: TRectangle;
     FOrientation: TActionOrientation;
     FSettings: TBookmarkMenuSettings;
+    FLanguage: IUiLanguage;
     procedure CancelDragHover;
     procedure DragButtonLeft(Sender: TObject);
     procedure DragOverButton(Sender: TObject; const Data: TDragObject; const Point: TPointF;
@@ -120,6 +122,7 @@ type
     function MenuCount: Integer;
     procedure ShowBookmarks(const AItems: TArray<TBookmark>);
     procedure ShowBookmarkStatus(const AMessage: string);
+    procedure ApplyLanguage(const ALanguage: IUiLanguage);
   end;
 
 implementation
@@ -220,8 +223,9 @@ begin
   Index := BookmarkIndex(FItems, FContextId);
   if Index < 0 then
     Exit;
-  Prompt := TFileCommandPrompt.Create(Self);
-  if Prompt.AskName('Rename bookmark', FItems[Index].Title, Name) then
+  Prompt := TFileCommandPrompt.Create(Self, FLanguage);
+  if Prompt.AskName(UiText(FLanguage, 'bookmark.rename_prompt', 'Rename bookmark'),
+    FItems[Index].Title, Name) then
     FPresenter.Rename(FContextId, Name);
 end;
 
@@ -230,8 +234,9 @@ var
   Prompt: IFileNamePrompt;
   Name: string;
 begin
-  Prompt := TFileCommandPrompt.Create(Self);
-  if Prompt.AskName('New bookmark folder', '', Name) then
+  Prompt := TFileCommandPrompt.Create(Self, FLanguage);
+  if Prompt.AskName(UiText(FLanguage, 'bookmark.new_folder_prompt',
+    'New bookmark folder'), '', Name) then
     FPresenter.CreateFolderAt(FContextId, Name);
 end;
 
@@ -262,7 +267,8 @@ begin
   if Index < 0 then
     Exit;
   Item := FItems[Index];
-  if EditBookmarkFields(Self, Item.Title, Item.Address, Item.Kind = bkFolder) then
+  if EditBookmarkFields(Self, Item.Title, Item.Address, Item.Kind = bkFolder,
+    FLanguage) then
     FPresenter.Edit(Item.Id, Item.Title, Item.Address);
 end;
 
@@ -308,6 +314,21 @@ begin
   EditButton.Visible := Assigned(FToggleEditor);
   EditButton.IsPressed := FEditing;
   EditGlow.Enabled := FEditing;
+end;
+
+procedure TBookmarkBarFrame.ApplyLanguage(const ALanguage: IUiLanguage);
+begin
+  FLanguage := ALanguage;
+  EditButton.Hint := UiText(ALanguage, 'bookmark.edit', 'Edit bookmarks');
+  RenameBookmarkItem.Text := UiText(ALanguage, 'bookmark.context.rename', 'Rename');
+  CutBookmarkItem.Text := UiText(ALanguage, 'bookmark.context.cut', 'Cut');
+  CopyBookmarkItem.Text := UiText(ALanguage, 'bookmark.context.copy', 'Copy');
+  PasteBookmarkItem.Text := UiText(ALanguage, 'bookmark.context.paste', 'Paste');
+  DeleteBookmarkItem.Text := UiText(ALanguage, 'bookmark.context.delete', 'Delete');
+  EditBookmarkItem.Text := UiText(ALanguage, 'bookmark.context.edit_target',
+    'Edit target');
+  NewBookmarkFolderItem.Text := UiText(ALanguage, 'bookmark.context.new_folder',
+    'New folder');
 end;
 
 procedure TBookmarkBarFrame.ToggleEditing(Sender: TObject);

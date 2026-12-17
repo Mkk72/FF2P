@@ -14,7 +14,8 @@ uses
   FF2P.Presentation.Skin,
   FF2P.Presentation.Selection,
   FF2P.Core.Operations,
-  FF2P.Presentation.Workspace;
+  FF2P.Presentation.Workspace,
+  FF2P.Presentation.Language;
 
 type
   IFilePanelView = interface
@@ -95,6 +96,7 @@ type
     FTabs: TFolderTabs;
     FRestoreDefault: string;
     FTabsView: IFolderTabsView;
+    FLanguage: IUiLanguage;
     FSelection: TFileSelection;
     FSelectionPresenter: TSelectionPresenter;
     function MeasureFolder(AIndex: Integer): Boolean;
@@ -128,8 +130,10 @@ type
       const AJobs: IDirectoryJobs; const ANavigator: ILocationNavigator;
       const AOpener: IFileOpen; const AActivity: IPanelActivity;
       const ASizeJobs: IFolderSizeJobs = nil;
-      const ABranchJobs: IBranchDirectoryJobs = nil);
+      const ABranchJobs: IBranchDirectoryJobs = nil;
+      const ALanguage: IUiLanguage = nil);
     destructor Destroy; override;
+    procedure SetLanguage(const ALanguage: IUiLanguage);
     procedure ConfigureDetails(const AView: IFileDetailsView);
     procedure ConfigureSearchResults(const AView: ISearchResultsView);
     procedure ShowSearchResults(const AEntries: TArray<TFileEntry>);
@@ -209,7 +213,8 @@ end;
 constructor TFilePanelPresenter.Create(const AId: string; const AView: IFilePanelView;
   const AJobs: IDirectoryJobs; const ANavigator: ILocationNavigator;
   const AOpener: IFileOpen; const AActivity: IPanelActivity;
-  const ASizeJobs: IFolderSizeJobs; const ABranchJobs: IBranchDirectoryJobs);
+  const ASizeJobs: IFolderSizeJobs; const ABranchJobs: IBranchDirectoryJobs;
+  const ALanguage: IUiLanguage);
 begin
   inherited Create;
   FId := AId;
@@ -223,10 +228,17 @@ begin
   FNavigator := ANavigator;
   FOpener := AOpener;
   FActivity := AActivity;
+  FLanguage := ALanguage;
   FSelection := TFileSelection.Create;
   FTabs := TFolderTabs.Create;
   FHistoryIndex := -1;
   FPendingHistoryIndex := -1;
+end;
+
+procedure TFilePanelPresenter.SetLanguage(const ALanguage: IUiLanguage);
+begin
+  FLanguage := ALanguage;
+  UpdateSummary;
 end;
 
 destructor TFilePanelPresenter.Destroy;
@@ -509,7 +521,8 @@ begin
   if FNavigator.TryParent(AFile, Parent) then
     NavigateCandidate(Parent.Path, nil, AFile.Path)
   else
-    FView.ShowStatus('Cannot locate the folder for ' + AFile.Path);
+  FView.ShowStatus(Format(UiText(FLanguage, 'panel.cannot_locate',
+    'Cannot locate the folder for %s'), [AFile.Path]));
 end;
 
 procedure TFilePanelPresenter.NavigateCandidate(const APath: string;
@@ -574,7 +587,7 @@ begin
   FRequest := Request;
   FRequestedPath := ALocation.Path;
   FRequestedRevealPath := ARevealPath;
-  FView.ShowStatus('Loading...');
+  FView.ShowStatus(UiText(FLanguage, 'panel.loading', 'Loading...'));
   FJobs.Read(ALocation, Request,
     procedure(const Outcome: TOperationOutcome; const Contents: TDirectoryContents)
     begin
@@ -597,7 +610,7 @@ begin
   FRequest := Request;
   FRequestedPath := ALocation.Path;
   FRequestedRevealPath := '';
-  FView.ShowStatus('Loading...');
+  FView.ShowStatus(UiText(FLanguage, 'panel.loading', 'Loading...'));
   FBranchJobs.ReadBranch(ALocation, Request,
     procedure(const Outcome: TOperationOutcome; const Contents: TDirectoryContents)
     begin
@@ -703,7 +716,8 @@ begin
   FSelection.SetCursor(-1);
   if Assigned(FSelectionPresenter) then
     FSelectionPresenter.Refresh;
-  FView.ShowStatus('Entry is no longer in the folder: ' + APath);
+  FView.ShowStatus(Format(UiText(FLanguage, 'panel.entry_missing',
+    'Entry is no longer in the folder: %s'), [APath]));
 end;
 
 procedure TFilePanelPresenter.ReturnToFiles;
@@ -727,7 +741,8 @@ end;
 procedure TFilePanelPresenter.UpdateSummary;
 begin
   if Assigned(FSummary) then
-    FSummary.ShowSummary(FileSummaryText(FVisible, FSelection.Marks, FFormat));
+  FSummary.ShowSummary(FileSummaryText(FVisible, FSelection.Marks, FFormat,
+    FLanguage));
 end;
 
 procedure TFilePanelPresenter.ConfigureDetails(const AView: IFileDetailsView);
@@ -834,7 +849,8 @@ begin
     Exit;
   if not Assigned(FBranchJobs) then
   begin
-    FView.ShowStatus('Flat list is unavailable');
+  FView.ShowStatus(UiText(FLanguage, 'panel.flat_unavailable',
+    'Flat list is unavailable'));
     Exit;
   end;
   if FBranchActive then
@@ -949,7 +965,8 @@ begin
     Exit;
   if FVisible[AIndex].IsReparsePoint then
   begin
-    FView.ShowStatus('Folder links are excluded from folder sizes');
+  FView.ShowStatus(UiText(FLanguage, 'panel.folder_links_excluded',
+    'Folder links are excluded from folder sizes'));
     Exit;
   end;
   if Assigned(FSizeRequest) then
@@ -957,7 +974,8 @@ begin
   Request := TCancellationSource.Create;
   FSizeRequest := Request;
   Location := FVisible[AIndex].Location;
-  FView.ShowStatus('Calculating folder size...');
+  FView.ShowStatus(UiText(FLanguage, 'panel.calculating_folder',
+    'Calculating folder size...'));
   FSizeJobs.Measure(Location, Request,
     procedure(const AOutcome: TOperationOutcome; ASize: Int64)
     begin
@@ -1013,10 +1031,12 @@ begin
     end;
   if FMeasurePending = 0 then
   begin
-    FView.ShowStatus(Format('Selected size: %s', [FileSizeText(FMeasureTotal, FFormat)]));
+  FView.ShowStatus(Format(UiText(FLanguage, 'panel.selected_size',
+    'Selected size: %s'), [FileSizeText(FMeasureTotal, FFormat)]));
     Exit;
   end;
-  FView.ShowStatus('Calculating selected size...');
+  FView.ShowStatus(UiText(FLanguage, 'panel.calculating_selected',
+    'Calculating selected size...'));
   for Index := 0 to High(FVisible) do
     if (Index < Length(Marks)) and Marks[Index] and (FVisible[Index].Name <> '..') and
       FVisible[Index].IsDirectory and not FVisible[Index].IsReparsePoint then
@@ -1043,7 +1063,8 @@ begin
       begin
         FSizeRequest := nil;
         RenderDirectory(VisibleEntries(FDirectory.Entries, FDisplay, FRevealedPath), True);
-        FView.ShowStatus(Format('Selected size: %s', [FileSizeText(FMeasureTotal, FFormat)]));
+      FView.ShowStatus(Format(UiText(FLanguage, 'panel.selected_size',
+        'Selected size: %s'), [FileSizeText(FMeasureTotal, FFormat)]));
       end;
     end);
 end;
@@ -1071,7 +1092,8 @@ begin
   SetLength(Details, Length(FVisible));
   for Index := 0 to High(FVisible) do
   begin
-    Details[Index] := FileDetail(FVisible[Index], FDisplay.RowColors, FFormat);
+    Details[Index] := FileDetail(FVisible[Index], FDisplay.RowColors, FFormat,
+      FLanguage);
     Details[Index].Icon := FileRowIcon(FVisible[Index], FDisplay);
     if FVisible[Index].IsDirectory and FFolderSizes.TryGetValue(FVisible[Index].Location.Path, FolderSize) then
       Details[Index].SizeText := FileSizeText(FolderSize, FFormat);

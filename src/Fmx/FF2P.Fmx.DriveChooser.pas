@@ -11,7 +11,8 @@ uses
   FMX.Forms,
   FMX.Layouts,
   FMX.ListBox,
-  FMX.StdCtrls;
+  FMX.StdCtrls,
+  FF2P.Presentation.Language;
 
 type
   TDriveChooserForm = class(TForm)
@@ -26,7 +27,7 @@ type
     function GetSelected: string;
   public
     procedure Attach(const ACaption: string; const AItems, AValues: TArray<string>;
-      const AInitialValue: string);
+      const AInitialValue: string; const ALanguage: IUiLanguage = nil);
     property Selected: string read GetSelected;
   end;
 
@@ -38,11 +39,13 @@ uses
 {$R *.fmx}
 
 procedure TDriveChooserForm.Attach(const ACaption: string; const AItems, AValues: TArray<string>;
-  const AInitialValue: string);
+  const AInitialValue: string; const ALanguage: IUiLanguage);
 var
   Index: Integer;
 begin
   Caption := ACaption;
+  OkButton.Text := UiText(ALanguage, 'common.ok', 'OK');
+  CancelButton.Text := UiText(ALanguage, 'common.cancel', 'Cancel');
   FValues := AValues;
   DriveList.Items.BeginUpdate;
   try

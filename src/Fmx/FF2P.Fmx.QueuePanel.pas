@@ -108,7 +108,7 @@ procedure TQueuePanelFrame.Attach(const AControl: IQueuePanelControl;
   const ALanguage: IUiLanguage);
 begin
   SetLanguage(ALanguage);
-  FPresenter := TQueuePanelPresenter.Create(Self, AControl);
+  FPresenter := TQueuePanelPresenter.Create(Self, AControl, FLanguage);
   RefreshTimer.Enabled := True;
   Refresh;
 end;
@@ -117,6 +117,8 @@ procedure TQueuePanelFrame.SetLanguage(const ALanguage: IUiLanguage);
 begin
   FLanguage := ALanguage;
   ApplyLanguage;
+  if Assigned(FPresenter) then
+    FPresenter.SetLanguage(ALanguage);
   Refresh;
 end;
 

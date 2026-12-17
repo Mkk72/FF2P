@@ -14,6 +14,7 @@ uses
   FF2P.Presentation.Cancellation,
   FF2P.Presentation.Skin,
   FF2P.Presentation.Workspace,
+  FF2P.Presentation.Language,
   FF2P.Presentation.TransferConflicts,
   FF2P.Presentation.FileDrag,
   FF2P.Presentation.JobManager,
@@ -134,6 +135,7 @@ type
     FConfirmations: TConfirmationSettings;
     FConflictPrompt: IFileConflictPrompt;
     FMetadata: IConflictMetadata;
+    FLanguage: IUiLanguage;
     FRequest: IPausableCancellation;
     FLifetime: ICancellationSource;
     FProgress: IFileJobProgress;
@@ -158,8 +160,10 @@ type
       const AJobs: ICopyJobs; const APrompt: IFileCommandPrompt;
       const AProgressView: IFileOperationProgressView = nil;
       const AConflictPrompt: IFileConflictPrompt = nil;
-      const AMetadata: IConflictMetadata = nil);
+      const AMetadata: IConflictMetadata = nil;
+      const ALanguage: IUiLanguage = nil);
     destructor Destroy; override;
+    procedure SetLanguage(const ALanguage: IUiLanguage);
     function InvokeKey(const AKey: string): Boolean;
     procedure Invoke(const ABinding: TSkinBinding);
     procedure PollProgress;
@@ -342,13 +346,17 @@ end;
 const
   OutcomeText: array[TOperationStatus] of string =
     (' complete', ' cancelled', ' partially completed', ' failed', ' unavailable');
+  OutcomeKeys: array[TOperationStatus] of string =
+    ('operation.status.complete', 'operation.status.cancelled',
+     'operation.status.partial', 'operation.status.failed',
+     'operation.status.unavailable');
 
 
 
 constructor TWorkspaceCopyPresenter.Create(const AView: IWorkspaceCopyView;
   const APanels: IWorkspaceCopyPanels; const AJobs: ICopyJobs; const APrompt: IFileCommandPrompt;
   const AProgressView: IFileOperationProgressView; const AConflictPrompt: IFileConflictPrompt;
-  const AMetadata: IConflictMetadata);
+  const AMetadata: IConflictMetadata; const ALanguage: IUiLanguage);
 begin
   inherited Create;
   FView := AView;
@@ -358,11 +366,17 @@ begin
   FConfirmations := DefaultConfirmationSettings;
   FConflictPrompt := AConflictPrompt;
   FMetadata := AMetadata;
+  FLanguage := ALanguage;
   FProgressView := AProgressView;
   FLifetime := TCancellationSource.Create;
   FQueue := TList<TFileJob>.Create;
   FNextJobId := 0;
   FActiveJobId := 0;
+end;
+
+procedure TWorkspaceCopyPresenter.SetLanguage(const ALanguage: IUiLanguage);
+begin
+  FLanguage := ALanguage;
 end;
 
 destructor TWorkspaceCopyPresenter.Destroy;
@@ -524,7 +538,8 @@ begin
     Job.SourceId := Active;
   if not FPanels.TrySnapshot(Job.SourceId, Source) or (Source.Directory.Path = '') then
   begin
-    FView.ShowCopyStatus('Open the source folder before starting the operation');
+  FView.ShowCopyStatus(UiText(FLanguage, 'copy.source_required',
+    'Open the source folder before starting the operation'));
     Exit;
   end;
 
@@ -534,7 +549,8 @@ begin
     Job.TargetId := ResolvePanelRole(ABinding.Destination, Active, PanelIds);
     if not FPanels.TrySnapshot(Job.TargetId, Target) or (Target.Directory.Path = '') then
     begin
-      FView.ShowCopyStatus('Open the destination folder before starting the transfer');
+  FView.ShowCopyStatus(UiText(FLanguage, 'copy.destination_required',
+    'Open the destination folder before starting the transfer'));
       Exit;
     end;
   end;
@@ -560,7 +576,9 @@ begin
 
   if Job.Spec.NeedsSelection and (Length(Source.Selected) = 0) then
   begin
-    FView.ShowCopyStatus('Select a file or folder to ' + LowerCase(Job.Spec.Caption));
+  FView.ShowCopyStatus(Format(UiText(FLanguage, 'copy.select_item',
+    'Select a file or folder to %s'),
+    [LowerCase(UiText(FLanguage, Job.Spec.Id, Job.Spec.Caption))]));
     Exit;
   end;
 
@@ -587,7 +605,8 @@ begin
   if Assigned(FRequest) and ((Decision.Mode = tmForeground) or
     not ((Job.Spec.PromptKind = fpTransfer) and Job.Spec.NeedsTarget)) then
   begin
-    FView.ShowCopyStatus('A file operation is already in progress');
+  FView.ShowCopyStatus(UiText(FLanguage, 'copy.busy',
+    'A file operation is already in progress'));
     Exit;
   end;
 
@@ -596,7 +615,8 @@ begin
     if (Decision.Value.Trim = '') or
       not FPanels.TryResolveDestination(Job.TargetId, Decision.Value, Target.Directory) then
     begin
-      FView.ShowCopyStatus('Enter a valid destination directory');
+  FView.ShowCopyStatus(UiText(FLanguage, 'copy.invalid_destination',
+    'Enter a valid destination directory'));
       Exit;
     end;
   end;
@@ -678,7 +698,8 @@ begin
       end;
       if ConflictAction = caCancel then
       begin
-        FView.ShowCopyStatus('The transfer was cancelled');
+  FView.ShowCopyStatus(UiText(FLanguage, 'copy.cancelled',
+    'The transfer was cancelled'));
         Exit;
       end;
       if ConflictAction = caSkip then
@@ -693,7 +714,8 @@ begin
     end;
     if Length(Kept) = 0 then
     begin
-      FView.ShowCopyStatus('Nothing to transfer: every source was skipped');
+  FView.ShowCopyStatus(UiText(FLanguage, 'copy.nothing',
+    'Nothing to transfer: every source was skipped'));
       Exit;
     end;
     Source.Selected := Kept;
@@ -762,14 +784,20 @@ function TWorkspaceCopyPresenter.BatchSummary: string;
 const
   Labels: array[TOperationStatus] of string =
     ('completed', 'cancelled', 'partial', 'failed', 'unavailable');
+  LabelKeys: array[TOperationStatus] of string =
+    ('operation.batch.completed', 'operation.batch.cancelled',
+     'operation.batch.partial', 'operation.batch.failed',
+     'operation.batch.unavailable');
 var
   Status: TOperationStatus;
   Counts: TArray<string>;
 begin
   for Status := Low(TOperationStatus) to High(TOperationStatus) do
     if FBatchOutcomes[Status] > 0 then
-      Counts := Counts + [Format('%d %s', [FBatchOutcomes[Status], Labels[Status]])];
-  Result := 'Queue: ' + string.Join(', ', Counts);
+      Counts := Counts + [Format('%d %s', [FBatchOutcomes[Status],
+        UiText(FLanguage, LabelKeys[Status], Labels[Status])])];
+  Result := UiText(FLanguage, 'operation.batch.queue', 'Queue: ') +
+    string.Join(', ', Counts);
   if FFirstBatchIssue <> '' then
     Result := Result + '  ' + FFirstBatchIssue;
 end;
@@ -789,7 +817,8 @@ begin
   FRequest := nil;
   FActiveJobId := 0;
   FActiveJob := Default(TFileJob);
-  MessageText := AJob.Spec.Caption + OutcomeText[AOutcome.Status];
+  MessageText := UiText(FLanguage, AJob.Spec.Id, AJob.Spec.Caption) +
+    UiText(FLanguage, OutcomeKeys[AOutcome.Status], OutcomeText[AOutcome.Status]);
   if AOutcome.MessageText <> '' then
     MessageText := MessageText + '  ' + AOutcome.MessageText;
   Inc(FBatchOutcomes[AOutcome.Status]);
@@ -852,13 +881,17 @@ begin
   if Display.HasPercent then
     Display.Percent := 100 * Snapshot.WorkCompleted / TotalWork;
   if Snapshot.Total > 0 then
-    Display.Text := Format('%d processed, %d left (%d done, %d skipped, %d failed)',
+    Display.Text := Format(UiText(FLanguage, 'operation.progress.counters',
+      '%d processed, %d left (%d done, %d skipped, %d failed)'),
       [Snapshot.Processed, Snapshot.Total - Snapshot.Processed, Snapshot.Succeeded,
        Snapshot.Skipped, Snapshot.Failed]);
   if Display.Paused then
-    Display.Text := Display.Text + '   Paused';
+    Display.Text := Display.Text + '   ' +
+      UiText(FLanguage, 'operation.progress.paused', 'Paused');
   if FQueue.Count > 0 then
-    Display.Text := Display.Text + Format('   Queue: %d waiting', [FQueue.Count]);
+    Display.Text := Display.Text + '   ' +
+      Format(UiText(FLanguage, 'operation.progress.queue', 'Queue: %d waiting'),
+        [FQueue.Count]);
   if Display.Running and (FSpeed > 0) then
     Display.Text := Display.Text + '   ' + FormatByteRate(FSpeed);
   if Display.Running and (FLastBatchStatus <> '') then
@@ -970,8 +1003,10 @@ begin
   begin
     Snapshot := Default(TFileJobSnapshot);
     Snapshot.Id := FActiveJobId;
-    Snapshot.Caption := FActiveJob.Spec.Caption;
-    Snapshot.Running := FActiveJob.Spec.Running;
+    Snapshot.Caption := UiText(FLanguage, FActiveJob.Spec.Id,
+      FActiveJob.Spec.Caption);
+    Snapshot.Running := UiText(FLanguage, FActiveJob.Spec.Id + '.running',
+      FActiveJob.Spec.Running);
     Snapshot.Background := FActiveJob.Request.Background;
     Snapshot.ItemName := JobItemName(FActiveJob);
     Snapshot.TargetPath := FActiveJob.Request.DestinationDirectory.Path;
@@ -1013,8 +1048,9 @@ begin
   begin
     Snapshot := Default(TFileJobSnapshot);
     Snapshot.Id := Job.Id;
-    Snapshot.Caption := Job.Spec.Caption;
-    Snapshot.Running := Job.Spec.Running;
+    Snapshot.Caption := UiText(FLanguage, Job.Spec.Id, Job.Spec.Caption);
+    Snapshot.Running := UiText(FLanguage, Job.Spec.Id + '.running',
+      Job.Spec.Running);
     Snapshot.Background := Job.Request.Background;
     Snapshot.ItemName := JobItemName(Job);
     Snapshot.TargetPath := Job.Request.DestinationDirectory.Path;
@@ -1213,7 +1249,8 @@ begin
     Exit;
   if Assigned(FRequest) then
   begin
-    FView.ShowCopyStatus('A file operation is already in progress');
+  FView.ShowCopyStatus(UiText(FLanguage, 'copy.busy',
+    'A file operation is already in progress'));
     Exit;
   end;
   if ARequest.Kind = fdkMove then

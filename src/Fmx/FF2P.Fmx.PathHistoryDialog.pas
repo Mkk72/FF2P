@@ -11,7 +11,8 @@ uses
   FMX.Forms,
   FMX.Layouts,
   FMX.ListBox,
-  FMX.StdCtrls;
+  FMX.StdCtrls,
+  FF2P.Presentation.Language;
 
 type
   TPathHistoryForm = class(TForm)
@@ -27,7 +28,7 @@ type
     function GetSelected: string;
   public
     procedure Attach(const ACaption: string; const AItems: TArray<string>;
-      const AInitial: string);
+      const AInitial: string; const ALanguage: IUiLanguage = nil);
     property Selected: string read GetSelected;
   end;
 
@@ -39,11 +40,13 @@ uses
 {$R *.fmx}
 
 procedure TPathHistoryForm.Attach(const ACaption: string; const AItems: TArray<string>;
-  const AInitial: string);
+  const AInitial: string; const ALanguage: IUiLanguage);
 var
   Index: Integer;
 begin
   Caption := ACaption;
+  OkButton.Text := UiText(ALanguage, 'common.ok', 'OK');
+  CancelButton.Text := UiText(ALanguage, 'common.cancel', 'Cancel');
   HistoryList.Items.BeginUpdate;
   try
     HistoryList.Items.Clear;

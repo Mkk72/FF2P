@@ -13,7 +13,8 @@ uses
   FMX.ListBox,
   FMX.StdCtrls,
   FMX.Edit,
-  FF2P.Core.Archives;
+  FF2P.Core.Archives,
+  FF2P.Presentation.Language;
 
 type
   TArchiveUnpackForm = class(TForm)
@@ -35,7 +36,8 @@ type
     function GetMask: string;
     function GetPassword: string;
   public
-    procedure Attach(const AArchiveName, ADestination: string; AEachToOwnFolder: Boolean);
+    procedure Attach(const AArchiveName, ADestination: string; AEachToOwnFolder: Boolean;
+      const ALanguage: IUiLanguage = nil);
     property Destination: string read GetDestination;
     property Overwrite: TArchiveOverwrite read GetOverwrite;
     property EachToOwnFolder: Boolean read GetSeparate;
@@ -52,15 +54,27 @@ uses
 {$R *.fmx}
 
 procedure TArchiveUnpackForm.Attach(const AArchiveName, ADestination: string;
-  AEachToOwnFolder: Boolean);
+  AEachToOwnFolder: Boolean; const ALanguage: IUiLanguage);
 begin
-  PromptLabel.Text := 'Extract ' + AArchiveName + ' to:';
+  Caption := UiText(ALanguage, 'archive.unpack_caption', 'Unpack files');
+  PromptLabel.Text := Format(UiText(ALanguage, 'archive.unpack_prompt',
+    'Extract %s to:'), [AArchiveName]);
+  MaskLabel.Text := UiText(ALanguage, 'archive.mask', 'Extract files by mask:');
+  OverwriteLabel.Text := UiText(ALanguage, 'archive.existing', 'Existing files:');
+  PasswordLabel.Text := UiText(ALanguage, 'archive.password',
+    'Password (empty = none):');
+  SeparateCheck.Text := UiText(ALanguage, 'archive.each_folder',
+    'Extract each archive to a separate folder (named after the archive)');
+  OkButton.Text := UiText(ALanguage, 'common.ok', 'OK');
+  CancelButton.Text := UiText(ALanguage, 'common.cancel', 'Cancel');
   DestinationEdit.Text := ADestination;
   MaskEdit.Text := '*.*';
   OverwriteCombo.Items.Clear;
-  OverwriteCombo.Items.Add('Overwrite existing files');
-  OverwriteCombo.Items.Add('Skip existing files');
-  OverwriteCombo.Items.Add('Rename extracted files');
+  OverwriteCombo.Items.Add(UiText(ALanguage, 'archive.overwrite',
+    'Overwrite existing files'));
+  OverwriteCombo.Items.Add(UiText(ALanguage, 'archive.skip', 'Skip existing files'));
+  OverwriteCombo.Items.Add(UiText(ALanguage, 'archive.rename',
+    'Rename extracted files'));
   OverwriteCombo.ItemIndex := 0;
   PasswordEdit.Text := '';
   SeparateCheck.IsChecked := AEachToOwnFolder;

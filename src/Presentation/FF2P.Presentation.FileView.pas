@@ -8,7 +8,8 @@ uses
   System.Masks,
   System.Generics.Collections,
   System.Generics.Defaults,
-  FF2P.Core.FilePorts;
+  FF2P.Core.FilePorts,
+  FF2P.Presentation.Language;
 
 type
   TFileSort = (fsName, fsExtension, fsSize, fsModified, fsUnsorted);
@@ -151,7 +152,7 @@ function FileSizeUnitText(ASize: Int64; const AFormat: TFileFormatSettings): str
 function FileSummaryText(const AEntries: TArray<TFileEntry>;
   const AMarks: TArray<Boolean>): string; overload;
 function FileSummaryText(const AEntries: TArray<TFileEntry>; const AMarks: TArray<Boolean>;
-  const AFormat: TFileFormatSettings): string; overload;
+  const AFormat: TFileFormatSettings; const ALanguage: IUiLanguage = nil): string; overload;
 function DefaultFileFormatSettings: TFileFormatSettings;
 function SameFileFormatSettings(const ALeft, ARight: TFileFormatSettings): Boolean;
 function FileFormatDateText(const AValue: TDateTime; const AFormat: TFileFormatSettings): string;
@@ -162,9 +163,9 @@ function IsPerFileIconExtension(const AExtension: string): Boolean;
 function FileDetail(const AEntry: TFileEntry;
   const ARules: TArray<TRowColorRule> = nil): TFileDetailRow; overload;
 function FileDetail(const AEntry: TFileEntry; const ARules: TArray<TRowColorRule>;
-  const AFormat: TFileFormatSettings): TFileDetailRow; overload;
+  const AFormat: TFileFormatSettings; const ALanguage: IUiLanguage = nil): TFileDetailRow; overload;
 function FileDetailLines(const AEntries: TArray<TFileEntry>;
-  const AHeader: TArray<string>): TArray<string>;
+  const AHeader: TArray<string>; const ALanguage: IUiLanguage = nil): TArray<string>;
 
 implementation
 
@@ -700,13 +701,16 @@ begin
   Result := DateText + ' ' + TimeText;
 end;
 
-function StatusSizeText(ASize: Int64; const AFormat: TFileFormatSettings): string;
+function StatusSizeText(ASize: Int64; const AFormat: TFileFormatSettings;
+  const ALanguage: IUiLanguage): string;
 begin
   case AFormat.StatusSize of
-    fsmBytes: Result := IntegerSizeText(ASize, AFormat) + ' ' + #$0411;
+    fsmBytes: Result := IntegerSizeText(ASize, AFormat) + ' ' +
+      UiText(ALanguage, 'files.unit.bytes', #$0411);
     fsmAuto: Result := FileSizeUnitText(ASize, AFormat);
   else
-    Result := IntegerSizeText(ASize div 1024, AFormat) + ' ' + #$041A#$0431;
+    Result := IntegerSizeText(ASize div 1024, AFormat) + ' ' +
+      UiText(ALanguage, 'files.unit.kb', #$041A#$0431);
   end;
 end;
 
@@ -717,7 +721,7 @@ begin
 end;
 
 function FileSummaryText(const AEntries: TArray<TFileEntry>; const AMarks: TArray<Boolean>;
-  const AFormat: TFileFormatSettings): string; overload;
+  const AFormat: TFileFormatSettings; const ALanguage: IUiLanguage): string; overload;
 var
   Index, Files, Folders, MarkedFiles, MarkedFolders: Integer;
   Bytes, MarkedBytes: Int64;
@@ -748,10 +752,10 @@ begin
         Inc(MarkedBytes, AEntries[Index].SizeBytes);
     end;
   end;
-  Result := Format('%s '#$0438#$0437' %s, '+
-    #$0444#$0430#$0439#$043B#$043E#$0432': %d '#$0438#$0437' %d, '+
-    #$043F#$0430#$043F#$043E#$043A': %d '#$0438#$0437' %d',
-    [StatusSizeText(MarkedBytes, AFormat), StatusSizeText(Bytes, AFormat),
+  Result := Format(UiText(ALanguage, 'files.summary',
+    '%s '#$0438#$0437' %s, '#$0444#$0430#$0439#$043B#$043E#$0432': %d '#$0438#$0437' %d, '#$043F#$0430#$043F#$043E#$043A': %d '#$0438#$0437' %d'),
+    [StatusSizeText(MarkedBytes, AFormat, ALanguage),
+     StatusSizeText(Bytes, AFormat, ALanguage),
      MarkedFiles, Files, MarkedFolders, Folders]);
 end;
 
@@ -827,7 +831,7 @@ begin
 end;
 
 function FileDetail(const AEntry: TFileEntry; const ARules: TArray<TRowColorRule>;
-  const AFormat: TFileFormatSettings): TFileDetailRow; overload;
+  const AFormat: TFileFormatSettings; const ALanguage: IUiLanguage): TFileDetailRow; overload;
 var
   Display: string;
 begin
@@ -839,7 +843,8 @@ begin
   Result.Name := Display;
   if AEntry.Name = '..' then
     Exit;
-  Result.SizeText := '<'#$041F#$0430#$043F#$043A#$0430'>';
+  Result.SizeText := UiText(ALanguage, 'files.folder_marker',
+    '<'#$041F#$0430#$043F#$043A#$0430'>');
   Result.Background := RowBackground(AEntry, ARules);
   Result.Warning := (fatHidden in AEntry.Attributes) or (fatSystem in AEntry.Attributes);
   if not AEntry.IsDirectory then
@@ -866,7 +871,7 @@ begin
 end;
 
 function FileDetailLines(const AEntries: TArray<TFileEntry>;
-  const AHeader: TArray<string>): TArray<string>;
+  const AHeader: TArray<string>; const ALanguage: IUiLanguage): TArray<string>;
 var
   Row: TFileDetailRow;
   Index: Integer;
@@ -879,7 +884,7 @@ begin
     Result := Result + [string.Join(#9, AHeader)];
   for Index := 0 to High(AEntries) do
   begin
-    Row := FileDetail(AEntries[Index], []);
+  Row := FileDetail(AEntries[Index], [], DefaultFileFormatSettings, ALanguage);
     Line := Row.Name + #9 + Row.Extension + #9 + Row.SizeText + #9 + Row.ModifiedText;
     Result := Result + [Line];
   end;

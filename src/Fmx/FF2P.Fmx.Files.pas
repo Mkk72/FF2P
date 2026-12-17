@@ -150,6 +150,7 @@ type
     FColumnWidths: TFileColumnWidthPresenter;
     FFilterPresets: IFileFilterPresetStore;
     FFilterLanguage: IUiLanguage;
+    FLanguage: IUiLanguage;
     FLastMask: string;
     FLastMaskScope: TSelectionScope;
     FStatus: TFileStatusFrame;
@@ -208,6 +209,8 @@ type
     procedure ConfigureFileActions(const AActions: IActionDispatcher; const APanelId, AClipboardCaption: string);
     procedure SetAddressHistoryLimit(ALimit: Integer);
     procedure ApplyDirectoryWatch;
+    procedure ApplyLanguage(const ALanguage: IUiLanguage);
+    procedure ApplyContextMenuItem(AItem: TMenuItem; const ALanguage: IUiLanguage);
     procedure ConfigureSystemContextMenu(const AService: ISystemContextMenu);
     procedure ShowSystemMenuFromKeyboard;
     procedure ConfigureColumnWidths(const AStore: IFileColumnWidthStore; const ASkin, APanel: string);
@@ -416,7 +419,8 @@ begin
     Exit;
   Dialog := TPathHistoryForm.Create(Self);
   try
-    Dialog.Attach('Navigation history', Items, FPresenter.CurrentLocation.Path);
+    Dialog.Attach(UiText(FLanguage, 'panel.navigation_history', 'Navigation history'),
+      Items, FPresenter.CurrentLocation.Path, FLanguage);
     if (Dialog.ShowModal = mrOk) and (Dialog.Selected <> '') then
       FPresenter.Navigate(Dialog.Selected);
   finally
@@ -738,8 +742,6 @@ begin
 end;
 
 procedure TFilePanelFrame.ShowViewSettings(const ASettings: TFileViewSettings);
-const
-  ModeText: array[Boolean] of string = ('Details', 'Brief');
 var
   WasDetailed: Boolean;
 begin
@@ -757,7 +759,10 @@ begin
     SizeCheck.Visible := ASettings.Detailed;
     ModifiedCheck.Visible := ASettings.Detailed;
     FColumnsScroll.Refresh;
-    ModeButton.Text := ModeText[ASettings.Detailed];
+    if ASettings.Detailed then
+      ModeButton.Text := UiText(FLanguage, 'panel.mode.details', 'Details')
+    else
+      ModeButton.Text := UiText(FLanguage, 'panel.mode.brief', 'Brief');
     ExtensionColumn.Visible := ASettings.Detailed and not (dcExtension in ASettings.Hidden);
     SizeColumn.Visible := ASettings.Detailed and not (dcSize in ASettings.Hidden);
     ModifiedColumn.Visible := ASettings.Detailed and not (dcModified in ASettings.Hidden);
@@ -1086,6 +1091,88 @@ begin
   FActions := AActions;
   FPanelId := APanelId;
   SaveClipboardItem.Text := AClipboardCaption;
+end;
+
+procedure TFilePanelFrame.ApplyContextMenuItem(AItem: TMenuItem;
+  const ALanguage: IUiLanguage);
+const
+  Captions: array[0..17] of record Name, Key: string; end = (
+    (Name: 'ContextPlacesItem'; Key: 'menu.places'),
+    (Name: 'ContextPlaceDesktop'; Key: 'menu.desktop'),
+    (Name: 'ContextPlaceDocuments'; Key: 'menu.documents'),
+    (Name: 'ContextPlaceDownloads'; Key: 'menu.downloads'),
+    (Name: 'ContextPlaceWindows'; Key: 'menu.windowsfolder'),
+    (Name: 'ContextPlaceThisPc'; Key: 'menu.thispc'),
+    (Name: 'ContextPlaceRecycleBin'; Key: 'menu.recyclebin'),
+    (Name: 'ContextPlaceControlPanel'; Key: 'menu.controlpanel'),
+    (Name: 'ContextPlacePrinters'; Key: 'menu.printers'),
+    (Name: 'ContextPlaceFonts'; Key: 'menu.fonts'),
+    (Name: 'ContextPlaceNetwork'; Key: 'menu.networkplaces'),
+    (Name: 'SaveClipboardItem'; Key: 'menu.saveclipboard'),
+    (Name: 'ContextUncItem'; Key: 'menu.copyuncpaths'),
+    (Name: 'ContextOpenWithItem'; Key: 'context.open_with'),
+    (Name: 'ContextRunAsItem'; Key: 'context.run_as_admin'),
+    (Name: 'ContextRunAsUserItem'; Key: 'menu.runasuser'),
+    (Name: 'ContextPropertiesItem'; Key: 'menu.properties'),
+    (Name: 'ContextAttributesItem'; Key: 'menu.attributes'));
+var
+  Index: Integer;
+  Child: TMenuItem;
+begin
+  for Index := 0 to High(Captions) do
+    if AItem.Name = Captions[Index].Name then
+    begin
+      AItem.Text := UiText(ALanguage, Captions[Index].Key, AItem.Text);
+      Break;
+    end;
+  for Index := 0 to AItem.ItemsCount - 1 do
+  begin
+    Child := AItem.Items[Index];
+    ApplyContextMenuItem(Child, ALanguage);
+  end;
+end;
+
+procedure TFilePanelFrame.ApplyLanguage(const ALanguage: IUiLanguage);
+var
+  Index: Integer;
+begin
+  FLanguage := ALanguage;
+  FFilterLanguage := ALanguage;
+  ReturnToFilesButton.Text := UiText(ALanguage, 'search.return_to_files', 'Return to files');
+  RefreshButton.Text := UiText(ALanguage, 'panel.refresh', 'Refresh');
+  RefreshButton.Hint := UiText(ALanguage, 'panel.refresh.hint',
+    'Reread the file list in the current folder');
+  ClearFilterButton.Text := UiText(ALanguage, 'panel.filter.clear', 'Clr');
+  ClearFilterButton.Hint := UiText(ALanguage, 'panel.filter.clear.hint',
+    'Clear the file filter');
+  FilterPresetButton.Text := UiText(ALanguage, 'panel.filter.preset', 'Preset');
+  FilterToggleButton.Hint := UiText(ALanguage, 'panel.filter.toggle', 'Filter');
+  ColumnsToggleButton.Hint := UiText(ALanguage, 'panel.columns.toggle',
+    'Column settings');
+  PathToggleButton.Hint := UiText(ALanguage, 'panel.path.toggle', 'Path breadcrumbs');
+  AddressEdit.TextPrompt := UiText(ALanguage, 'panel.path.placeholder', 'Folder path');
+  AddressHistoryButton.Hint := UiText(ALanguage, 'panel.history.hint',
+    'Recent folders (Ctrl+Down)');
+  NameColumn.Header := UiText(ALanguage, 'panel.column.name', 'Name');
+  ExtensionColumn.Header := UiText(ALanguage, 'panel.column.type', 'Type');
+  SizeColumn.Header := UiText(ALanguage, 'panel.column.size', 'Size');
+  ModifiedColumn.Header := UiText(ALanguage, 'panel.column.modified', 'Date');
+  FileIconsCheck.Text := UiText(ALanguage, 'panel.file_icons', 'File icons');
+  FolderIconsCheck.Text := UiText(ALanguage, 'panel.folder_icons', 'Folder icons');
+  ExtensionCheck.Text := UiText(ALanguage, 'panel.extension', 'Extension');
+  SizeCheck.Text := UiText(ALanguage, 'panel.bytes', 'Bytes');
+  ModifiedCheck.Text := UiText(ALanguage, 'panel.modified', 'Modified');
+  if FSettings.Detailed then
+    ModeButton.Text := UiText(ALanguage, 'panel.mode.details', 'Details')
+  else
+    ModeButton.Text := UiText(ALanguage, 'panel.mode.brief', 'Brief');
+  DropCopyItem.Text := UiText(ALanguage, 'drop.copy', 'Copy');
+  DropMoveItem.Text := UiText(ALanguage, 'drop.move', 'Move');
+  DropShortcutItem.Text := UiText(ALanguage, 'drop.shortcut', 'Create shortcut');
+  for Index := 0 to FileContextMenu.ItemsCount - 1 do
+    ApplyContextMenuItem(FileContextMenu.Items[Index], ALanguage);
+  if Assigned(FPresenter) then
+    FPresenter.SetLanguage(ALanguage);
 end;
 
 procedure TFilePanelFrame.ConfigureSystemContextMenu(const AService: ISystemContextMenu);

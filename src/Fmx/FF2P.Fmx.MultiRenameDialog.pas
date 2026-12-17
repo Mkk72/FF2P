@@ -131,6 +131,8 @@ begin
   CounterDigitsLabel.Text := UiText(FLanguage, 'multi.counter_digits', 'Digits');
   TemplatesLabel.Text := UiText(FLanguage, 'multi.templates', 'F2 Operation templates');
   HintLabel.Text := UiText(FLanguage, 'multi.hint', 'Preview updates automatically.');
+  StatusLabel.Text := UiText(FLanguage, 'multi.click_execute',
+    'Click Execute to rename.');
   ExecuteButton.Text := UiText(FLanguage, 'multi.execute', 'Execute');
   UndoButton.Text := UiText(FLanguage, 'multi.undo', 'Undo');
   ProtocolButton.Text := UiText(FLanguage, 'multi.protocol', 'Log');

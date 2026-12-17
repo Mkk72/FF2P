@@ -13,7 +13,8 @@ uses
   FMX.ListBox,
   FMX.StdCtrls,
   FMX.Edit,
-  FF2P.Core.Archives;
+  FF2P.Core.Archives,
+  FF2P.Presentation.Language;
 
 type
   TArchivePackForm = class(TForm)
@@ -50,7 +51,8 @@ type
   public
     procedure Attach(const ACount: Integer; const AArchivePath: string;
       AFormat: TArchiveFormat; ACompression: Integer;
-      ADefaultZipCompression: Integer = 9; ADefaultSevenZipCompression: Integer = 9);
+      ADefaultZipCompression: Integer = 9; ADefaultSevenZipCompression: Integer = 9;
+      const ALanguage: IUiLanguage = nil);
     property ArchivePath: string read GetArchivePath;
     property ArchiveFormat: TArchiveFormat read GetArchiveFormat;
     property Compression: Integer read GetCompression;
@@ -72,14 +74,33 @@ uses
 
 procedure TArchivePackForm.Attach(const ACount: Integer; const AArchivePath: string;
   AFormat: TArchiveFormat; ACompression: Integer;
-  ADefaultZipCompression: Integer; ADefaultSevenZipCompression: Integer);
+  ADefaultZipCompression: Integer; ADefaultSevenZipCompression: Integer;
+  const ALanguage: IUiLanguage);
 var
   Names: TArray<string>;
   Index: Integer;
 begin
   FZipDefault := Max(0, Min(9, ADefaultZipCompression));
   FSevenZipDefault := Max(0, Min(9, ADefaultSevenZipCompression));
-  PromptLabel.Text := Format('Pack %d item(s) to archive:', [ACount]);
+  Caption := UiText(ALanguage, 'archive.pack_caption', 'Pack files');
+  PromptLabel.Text := Format(UiText(ALanguage, 'archive.pack_prompt',
+    'Pack %d item(s) to archive:'), [ACount]);
+  FormatLabel.Text := UiText(ALanguage, 'archive.format', 'Archive format:');
+  LevelLabel.Text := UiText(ALanguage, 'archive.compression',
+    'Compression level (0 - 9):');
+  PathsCheck.Text := UiText(ALanguage, 'archive.save_paths', 'Save paths');
+  RecursiveCheck.Text := UiText(ALanguage, 'archive.include_subfolders',
+    'Include subfolders');
+  DeleteCheck.Text := UiText(ALanguage, 'archive.delete_sources',
+    'Delete source files after packing');
+  PasswordLabel.Text := UiText(ALanguage, 'archive.password',
+    'Password (empty = none):');
+  VolumeLabel.Text := UiText(ALanguage, 'archive.volume',
+    'Split into volumes of this size, MB (0 = off):');
+  SfxCheck.Text := UiText(ALanguage, 'archive.sfx',
+    'Self-extracting archive (7ZIP only)');
+  OkButton.Text := UiText(ALanguage, 'common.ok', 'OK');
+  CancelButton.Text := UiText(ALanguage, 'common.cancel', 'Cancel');
   FormatCombo.Items.Clear;
   Names := ArchiveFormatNames;
   for Index := 0 to High(Names) do

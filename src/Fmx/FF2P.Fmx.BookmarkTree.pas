@@ -19,6 +19,7 @@ uses
   FMX.ListBox,
   FMX.TreeView,
   FF2P.Core.Bookmarks,
+  FF2P.Presentation.Language,
   FF2P.Presentation.Bookmarks;
 
 type
@@ -53,6 +54,7 @@ type
     FParents: TArray<string>;
     FNodes: TDictionary<string, TTreeViewItem>;
     FUpdating: Boolean;
+    FLanguage: IUiLanguage;
     function Selected: TBookmark;
     function Destination: string;
     procedure RenderBranch(const AParentId: string; AContainer: TFmxObject;
@@ -67,6 +69,7 @@ type
     procedure Attach(APresenter: TBookmarkPresenter);
     procedure ShowBookmarks(const AItems: TArray<TBookmark>);
     procedure ShowBookmarkStatus(const AMessage: string);
+    procedure ApplyLanguage(const ALanguage: IUiLanguage);
   end;
 
 implementation
@@ -95,6 +98,22 @@ begin
   Tree.OnDragOver := FolderDragOver;
   Tree.OnDragDrop := FolderDropped;
   FPresenter.Refresh;
+end;
+
+procedure TBookmarkTreeFrame.ApplyLanguage(const ALanguage: IUiLanguage);
+begin
+  FLanguage := ALanguage;
+  Heading.Text := UiText(ALanguage, 'bookmark.title', 'Bookmarks');
+  NameEdit.TextPrompt := UiText(ALanguage, 'bookmark.name_prompt', 'Name');
+  AddressEdit.TextPrompt := UiText(ALanguage, 'bookmark.path_prompt', 'Folder path');
+  ParentLabel.Text := UiText(ALanguage, 'bookmark.parent_group', 'Parent group');
+  GroupButton.Text := UiText(ALanguage, 'bookmark.new_group', 'New group');
+  LinkButton.Text := UiText(ALanguage, 'bookmark.new_link', 'New link');
+  RenameButton.Text := UiText(ALanguage, 'bookmark.rename', 'Rename');
+  MoveButton.Text := UiText(ALanguage, 'bookmark.move', 'Move');
+  DeleteButton.Text := UiText(ALanguage, 'bookmark.remove', 'Remove');
+  if Assigned(FPresenter) then
+    FPresenter.Refresh;
 end;
 
 function TBookmarkTreeFrame.Selected: TBookmark;
@@ -162,7 +181,7 @@ begin
     RenderBranch('', Tree, Expanded);
 
     ParentEdit.Items.Clear;
-    ParentEdit.Items.Add('Root');
+    ParentEdit.Items.Add(UiText(FLanguage, 'bookmark.root_group', 'Root'));
     FParents := [''];
     for Entry in FItems do
       if Entry.Kind = bkFolder then

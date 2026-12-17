@@ -18,6 +18,7 @@ uses
   FMX.TextLayout,
   FF2P.Core.FilePorts,
   FF2P.Presentation.Drives,
+  FF2P.Presentation.Language,
   FF2P.Presentation.Skin,
   FF2P.Fmx.FrameHost,
   FF2P.Fmx.DriveButton,
@@ -39,6 +40,7 @@ type
     FScroll: THorizontalStripScroll;
     FButtons: TObjectList<TDriveButtonFrame>;
     FPaddingTop, FPaddingBottom: Integer;
+    FLanguage: IUiLanguage;
   public
     destructor Destroy; override;
     procedure Attach(APresenter: TDriveBarPresenter; APaddingTop, APaddingBottom: Integer);
@@ -46,6 +48,7 @@ type
     procedure ShowDrives(const AItems: TArray<TDriveItem>); overload;
     procedure ShowDrives(const ATitles: TArray<string>); overload;
     procedure ShowDriveStatus(const AMessage: string);
+    procedure ApplyLanguage(const ALanguage: IUiLanguage);
   end;
 
   TDriveBarFactory = class(TInterfacedObject, IFrameFactory)
@@ -53,9 +56,10 @@ type
     FReader: IVolumeReader;
     FPaddingTop, FPaddingBottom: Integer;
     FOpenLocation: TSkinOpenLocation;
+    FLanguage: IUiLanguage;
   public
     constructor Create(const AReader: IVolumeReader; const AOpenLocation: TSkinOpenLocation;
-      APaddingTop, APaddingBottom: Integer);
+      APaddingTop, APaddingBottom: Integer; const ALanguage: IUiLanguage);
     function MakeFrame(const ASpec: TFrameSpec): TFrameInstance;
   end;
 
@@ -202,6 +206,12 @@ begin
   StatusText.Visible := AMessage <> '';
 end;
 
+procedure TDriveBarFrame.ApplyLanguage(const ALanguage: IUiLanguage);
+begin
+  FLanguage := ALanguage;
+  RefreshButton.Text := UiText(ALanguage, 'panel.refresh', 'Refresh');
+end;
+
 procedure TDriveBarFrame.DriveClick(Sender: TObject);
 begin
   FPresenter.OpenDrive(TButton(Sender).Tag);
@@ -213,13 +223,14 @@ begin
 end;
 
 constructor TDriveBarFactory.Create(const AReader: IVolumeReader; const AOpenLocation: TSkinOpenLocation;
-      APaddingTop, APaddingBottom: Integer);
+      APaddingTop, APaddingBottom: Integer; const ALanguage: IUiLanguage);
 begin
   inherited Create;
   FReader := AReader;
   FPaddingTop := APaddingTop;
   FPaddingBottom := APaddingBottom;
   FOpenLocation := AOpenLocation;
+  FLanguage := ALanguage;
 end;
 
 function TDriveBarFactory.MakeFrame(const ASpec: TFrameSpec): TFrameInstance;
@@ -229,6 +240,7 @@ begin
   Result := Default(TFrameInstance);
   View := TDriveBarFrame.Create(nil);
   try
+    View.ApplyLanguage(FLanguage);
     View.TagString := ASpec.Id;
     View.Attach(TDriveBarPresenter.Create(ASpec.Id, View, FReader, FOpenLocation),
       FPaddingTop, FPaddingBottom);

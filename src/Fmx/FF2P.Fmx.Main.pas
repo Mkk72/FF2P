@@ -1229,13 +1229,14 @@ var
 begin
   Dialog := TColorSettingsForm.Create(Self);
   try
-    Dialog.Attach(FAppearance);
+    Dialog.Attach(FAppearance, FMenuLanguage);
     if Dialog.ShowModal <> mrOk then
       Exit;
     NewAppearance := FAppearance;
     if not Dialog.TryAppearance(NewAppearance) then
     begin
-      ShowCopyStatus('Invalid color value');
+      ShowCopyStatus(UiText(FMenuLanguage, 'color.invalid',
+        'Invalid color value'));
       Exit;
     end;
     FAppearance := NewAppearance;
@@ -1355,9 +1356,11 @@ procedure TWorkspaceForm.ToggleSyncBrowsing;
 begin
   FSyncBrowsing := not FSyncBrowsing;
   if FSyncBrowsing then
-    ShowCopyStatus('Synchronized browsing: on')
+    ShowCopyStatus(UiText(FMenuLanguage, 'main.sync_on',
+      'Synchronized browsing: on'))
   else
-    ShowCopyStatus('Synchronized browsing: off');
+    ShowCopyStatus(UiText(FMenuLanguage, 'main.sync_off',
+      'Synchronized browsing: off'));
 end;
 
 function TWorkspaceForm.EnsureArchiveEngine: IArchiveEngine;
@@ -1426,7 +1429,8 @@ var
 begin
   if FArchiveBusy then
   begin
-    ShowCopyStatus('Archive operation is already running');
+    ShowCopyStatus(UiText(FMenuLanguage, 'archive.already_running',
+      'Archive operation is already running'));
     Exit;
   end;
   FArchiveBusy := True;
@@ -1492,7 +1496,8 @@ var
 begin
   if (APath = '') or not TDirectory.Exists(APath) then
   begin
-    ShowCopyStatus('Folder not found: ' + APath);
+    ShowCopyStatus(Format(UiText(FMenuLanguage, 'main.folder_not_found',
+      'Folder not found: %s'), [APath]));
     Exit;
   end;
   Frame := FHost.ActiveFileFrame;
@@ -1563,7 +1568,8 @@ begin
   Names := ArchiveSelectionNames(Panel, BaseDir);
   if Length(Names) = 0 then
   begin
-    ShowCopyStatus('Select files to pack');
+    ShowCopyStatus(UiText(FMenuLanguage, 'archive.select_pack',
+      'Select files to pack'));
     Exit;
   end;
   Dialog := TArchivePackForm.Create(Self);
@@ -1574,7 +1580,7 @@ begin
       DestDir := Peer.CurrentLocation.Path;
     Dialog.Attach(Length(Names), DefaultArchivePath(DestDir, Names, afZip), afZip,
       FArchiveSettings.ZipCompression, FArchiveSettings.ZipCompression,
-      FArchiveSettings.SevenZipCompression);
+      FArchiveSettings.SevenZipCompression, FMenuLanguage);
     if Dialog.ShowModal = mrOk then
     begin
       if not Dialog.KeepPaths then
@@ -1622,7 +1628,8 @@ begin
   Locations := Panel.SelectedLocations;
   if Length(Locations) = 0 then
   begin
-    ShowCopyStatus('Select an archive to unpack');
+    ShowCopyStatus(UiText(FMenuLanguage, 'archive.select_unpack',
+      'Select an archive to unpack'));
     Exit;
   end;
   SetLength(Archives, 0);
@@ -1634,7 +1641,8 @@ begin
     end;
   if Length(Archives) = 0 then
   begin
-    ShowCopyStatus('No archive files selected');
+    ShowCopyStatus(UiText(FMenuLanguage, 'archive.no_archives',
+      'No archive files selected'));
     Exit;
   end;
   Dialog := TArchiveUnpackForm.Create(Self);
@@ -1642,7 +1650,7 @@ begin
     Peer := PeerPanelFor(Frame);
     if Assigned(Peer) and (Peer.CurrentLocation.Path <> '') then
       BaseDir := Peer.CurrentLocation.Path;
-    Dialog.Attach(ExtractFileName(Archives[0]), BaseDir, False);
+    Dialog.Attach(ExtractFileName(Archives[0]), BaseDir, False, FMenuLanguage);
     if Dialog.ShowModal = mrOk then
     begin
       Request := BuildExtractRequest(Archives[0], Dialog.Destination, Dialog.Overwrite,
@@ -1938,7 +1946,8 @@ begin
   end;
   Chooser := TDriveChooserForm.Create(Self);
   try
-    Chooser.Attach('Drives', Items, Roots, Panel.CurrentLocation.Path);
+    Chooser.Attach(UiText(FMenuLanguage, 'drive.chooser', 'Drives'), Items, Roots,
+      Panel.CurrentLocation.Path, FMenuLanguage);
     if (Chooser.ShowModal = mrOk) and (Chooser.Selected <> '') then
       Panel.Navigate(Chooser.Selected);
   finally
@@ -2090,25 +2099,38 @@ end;
 
 procedure LocalizeMenu(AParent: TFmxObject; const ALanguage: IUiLanguage);
 var
-  Child: TFmxObject;
-  Item: TMenuItem;
+  Index: Integer;
+  procedure LocalizeItem(AItem: TMenuItem);
+  var
+    ChildIndex: Integer;
+  begin
+    AItem.Text := UiText(ALanguage, 'menu.' + LowerCase(Copy(AItem.Name, 5, MaxInt)),
+      AItem.Text);
+    for ChildIndex := 0 to AItem.ItemsCount - 1 do
+      LocalizeItem(AItem.Items[ChildIndex]);
+  end;
 begin
-  for Child in AParent.Children do
-    if Child is TMenuItem then
-    begin
-      Item := TMenuItem(Child);
-      Item.Text := UiText(ALanguage, 'menu.' + LowerCase(Copy(Item.Name, 5, MaxInt)), Item.Text);
-      LocalizeMenu(Item, ALanguage);
-    end;
+  if AParent is TMenuBar then
+    for Index := 0 to TMenuBar(AParent).ItemsCount - 1 do
+      LocalizeItem(TMenuBar(AParent).Items[Index])
+  else if AParent is TMenuItem then
+    LocalizeItem(TMenuItem(AParent));
 end;
 
 procedure TWorkspaceForm.ApplyLanguage(const ALanguage: IUiLanguage);
+var
+  Frame: TFilePanelFrame;
 begin
   FMenuLanguage := ALanguage;
   LocalizeMenu(WorkspaceMenu, ALanguage);
   if Assigned(FQueueFrame) then
     FQueueFrame.SetLanguage(ALanguage);
+  if Assigned(FCopy) then
+    FCopy.SetLanguage(ALanguage);
   FCommandBar.ApplyLanguage(ALanguage);
+  if Assigned(FHost) then
+    for Frame in FHost.FileFrames do
+      Frame.ApplyLanguage(ALanguage);
 end;
 
 function TWorkspaceForm.ToolbarChoices: TArray<TToolbarChoice>;

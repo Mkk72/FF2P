@@ -7,6 +7,7 @@ uses
   FF2P.Core.Bookmarks,
   FF2P.Presentation.Bookmarks,
   FF2P.Presentation.Skin,
+  FF2P.Presentation.Language,
   FF2P.Fmx.FrameHost,
   FF2P.Fmx.BookmarkTree,
   FF2P.Fmx.BookmarkBar;
@@ -16,8 +17,10 @@ type
   private
     FBookmarks: IBookmarks;
     FNavigate: TBookmarkNavigation;
+    FLanguage: IUiLanguage;
   public
-    constructor Create(const ABookmarks: IBookmarks; const ANavigate: TBookmarkNavigation);
+    constructor Create(const ABookmarks: IBookmarks; const ANavigate: TBookmarkNavigation;
+      const ALanguage: IUiLanguage);
     function MakeFrame(const ASpec: TFrameSpec): TFrameInstance;
   end;
 
@@ -27,19 +30,23 @@ type
     FNavigate: TBookmarkNavigation;
     FToggle: TProc;
     FSettings: TBookmarkMenuSettings;
+    FLanguage: IUiLanguage;
   public
     constructor Create(const ABookmarks: IBookmarks; const ANavigate: TBookmarkNavigation;
-      const AToggle: TProc; const ASettings: TBookmarkMenuSettings);
+      const AToggle: TProc; const ASettings: TBookmarkMenuSettings;
+      const ALanguage: IUiLanguage);
     function MakeFrame(const ASpec: TFrameSpec): TFrameInstance;
   end;
 
 implementation
 
-constructor TBookmarkTreeFactory.Create(const ABookmarks: IBookmarks; const ANavigate: TBookmarkNavigation);
+constructor TBookmarkTreeFactory.Create(const ABookmarks: IBookmarks;
+  const ANavigate: TBookmarkNavigation; const ALanguage: IUiLanguage);
 begin
   inherited Create;
   FBookmarks := ABookmarks;
   FNavigate := ANavigate;
+  FLanguage := ALanguage;
 end;
 
 function TBookmarkTreeFactory.MakeFrame(const ASpec: TFrameSpec): TFrameInstance;
@@ -49,6 +56,7 @@ begin
   Result := Default(TFrameInstance);
   View := TBookmarkTreeFrame.Create(nil);
   try
+    View.ApplyLanguage(FLanguage);
     View.Attach(TBookmarkPresenter.Create(ASpec.Id, View, FBookmarks, FNavigate));
     Result.View := View;
   except
@@ -58,13 +66,15 @@ begin
 end;
 
 constructor TBookmarkBarFactory.Create(const ABookmarks: IBookmarks; const ANavigate: TBookmarkNavigation;
-  const AToggle: TProc; const ASettings: TBookmarkMenuSettings);
+  const AToggle: TProc; const ASettings: TBookmarkMenuSettings;
+  const ALanguage: IUiLanguage);
 begin
   inherited Create;
   FBookmarks := ABookmarks;
   FNavigate := ANavigate;
   FToggle := AToggle;
   FSettings := ASettings;
+  FLanguage := ALanguage;
 end;
 
 function TBookmarkBarFactory.MakeFrame(const ASpec: TFrameSpec): TFrameInstance;
@@ -74,6 +84,7 @@ begin
   Result := Default(TFrameInstance);
   View := TBookmarkBarFrame.Create(nil);
   try
+    View.ApplyLanguage(FLanguage);
     View.ConfigureMenus(FSettings, ASpec.ActionOrientation);
     View.Attach(TBookmarkPresenter.Create(ASpec.Id, View, FBookmarks, FNavigate));
     View.ConfigureEditor(FToggle, False);

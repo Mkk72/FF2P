@@ -12,6 +12,7 @@ uses
   FMX.Layouts,
   FMX.StdCtrls,
   FMX.Edit,
+  FF2P.Presentation.Language,
   FF2P.Presentation.FileView;
 
 type
@@ -30,7 +31,8 @@ type
     OkButton: TButton;
     CancelButton: TButton;
   public
-    procedure Attach(const AAppearance: TFilePanelAppearance);
+    procedure Attach(const AAppearance: TFilePanelAppearance;
+      const ALanguage: IUiLanguage = nil);
     function TryAppearance(out AAppearance: TFilePanelAppearance): Boolean;
   end;
 
@@ -52,8 +54,22 @@ begin
   Result := (Text <> '') and TryStrToUInt('$' + Text, AColor);
 end;
 
-procedure TColorSettingsForm.Attach(const AAppearance: TFilePanelAppearance);
+procedure TColorSettingsForm.Attach(const AAppearance: TFilePanelAppearance;
+  const ALanguage: IUiLanguage);
 begin
+  Caption := UiText(ALanguage, 'color.caption', 'Element colors');
+  HintLabel.Text := UiText(ALanguage, 'color.hint',
+    'Colors are in #AARRGGBB format.');
+  MarkLabel.Text := UiText(ALanguage, 'color.mark', 'Marked row background:');
+  CursorLabel.Text := UiText(ALanguage, 'color.cursor', 'Cursor row background:');
+  SelectedLabel.Text := UiText(ALanguage, 'color.selected',
+    'Marked row text color:');
+  SelectedBoldCheck.Text := UiText(ALanguage, 'color.bold',
+    'Bold text for marked rows');
+  HeaderLabel.Text := UiText(ALanguage, 'color.header',
+    'Active panel header color:');
+  OkButton.Text := UiText(ALanguage, 'common.ok', 'OK');
+  CancelButton.Text := UiText(ALanguage, 'common.cancel', 'Cancel');
   MarkColorEdit.Text := '#' + IntToHex(AAppearance.MarkColor, 8);
   CursorColorEdit.Text := '#' + IntToHex(AAppearance.CursorColor, 8);
   SelectedColorEdit.Text := '#' + IntToHex(AAppearance.SelectedTextColor, 8);

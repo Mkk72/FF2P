@@ -819,10 +819,23 @@ begin
   Check(AForm.QueueFrame.PauseButton.Text =
     #$041F#$0430#$0443#$0437#$0430,
     'workspace applies packaged Russian translation');
+  Check((AForm.FindComponent('MenuFiles') is TMenuItem) and
+    (TMenuItem(AForm.FindComponent('MenuFiles')).Text = #$0424#$0430#$0439#$043B#$044B),
+    'workspace localizes the top menu');
+  AForm.ApplyLanguage(LoadUiLanguage(TPath.Combine(ExtractFileDir(ParamStr(0)), 'languages'), 'en'));
+  Check((TMenuItem(AForm.FindComponent('MenuFiles')).Text = 'Files') and
+    (AForm.QueueFrame.PauseButton.Text = 'Pause'),
+    'workspace switches the top menu and queue panel to English');
   AForm.ApplyLanguage(nil);
   if not AForm.LoadSkin(TPath.Combine(ASkinDirectory, 'commander.json')) then
     raise Exception.Create(AForm.StatusLabel.Text);
   Check(AHost.FilePanelCount = 2, 'commander mounts two designed file frames');
+  AHost.FileFrames[0].ApplyLanguage(LoadUiLanguage(
+    TPath.Combine(ExtractFileDir(ParamStr(0)), 'languages'), 'ru'));
+  Check((AHost.FileFrames[0].NameColumn.Header = #$0418#$043C#$044F) and
+    (AHost.FileFrames[0].RefreshButton.Text = #$041E#$0431#$043D#$043E#$0432#$0438#$0442#$044C),
+    'file panel localizes the column header and toolbar');
+  AHost.FileFrames[0].ApplyLanguage(nil);
   CheckFileSplit(AForm, TPath.Combine(ASkinDirectory, 'commander.json'));
   CheckFileColumnWidths(AForm, AHost, TPath.Combine(ASkinDirectory, 'commander.json'));
   CheckDriveStripOverflow(AForm);

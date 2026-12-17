@@ -94,6 +94,7 @@ begin
   UpButton.Text := UiText(ALanguage, 'toolbar.up', UpButton.Text);
   DownButton.Text := UiText(ALanguage, 'toolbar.down', DownButton.Text);
   CancelButton.Text := UiText(ALanguage, 'toolbar.cancel', CancelButton.Text);
+  OkButton.Text := UiText(ALanguage, 'common.ok', 'OK');
   IconLabel.Text := UiText(ALanguage, 'toolbar.icon', IconLabel.Text);
   CaptionLabel.Text := UiText(ALanguage, 'toolbar.name', CaptionLabel.Text);
   HintLabel.Text := UiText(ALanguage, 'toolbar.hint', HintLabel.Text);

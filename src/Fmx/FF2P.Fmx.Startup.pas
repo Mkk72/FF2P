@@ -120,11 +120,14 @@ begin
     TFolderSizeJobs.Create(TMeasureFolder.Create(Reader)), AAppearance, ALanguage, ANavigationStore,
     AColumnWidthStore, AMaskHistory, AFilterPresets, AActions, AContextMenu,
     TBranchDirectoryJobs.Create(TBranchLocation.Create(Reader))));
-  AHost.RegisterFrameType('bookmarks.tree', TBookmarkTreeFactory.Create(ABookmarks, ANavigate));
-  AHost.RegisterFrameType('bookmarks.bar', TBookmarkBarFactory.Create(ABookmarks, ANavigate, AToggleBookmarkEditor, AMenuSettings));
-  AHost.RegisterFrameType('quickfolders.bar', TQuickFoldersFactory.Create(AQuickStore, ANavigate));
+  AHost.RegisterFrameType('bookmarks.tree',
+    TBookmarkTreeFactory.Create(ABookmarks, ANavigate, ALanguage));
+  AHost.RegisterFrameType('bookmarks.bar', TBookmarkBarFactory.Create(ABookmarks,
+    ANavigate, AToggleBookmarkEditor, AMenuSettings, ALanguage));
+  AHost.RegisterFrameType('quickfolders.bar',
+    TQuickFoldersFactory.Create(AQuickStore, ANavigate, ALanguage));
   AHost.RegisterFrameType('drives.bar', TDriveBarFactory.Create(TWindowsVolumeReader.Create, ANavigateDrive,
-    ADriveTop, ADriveBottom));
+    ADriveTop, ADriveBottom, ALanguage));
   ToolbarRuns[tkProgram] := RunToolbarProgram;
   ToolbarRuns[tkWindows] := RunToolbarWindows;
   ToolbarRuns[tkFF2P] :=
@@ -292,7 +295,8 @@ begin
     Prompt := TFileCommandPrompt.Create(AForm, ALanguage, nil, AHost.TryCursorEntry);
   Copy := TWorkspaceCopyPresenter.Create(AForm, TWorkspaceCopyPanels.Create(AHost, AActivity),
     TCopyJobs.Create(Dispatcher), Prompt, nil,
-    TFileConflictPrompt.Create(Application.MainForm, ALanguage), TWindowsConflictMetadata.Create);
+    TFileConflictPrompt.Create(Application.MainForm, ALanguage),
+    TWindowsConflictMetadata.Create, ALanguage);
   AForm.ConfigureCopy(Copy);
   MultiSettings := Settings;
   MultiSettings.UiMode := suHeadless;
@@ -432,13 +436,13 @@ begin
           [UiText(ALanguage, 'details.header.name', 'Name'),
            UiText(ALanguage, 'details.header.type', 'Type'),
            UiText(ALanguage, 'details.header.size', 'Size'),
-           UiText(ALanguage, 'details.header.date', 'Date')]);
+           UiText(ALanguage, 'details.header.date', 'Date')], ALanguage);
       end, AWrite, EmptyMessage, SuccessMessage));
   AActions.RegisterCommand(CopyDetailsNoHeaderCommandId,
     TFileTextAction.Create(
       function(const ASource: string): TArray<string>
       begin
-        Result := FileDetailLines(AHost.SelectedEntries(ASource), []);
+        Result := FileDetailLines(AHost.SelectedEntries(ASource), [], ALanguage);
       end, AWrite, EmptyMessage, SuccessMessage));
 end;
 
@@ -706,7 +710,7 @@ begin
       WorkspaceForm.ToggleBookmarkEditor;
     end;
   Editor := TBookmarkEditorFrame.Create(WorkspaceForm);
-  Editor.Attach(Bookmarks, ToggleEditor, MenuSettings, Appearance);
+  Editor.Attach(Bookmarks, ToggleEditor, MenuSettings, Appearance, Language);
   WorkspaceForm.ConfigureBookmarkEditor(Editor,
     procedure
     begin

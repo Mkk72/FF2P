@@ -87,7 +87,8 @@ type
       AMessageDefault: string): Boolean;
   end;
 
-function EditBookmarkFields(AOwner: TComponent; var AAlias, AAddress: string; AFolder: Boolean): Boolean;
+function EditBookmarkFields(AOwner: TComponent; var AAlias, AAddress: string;
+  AFolder: Boolean; const ALanguage: IUiLanguage = nil): Boolean;
 
 implementation
 
@@ -128,21 +129,25 @@ begin
   Result := True;
 end;
 
-function EditBookmarkFields(AOwner: TComponent; var AAlias, AAddress: string; AFolder: Boolean): Boolean;
+function EditBookmarkFields(AOwner: TComponent; var AAlias, AAddress: string;
+  AFolder: Boolean; const ALanguage: IUiLanguage = nil): Boolean;
 var
   Dialog: TFileOperationForm;
 begin
   Dialog := TFileOperationForm.Create(AOwner);
   try
-    Dialog.Caption := 'Edit bookmark';
-    Dialog.Description.Text := 'Alias and target path';
+    Dialog.Caption := UiText(ALanguage, 'prompt.edit_bookmark', 'Edit bookmark');
+    Dialog.Description.Text := UiText(ALanguage, 'prompt.alias_target',
+      'Alias and target path');
     Dialog.NameEdit.Text := AAlias;
     Dialog.AddressEdit.Text := AAddress;
     Dialog.AddressEdit.Visible := not AFolder;
     if AFolder then
-      Dialog.Description.Text := 'Folder name';
+      Dialog.Description.Text := UiText(ALanguage, 'prompt.folder_name',
+        'Folder name');
     Dialog.QueueButton.Visible := False;
-    Dialog.RunButton.Text := 'Apply';
+    Dialog.RunButton.Text := UiText(ALanguage, 'prompt.apply', 'Apply');
+    Dialog.CancelButton.Text := UiText(ALanguage, 'common.cancel', 'Cancel');
     Result := Dialog.ShowModal = mrOk;
     if Result then
     begin
@@ -341,6 +346,10 @@ end;
 procedure TFileCommandPrompt.ApplyLanguage(ADialog: TFileOperationForm);
 begin
   ADialog.CancelButton.Text := UiText(FLanguage, 'common.cancel', 'Cancel');
+  ADialog.AddressEdit.TextPrompt := UiText(FLanguage, 'operation.target_path',
+    'Target path');
+  ADialog.DateEdit.TextPrompt := UiText(FLanguage, 'attributes.date_prompt', 'Date');
+  ADialog.TimeEdit.TextPrompt := UiText(FLanguage, 'attributes.time_prompt', 'Time');
   ADialog.QueueButton.Text := UiText(FLanguage, 'operation.add_to_queue', 'Add to queue');
   ADialog.RunButton.Text := UiText(FLanguage, 'operation.start', 'Start');
   ADialog.DeclineButton.Text := UiText(FLanguage, 'common.no', 'No');

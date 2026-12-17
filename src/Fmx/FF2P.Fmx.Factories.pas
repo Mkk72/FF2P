@@ -102,8 +102,9 @@ begin
     Frame.ColumnsToggleButton.Hint := UiText(FLanguage, 'panel.columns.toggle', 'Column settings');
     Frame.PathToggleButton.Hint := UiText(FLanguage, 'panel.path.toggle', 'Path breadcrumbs');
     Result.FilePresenter := TFilePanelPresenter.Create(ASpec.Id, Frame,
-      FJobs, FNavigator, FOpener, FActivity, FSizeJobs, FBranchJobs);
+      FJobs, FNavigator, FOpener, FActivity, FSizeJobs, FBranchJobs, FLanguage);
     Frame.Attach(Result.FilePresenter);
+    Frame.ApplyLanguage(FLanguage);
     Frame.ConfigureFileActions(FActions, ASpec.Id,
       UiText(FLanguage, 'menu.saveclipboard', 'Save clipboard to current folder'));
     Frame.ConfigureSystemContextMenu(FSystemContextMenu);

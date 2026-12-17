@@ -163,9 +163,11 @@ begin
     Dialog.ApplyAllCheck.Text := UiText(FLanguage, 'conflict.apply_all', 'Apply to all');
     Dialog.DetailLabel.Text :=
       SourceName + '  →  ' + DestinationName + sLineBreak +
-      'Source: ' + FormatSize(AConflict.SourceSize) + ', ' +
+      UiText(FLanguage, 'conflict.source', 'Source: ') +
+        FormatSize(AConflict.SourceSize) + ', ' +
         FormatDateTime('dd.mm.yyyy hh:nn', AConflict.SourceModified) + sLineBreak +
-      'Destination: ' + FormatSize(AConflict.DestinationSize) + ', ' +
+      UiText(FLanguage, 'conflict.destination', 'Destination: ') +
+        FormatSize(AConflict.DestinationSize) + ', ' +
         FormatDateTime('dd.mm.yyyy hh:nn', AConflict.DestinationModified);
     Dialog.RenameLabel.Text := UiText(FLanguage, 'conflict.rename.label', 'New name:');
     Dialog.RenameEdit.Text := SourceName;
