@@ -162,7 +162,7 @@ function PlanShellTransfer(const ASources: TArray<TFileLocation>;
 var
   Metadata: IConflictMetadata;
   Source: TFileLocation;
-  SourcePath, DestinationDirectory, DesiredName, DestinationPath: string;
+  SourcePath, DestinationDirectory, DesiredName, DestinationPath, CustomName: string;
   DestinationLocation: TFileLocation;
   Conflict: TTransferConflict;
   Action: TConflictAction;
@@ -177,13 +177,19 @@ begin
   begin
     Source := ASources[Index];
     SourcePath := RequireLocalPath(Source);
-    DesiredName := ExtractFileName(ExcludeTrailingPathDelimiter(SourcePath));
-    if ANameMask <> '' then
-      DesiredName := ApplyNameMask(DesiredName, ANameMask);
+    CustomName := EffectiveItemName(AContext, Index);
+    if CustomName <> '' then
+      DesiredName := CustomName
+    else
+    begin
+      DesiredName := ExtractFileName(ExcludeTrailingPathDelimiter(SourcePath));
+      if ANameMask <> '' then
+        DesiredName := ApplyNameMask(DesiredName, ANameMask);
+    end;
     DestinationPath := IncludeTrailingPathDelimiter(DestinationDirectory) + DesiredName;
     Item.Source := Source;
     Item.NewName := '';
-    if ANameMask <> '' then
+    if (CustomName <> '') or (ANameMask <> '') then
       Item.NewName := DesiredName;
     Item.Replace := False;
     DestinationLocation := ADestination;

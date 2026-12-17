@@ -306,9 +306,13 @@ begin
     SourceAttributes := GetFileAttributesW(PWideChar(ExcludeTrailingPathDelimiter(SourcePath)));
     IsDirectory := (SourceAttributes <> INVALID_FILE_ATTRIBUTES) and
       ((SourceAttributes and FILE_ATTRIBUTE_DIRECTORY) <> 0);
-    DesiredName := ExtractFileName(ExcludeTrailingPathDelimiter(SourcePath));
-    if ARequest.Name <> '' then
-      DesiredName := ApplyNameMask(DesiredName, ARequest.Name);
+    DesiredName := EffectiveItemName(AContext, Index);
+    if DesiredName = '' then
+    begin
+      DesiredName := ExtractFileName(ExcludeTrailingPathDelimiter(SourcePath));
+      if ARequest.Name <> '' then
+        DesiredName := ApplyNameMask(DesiredName, ARequest.Name);
+    end;
     DestinationPath := IncludeTrailingPathDelimiter(DestinationDirectory) + DesiredName;
     DestinationLocation := Source;
     DestinationLocation.Path := DestinationPath;

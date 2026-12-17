@@ -51,6 +51,7 @@ type
     RenameConfirmed: Boolean;
     ConflictPolicy: TConflictPolicy;
     ItemPolicies: TArray<TConflictPolicy>;
+    ItemNames: TArray<string>;
     function IsCancelled: Boolean;
   end;
 
@@ -60,6 +61,7 @@ type
   end;
 
 function EffectiveConflictPolicy(const AContext: TOperationContext; AIndex: Integer): TConflictPolicy;
+function EffectiveItemName(const AContext: TOperationContext; AIndex: Integer): string;
 
 implementation
 
@@ -74,6 +76,14 @@ begin
     Result := AContext.ItemPolicies[AIndex]
   else
     Result := AContext.ConflictPolicy;
+end;
+
+function EffectiveItemName(const AContext: TOperationContext; AIndex: Integer): string;
+begin
+  if (AIndex >= 0) and (AIndex < Length(AContext.ItemNames)) then
+    Result := AContext.ItemNames[AIndex]
+  else
+    Result := '';
 end;
 
 class function TOperationOutcome.Create(AStatus: TOperationStatus;

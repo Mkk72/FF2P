@@ -35,7 +35,10 @@ type
   TConflictDecision = record
     Action: TConflictAction;
     ApplyToAll: Boolean;
+    NewName: string;
   end;
+
+  TConflictRenameError = (creNone, creEmpty, creInvalid, creExists);
 
   IFileConflictPrompt = interface
     function Resolve(const AConflict: TTransferConflict): TConflictDecision;
@@ -65,6 +68,9 @@ function ConflictActionToPolicy(const AAction: TConflictAction): TConflictPolicy
 function ConflictPolicyToAction(const APolicy: TConflictPolicy): TConflictAction;
 function UniqueConflictPath(const APath: string; AIsDirectory: Boolean;
   const AExists: TPathExistsProbe): string;
+function ValidateConflictRename(const AConflict: TTransferConflict;
+  const ANewName: string; const AExists: TPathExistsProbe;
+  out AError: TConflictRenameError): Boolean;
 
 implementation
 
@@ -261,6 +267,64 @@ begin
       Exit(Candidate);
   end;
   Result := Candidate;
+end;
+
+function IsReservedDeviceName(const AName: string): Boolean;
+var
+  Base: string;
+  Dot: Integer;
+begin
+  Base := UpperCase(AName);
+  Dot := Pos('.', Base);
+  if Dot > 0 then
+    Base := Copy(Base, 1, Dot - 1);
+  Base := Base.Trim;
+  if (Base = 'CON') or (Base = 'PRN') or (Base = 'AUX') or (Base = 'NUL') then
+    Exit(True);
+  Result := (Length(Base) = 4) and
+    ((Copy(Base, 1, 3) = 'COM') or (Copy(Base, 1, 3) = 'LPT')) and
+    (Base[4] >= '1') and (Base[4] <= '9');
+end;
+
+function InvalidConflictLeafName(const AName: string): Boolean;
+var
+  Ch: Char;
+begin
+  if (AName = '') or (AName = '.') or (AName = '..') then
+    Exit(True);
+  for Ch in AName do
+    if (Ch < #32) or (Ch in ['<', '>', ':', '"', '/', '\', '|', '?', '*']) then
+      Exit(True);
+  if (AName[Length(AName)] = '.') or (AName[Length(AName)] = ' ') then
+    Exit(True);
+  Result := IsReservedDeviceName(AName);
+end;
+
+function ValidateConflictRename(const AConflict: TTransferConflict;
+  const ANewName: string; const AExists: TPathExistsProbe;
+  out AError: TConflictRenameError): Boolean;
+var
+  Name, TargetPath: string;
+begin
+  AError := creNone;
+  Name := ANewName.Trim;
+  if Name = '' then
+  begin
+    AError := creEmpty;
+    Exit(False);
+  end;
+  if InvalidConflictLeafName(Name) then
+  begin
+    AError := creInvalid;
+    Exit(False);
+  end;
+  TargetPath := IncludeTrailingPathDelimiter(ExtractFileDir(AConflict.Destination.Path)) + Name;
+  if Assigned(AExists) and AExists(TargetPath) then
+  begin
+    AError := creExists;
+    Exit(False);
+  end;
+  Result := True;
 end;
 
 end.

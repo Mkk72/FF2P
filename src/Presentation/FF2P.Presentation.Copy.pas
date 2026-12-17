@@ -506,11 +506,13 @@ var
   RenameConfirmed: Boolean;
   Kept: TArray<TFileLocation>;
   ItemPolicies, KeptPolicies: TArray<TConflictPolicy>;
+  KeptNames: TArray<string>;
   ApplyAll: Boolean;
   SavedAction, ConflictAction: TConflictAction;
   ConflictDecision: TConflictDecision;
   Conflict: TTransferConflict;
   Destination, SourceLocation: TFileLocation;
+  ItemName: string;
 begin
   if not TryFileCommand(ABinding.CommandId, Job.Spec) then
     Exit;
@@ -624,11 +626,13 @@ begin
   ReplaceConfirmed := False;
   RenameConfirmed := False;
   ItemPolicies := nil;
+  KeptNames := nil;
   if Assigned(FConflictPrompt) and Assigned(FMetadata) and Job.Spec.NeedsTarget and
     (Decision.Mode = tmForeground) then
   begin
     Kept := nil;
     KeptPolicies := nil;
+    KeptNames := nil;
     ApplyAll := False;
     SavedAction := caCancel;
     for SourceLocation in Source.Selected do
@@ -640,6 +644,7 @@ begin
       begin
         Kept := Kept + [SourceLocation];
         KeptPolicies := KeptPolicies + [Decision.ConflictPolicy];
+        KeptNames := KeptNames + [''];
         Continue;
       end;
       if FConfirmations.ConfirmReadOnly and
@@ -654,6 +659,7 @@ begin
           'confirmation.hidden_system.overwrite',
           'The destination file is hidden or system. Overwrite it?') then
           Continue;
+      ItemName := '';
       if not FConfirmations.ConfirmOverwrite then
         ConflictAction := caReplace
       else if ApplyAll then
@@ -662,7 +668,9 @@ begin
       begin
         ConflictDecision := FConflictPrompt.Resolve(Conflict);
         ConflictAction := ConflictDecision.Action;
-        if ConflictDecision.ApplyToAll then
+        if ConflictAction = caRename then
+          ItemName := ConflictDecision.NewName;
+        if ConflictDecision.ApplyToAll and (ItemName = '') then
         begin
           ApplyAll := True;
           SavedAction := ConflictAction;
@@ -677,6 +685,7 @@ begin
         Continue;
       Kept := Kept + [SourceLocation];
       KeptPolicies := KeptPolicies + [ConflictActionToPolicy(ConflictAction)];
+      KeptNames := KeptNames + [ItemName];
       if ConflictAction = caReplace then
         ReplaceConfirmed := True
       else if ConflictAction = caRename then
@@ -695,6 +704,7 @@ begin
     Name, Decision.Mode <> tmForeground, ReplaceConfirmed,
     RenameConfirmed, Decision.Attributes);
   Job.Request.ConfigureConflicts(Decision.ConflictPolicy, ItemPolicies);
+  Job.Request.ConfigureItemNames(KeptNames);
   if Job.Spec.Id = SetAttributesCommandId then
     Job.Request.ConfigureAttributes(Decision.AttributeChanges, Decision.Recursive,
       Decision.SetModified, Decision.ModifiedAt);

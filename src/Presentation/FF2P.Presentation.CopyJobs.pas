@@ -54,6 +54,7 @@ begin
   Context.RenameConfirmed := ARequest.RenameConfirmed;
   Context.ConflictPolicy := ARequest.ConflictPolicy;
   Context.ItemPolicies := ARequest.ItemPolicies;
+  Context.ItemNames := ARequest.ItemNames;
   if Assigned(AProgress) then
   begin
     Context.Progress := AProgress.WorkSink;

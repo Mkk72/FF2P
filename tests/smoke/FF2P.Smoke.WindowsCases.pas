@@ -610,6 +610,69 @@ begin
   Writeln('Background Collision Tests Found: 4; Passed: 4');
 end;
 
+procedure CheckExplicitTransferNames(const ATempRoot: string);
+var
+  Settings: TShellSettings;
+  Context: TOperationContext;
+  ShellOps: TShellFileOperations;
+  FileOps: TCopyFileEx;
+  SourceRoot, TargetRoot, MoveRoot: string;
+  Source, Moved, CopyTarget, BackgroundTarget: string;
+  Request: TCopyRequest;
+begin
+  Settings := Default(TShellSettings);
+  Settings.UiMode := suInteractive;
+  Settings.MutationRoot := ATempRoot;
+  ShellOps := TShellFileOperations.Create(Settings);
+  FileOps := TCopyFileEx.Create(Settings);
+  SourceRoot := TPath.Combine(ATempRoot, 'explicit name source');
+  TargetRoot := TPath.Combine(ATempRoot, 'explicit name target');
+  MoveRoot := TPath.Combine(ATempRoot, 'explicit name move');
+  TDirectory.CreateDirectory(SourceRoot);
+  TDirectory.CreateDirectory(TargetRoot);
+  TDirectory.CreateDirectory(MoveRoot);
+  Context := Default(TOperationContext);
+  Context.ConflictPolicy := cpKeepBoth;
+  Request := Default(TCopyRequest);
+
+  Source := TPath.Combine(SourceRoot, 'alpha.txt');
+  TFile.WriteAllText(Source, 'alpha', TEncoding.ASCII);
+  Request.Sources := [LocalLocation(Source)];
+  Request.Destination := LocalLocation(TargetRoot);
+  CopyTarget := TPath.Combine(TargetRoot, 'beta.txt');
+  Context.ItemNames := ['beta.txt'];
+  CheckStatus(ShellOps.Copy(Request, Context), osSucceeded,
+    'shell copy applies an explicit target name');
+  Check(TFile.Exists(CopyTarget) and
+    (TFile.ReadAllText(CopyTarget, TEncoding.ASCII) = 'alpha'),
+    'shell copy writes the chosen name with the source contents');
+  Check(not TFile.Exists(TPath.Combine(TargetRoot, 'alpha.txt')),
+    'shell copy does not create the original name beside the renamed copy');
+
+  Source := TPath.Combine(SourceRoot, 'gamma.txt');
+  TFile.WriteAllText(Source, 'gamma', TEncoding.ASCII);
+  Context.ItemNames := ['delta.txt'];
+  Moved := TPath.Combine(MoveRoot, 'delta.txt');
+  CheckStatus(ShellOps.Move([LocalLocation(Source)], LocalLocation(MoveRoot), Context),
+    osSucceeded, 'shell move applies an explicit target name');
+  Check(not TFile.Exists(Source) and TFile.Exists(Moved) and
+    (TFile.ReadAllText(Moved, TEncoding.ASCII) = 'gamma'),
+    'shell move renames and removes the source');
+
+  Source := TPath.Combine(SourceRoot, 'epsilon.txt');
+  TFile.WriteAllText(Source, 'epsilon', TEncoding.ASCII);
+  Request.Sources := [LocalLocation(Source)];
+  BackgroundTarget := TPath.Combine(TargetRoot, 'zeta.txt');
+  Context.ItemNames := ['zeta.txt'];
+  CheckStatus(FileOps.Copy(Request, Context), osSucceeded,
+    'background copy applies an explicit target name');
+  Check(TFile.Exists(BackgroundTarget) and
+    (TFile.ReadAllText(BackgroundTarget, TEncoding.ASCII) = 'epsilon') and
+    not TFile.Exists(TPath.Combine(TargetRoot, 'epsilon.txt')),
+    'background copy writes the chosen name and skips the original one');
+  Writeln('Explicit Transfer Name Tests Found: 5; Passed: 5');
+end;
+
 type
   TFakeCopier = class(TInterfacedObject, IFileCopy)
   public
@@ -1288,6 +1351,7 @@ begin
     CheckCopyRouter;
     CheckBackgroundDirectoryCopy(Root);
     CheckBackgroundCollisions(Root);
+    CheckExplicitTransferNames(Root);
     CheckFileCopyConflictPolicies(Root);
     CheckShellConflictPolicies(Root);
     CheckGroupFileCommands(Root);

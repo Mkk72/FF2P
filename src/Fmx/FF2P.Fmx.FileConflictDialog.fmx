@@ -18,7 +18,38 @@ object FileConflictForm: TFileConflictForm
       Text = 'The destination already contains this name'
     end
     object DetailLabel: TLabel
-      Align = Client
+      Align = Top
+      Size.Height = 78.000000000000000000
+      Size.PlatformDefault = False
+      TextSettings.WordWrap = True
+    end
+    object RenameRow: TLayout
+      Align = Top
+      Size.Height = 32.000000000000000000
+      Size.PlatformDefault = False
+      object RenameLabel: TLabel
+        Align = Left
+        Size.Width = 84.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'New name:'
+      end
+      object RenameButton: TButton
+        Align = Right
+        Size.Width = 92.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Rename'
+      end
+      object RenameEdit: TEdit
+        Align = Client
+        Size.PlatformDefault = False
+        Text = ''
+        TextPrompt = 'New name'
+      end
+    end
+    object RenameErrorLabel: TLabel
+      Align = Top
+      Size.Height = 20.000000000000000000
+      Size.PlatformDefault = False
       TextSettings.WordWrap = True
     end
   end

@@ -17,6 +17,7 @@ type
     FRenameConfirmed: Boolean;
     FConflictPolicy: TConflictPolicy;
     FItemPolicies: TArray<TConflictPolicy>;
+    FItemNames: TArray<string>;
     FAttributes: TFileAttributes;
     FAttributeChanges: TAttributeChanges;
     FHasAttributeChanges: Boolean;
@@ -33,6 +34,7 @@ type
       ASetModified: Boolean; const AModifiedAt: TDateTime);
     procedure ConfigureConflicts(AConflictPolicy: TConflictPolicy;
       const AItemPolicies: TArray<TConflictPolicy>);
+    procedure ConfigureItemNames(const AItemNames: TArray<string>);
     procedure ConfigureSources(const ASelectedLocations: TArray<TFileLocation>);
     function CopyRequest: TCopyRequest;
     property Background: Boolean read FBackground;
@@ -40,6 +42,7 @@ type
     property RenameConfirmed: Boolean read FRenameConfirmed;
     property ConflictPolicy: TConflictPolicy read FConflictPolicy;
     property ItemPolicies: TArray<TConflictPolicy> read FItemPolicies;
+    property ItemNames: TArray<string> read FItemNames;
     property Attributes: TFileAttributes read FAttributes;
     property AttributeChanges: TAttributeChanges read FAttributeChanges;
     property HasAttributeChanges: Boolean read FHasAttributeChanges;
@@ -91,6 +94,11 @@ procedure TFileCommandContext.ConfigureConflicts(AConflictPolicy: TConflictPolic
 begin
   FConflictPolicy := AConflictPolicy;
   FItemPolicies := System.Copy(AItemPolicies);
+end;
+
+procedure TFileCommandContext.ConfigureItemNames(const AItemNames: TArray<string>);
+begin
+  FItemNames := System.Copy(AItemNames);
 end;
 
 procedure TFileCommandContext.ConfigureSources(const ASelectedLocations: TArray<TFileLocation>);

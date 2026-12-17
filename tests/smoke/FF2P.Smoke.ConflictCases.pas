@@ -114,13 +114,48 @@ begin
   Context.ItemPolicies := nil;
   Check(EffectiveConflictPolicy(Context, 0) = cpSkip,
     'a missing item policy falls back to the job conflict policy');
-  Writeln('Transfer Conflict Policy Tests Found: 17; Passed: 17');
+  Context.ItemNames := ['custom.txt'];
+  Check(EffectiveItemName(Context, 0) = 'custom.txt',
+    'an item name overrides the source name');
+  Check(EffectiveItemName(Context, 1) = '',
+    'other items keep their source names');
+  Writeln('Transfer Conflict Policy Tests Found: 19; Passed: 19');
+end;
+
+procedure CheckConflictRenameValidation;
+var
+  Conflict: TTransferConflict;
+  Error: TConflictRenameError;
+  Exists: TPathExistsProbe;
+begin
+  Conflict := Default(TTransferConflict);
+  Conflict.Kind := ckSameFile;
+  Conflict.Destination.Path := 'C:\dst\report.txt';
+  Exists :=
+    function(const APath: string): Boolean
+    begin
+      Result := SameText(APath, 'C:\dst\report.txt');
+    end;
+  Check(not ValidateConflictRename(Conflict, '   ', Exists, Error) and
+    (Error = creEmpty), 'an empty rename name is rejected');
+  Check(not ValidateConflictRename(Conflict, 'bad:name.txt', Exists, Error) and
+    (Error = creInvalid), 'path separators and forbidden characters are rejected');
+  Check(not ValidateConflictRename(Conflict, 'CON', Exists, Error) and
+    (Error = creInvalid), 'a reserved device name is rejected');
+  Check(not ValidateConflictRename(Conflict, 'name.', Exists, Error) and
+    (Error = creInvalid), 'a trailing dot is rejected');
+  Check(not ValidateConflictRename(Conflict, 'report.txt', Exists, Error) and
+    (Error = creExists), 'an existing destination name is rejected');
+  Check(ValidateConflictRename(Conflict, 'report-new.txt', Exists, Error) and
+    (Error = creNone), 'a free leaf name is accepted');
+  Writeln('Conflict Rename Validation Tests Found: 6; Passed: 6');
 end;
 
 procedure RunConflictSmoke;
 begin
   CheckConflictRules;
   CheckConflictPolicies;
+  CheckConflictRenameValidation;
 end;
 
 end.

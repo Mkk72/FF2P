@@ -369,10 +369,22 @@ begin
       (Jobs.Request.ItemPolicies[0] = cpReplaceOlder),
       'foreground replace older keeps its rule for the execution check');
     Jobs.Completion(TOperationOutcome.Create(osSucceeded));
+
+    ConflictPrompt.Decision.Action := caRename;
+    ConflictPrompt.Decision.NewName := 'chosen.txt';
+    ConflictPrompt.Decision.ApplyToAll := False;
+    Presenter.Invoke(Binding);
+    Check((Jobs.Submissions = 5) and (ConflictPrompt.Calls = 3) and
+      (Length(Jobs.Request.ItemNames) = 1) and
+      (Jobs.Request.ItemNames[0] = 'chosen.txt') and
+      (Length(Jobs.Request.ItemPolicies) = 1) and
+      (Jobs.Request.ItemPolicies[0] = cpKeepBoth),
+      'foreground custom rename forwards the chosen target name');
+    Jobs.Completion(TOperationOutcome.Create(osSucceeded));
   finally
     Presenter.Free;
   end;
-  Writeln('Conflict Policy Forwarding Tests Found: 4; Passed: 4');
+  Writeln('Conflict Policy Forwarding Tests Found: 5; Passed: 5');
 end;
 
 procedure CheckBackgroundJobs;

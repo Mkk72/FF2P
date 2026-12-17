@@ -18,6 +18,7 @@ uses
   FF2P.Fmx.Files,
   FF2P.Fmx.PathHistoryList,
   FF2P.Fmx.FileOperationDialog,
+  FF2P.Fmx.FileConflictDialog,
   FF2P.Fmx.ViewSettingsDialog,
   FF2P.Fmx.SettingsDialog,
   FF2P.Fmx.KeyBindingsDialog,
@@ -58,6 +59,7 @@ uses
   FF2P.Presentation.CommandLine,
   FF2P.Presentation.ClipboardSave,
   FF2P.Presentation.Copy,
+  FF2P.Presentation.TransferConflicts,
   FF2P.Presentation.FilePanel,
   FF2P.Presentation.Workspace,
   FF2P.Presentation.FolderTabs,
@@ -2116,6 +2118,48 @@ begin
     'Perform?')) and WarningLayout,
     'warning confirmation shows Yes/No with a safe No default');
   Writeln('Configured File Confirmation Tests Found: 6; Passed: 6');
+end;
+
+procedure CheckConflictRenameDialog(AForm: TWorkspaceForm; const ARoot: string);
+var
+  Conflict: TTransferConflict;
+  Prompt: IFileConflictPrompt;
+  Decision: TConflictDecision;
+  Folder, Existing: string;
+  InitialName, TakenError, StillOpen: Boolean;
+begin
+  Folder := TPath.Combine(ARoot, 'conflict-rename');
+  TDirectory.CreateDirectory(Folder);
+  Existing := TPath.Combine(Folder, 'taken.txt');
+  TFile.WriteAllText(Existing, 'old', TEncoding.ASCII);
+  Conflict := Default(TTransferConflict);
+  Conflict.Kind := ckSameFile;
+  Conflict.Source.Path := TPath.Combine(ARoot, 'source', 'report.txt');
+  Conflict.Destination.Path := TPath.Combine(Folder, 'report.txt');
+  Conflict.SourceSize := 12;
+  Conflict.DestinationSize := 3;
+  Conflict.SourceModified := Now;
+  Conflict.DestinationModified := Now;
+  InitialName := False;
+  TakenError := False;
+  StillOpen := False;
+  Prompt := TFileConflictPrompt.Create(AForm, nil,
+    function(Dialog: TFileConflictForm): TModalResult
+    begin
+      InitialName := Dialog.RenameEdit.Text = 'report.txt';
+      Dialog.RenameEdit.Text := 'taken.txt';
+      Dialog.RenameButton.OnClick(Dialog.RenameButton);
+      TakenError := Dialog.RenameErrorLabel.Text <> '';
+      StillOpen := Dialog.ModalResult = mrNone;
+      Dialog.RenameEdit.Text := 'free.txt';
+      Dialog.RenameButton.OnClick(Dialog.RenameButton);
+      Result := Dialog.ModalResult;
+    end);
+  Decision := Prompt.Resolve(Conflict);
+  Check((Decision.Action = caRename) and (Decision.NewName = 'free.txt') and
+    not Decision.ApplyToAll and InitialName and TakenError and StillOpen,
+    'the conflict dialog validates a new name and returns the chosen rename');
+  Writeln('Conflict Rename Dialog FMX Tests Found: 1; Passed: 1');
 end;
 
 function TQueuePanelControlFixture.JobSnapshots: TArray<TFileJobSnapshot>;
@@ -4181,6 +4225,7 @@ begin
     CheckFileDragGesture;
     CheckFileConfirmationDialog;
     CheckConfiguredFileConfirmation;
+    CheckConflictRenameDialog(AForm, ASmokeRoot);
     CheckQueuePanel(AForm);
     CheckFlatListAndBars(AForm, AHost, ASkinDirectory, ASmokeRoot);
     CheckSettingsDialog(AForm, ASmokeRoot);
