@@ -98,24 +98,21 @@ type
     FontsDpiCheck: TCheckBox;
     FontsDpiBox: TNumberBox;
     FontsFitDialogsCheck: TCheckBox;
-    FontsPanelGroup: TLabel;
-    FontsPanelDivider: TRectangle;
-    FontsPanelRow: TLayout;
-    FontsPanelLabel: TLabel;
-    FontsPanelButton: TButton;
-    FontsPanelPreview: TLabel;
-    FontsMainGroup: TLabel;
-    FontsMainDivider: TRectangle;
-    FontsMainRow: TLayout;
-    FontsMainLabel: TLabel;
-    FontsMainButton: TButton;
-    FontsMainPreview: TLabel;
-    FontsDialogGroup: TLabel;
-    FontsDialogDivider: TRectangle;
-    FontsDialogRow: TLayout;
-    FontsDialogLabel: TLabel;
-    FontsDialogButton: TButton;
-    FontsDialogPreview: TLabel;
+    FontsTargetsGroup: TLabel;
+    FontsTargetsDivider: TRectangle;
+    FontTargetsList: TListBox;
+    FontTargetsRow: TLayout;
+    FontTargetChangeButton: TButton;
+    FontTargetPreview: TLabel;
+    FontRulesGroup: TLabel;
+    FontRulesDivider: TRectangle;
+    FontRulesList: TListBox;
+    FontRuleRow: TLayout;
+    FontRuleExtensionEdit: TEdit;
+    FontRuleAddButton: TButton;
+    FontRuleChangeButton: TButton;
+    FontRuleRemoveButton: TButton;
+    FontRuleHint: TLabel;
     FontsGroup: TLabel;
     FontsDivider: TRectangle;
     FontsRowHeightRow: TLayout;
@@ -341,9 +338,12 @@ type
     procedure IgnoreChange(Sender: TObject);
     procedure FontsChange(Sender: TObject);
     procedure FontsDpiCheckChange(Sender: TObject);
-    procedure PanelFontClick(Sender: TObject);
-    procedure MainFontClick(Sender: TObject);
-    procedure DialogFontClick(Sender: TObject);
+    procedure FontTargetsListChange(Sender: TObject);
+    procedure FontTargetChangeClick(Sender: TObject);
+    procedure FontRulesListChange(Sender: TObject);
+    procedure FontRuleAddClick(Sender: TObject);
+    procedure FontRuleChangeClick(Sender: TObject);
+    procedure FontRuleRemoveClick(Sender: TObject);
     procedure FormatsChange(Sender: TObject);
     procedure IconsChange(Sender: TObject);
     procedure GeneralChange(Sender: TObject);
@@ -378,6 +378,7 @@ type
     FFileViewShown: TFileViewSettings;
     FColorShown: TFilePanelAppearance;
     FUiFontsShown: TUiFontSettings;
+    FSelectedFontTarget: Integer;
     FLanguageCodes: TArray<string>;
     FFileViewState: TFileViewSettingsState;
     FAppearanceState: TFilePanelAppearanceState;
@@ -393,8 +394,9 @@ type
     procedure UpdateColorPreviews;
     procedure UpdateColorPreview(const AText: string; APreview: TRectangle);
     procedure UpdateFontPreview(const ASpec: TFontSpec; APreview: TLabel);
-    procedure PickFont(var ASpec: TFontSpec; APreview: TLabel;
-      ALabel: TLabel);
+    procedure RefreshFontTargets;
+    procedure RefreshFontRules;
+    procedure UpdateSelectedFontPreview;
     procedure NotifyPageChanged;
     procedure NotifyKeyBindingsChanged;
   public
@@ -452,6 +454,70 @@ uses
 
 {$R *.fmx}
 
+const
+  FontTargetCount = 9;
+  FontTargetKeys: array[0..FontTargetCount - 1] of string = (
+    'settings.fonts.target.menu',
+    'settings.fonts.target.action_bar',
+    'settings.fonts.target.drives',
+    'settings.fonts.target.bookmarks',
+    'settings.fonts.target.quick',
+    'settings.fonts.target.folders',
+    'settings.fonts.target.files',
+    'settings.fonts.target.main',
+    'settings.fonts.target.dialog');
+  FontTargetDefaults: array[0..FontTargetCount - 1] of string = (
+    'Top menu',
+    'Action buttons',
+    'Drives',
+    'Bookmarks',
+    'Quick folders',
+    'Folder font',
+    'File font',
+    'Main window',
+    'Dialogs');
+
+function FontTargetName(ALanguage: IUiLanguage; AIndex: Integer): string;
+begin
+  if (AIndex < 0) or (AIndex >= FontTargetCount) then
+    Exit('');
+  Result := UiText(ALanguage, FontTargetKeys[AIndex],
+    FontTargetDefaults[AIndex]);
+end;
+
+function GetTargetFont(const ASettings: TUiFontSettings; AIndex: Integer): TFontSpec;
+begin
+  case AIndex of
+    0: Result := ASettings.Menu;
+    1: Result := ASettings.ActionBar;
+    2: Result := ASettings.Drives;
+    3: Result := ASettings.Bookmarks;
+    4: Result := ASettings.QuickFolders;
+    5: Result := ASettings.Folders;
+    6: Result := ASettings.Files;
+    7: Result := ASettings.Main;
+    8: Result := ASettings.Dialog;
+  else
+    Result := ASettings.Files;
+  end;
+end;
+
+procedure SetTargetFont(var ASettings: TUiFontSettings; AIndex: Integer;
+  const ASpec: TFontSpec);
+begin
+  case AIndex of
+    0: ASettings.Menu := ASpec;
+    1: ASettings.ActionBar := ASpec;
+    2: ASettings.Drives := ASpec;
+    3: ASettings.Bookmarks := ASpec;
+    4: ASettings.QuickFolders := ASpec;
+    5: ASettings.Folders := ASpec;
+    6: ASettings.Files := ASpec;
+    7: ASettings.Main := ASpec;
+    8: ASettings.Dialog := ASpec;
+  end;
+end;
+
 destructor TSettingsForm.Destroy;
 begin
   ClearNavItems;
@@ -504,18 +570,22 @@ begin
     'DPI (dots per inch):');
   FontsFitDialogsCheck.Text := UiText(FLanguage, 'settings.fonts.fit_dialogs',
     'Fit dialog sizes to large fonts');
-  FontsPanelGroup.Text := UiText(FLanguage, 'settings.fonts.panel',
-    'File panel font');
-  FontsPanelButton.Text := UiText(FLanguage, 'settings.fonts.change',
+  FontsTargetsGroup.Text := UiText(FLanguage, 'settings.fonts.targets_group',
+    'Interface fonts');
+  FontTargetChangeButton.Text := UiText(FLanguage, 'settings.fonts.change',
     'Change font...');
-  FontsMainGroup.Text := UiText(FLanguage, 'settings.fonts.main',
-    'Main window font');
-  FontsMainButton.Text := UiText(FLanguage, 'settings.fonts.change',
-    'Change font...');
-  FontsDialogGroup.Text := UiText(FLanguage, 'settings.fonts.dialog',
-    'Dialog font');
-  FontsDialogButton.Text := UiText(FLanguage, 'settings.fonts.change',
-    'Change font...');
+  FontRulesGroup.Text := UiText(FLanguage, 'settings.fonts.rules_group',
+    'File type fonts');
+  FontRuleExtensionEdit.TextPrompt := UiText(FLanguage,
+    'settings.fonts.rule_prompt', '.ext');
+  FontRuleAddButton.Text := UiText(FLanguage, 'settings.fonts.rule_add',
+    'Add');
+  FontRuleChangeButton.Text := UiText(FLanguage, 'settings.fonts.rule_change',
+    'Change font');
+  FontRuleRemoveButton.Text := UiText(FLanguage, 'settings.fonts.rule_remove',
+    'Remove');
+  FontRuleHint.Text := UiText(FLanguage, 'settings.fonts.rule_hint',
+    'Enter an extension, add a rule, then choose its font and color.');
   FormatsDateGroup.Text := UiText(FLanguage, 'settings.group.formats_date',
     'Date and time');
   FormatsDateLabel.Text := UiText(FLanguage, 'settings.formats.date_order',
@@ -797,7 +867,11 @@ begin
   PlaceholderLabel.Text := UiText(FLanguage, 'settings.placeholder',
     'This section is not implemented yet.');
   if Assigned(FPresenter) then
+  begin
     FPresenter.ApplyLanguage(FLanguage);
+    RefreshFontTargets;
+    RefreshFontRules;
+  end;
 end;
 
 procedure TSettingsForm.Attach(const ABindings: TSettingsBindings);
@@ -890,38 +964,185 @@ begin
   NotifyPageChanged;
 end;
 
-procedure TSettingsForm.PickFont(var ASpec: TFontSpec; APreview: TLabel;
-  ALabel: TLabel);
+procedure TSettingsForm.RefreshFontTargets;
 var
-  Selected: TFontSpec;
+  Index: Integer;
+  WasUpdating: Boolean;
 begin
-  if PickUiFont(ASpec, Selected) then
-  begin
-    ASpec := Selected;
-    ALabel.Text := FontSpecText(ASpec);
-    UpdateFontPreview(ASpec, APreview);
+  WasUpdating := FUpdatingPage;
+  FUpdatingPage := True;
+  try
+    if (FSelectedFontTarget < 0) or (FSelectedFontTarget >= FontTargetCount) then
+      FSelectedFontTarget := 0;
+    FontTargetsList.Items.BeginUpdate;
+    try
+      FontTargetsList.Items.Clear;
+      for Index := 0 to FontTargetCount - 1 do
+        FontTargetsList.Items.Add(FontTargetName(FLanguage, Index) + ': ' +
+          FontSpecText(GetTargetFont(FUiFontsShown, Index)));
+    finally
+      FontTargetsList.Items.EndUpdate;
+    end;
+    FontTargetsList.ItemIndex := FSelectedFontTarget;
+    UpdateSelectedFontPreview;
+  finally
+    FUpdatingPage := WasUpdating;
   end;
 end;
 
-procedure TSettingsForm.PanelFontClick(Sender: TObject);
+procedure TSettingsForm.RefreshFontRules;
+var
+  Index, Selected: Integer;
+  WasUpdating: Boolean;
 begin
-  PickFont(FUiFontsShown.Panel, FontsPanelPreview, FontsPanelLabel);
-  if not FUpdatingPage then
-    NotifyPageChanged;
+  WasUpdating := FUpdatingPage;
+  FUpdatingPage := True;
+  try
+    Selected := FontRulesList.ItemIndex;
+    FontRulesList.Items.BeginUpdate;
+    try
+      FontRulesList.Items.Clear;
+      for Index := 0 to High(FUiFontsShown.FileTypeRules) do
+        FontRulesList.Items.Add('*.' +
+          NormalizeFontExtension(FUiFontsShown.FileTypeRules[Index].Extension) +
+          ': ' + FontSpecText(FUiFontsShown.FileTypeRules[Index].Font));
+    finally
+      FontRulesList.Items.EndUpdate;
+    end;
+    if Length(FUiFontsShown.FileTypeRules) = 0 then
+    begin
+      FontRulesList.ItemIndex := -1;
+      FontRuleExtensionEdit.Text := '';
+    end
+    else
+    begin
+      if (Selected < 0) or (Selected >= Length(FUiFontsShown.FileTypeRules)) then
+        Selected := 0;
+      FontRulesList.ItemIndex := Selected;
+      FontRuleExtensionEdit.Text := '.' +
+        NormalizeFontExtension(FUiFontsShown.FileTypeRules[Selected].Extension);
+    end;
+  finally
+    FUpdatingPage := WasUpdating;
+  end;
 end;
 
-procedure TSettingsForm.MainFontClick(Sender: TObject);
+procedure TSettingsForm.UpdateSelectedFontPreview;
 begin
-  PickFont(FUiFontsShown.Main, FontsMainPreview, FontsMainLabel);
-  if not FUpdatingPage then
-    NotifyPageChanged;
+  FSelectedFontTarget := FontTargetsList.ItemIndex;
+  if (FSelectedFontTarget < 0) or (FSelectedFontTarget >= FontTargetCount) then
+    FSelectedFontTarget := 0;
+  UpdateFontPreview(GetTargetFont(FUiFontsShown, FSelectedFontTarget),
+    FontTargetPreview);
 end;
 
-procedure TSettingsForm.DialogFontClick(Sender: TObject);
+procedure TSettingsForm.FontTargetsListChange(Sender: TObject);
 begin
-  PickFont(FUiFontsShown.Dialog, FontsDialogPreview, FontsDialogLabel);
-  if not FUpdatingPage then
-    NotifyPageChanged;
+  if FUpdatingPage then
+    Exit;
+  UpdateSelectedFontPreview;
+end;
+
+procedure TSettingsForm.FontTargetChangeClick(Sender: TObject);
+var
+  Current, Selected: TFontSpec;
+begin
+  if (FontTargetsList.ItemIndex < 0) or
+    (FontTargetsList.ItemIndex >= FontTargetCount) then
+    Exit;
+  FSelectedFontTarget := FontTargetsList.ItemIndex;
+  Current := GetTargetFont(FUiFontsShown, FSelectedFontTarget);
+  if not PickUiFont(Current, Selected) then
+    Exit;
+  SetTargetFont(FUiFontsShown, FSelectedFontTarget, Selected);
+  RefreshFontTargets;
+  NotifyPageChanged;
+end;
+
+procedure TSettingsForm.FontRulesListChange(Sender: TObject);
+var
+  Index: Integer;
+begin
+  if FUpdatingPage then
+    Exit;
+  Index := FontRulesList.ItemIndex;
+  if (Index >= 0) and (Index < Length(FUiFontsShown.FileTypeRules)) then
+    FontRuleExtensionEdit.Text := '.' +
+      NormalizeFontExtension(FUiFontsShown.FileTypeRules[Index].Extension)
+  else
+    FontRuleExtensionEdit.Text := '';
+end;
+
+procedure TSettingsForm.FontRuleAddClick(Sender: TObject);
+var
+  Extension: string;
+  Rules: TArray<TFileTypeFontRule>;
+  Rule: TFileTypeFontRule;
+  Index: Integer;
+begin
+  Extension := NormalizeFontExtension(FontRuleExtensionEdit.Text);
+  if Extension = '' then
+    Exit;
+  for Index := 0 to High(FUiFontsShown.FileTypeRules) do
+    if SameText(NormalizeFontExtension(FUiFontsShown.FileTypeRules[Index].Extension),
+      Extension) then
+    begin
+      FontRulesList.ItemIndex := Index;
+      NotifyPageChanged;
+      Exit;
+    end;
+  Rule.Extension := Extension;
+  Rule.Font := FUiFontsShown.Files;
+  Rules := Copy(FUiFontsShown.FileTypeRules);
+  SetLength(Rules, Length(Rules) + 1);
+  Rules[High(Rules)] := Rule;
+  FUiFontsShown.FileTypeRules := Rules;
+  RefreshFontRules;
+  FontRulesList.ItemIndex := High(FUiFontsShown.FileTypeRules);
+  FontRuleExtensionEdit.Text := '.' + Extension;
+  NotifyPageChanged;
+end;
+
+procedure TSettingsForm.FontRuleChangeClick(Sender: TObject);
+var
+  Index: Integer;
+  Current, Selected: TFontSpec;
+  Rules: TArray<TFileTypeFontRule>;
+begin
+  Index := FontRulesList.ItemIndex;
+  if (Index < 0) or (Index >= Length(FUiFontsShown.FileTypeRules)) then
+    Exit;
+  Current := FUiFontsShown.FileTypeRules[Index].Font;
+  if not PickUiFont(Current, Selected) then
+    Exit;
+  Rules := Copy(FUiFontsShown.FileTypeRules);
+  Rules[Index].Font := Selected;
+  FUiFontsShown.FileTypeRules := Rules;
+  RefreshFontRules;
+  FontRulesList.ItemIndex := Index;
+  FontRuleExtensionEdit.Text := '.' +
+    NormalizeFontExtension(FUiFontsShown.FileTypeRules[Index].Extension);
+  NotifyPageChanged;
+end;
+
+procedure TSettingsForm.FontRuleRemoveClick(Sender: TObject);
+var
+  Index, NewIndex: Integer;
+  Rules: TArray<TFileTypeFontRule>;
+begin
+  Index := FontRulesList.ItemIndex;
+  if (Index < 0) or (Index >= Length(FUiFontsShown.FileTypeRules)) then
+    Exit;
+  Rules := Copy(FUiFontsShown.FileTypeRules);
+  Delete(Rules, Index, 1);
+  FUiFontsShown.FileTypeRules := Rules;
+  NewIndex := Index;
+  if NewIndex >= Length(FUiFontsShown.FileTypeRules) then
+    NewIndex := Length(FUiFontsShown.FileTypeRules) - 1;
+  RefreshFontRules;
+  if NewIndex >= 0 then
+    FontRulesList.ItemIndex := NewIndex;
+  NotifyPageChanged;
 end;
 
 procedure TSettingsForm.FormatsChange(Sender: TObject);
@@ -1488,18 +1709,8 @@ begin
     FontsDpiBox.Value := ASettings.Dpi;
     FontsDpiBox.Enabled := ASettings.UseDpi;
     FontsFitDialogsCheck.IsChecked := ASettings.FitDialogs;
-    FontsPanelLabel.Text := FontSpecText(ASettings.Panel);
-    FontsPanelButton.Text := UiText(FLanguage, 'settings.fonts.change',
-      'Change font...');
-    FontsMainLabel.Text := FontSpecText(ASettings.Main);
-    FontsMainButton.Text := UiText(FLanguage, 'settings.fonts.change',
-      'Change font...');
-    FontsDialogLabel.Text := FontSpecText(ASettings.Dialog);
-    FontsDialogButton.Text := UiText(FLanguage, 'settings.fonts.change',
-      'Change font...');
-    UpdateFontPreview(ASettings.Panel, FontsPanelPreview);
-    UpdateFontPreview(ASettings.Main, FontsMainPreview);
-    UpdateFontPreview(ASettings.Dialog, FontsDialogPreview);
+    RefreshFontTargets;
+    RefreshFontRules;
   finally
     FUpdatingPage := False;
   end;

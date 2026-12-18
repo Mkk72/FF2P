@@ -10,6 +10,11 @@ uses
   FF2P.Fmx.ModifierShortcuts,
   FF2P.Fmx.Files,
   FF2P.Fmx.AppFonts,
+  FF2P.Fmx.ActionBar,
+  FF2P.Fmx.BookmarkBar,
+  FF2P.Fmx.BookmarkTree,
+  FF2P.Fmx.DriveBar,
+  FF2P.Fmx.QuickFolders,
   FMX.Types,
   FMX.Controls,
   FMX.Controls.Presentation,
@@ -841,6 +846,30 @@ begin
   FArchiveEngine := nil;
 end;
 
+procedure ApplyFrameFonts(ARoot: TFmxObject; const AFonts: TUiFontSettings);
+var
+  Index: Integer;
+  Child: TFmxObject;
+begin
+  if not Assigned(ARoot) then
+    Exit;
+  for Index := 0 to ARoot.ChildrenCount - 1 do
+  begin
+    Child := ARoot.Children[Index];
+    if Child is TActionBarFrame then
+      ApplyFontToControlTree(Child, AFonts.ActionBar)
+    else if Child is TDriveBarFrame then
+      ApplyFontToControlTree(Child, AFonts.Drives)
+    else if Child is TBookmarkBarFrame then
+      ApplyFontToControlTree(Child, AFonts.Bookmarks)
+    else if Child is TBookmarkTreeFrame then
+      ApplyFontToControlTree(Child, AFonts.Bookmarks)
+    else if Child is TQuickFoldersFrame then
+      ApplyFontToControlTree(Child, AFonts.QuickFolders);
+    ApplyFrameFonts(Child, AFonts);
+  end;
+end;
+
 procedure TWorkspaceForm.SetUiFontSettings(const ASettings: TUiFontSettings);
 var
   Frame: TFilePanelFrame;
@@ -848,9 +877,11 @@ begin
   FUiFontSettings := ASettings;
   SetCurrentUiFonts(FUiFontSettings);
   ApplyMainWindowFont(Self);
+  ApplyFontToControlTree(WorkspaceMenu, FUiFontSettings.Menu);
+  ApplyFrameFonts(Self, FUiFontSettings);
   if Assigned(FHost) then
     for Frame in FHost.FileFrames do
-      ApplyGridFont(Frame.DetailGrid, FUiFontSettings.Panel);
+      ApplyGridFont(Frame.DetailGrid, FUiFontSettings.Files);
   ApplyDialogFontsToOpenForms(Self);
 end;
 

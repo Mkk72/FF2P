@@ -1777,12 +1777,26 @@ begin
       ChangedFonts.Dpi := 120;
       ChangedFonts.UseDpi := True;
       ChangedFonts.Panel.Color := $FF112233;
+      ChangedFonts.Folders.Size := 10;
+      ChangedFonts.Files.Size := 11;
+      SetLength(ChangedFonts.FileTypeRules, 1);
+      ChangedFonts.FileTypeRules[0].Extension := '.pas';
+      ChangedFonts.FileTypeRules[0].Font := DefaultFontSpec('Consolas', 11);
+      ChangedFonts.FileTypeRules[0].Font.Color := $FF0000FF;
       SaveUiFontSettings(FileName, ChangedFonts);
       AppliedFonts := LoadUiFontSettings(FileName);
       Check((AppliedFonts.Main.Name = 'Consolas') and
         (AppliedFonts.Dialog.Size = 13) and (AppliedFonts.Dpi = 120) and
-        AppliedFonts.UseDpi and (AppliedFonts.Panel.Color = $FF112233),
+        AppliedFonts.UseDpi and (AppliedFonts.Panel.Color = $FF112233) and
+        (Length(AppliedFonts.FileTypeRules) = 1) and
+        (AppliedFonts.FileTypeRules[0].Font.Name = 'Consolas') and
+        (AppliedFonts.FileTypeRules[0].Font.Color = $FF0000FF) and
+        (AppliedFonts.Folders.Size = 10) and (AppliedFonts.Files.Size = 11),
         'ui font settings round-trip through ff2p.ini');
+      Check((FontSpecForFile(AppliedFonts, '.pas', False).Name = 'Consolas') and
+        (FontSpecForFile(AppliedFonts, 'exe', False).Size = 11) and
+        (FontSpecForFile(AppliedFonts, '', True).Size = 10),
+        'file type font rules resolve by extension and folders use folder font');
       LegacyName := TPath.Combine(Root, 'legacy-fonts.ini');
       TFile.WriteAllText(LegacyName,
         '[Fonts]' + sLineBreak +

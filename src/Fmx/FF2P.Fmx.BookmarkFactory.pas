@@ -60,7 +60,7 @@ begin
     View.ApplyLanguage(FLanguage);
     View.Attach(TBookmarkPresenter.Create(ASpec.Id, View, FBookmarks, FNavigate,
       FLanguage));
-    ApplyMainWindowFont(View);
+    ApplyFontToControlTree(View, GetCurrentUiFonts.Bookmarks);
     Result.View := View;
   except
     View.Free;
@@ -92,7 +92,7 @@ begin
     View.Attach(TBookmarkPresenter.Create(ASpec.Id, View, FBookmarks, FNavigate,
       FLanguage));
     View.ConfigureEditor(FToggle, False);
-    ApplyMainWindowFont(View);
+    ApplyFontToControlTree(View, GetCurrentUiFonts.Bookmarks);
     Result.View := View;
     if ASpec.ActionOrientation = aoHorizontal then
       Result.BindStripHeight := View.BindStripHeight;

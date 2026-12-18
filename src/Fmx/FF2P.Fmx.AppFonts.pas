@@ -26,6 +26,8 @@ procedure ApplyMainWindowFont(ARoot: TFmxObject);
 procedure ApplyDialogFont(AForm: TCommonCustomForm);
 procedure ApplyDialogFontsToOpenForms(AMainForm: TCommonCustomForm);
 procedure ApplyGridFont(AGrid: TStringGrid; const ASpec: TFontSpec);
+procedure ApplyFontToControlTree(ARoot: TFmxObject; const ASpec: TFontSpec;
+  APreserveLarge: Boolean = True);
 function PickUiFont(const ACurrent: TFontSpec; out ASelected: TFontSpec): Boolean;
 
 implementation
@@ -219,6 +221,14 @@ begin
   ApplyFontTree(ARoot, GetCurrentUiFonts.Main, True);
 end;
 
+procedure ApplyFontToControlTree(ARoot: TFmxObject; const ASpec: TFontSpec;
+  APreserveLarge: Boolean);
+begin
+  if not Assigned(ARoot) then
+    Exit;
+  ApplyFontTree(ARoot, ASpec, APreserveLarge);
+end;
+
 procedure ApplyDialogFont(AForm: TCommonCustomForm);
 var
   Fonts: TUiFontSettings;
@@ -258,10 +268,7 @@ begin
   else
     AGrid.TextSettings.Font.Style := AGrid.TextSettings.Font.Style -
       [TFontStyle.fsBold];
-  if ASpec.Color <> 0 then
-    AGrid.TextSettings.FontColor := ASpec.Color
-  else
-    AGrid.TextSettings.FontColor := TAlphaColors.Black;
+  AGrid.TextSettings.FontColor := TAlphaColors.Null;
   AGrid.Repaint;
 end;
 

@@ -266,7 +266,7 @@ begin
   try
     View.Attach(TActionBarPresenter.Create(View, FDispatch, FBindings, ASpec, FStore, FRun, FDefaults),
       FGetChoices, FLanguage);
-    ApplyMainWindowFont(View);
+    ApplyFontToControlTree(View, GetCurrentUiFonts.ActionBar);
     Result.View := View;
     Result.BindStripHeight := View.BindStripHeight;
   except

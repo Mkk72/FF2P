@@ -75,6 +75,7 @@ type
     Icon: TFileRowIcon;
     Background: Cardinal;
     Warning: Boolean;
+    IsFolder: Boolean;
   end;
 
   IFileViewStore = interface
@@ -847,6 +848,7 @@ begin
     '<'#$041F#$0430#$043F#$043A#$0430'>');
   Result.Background := RowBackground(AEntry, ARules);
   Result.Warning := (fatHidden in AEntry.Attributes) or (fatSystem in AEntry.Attributes);
+  Result.IsFolder := AEntry.IsDirectory;
   if not AEntry.IsDirectory then
   begin
     Result.Extension := ExtractFileExt(AEntry.Name);

@@ -13,8 +13,16 @@ type
     Color: Cardinal;
   end;
 
+  TFileTypeFontRule = record
+    Extension: string;
+    Font: TFontSpec;
+  end;
+
   TUiFontSettings = record
     Panel, Main, Dialog: TFontSpec;
+    Menu, ActionBar, Drives, Bookmarks, QuickFolders: TFontSpec;
+    Folders, Files: TFontSpec;
+    FileTypeRules: TArray<TFileTypeFontRule>;
     UseDpi: Boolean;
     Dpi: Integer;
     FitDialogs: Boolean;
@@ -26,6 +34,9 @@ function DefaultUiFontSettings: TUiFontSettings;
 function SameFontSpec(const ALeft, ARight: TFontSpec): Boolean;
 function SameUiFontSettings(const ALeft, ARight: TUiFontSettings): Boolean;
 function FontSpecText(const ASpec: TFontSpec): string;
+function NormalizeFontExtension(const AExtension: string): string;
+function FontSpecForFile(const ASettings: TUiFontSettings;
+  const AExtension: string; AIsFolder: Boolean): TFontSpec;
 
 implementation
 
@@ -43,6 +54,14 @@ begin
   Result.Panel := DefaultFontSpec('Microsoft Sans Serif', 8, True);
   Result.Main := DefaultFontSpec('Microsoft Sans Serif', 8, True);
   Result.Dialog := DefaultFontSpec('Microsoft Sans Serif', 8);
+  Result.Menu := Result.Main;
+  Result.ActionBar := Result.Main;
+  Result.Drives := Result.Main;
+  Result.Bookmarks := Result.Main;
+  Result.QuickFolders := Result.Main;
+  Result.Folders := Result.Panel;
+  Result.Files := Result.Panel;
+  Result.FileTypeRules := nil;
   Result.UseDpi := False;
   Result.Dpi := 96;
   Result.FitDialogs := True;
@@ -55,12 +74,29 @@ begin
 end;
 
 function SameUiFontSettings(const ALeft, ARight: TUiFontSettings): Boolean;
+var
+  Index: Integer;
 begin
   Result := SameFontSpec(ALeft.Panel, ARight.Panel) and
     SameFontSpec(ALeft.Main, ARight.Main) and
     SameFontSpec(ALeft.Dialog, ARight.Dialog) and
+    SameFontSpec(ALeft.Menu, ARight.Menu) and
+    SameFontSpec(ALeft.ActionBar, ARight.ActionBar) and
+    SameFontSpec(ALeft.Drives, ARight.Drives) and
+    SameFontSpec(ALeft.Bookmarks, ARight.Bookmarks) and
+    SameFontSpec(ALeft.QuickFolders, ARight.QuickFolders) and
+    SameFontSpec(ALeft.Folders, ARight.Folders) and
+    SameFontSpec(ALeft.Files, ARight.Files) and
     (ALeft.UseDpi = ARight.UseDpi) and (ALeft.Dpi = ARight.Dpi) and
     (ALeft.FitDialogs = ARight.FitDialogs);
+  if not Result or (Length(ALeft.FileTypeRules) <> Length(ARight.FileTypeRules)) then
+    Exit(False);
+  for Index := 0 to High(ALeft.FileTypeRules) do
+    if not SameText(ALeft.FileTypeRules[Index].Extension,
+      ARight.FileTypeRules[Index].Extension) or
+      not SameFontSpec(ALeft.FileTypeRules[Index].Font,
+        ARight.FileTypeRules[Index].Font) then
+      Exit(False);
 end;
 
 function FontSpecText(const ASpec: TFontSpec): string;
@@ -68,6 +104,31 @@ begin
   Result := ASpec.Name + ',' + IntToStr(ASpec.Size);
   if ASpec.Bold then
     Result := Result + ',b';
+end;
+
+function NormalizeFontExtension(const AExtension: string): string;
+begin
+  Result := LowerCase(Trim(AExtension));
+  while (Length(Result) > 0) and (Result[1] = '*') do
+    Delete(Result, 1, 1);
+  if (Length(Result) > 0) and (Result[1] = '.') then
+    Delete(Result, 1, 1);
+end;
+
+function FontSpecForFile(const ASettings: TUiFontSettings;
+  const AExtension: string; AIsFolder: Boolean): TFontSpec;
+var
+  Rule: TFileTypeFontRule;
+  Normalized: string;
+begin
+  if AIsFolder then
+    Exit(ASettings.Folders);
+  Normalized := NormalizeFontExtension(AExtension);
+  for Rule in ASettings.FileTypeRules do
+    if SameText(NormalizeFontExtension(Rule.Extension), Normalized) and
+      (Rule.Font.Name <> '') and (Rule.Font.Size > 0) then
+      Exit(Rule.Font);
+  Result := ASettings.Files;
 end;
 
 end.

@@ -107,7 +107,7 @@ begin
     Frame.Attach(Result.FilePresenter);
     Frame.ApplyLanguage(FLanguage);
     ApplyMainWindowFont(Frame);
-    ApplyGridFont(Frame.DetailGrid, GetCurrentUiFonts.Panel);
+    ApplyGridFont(Frame.DetailGrid, GetCurrentUiFonts.Files);
     Frame.ConfigureFileActions(FActions, ASpec.Id,
       UiText(FLanguage, 'menu.saveclipboard', 'Save clipboard to current folder'));
     Frame.ConfigureSystemContextMenu(FSystemContextMenu);

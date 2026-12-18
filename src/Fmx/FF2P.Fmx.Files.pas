@@ -27,6 +27,8 @@ uses
   FF2P.Core.FilePorts,
   FF2P.Core.FileCommands,
   FF2P.Presentation.FileView,
+  FF2P.Presentation.Fonts,
+  FF2P.Fmx.AppFonts,
   FF2P.Presentation.Theme,
   FF2P.Presentation.PanelChrome,
   FF2P.Core.FileSelection,
@@ -350,6 +352,7 @@ begin
   DetailGrid.OnDblClick := ListOpened;
   DetailGrid.OnEnter := PanelEntered;
   DetailGrid.OnDrawColumnCell := GridCellDraw;
+  DetailGrid.DefaultDrawing := False;
   FTransferDrag := TFileTransferDrag.Create;
   DetailGrid.OnDragOver := GridDragOver;
   DetailGrid.OnDragDrop := GridDragDrop;
@@ -853,10 +856,10 @@ begin
   try
     Canvas.Fill.Kind := TBrushKind.Solid;
     if Assigned(FPresenter) and FPresenter.IsActive and (FAppearance.HeaderActiveColor <> 0) then
-    begin
-      Canvas.Fill.Color := FAppearance.HeaderActiveColor;
-      Canvas.FillRect(Bounds, 0, 0, [], 1);
-    end;
+      Canvas.Fill.Color := FAppearance.HeaderActiveColor
+    else
+      Canvas.Fill.Color := AppTheme.Surface;
+    Canvas.FillRect(Bounds, 0, 0, [], 1);
     Canvas.Fill.Color := AppTheme.TextPrimary;
     Canvas.FillText(TextBounds, Column.Header, False, 1, [], TTextAlign.Leading, TTextAlign.Center);
     if Sorted then
@@ -890,7 +893,10 @@ begin
     Background := FileRowBackground(FDetails[Row].Background, Marked,
       (Row = FCursor) and CursorActive, FAppearance);
   if Background = 0 then
-    Exit;
+    if Odd(Row) then
+      Background := AppTheme.SubtleSurface
+    else
+      Background := AppTheme.Surface;
   Saved := Canvas.SaveState;
   try
     Canvas.Fill.Kind := TBrushKind.Solid;
@@ -901,6 +907,18 @@ begin
   end;
 end;
 
+procedure ApplyCanvasFont(ACanvas: TCanvas; const ASpec: TFontSpec);
+begin
+  if (not Assigned(ACanvas)) or (ASpec.Name = '') then
+    Exit;
+  ACanvas.Font.Family := ASpec.Name;
+  ACanvas.Font.Size := ASpec.Size;
+  if ASpec.Bold then
+    ACanvas.Font.Style := ACanvas.Font.Style + [TFontStyle.fsBold]
+  else
+    ACanvas.Font.Style := ACanvas.Font.Style - [TFontStyle.fsBold];
+end;
+
 procedure TFilePanelFrame.GridCellDraw(Sender: TObject; const Canvas: TCanvas; const Column: TColumn;
   const Bounds: TRectF; const Row: Integer; const Value: TValue; const State: TGridDrawStates);
 var
@@ -908,60 +926,69 @@ var
   Layout: TTextLayout;
   Prefix, Text: string;
   X, Side: Single;
-  Marked, InactiveCursor: Boolean;
-  BaseBackground: TAlphaColor;
-  CellBounds: TRectF;
+  Marked, CursorActive, InactiveCursor: Boolean;
+  Background, BaseBackground: TAlphaColor;
+  FillBounds: TRectF;
   Saved: TCanvasSaveState;
+  Spec: TFontSpec;
+  TextColor: TAlphaColor;
 begin
   if (Row < 0) or (Row >= Length(FDetails)) then
     Exit;
   Marked := (Row < Length(FMarks)) and FMarks[Row];
-  InactiveCursor := (Row = FCursor) and Assigned(FPresenter) and not FPresenter.IsActive;
+  CursorActive := (not Assigned(FPresenter)) or FPresenter.IsActive;
+  InactiveCursor := (Row = FCursor) and not CursorActive;
+  Spec := FontSpecForFile(GetCurrentUiFonts, FDetails[Row].Extension,
+    FDetails[Row].IsFolder);
+  if Spec.Color <> 0 then
+    TextColor := Spec.Color
+  else
+    TextColor := TAlphaColors.Black;
+  Text := Value.ToString;
+  BaseBackground := FDetails[Row].Background;
+  if (BaseBackground and $FF000000) = 0 then
+    BaseBackground := AppTheme.Surface;
   if InactiveCursor and not Marked then
+    Background := DimmedCursorColor(FAppearance.CursorColor, BaseBackground)
+  else
   begin
-    BaseBackground := FDetails[Row].Background;
-    if (BaseBackground and $FF000000) = 0 then
-      BaseBackground := AppTheme.Surface;
-    Text := Value.ToString;
-    CellBounds := Bounds;
-    CellBounds.Inflate(3, 3);
-    Saved := Canvas.SaveState;
-    try
-      Canvas.Fill.Kind := TBrushKind.Solid;
-      Canvas.Fill.Color := DimmedCursorColor(FAppearance.CursorColor, BaseBackground);
-      Canvas.FillRect(CellBounds, 0, 0, [], 1);
-      if Text <> '' then
-      begin
-        Canvas.Fill.Color := DetailGrid.TextSettings.FontColor;
-        Canvas.Font.Assign(DetailGrid.TextSettings.Font);
-        Canvas.FillText(Bounds, Text, False, 1, [], TTextAlign.Leading, TTextAlign.Center);
-      end;
-    finally
-      Canvas.RestoreState(Saved);
-    end;
+    Background := FileRowBackground(FDetails[Row].Background, Marked,
+      (Row = FCursor) and CursorActive, FAppearance);
+    if Background = 0 then
+      if Odd(Row) then
+        Background := AppTheme.SubtleSurface
+      else
+        Background := AppTheme.Surface;
   end;
-  if Marked then
-  begin
-    Text := Value.ToString;
-    Saved := Canvas.SaveState;
-    try
-      Canvas.Fill.Kind := TBrushKind.Solid;
-      Canvas.Fill.Color := FileRowBackground(FDetails[Row].Background, True,
-        (Row = FCursor) and ((not Assigned(FPresenter)) or FPresenter.IsActive), FAppearance);
-      Canvas.FillRect(Bounds, 0, 0, [], 1);
-      if Text <> '' then
+  FillBounds := Bounds;
+  if InactiveCursor and not Marked then
+    FillBounds.Inflate(3, 3);
+  Saved := Canvas.SaveState;
+  try
+    Canvas.Fill.Kind := TBrushKind.Solid;
+    Canvas.Fill.Color := Background;
+    Canvas.FillRect(FillBounds, 0, 0, [], 1);
+    if Text <> '' then
+    begin
+      if Marked then
       begin
         Canvas.Fill.Color := FAppearance.SelectedTextColor;
-        Canvas.Font.Assign(DetailGrid.TextSettings.Font);
+        ApplyCanvasFont(Canvas, Spec);
         if FAppearance.SelectedTextBold then
           Canvas.Font.Style := Canvas.Font.Style + [TFontStyle.fsBold]
         else
           Canvas.Font.Style := Canvas.Font.Style - [TFontStyle.fsBold];
-        Canvas.FillText(Bounds, Text, False, 1, [], TTextAlign.Leading, TTextAlign.Center);
+      end
+      else
+      begin
+        Canvas.Fill.Color := TextColor;
+        ApplyCanvasFont(Canvas, Spec);
       end;
-    finally
-      Canvas.RestoreState(Saved);
+      Canvas.FillText(Bounds, Text, False, 1, [], TTextAlign.Leading,
+        TTextAlign.Center);
     end;
+  finally
+    Canvas.RestoreState(Saved);
   end;
   if Column <> NameColumn then
     Exit;
@@ -971,7 +998,12 @@ begin
     Prefix := '  ';
   Layout := TTextLayoutManager.DefaultTextLayout.Create;
   try
-    Layout.Font.Assign(DetailGrid.TextSettings.Font);
+    Layout.Font.Family := Spec.Name;
+    Layout.Font.Size := Spec.Size;
+    if Spec.Bold then
+      Layout.Font.Style := [TFontStyle.fsBold]
+    else
+      Layout.Font.Style := [];
     Layout.WordWrap := False;
     Layout.Text := Prefix;
     X := Bounds.Left + Layout.TextWidth;
@@ -991,7 +1023,6 @@ begin
     RectF(X, Bounds.Top + (Bounds.Height - Side) / 2,
       X + Side, Bounds.Top + (Bounds.Height + Side) / 2), 1);
 end;
-
 procedure DrawFileWarningIcon(const ACanvas: TCanvas; const ABounds: TRectF;
   ALeft, ASide: Single; AFont: TFont);
 var

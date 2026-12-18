@@ -245,7 +245,7 @@ begin
     View.TagString := ASpec.Id;
     View.Attach(TDriveBarPresenter.Create(ASpec.Id, View, FReader, FOpenLocation),
       FPaddingTop, FPaddingBottom);
-    ApplyMainWindowFont(View);
+    ApplyFontToControlTree(View, GetCurrentUiFonts.Drives);
     Result.View := View;
     Result.BindStripHeight := View.BindStripHeight;
   except

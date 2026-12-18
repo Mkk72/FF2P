@@ -137,7 +137,7 @@ const
   BarsSection = 'Bars';
   ConfirmationSection = 'Confirmations';
   FormatsSection = 'FileFormats';
-  UiFontsVersion = '2';
+  UiFontsVersion = '3';
 
 function LegacyUiFontDefaults: TUiFontSettings;
 begin
@@ -145,6 +145,14 @@ begin
   Result.Panel := DefaultFontSpec('Segoe UI', 12);
   Result.Main := DefaultFontSpec('Segoe UI', 11);
   Result.Dialog := DefaultFontSpec('Segoe UI', 11);
+  Result.Menu := Result.Main;
+  Result.ActionBar := Result.Main;
+  Result.Drives := Result.Main;
+  Result.Bookmarks := Result.Main;
+  Result.QuickFolders := Result.Main;
+  Result.Folders := Result.Panel;
+  Result.Files := Result.Panel;
+  Result.FileTypeRules := nil;
 end;
 
 procedure SaveIniAtomically(AIni: TMemIniFile; const AFileName: string);
@@ -1157,10 +1165,35 @@ begin
   end;
 end;
 
+function ReadUiFontSpec(AIni: TMemIniFile; const ASection,
+  APrefix: string; const ADefault: TFontSpec): TFontSpec;
+begin
+  Result := ADefault;
+  Result.Name := AIni.ReadString(ASection, APrefix + 'Name',
+    Result.Name).Trim;
+  Result.Size := EnsureRange(AIni.ReadInteger(ASection, APrefix + 'Size',
+    Result.Size), 6, 72);
+  Result.Bold := AIni.ReadBool(ASection, APrefix + 'Bold', Result.Bold);
+  Result.Color := ReadColor(AIni, ASection, APrefix + 'Color', Result.Color);
+end;
+
+procedure WriteUiFontSpec(AIni: TMemIniFile; const ASection,
+  APrefix: string; const ASpec: TFontSpec);
+begin
+  AIni.WriteString(ASection, APrefix + 'Name', ASpec.Name);
+  AIni.WriteInteger(ASection, APrefix + 'Size',
+    EnsureRange(ASpec.Size, 6, 72));
+  AIni.WriteBool(ASection, APrefix + 'Bold', ASpec.Bold);
+  AIni.WriteString(ASection, APrefix + 'Color',
+    '#' + IntToHex(ASpec.Color, 8));
+end;
+
 function LoadUiFontSettings(const AFileName: string): TUiFontSettings;
 var
   Ini: TMemIniFile;
   Version: string;
+  Index, Count, Actual: Integer;
+  Rule: TFileTypeFontRule;
 begin
   Result := DefaultUiFontSettings;
   if not TFile.Exists(AFileName) then
@@ -1187,6 +1220,31 @@ begin
       Result.Dialog.Bold);
     Result.Dialog.Color := ReadColor(Ini, 'Fonts', 'DialogColor',
       Result.Dialog.Color);
+    Result.Menu := ReadUiFontSpec(Ini, 'Fonts', 'Menu', Result.Main);
+    Result.ActionBar := ReadUiFontSpec(Ini, 'Fonts', 'ActionBar', Result.Main);
+    Result.Drives := ReadUiFontSpec(Ini, 'Fonts', 'Drives', Result.Main);
+    Result.Bookmarks := ReadUiFontSpec(Ini, 'Fonts', 'Bookmarks', Result.Main);
+    Result.QuickFolders := ReadUiFontSpec(Ini, 'Fonts', 'QuickFolders',
+      Result.Main);
+    Result.Folders := ReadUiFontSpec(Ini, 'Fonts', 'Folders', Result.Panel);
+    Result.Files := ReadUiFontSpec(Ini, 'Fonts', 'Files', Result.Panel);
+    Result.FileTypeRules := nil;
+    Count := Ini.ReadInteger('FontRules', 'Count', 0);
+    SetLength(Result.FileTypeRules, Count);
+    Actual := 0;
+    for Index := 0 to Count - 1 do
+    begin
+      Rule.Extension := NormalizeFontExtension(Ini.ReadString('FontRules',
+        'Extension' + IntToStr(Index), ''));
+      Rule.Font := ReadUiFontSpec(Ini, 'FontRules', 'Rule' + IntToStr(Index),
+        Result.Files);
+      if Rule.Extension <> '' then
+      begin
+        Result.FileTypeRules[Actual] := Rule;
+        Inc(Actual);
+      end;
+    end;
+    SetLength(Result.FileTypeRules, Actual);
     Result.UseDpi := Ini.ReadBool('Fonts', 'UseDpi', Result.UseDpi);
     Result.Dpi := EnsureRange(Ini.ReadInteger('Fonts', 'Dpi', Result.Dpi), 72, 480);
     Result.FitDialogs := Ini.ReadBool('Fonts', 'FitDialogs',
@@ -1203,6 +1261,7 @@ procedure SaveUiFontSettings(const AFileName: string;
   const ASettings: TUiFontSettings);
 var
   Ini: TMemIniFile;
+  Index: Integer;
 begin
   Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
   try
@@ -1219,6 +1278,21 @@ begin
     Ini.WriteInteger('Fonts', 'DialogSize', EnsureRange(ASettings.Dialog.Size, 6, 72));
     Ini.WriteBool('Fonts', 'DialogBold', ASettings.Dialog.Bold);
     Ini.WriteString('Fonts', 'DialogColor', '#' + IntToHex(ASettings.Dialog.Color, 8));
+    WriteUiFontSpec(Ini, 'Fonts', 'Menu', ASettings.Menu);
+    WriteUiFontSpec(Ini, 'Fonts', 'ActionBar', ASettings.ActionBar);
+    WriteUiFontSpec(Ini, 'Fonts', 'Drives', ASettings.Drives);
+    WriteUiFontSpec(Ini, 'Fonts', 'Bookmarks', ASettings.Bookmarks);
+    WriteUiFontSpec(Ini, 'Fonts', 'QuickFolders', ASettings.QuickFolders);
+    WriteUiFontSpec(Ini, 'Fonts', 'Folders', ASettings.Folders);
+    WriteUiFontSpec(Ini, 'Fonts', 'Files', ASettings.Files);
+    Ini.WriteInteger('FontRules', 'Count', Length(ASettings.FileTypeRules));
+    for Index := 0 to High(ASettings.FileTypeRules) do
+    begin
+      Ini.WriteString('FontRules', 'Extension' + IntToStr(Index),
+        ASettings.FileTypeRules[Index].Extension);
+      WriteUiFontSpec(Ini, 'FontRules', 'Rule' + IntToStr(Index),
+        ASettings.FileTypeRules[Index].Font);
+    end;
     Ini.WriteBool('Fonts', 'UseDpi', ASettings.UseDpi);
     Ini.WriteInteger('Fonts', 'Dpi', EnsureRange(ASettings.Dpi, 72, 480));
     Ini.WriteBool('Fonts', 'FitDialogs', ASettings.FitDialogs);

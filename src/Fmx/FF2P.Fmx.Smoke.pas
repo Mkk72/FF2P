@@ -2760,6 +2760,8 @@ var
   Theme: TAppTheme;
   CustomFonts: TUiFontSettings;
   PanelFrame: TFilePanelFrame;
+  ActionFrame: TActionBarFrame;
+  DriveFrame: TDriveBarFrame;
   BookmarkButton: TBookmarkButtonFrame;
 begin
   Item := TMenuItem(AForm.FindComponent('MenuSettings'));
@@ -2877,16 +2879,29 @@ begin
     Dialog.Attach(Bindings);
     CustomFonts := DefaultUiFontSettings;
     CustomFonts.Main.Size := 15;
+    CustomFonts.Menu.Size := 15;
     CustomFonts.Dialog.Size := 13;
+    CustomFonts.ActionBar.Size := 17;
+    CustomFonts.Drives.Size := 18;
     AForm.SetUiFontSettings(CustomFonts);
     ApplyDialogFont(Dialog);
     Item := TMenuItem(AForm.FindComponent('MenuFiles'));
     Check(Assigned(Item) and (Item.TextSettings.Font.Size = 15),
-      'main menu applies the configured main font');
+      'top menu applies the configured menu font');
     Check(AForm.StatusLabel.TextSettings.Font.Size = 15,
       'main window applies the configured main font');
     Check(Dialog.FontsDpiCheck.TextSettings.Font.Size = 13,
       'dialogs apply the configured dialog font');
+    ActionFrame := TActionBarFrame(FindFrameOfType(AForm.WorkspaceArea,
+      TActionBarFrame));
+    DriveFrame := TDriveBarFrame(FindFrameOfType(AForm.WorkspaceArea,
+      TDriveBarFrame));
+    Check(Assigned(ActionFrame) and
+      (ActionFrame.ToolbarSettings.TextSettings.Font.Size = 17),
+      'action bar applies its own font');
+    Check(Assigned(DriveFrame) and
+      (DriveFrame.RefreshButton.TextSettings.Font.Size = 18),
+      'drive bar applies its own font');
     AForm.SetUiFontSettings(DefaultUiFontSettings);
     ApplyDialogFont(Dialog);
     Check(Dialog.SectionCount = 26,
@@ -2949,8 +2964,16 @@ begin
     Check(Dialog.FontsPage.Visible and (AppliedAppearance.RowHeight = 26) and
       (AppliedAppearance.MarkColor = $FF112233),
       'fonts page applies row height and keeps existing colors');
-    Check(Dialog.FontsPanelLabel.Text = FontSpecText(DefaultUiFontSettings.Panel),
-      'fonts page shows the current file panel font');
+    Check((Dialog.FontTargetsList.Items.Count = 9) and
+      (Dialog.FontTargetsList.Items[0] =
+        'Top menu: Microsoft Sans Serif,8,b'),
+      'fonts page shows all interface font targets');
+    Dialog.FontRuleExtensionEdit.Text := '.log';
+    Dialog.FontRuleAddClick(Dialog);
+    Check((UiFontChanges >= 1) and
+      (Length(AppliedUiFonts.FileTypeRules) = 1) and
+      (AppliedUiFonts.FileTypeRules[0].Extension = 'log'),
+      'fonts page adds a file type font rule');
     Dialog.FontsDpiBox.Value := 120;
     Dialog.FontsDpiCheck.IsChecked := True;
     Dialog.FontsDpiCheckChange(Dialog.FontsDpiCheck);
@@ -3106,10 +3129,9 @@ begin
     ApplyMainWindowFont(PanelFrame);
     Check(PanelFrame.RefreshButton.TextSettings.Font.Size = 15,
       'file panel buttons apply the configured main font');
-    CustomFonts.Panel.Color := $FF112233;
-    ApplyGridFont(PanelFrame.DetailGrid, CustomFonts.Panel);
-    Check(PanelFrame.DetailGrid.TextSettings.FontColor = $FF112233,
-      'file panel font color applies to the list');
+    ApplyGridFont(PanelFrame.DetailGrid, CustomFonts.Files);
+    Check(PanelFrame.DetailGrid.TextSettings.FontColor = TAlphaColors.Null,
+      'file panel rows paint their own font colors');
     Check(PanelFrame.AddressBackground.Fill.Color = Theme.Chrome,
       'file panel address bar uses shared chrome color');
   finally

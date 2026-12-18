@@ -282,7 +282,7 @@ begin
       TBookmarkManager.Create(FStore(ASpec.SkinId + '--' + ASpec.Id)), FNavigate,
       FLanguage));
     Result.View := Frame;
-    ApplyMainWindowFont(Frame);
+    ApplyFontToControlTree(Frame, GetCurrentUiFonts.QuickFolders);
     Result.BindStripHeight := Frame.BindStripHeight;
     Result.BindVisibility :=
       procedure(const AChanged: TProc<Boolean>)
