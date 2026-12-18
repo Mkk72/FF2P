@@ -20,6 +20,7 @@ uses
   FF2P.Core.CommandRegistry,
   FF2P.Presentation.FolderTabs,
   FF2P.Presentation.FileView,
+  FF2P.Presentation.Bookmarks,
   FF2P.Presentation.MultiRename,
   FF2P.Presentation.Cancellation,
   FF2P.Presentation.SplitRatio,
@@ -128,12 +129,16 @@ type
   public
     Shown, Next: TFilePanelAppearance;
     ShownRules, NextRules: TArray<TRowColorRule>;
-    HasSelection, HasRules: Boolean;
+    ShownBookmarks, NextBookmarks: TBookmarkMenuSettings;
+    HasSelection, HasRules, HasBookmarks: Boolean;
     procedure ShowColors(const AAppearance: TFilePanelAppearance);
     function TrySelectedColors(out AAppearance: TFilePanelAppearance): Boolean;
     procedure ShowRowColors(const ARules: TArray<TRowColorRule>);
     function SelectedRowColors(
       const ACurrent: TArray<TRowColorRule>): TArray<TRowColorRule>;
+    procedure ShowBookmarkMenus(const ASettings: TBookmarkMenuSettings);
+    function SelectedBookmarkMenus(
+      const ACurrent: TBookmarkMenuSettings): TBookmarkMenuSettings;
   end;
 
   TTestFormatsView = class(TInterfacedObject, IFormatsSettingsView)
@@ -1457,6 +1462,21 @@ begin
     Result := Copy(ACurrent);
 end;
 
+procedure TTestColorsView.ShowBookmarkMenus(
+  const ASettings: TBookmarkMenuSettings);
+begin
+  ShownBookmarks := ASettings;
+end;
+
+function TTestColorsView.SelectedBookmarkMenus(
+  const ACurrent: TBookmarkMenuSettings): TBookmarkMenuSettings;
+begin
+  if HasBookmarks then
+    Result := NextBookmarks
+  else
+    Result := ACurrent;
+end;
+
 procedure TTestFormatsView.ShowFormats(const ASettings: TFileFormatSettings);
 begin
   Shown := ASettings;
@@ -1692,8 +1712,10 @@ var
   FontsPage: TFontsSettingsPage;
   ColorsPage: TColorsSettingsPage;
   Initial, Changed, Applied: TFilePanelAppearance;
+  AppliedBookmarks: TBookmarkMenuSettings;
   InitialFonts, ChangedFonts, AppliedFonts: TUiFontSettings;
   Changes, FontChanges: Integer;
+  BookmarkChanges: Integer;
   Root, FileName, LegacyName: string;
 begin
   Initial := DefaultFilePanelAppearance;
@@ -1705,6 +1727,7 @@ begin
     ColorsView := TTestColorsView.Create;
     Changes := 0;
     FontChanges := 0;
+    BookmarkChanges := 0;
     FontsPage := TFontsSettingsPage.Create(FontsView, State,
       procedure(AAppearance: TFilePanelAppearance)
       begin
@@ -1721,7 +1744,12 @@ begin
       begin
         Applied := AAppearance;
         Inc(Changes);
-      end, ViewState, nil);
+      end, ViewState, nil, DefaultBookmarkMenuSettings,
+      procedure(AValue: TBookmarkMenuSettings)
+      begin
+        AppliedBookmarks := AValue;
+        Inc(BookmarkChanges);
+      end);
     FontsPage.Load;
     Check((FontsView.Shown.RowHeight = Initial.RowHeight) and
       (FontsView.Shown.ColumnsPaddingTop = Initial.ColumnsPaddingTop) and
@@ -1772,6 +1800,13 @@ begin
       (ViewState.Settings.RowColors[0].NameMask = '*.pas') and
       (ViewState.Settings.RowColors[0].Background = $FFABCDEF),
       'colors page applies file type background rules');
+    ColorsView.NextBookmarks := DefaultBookmarkMenuSettings;
+    ColorsView.NextBookmarks.PanelGlowColor := $FF112233;
+    ColorsView.HasBookmarks := True;
+    ColorsPage.Changed;
+    Check((BookmarkChanges = 1) and
+      (AppliedBookmarks.PanelGlowColor = $FF112233),
+      'colors page applies bookmark glow colors');
     FontsPage.Reset;
     Check((State.Appearance.RowHeight = Initial.RowHeight) and
       (State.Appearance.ColumnsPaddingTop = Initial.ColumnsPaddingTop) and
@@ -1835,6 +1870,14 @@ begin
         (not Applied.InverseCursor) and
         (not Applied.InverseSelection) and Applied.UseSystemCursor,
         'font spacing round-trips through ff2p.ini');
+      AppliedBookmarks := DefaultBookmarkMenuSettings;
+      AppliedBookmarks.PanelGlowColor := $FF234567;
+      AppliedBookmarks.ButtonGlowColor := $FF765432;
+      SaveBookmarkMenuSettings(FileName, AppliedBookmarks);
+      AppliedBookmarks := LoadBookmarkMenuSettings(FileName);
+      Check((AppliedBookmarks.PanelGlowColor = $FF234567) and
+        (AppliedBookmarks.ButtonGlowColor = $FF765432),
+        'bookmark glow colors round-trip through ff2p.ini');
       ChangedFonts := InitialFonts;
       ChangedFonts.Main.Name := 'Consolas';
       ChangedFonts.Dialog.Size := 13;

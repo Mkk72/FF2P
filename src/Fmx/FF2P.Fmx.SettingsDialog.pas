@@ -23,6 +23,7 @@ uses
   FF2P.Fmx.SettingsNavGroup,
   FF2P.Fmx.AppFonts,
   FF2P.Presentation.FileView,
+  FF2P.Presentation.Bookmarks,
   FF2P.Presentation.Fonts,
   FF2P.Core.Archives,
   FF2P.Presentation.ExternalPrograms,
@@ -346,6 +347,13 @@ type
     RowColorAddButton: TButton;
     RowColorRemoveButton: TButton;
     RowColorsHint: TLabel;
+    BookmarkColorsGroup: TLabel;
+    BookmarkColorsDivider: TRectangle;
+    BookmarkPanelColorLabel: TLabel;
+    BookmarkPanelColorBox: TComboColorBox;
+    BookmarkButtonColorLabel: TLabel;
+    BookmarkButtonColorBox: TComboColorBox;
+    BookmarkColorsHint: TLabel;
     ColorHint: TLabel;
     LanguagePage: TLayout;
     LanguageGroup: TLabel;
@@ -471,6 +479,9 @@ type
     procedure ShowRowColors(const ARules: TArray<TRowColorRule>);
     function SelectedRowColors(
       const ACurrent: TArray<TRowColorRule>): TArray<TRowColorRule>;
+    procedure ShowBookmarkMenus(const ASettings: TBookmarkMenuSettings);
+    function SelectedBookmarkMenus(
+      const ACurrent: TBookmarkMenuSettings): TBookmarkMenuSettings;
     procedure ShowFontSettings(const AAppearance: TFilePanelAppearance);
     function TrySelectedFontSettings(const ACurrent: TFilePanelAppearance;
       out AUpdated: TFilePanelAppearance): Boolean;
@@ -975,6 +986,14 @@ begin
     'settings.colors.row_rules_remove', 'Remove');
   RowColorsHint.Text := UiText(FLanguage, 'settings.colors.row_rules_hint',
     'First matching rule sets the row background. Use a mask like *.txt.');
+  BookmarkColorsGroup.Text := UiText(FLanguage,
+    'settings.colors.bookmark_group', 'Bookmark glow');
+  BookmarkPanelColorLabel.Text := UiText(FLanguage,
+    'settings.colors.bookmark_panel', 'Bookmark panel glow');
+  BookmarkButtonColorLabel.Text := UiText(FLanguage,
+    'settings.colors.bookmark_button', 'Bookmark button glow');
+  BookmarkColorsHint.Text := UiText(FLanguage,
+    'settings.colors.bookmark_hint', 'Glow colors of bookmark panels and buttons.');
   ScopeIndex := RowColorScopeCombo.ItemIndex;
   RowColorScopeCombo.Items.BeginUpdate;
   try
@@ -1030,7 +1049,8 @@ begin
     ABindings.OnAppearanceChanged, ABindings.UiFonts,
     ABindings.OnUiFontsChanged);
   FPages[4] := TColorsSettingsPage.Create(Self, FAppearanceState,
-    ABindings.OnAppearanceChanged, FFileViewState, ABindings.OnFileViewChanged);
+    ABindings.OnAppearanceChanged, FFileViewState, ABindings.OnFileViewChanged,
+    ABindings.BookmarkMenus, ABindings.OnBookmarkMenusChanged);
   FPages[5] := TLanguageSettingsPage.Create(Self, ABindings.LanguageOptions,
     ABindings.LanguageCode, ABindings.OnLanguageChanged);
   FPages[6] := TMiscSettingsPage.Create(Self, ABindings.Confirmations,
@@ -1932,6 +1952,28 @@ function TSettingsForm.SelectedRowColors(
   const ACurrent: TArray<TRowColorRule>): TArray<TRowColorRule>;
 begin
   Result := Copy(FRowColors);
+end;
+
+procedure TSettingsForm.ShowBookmarkMenus(const ASettings: TBookmarkMenuSettings);
+var
+  WasUpdating: Boolean;
+begin
+  WasUpdating := FUpdatingPage;
+  FUpdatingPage := True;
+  try
+    BookmarkPanelColorBox.Color := TAlphaColor(ASettings.PanelGlowColor);
+    BookmarkButtonColorBox.Color := TAlphaColor(ASettings.ButtonGlowColor);
+  finally
+    FUpdatingPage := WasUpdating;
+  end;
+end;
+
+function TSettingsForm.SelectedBookmarkMenus(
+  const ACurrent: TBookmarkMenuSettings): TBookmarkMenuSettings;
+begin
+  Result := ACurrent;
+  Result.PanelGlowColor := Cardinal(BookmarkPanelColorBox.Color);
+  Result.ButtonGlowColor := Cardinal(BookmarkButtonColorBox.Color);
 end;
 
 procedure TSettingsForm.RowColorsListChange(Sender: TObject);

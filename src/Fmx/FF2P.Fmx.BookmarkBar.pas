@@ -114,6 +114,7 @@ type
   public
     destructor Destroy; override;
     procedure ConfigureMenus(const ASettings: TBookmarkMenuSettings; AOrientation: TActionOrientation);
+    procedure ApplyMenuSettings(const ASettings: TBookmarkMenuSettings);
     procedure Attach(APresenter: TBookmarkPresenter);
     procedure BindStripHeight(const AChanged: TProc<Single>);
     procedure ConfigureEditor(const AToggle: TProc; AEditing: Boolean);
@@ -170,6 +171,20 @@ begin
   end;
   TopScroll.Visible := AOrientation = aoHorizontal;
   VerticalScroll.Visible := AOrientation = aoVertical;
+end;
+
+procedure TBookmarkBarFrame.ApplyMenuSettings(
+  const ASettings: TBookmarkMenuSettings);
+begin
+  FSettings := ASettings;
+  GroupPopup.VerticalOffset := ASettings.PanelGap;
+  TopButtons.Padding.Top := ASettings.PaddingTop;
+  TopButtons.Padding.Bottom := ASettings.PaddingBottom;
+  TopButtons.Padding.Left := ASettings.PaddingLeft;
+  TopButtons.Padding.Right := ASettings.PaddingRight;
+  if not Assigned(FMenus) then
+    Exit;
+  ShowBookmarks(FItems);
 end;
 
 procedure TBookmarkBarFrame.OpenBookmarkContext(Sender: TObject; Button: TMouseButton;

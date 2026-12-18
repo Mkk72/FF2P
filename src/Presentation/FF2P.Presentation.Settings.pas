@@ -5,6 +5,7 @@ interface
 uses
   System.SysUtils,
   FF2P.Presentation.FileView,
+  FF2P.Presentation.Bookmarks,
   FF2P.Presentation.Fonts,
   FF2P.Presentation.ExternalPrograms,
   FF2P.Presentation.PathHistory,
@@ -116,6 +117,9 @@ type
     function TrySelectedColors(out AAppearance: TFilePanelAppearance): Boolean;
     procedure ShowRowColors(const ARules: TArray<TRowColorRule>);
     function SelectedRowColors(const ACurrent: TArray<TRowColorRule>): TArray<TRowColorRule>;
+    procedure ShowBookmarkMenus(const ASettings: TBookmarkMenuSettings);
+    function SelectedBookmarkMenus(
+      const ACurrent: TBookmarkMenuSettings): TBookmarkMenuSettings;
   end;
 
   IFontsSettingsView = interface
@@ -199,6 +203,7 @@ type
     DirectoryHistory: TDirectoryHistorySettings;
     DirectoryWatch: TDirectoryWatchSettings;
     Archive: TArchiveSettings;
+    BookmarkMenus: TBookmarkMenuSettings;
     LanguageCode: string;
     LanguageOptions: TLanguageOptions;
     Skins: TArray<string>;
@@ -216,6 +221,7 @@ type
     OnDirectoryHistoryChanged: TProc<TDirectoryHistorySettings>;
     OnDirectoryWatchChanged: TProc<TDirectoryWatchSettings>;
     OnArchiveChanged: TProc<TArchiveSettings>;
+    OnBookmarkMenusChanged: TProc<TBookmarkMenuSettings>;
     OnLanguageChanged: TProc<string>;
     OnSkinChanged: TProc<string>;
     OnConfirmationsChanged: TProc<TConfirmationSettings>;
@@ -304,14 +310,19 @@ type
     FViewState: TFileViewSettingsState;
     FOnChanged: TProc<TFilePanelAppearance>;
     FOnViewChanged: TProc<TFileViewSettings>;
+    FBookmarkSettings: TBookmarkMenuSettings;
+    FOnBookmarkChanged: TProc<TBookmarkMenuSettings>;
     procedure Store(const AAppearance: TFilePanelAppearance);
     procedure StoreRowColors(const ARules: TArray<TRowColorRule>);
+    procedure StoreBookmarks(const ASettings: TBookmarkMenuSettings);
   public
     constructor Create(const AView: IColorsSettingsView;
       const AState: TFilePanelAppearanceState;
       const AOnChanged: TProc<TFilePanelAppearance>;
       const AViewState: TFileViewSettingsState;
-      const AOnViewChanged: TProc<TFileViewSettings>);
+      const AOnViewChanged: TProc<TFileViewSettings>;
+      const ABookmarkMenus: TBookmarkMenuSettings;
+      const AOnBookmarkChanged: TProc<TBookmarkMenuSettings>);
     function SectionId: string;
     procedure Load;
     procedure Reset;
@@ -892,7 +903,9 @@ constructor TColorsSettingsPage.Create(const AView: IColorsSettingsView;
   const AState: TFilePanelAppearanceState;
   const AOnChanged: TProc<TFilePanelAppearance>;
   const AViewState: TFileViewSettingsState;
-  const AOnViewChanged: TProc<TFileViewSettings>);
+  const AOnViewChanged: TProc<TFileViewSettings>;
+  const ABookmarkMenus: TBookmarkMenuSettings;
+  const AOnBookmarkChanged: TProc<TBookmarkMenuSettings>);
 begin
   inherited Create;
   FView := AView;
@@ -900,6 +913,8 @@ begin
   FOnChanged := AOnChanged;
   FViewState := AViewState;
   FOnViewChanged := AOnViewChanged;
+  FBookmarkSettings := ABookmarkMenus;
+  FOnBookmarkChanged := AOnBookmarkChanged;
 end;
 
 function TColorsSettingsPage.SectionId: string;
@@ -931,16 +946,28 @@ begin
     FOnViewChanged(Updated);
 end;
 
+procedure TColorsSettingsPage.StoreBookmarks(
+  const ASettings: TBookmarkMenuSettings);
+begin
+  if SameBookmarkMenuSettings(FBookmarkSettings, ASettings) then
+    Exit;
+  FBookmarkSettings := ASettings;
+  if Assigned(FOnBookmarkChanged) then
+    FOnBookmarkChanged(FBookmarkSettings);
+end;
+
 procedure TColorsSettingsPage.Load;
 begin
   FView.ShowColors(FState.Appearance);
   if Assigned(FViewState) then
     FView.ShowRowColors(FViewState.Settings.RowColors);
+  FView.ShowBookmarkMenus(FBookmarkSettings);
 end;
 
 procedure TColorsSettingsPage.Reset;
 var
   Defaults, Updated: TFilePanelAppearance;
+  UpdatedBookmarks: TBookmarkMenuSettings;
 begin
   Defaults := DefaultFilePanelAppearance;
   Updated := FState.Appearance;
@@ -965,12 +992,16 @@ begin
   Store(Updated);
   FView.ShowRowColors(nil);
   StoreRowColors(nil);
+  UpdatedBookmarks := DefaultBookmarkMenuSettings;
+  FView.ShowBookmarkMenus(UpdatedBookmarks);
+  StoreBookmarks(UpdatedBookmarks);
 end;
 
 procedure TColorsSettingsPage.Changed;
 var
   Updated: TFilePanelAppearance;
   CurrentRules, UpdatedRules: TArray<TRowColorRule>;
+  UpdatedBookmarks: TBookmarkMenuSettings;
 begin
   if FView.TrySelectedColors(Updated) then
     Store(Updated);
@@ -980,6 +1011,8 @@ begin
     UpdatedRules := FView.SelectedRowColors(CurrentRules);
     StoreRowColors(UpdatedRules);
   end;
+  UpdatedBookmarks := FView.SelectedBookmarkMenus(FBookmarkSettings);
+  StoreBookmarks(UpdatedBookmarks);
 end;
 
 constructor TFontsSettingsPage.Create(const AView: IFontsSettingsView;

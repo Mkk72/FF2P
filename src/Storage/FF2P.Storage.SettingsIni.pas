@@ -91,6 +91,8 @@ function LoadCommandShell(const AFileName: string): string;
 function LoadUiLanguageCode(const AFileName: string): string;
 procedure SaveUiLanguageCode(const AFileName, ACode: string);
 function LoadBookmarkMenuSettings(const AFileName: string): TBookmarkMenuSettings;
+procedure SaveBookmarkMenuSettings(const AFileName: string;
+  const ASettings: TBookmarkMenuSettings);
 function LoadFilePanelAppearance(const AFileName: string): TFilePanelAppearance;
 procedure SaveFilePanelAppearance(const AFileName: string;
   const AAppearance: TFilePanelAppearance);
@@ -669,6 +671,39 @@ begin
     Result.ButtonGlowColor := ReadColor(Ini, Section, 'ButtonGlowColor', Result.ButtonGlowColor);
     Result.PanelGlowWidth := ReadGlowWidth(Ini, 'PanelGlowWidth', Result.PanelGlowWidth);
     Result.ButtonGlowWidth := ReadGlowWidth(Ini, 'ButtonGlowWidth', Result.ButtonGlowWidth);
+  finally
+    Ini.Free;
+  end;
+end;
+
+procedure SaveBookmarkMenuSettings(const AFileName: string;
+  const ASettings: TBookmarkMenuSettings);
+var
+  Ini: TMemIniFile;
+begin
+  Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
+  try
+    TDirectory.CreateDirectory(ExtractFileDir(AFileName));
+    Ini.WriteInteger(Section, 'MaxWidth', ASettings.MaxWidth);
+    Ini.WriteInteger(Section, 'MaxTopButtonWidth', ASettings.MaxTopButtonWidth);
+    Ini.WriteInteger(Section, 'MaxRows', ASettings.MaxRows);
+    Ini.WriteInteger(Section, 'RowHeight', ASettings.RowHeight);
+    Ini.WriteBool(Section, 'ButtonOutline', ASettings.ButtonOutline);
+    Ini.WriteInteger(Section, 'PanelGap', ASettings.PanelGap);
+    Ini.WriteInteger(Section, 'ButtonGap', ASettings.ButtonGap);
+    Ini.WriteInteger(Section, 'PaddingTop', ASettings.PaddingTop);
+    Ini.WriteInteger(Section, 'PaddingBottom', ASettings.PaddingBottom);
+    Ini.WriteInteger(Section, 'PaddingLeft', ASettings.PaddingLeft);
+    Ini.WriteInteger(Section, 'PaddingRight', ASettings.PaddingRight);
+    Ini.WriteString(Section, 'PanelGlowColor', '#' +
+      IntToHex(ASettings.PanelGlowColor, 8));
+    Ini.WriteString(Section, 'ButtonGlowColor', '#' +
+      IntToHex(ASettings.ButtonGlowColor, 8));
+    Ini.WriteString(Section, 'PanelGlowWidth',
+      FloatToStr(ASettings.PanelGlowWidth, TFormatSettings.Invariant));
+    Ini.WriteString(Section, 'ButtonGlowWidth',
+      FloatToStr(ASettings.ButtonGlowWidth, TFormatSettings.Invariant));
+    Ini.UpdateFile;
   finally
     Ini.Free;
   end;

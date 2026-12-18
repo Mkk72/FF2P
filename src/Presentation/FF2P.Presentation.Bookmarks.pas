@@ -81,6 +81,7 @@ type
   end;
 
 function DefaultBookmarkMenuSettings: TBookmarkMenuSettings;
+function SameBookmarkMenuSettings(const ALeft, ARight: TBookmarkMenuSettings): Boolean;
 function BookmarkTopButtonWidth(ATextWidth, ALeftMargin, ARightMargin, AMaximum: Single): Single;
 function BookmarkTopButtonsSpan(const AWidths: TArray<Single>; const ASettings: TBookmarkMenuSettings): Single;
 function BookmarkMenuWidth(ATextWidth, AMinimum, AMaximum: Single): Single;
@@ -127,6 +128,25 @@ begin
   Result.ButtonGlowColor := $FFFFD338;
   Result.PanelGlowWidth := 0.55;
   Result.ButtonGlowWidth := 0.30;
+end;
+
+function SameBookmarkMenuSettings(const ALeft, ARight: TBookmarkMenuSettings): Boolean;
+begin
+  Result := (ALeft.MaxWidth = ARight.MaxWidth) and
+    (ALeft.MaxTopButtonWidth = ARight.MaxTopButtonWidth) and
+    (ALeft.MaxRows = ARight.MaxRows) and
+    (ALeft.RowHeight = ARight.RowHeight) and
+    (ALeft.PanelGap = ARight.PanelGap) and
+    (ALeft.ButtonGap = ARight.ButtonGap) and
+    (ALeft.PaddingTop = ARight.PaddingTop) and
+    (ALeft.PaddingBottom = ARight.PaddingBottom) and
+    (ALeft.PaddingLeft = ARight.PaddingLeft) and
+    (ALeft.PaddingRight = ARight.PaddingRight) and
+    (ALeft.ButtonOutline = ARight.ButtonOutline) and
+    (ALeft.PanelGlowColor = ARight.PanelGlowColor) and
+    (ALeft.ButtonGlowColor = ARight.ButtonGlowColor) and
+    (ALeft.PanelGlowWidth = ARight.PanelGlowWidth) and
+    (ALeft.ButtonGlowWidth = ARight.ButtonGlowWidth);
 end;
 
 function BookmarkTopButtonWidth(ATextWidth, ALeftMargin, ARightMargin, AMaximum: Single): Single;

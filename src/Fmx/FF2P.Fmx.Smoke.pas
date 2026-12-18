@@ -2747,6 +2747,7 @@ var
   AppliedDirectoryHistory: TDirectoryHistorySettings;
   AppliedDirectoryWatch: TDirectoryWatchSettings;
   AppliedArchive: TArchiveSettings;
+  AppliedBookmarks: TBookmarkMenuSettings;
   AppliedUiFonts: TUiFontSettings;
   AppliedConfirmations: TConfirmationSettings;
   AppliedLanguage: string;
@@ -2756,7 +2757,7 @@ var
   KeyChar: WideChar;
   Changes, ViewChanges, ColorChanges, FormatChanges, GeneralChanges, ExternalChanges,
     DirectoryHistoryChanges, DirectoryWatchChanges, ArchiveChanges, LanguageChanges,
-    ConfirmationChanges, UiFontChanges: Integer;
+    ConfirmationChanges, UiFontChanges, BookmarkChanges: Integer;
   Theme: TAppTheme;
   CustomFonts: TUiFontSettings;
   PanelFrame: TFilePanelFrame;
@@ -2782,6 +2783,7 @@ begin
   LanguageChanges := 0;
   ConfirmationChanges := 0;
   AppliedLanguage := '';
+  BookmarkChanges := 0;
   Bindings := Default(TSettingsBindings);
   Bindings.Bars := Initial;
   Bindings.Confirmations := DefaultConfirmationSettings;
@@ -2794,6 +2796,7 @@ begin
   Bindings.DirectoryHistory := DefaultDirectoryHistorySettings;
   Bindings.DirectoryWatch := DefaultDirectoryWatchSettings;
   Bindings.Archive := DefaultArchiveSettings;
+  Bindings.BookmarkMenus := DefaultBookmarkMenuSettings;
   Bindings.UiFonts := DefaultUiFontSettings;
   Bindings.LanguageCode := 'en';
   SetLength(Bindings.LanguageOptions, 2);
@@ -2818,6 +2821,12 @@ begin
     begin
       AppliedAppearance := ANewAppearance;
       Inc(ColorChanges);
+    end;
+  Bindings.OnBookmarkMenusChanged :=
+    procedure(ANewSettings: TBookmarkMenuSettings)
+    begin
+      AppliedBookmarks := ANewSettings;
+      Inc(BookmarkChanges);
     end;
   Bindings.OnUiFontsChanged :=
     procedure(ASettings: TUiFontSettings)
@@ -2983,6 +2992,13 @@ begin
       (not AppliedAppearance.InverseSelection) and
       AppliedAppearance.UseSystemCursor,
       'colors page applies inverse cursor and selection modes');
+    Dialog.BookmarkPanelColorBox.Color := TAlphaColor($FF234567);
+    Dialog.BookmarkButtonColorBox.Color := TAlphaColor($FF765432);
+    Dialog.ColorsChange(Dialog.BookmarkPanelColorBox);
+    Check((BookmarkChanges >= 1) and
+      (AppliedBookmarks.PanelGlowColor = $FF234567) and
+      (AppliedBookmarks.ButtonGlowColor = $FF765432),
+      'colors page applies bookmark glow colors');
     Dialog.RowColorMaskEdit.Text := '*.pas';
     Dialog.RowColorScopeCombo.ItemIndex := 1;
     Dialog.RowColorColorBox.Color := TAlphaColor($FF205060);

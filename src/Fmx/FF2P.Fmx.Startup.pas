@@ -684,6 +684,7 @@ begin
     end;
   end;
   WorkspaceForm.ApplyLanguage(Language);
+  WorkspaceForm.SetBookmarkMenuSettings(MenuSettings);
   WorkspaceForm.SetAppearance(Appearance);
   WorkspaceForm.SetFormatSettings(FileFormats);
   WorkspaceForm.SetGeneralSettings(GeneralSettings);

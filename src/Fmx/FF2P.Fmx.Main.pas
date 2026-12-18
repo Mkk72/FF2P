@@ -27,6 +27,7 @@ uses
   FF2P.Presentation.Workspace,
   FF2P.Presentation.FilePanel,
   FF2P.Presentation.FileView,
+  FF2P.Presentation.Bookmarks,
   FF2P.Presentation.Fonts,
   FF2P.Presentation.Settings,
   FF2P.Presentation.MultiRename,
@@ -111,6 +112,7 @@ type
     FDirectoryHistory: TDirectoryHistorySettings;
     FDirectoryWatch: TDirectoryWatchSettings;
     FArchiveSettings: TArchiveSettings;
+    FBookmarkMenuSettings: TBookmarkMenuSettings;
     FMultiRenameExecutor: IMultiRenameExecutor;
     FMultiRenameTemplates: TArray<TMultiRenameTemplate>;
     FAltSearchList: TControl;
@@ -120,6 +122,7 @@ type
     FBars: TWorkspaceBars;
     FCommandBarHeight: Single;
     procedure ApplyTheme;
+    procedure ApplyBookmarkMenuSettings;
     procedure ApplyWorkspaceBars;
     procedure UpdateBottomCommandLayout;
     procedure UpdateStatusVisibility;
@@ -169,6 +172,7 @@ type
     procedure ShowCommandStatus(const AText: string);
     procedure RepaintPanels;
     procedure SetAppearance(const AAppearance: TFilePanelAppearance);
+    procedure SetBookmarkMenuSettings(const ASettings: TBookmarkMenuSettings);
     procedure SetFormatSettings(const AFormat: TFileFormatSettings);
     procedure SetGeneralSettings(const ASettings: TGeneralSettings);
     procedure SetDirectoryHistorySettings(const ASettings: TDirectoryHistorySettings);
@@ -352,6 +356,7 @@ begin
   FDirectoryHistory := DefaultDirectoryHistorySettings;
   FDirectoryWatch := DefaultDirectoryWatchSettings;
   FArchiveSettings := DefaultArchiveSettings;
+  FBookmarkMenuSettings := DefaultBookmarkMenuSettings;
   FUiFontSettings := DefaultUiFontSettings;
   FBars := DefaultWorkspaceBars;
   FCommandBarHeight := 32;
@@ -794,6 +799,13 @@ begin
   FAppearance := AAppearance;
 end;
 
+procedure TWorkspaceForm.SetBookmarkMenuSettings(
+  const ASettings: TBookmarkMenuSettings);
+begin
+  FBookmarkMenuSettings := ASettings;
+  ApplyBookmarkMenuSettings;
+end;
+
 procedure TWorkspaceForm.SetFormatSettings(const AFormat: TFileFormatSettings);
 var
   Id: string;
@@ -1043,6 +1055,25 @@ begin
       Frame.ApplyAppearance(FAppearance);
 end;
 
+procedure TWorkspaceForm.ApplyBookmarkMenuSettings;
+  procedure Visit(AObject: TFmxObject);
+  var
+    Index: Integer;
+    Child: TFmxObject;
+  begin
+    if AObject is TBookmarkBarFrame then
+      TBookmarkBarFrame(AObject).ApplyMenuSettings(FBookmarkMenuSettings);
+    for Index := 0 to AObject.ChildrenCount - 1 do
+    begin
+      Child := AObject.Children[Index];
+      if Assigned(Child) then
+        Visit(Child);
+    end;
+  end;
+begin
+  Visit(Self);
+end;
+
 procedure TWorkspaceForm.ShowSettingsDialog;
 var
   Dialog: TSettingsForm;
@@ -1073,6 +1104,7 @@ begin
   Bindings.DirectoryHistory := FDirectoryHistory;
   Bindings.DirectoryWatch := FDirectoryWatch;
   Bindings.Archive := FArchiveSettings;
+  Bindings.BookmarkMenus := FBookmarkMenuSettings;
   Bindings.UiFonts := FUiFontSettings;
   if SettingsFile <> '' then
     Bindings.LanguageCode := LoadUiLanguageCode(SettingsFile)
@@ -1149,6 +1181,14 @@ begin
       if FSettingsDirectory <> '' then
         SaveFilePanelAppearance(TPath.Combine(FSettingsDirectory, 'ff2p.ini'),
           FAppearance);
+    end;
+  Bindings.OnBookmarkMenusChanged :=
+    procedure(ANewMenus: TBookmarkMenuSettings)
+    begin
+      FBookmarkMenuSettings := ANewMenus;
+      if SettingsFile <> '' then
+        SaveBookmarkMenuSettings(SettingsFile, FBookmarkMenuSettings);
+      ApplyBookmarkMenuSettings;
     end;
   Bindings.OnFileFormatsChanged :=
     procedure(AFormats: TFileFormatSettings)

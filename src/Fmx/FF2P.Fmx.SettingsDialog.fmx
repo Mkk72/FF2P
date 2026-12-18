@@ -1643,6 +1643,74 @@ object SettingsForm: TSettingsForm
                 TextSettings.WordWrap = True
                 Text = 'First matching rule sets the row background. Use a mask like *.txt.'
               end
+              object BookmarkColorsGroup: TLabel
+                Align = Top
+                Size.Height = 26.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 12.000000000000000000
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.Font.Style = [fsBold]
+                TextSettings.FontColor = xFF2563EB
+                TextSettings.VertAlign = Center
+                Text = 'Bookmark glow'
+              end
+              object BookmarkColorsDivider: TRectangle
+                Align = Top
+                Size.Height = 1.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 2.000000000000000000
+                Margins.Bottom = 8.000000000000000000
+                Fill.Color = xFFE7ECF3
+                Stroke.Kind = None
+              end
+              object BookmarkPanelColorLabel: TLabel
+                Align = Top
+                Size.Height = 38.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 12.000000000000000000
+                TextSettings.FontColor = xFF1F2D48
+                TextSettings.VertAlign = Center
+                Text = 'Bookmark panel glow'
+              end
+              object BookmarkPanelColorBox: TComboColorBox
+                Align = Top
+                Size.Height = 28.000000000000000000
+                Size.PlatformDefault = False
+                Color = xFF858585
+                UseAlpha = True
+                OnChange = ColorsChange
+              end
+              object BookmarkButtonColorLabel: TLabel
+                Align = Top
+                Size.Height = 38.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 12.000000000000000000
+                TextSettings.FontColor = xFF1F2D48
+                TextSettings.VertAlign = Center
+                Text = 'Bookmark button glow'
+              end
+              object BookmarkButtonColorBox: TComboColorBox
+                Align = Top
+                Size.Height = 28.000000000000000000
+                Size.PlatformDefault = False
+                Color = xFFFFD338
+                UseAlpha = True
+                OnChange = ColorsChange
+              end
+              object BookmarkColorsHint: TLabel
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 6.000000000000000000
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.FontColor = xFF6B7788
+                TextSettings.WordWrap = True
+                Text = 'Glow colors of bookmark panels and buttons.'
+              end
               object ColorHint: TLabel
                 Align = Top
                 Size.Height = 36.000000000000000000
