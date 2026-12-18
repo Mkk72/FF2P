@@ -29,7 +29,6 @@ type
     function ContainsIndex(AIndex: Integer): Boolean;
     function CanMark(AIndex: Integer): Boolean;
     function MarkedLocations: TArray<TFileLocation>;
-    procedure MarkLocations(const ALocations: TArray<TFileLocation>);
     procedure EndRange;
   public
     constructor Create;
@@ -43,6 +42,7 @@ type
     procedure Invert(AScope: TSelectionScope);
     procedure MarkMask(const APattern: string; AValue: Boolean; AScope: TSelectionScope);
     procedure MarkMatching(ACriterion: TEntryCriterion; AValue: Boolean; AScope: TSelectionScope);
+    procedure MarkLocations(const ALocations: TArray<TFileLocation>);
     procedure Save;
     procedure Restore;
     function CaptureSnapshot: TFileSelectionSnapshot;

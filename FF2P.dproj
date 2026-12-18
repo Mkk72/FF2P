@@ -22,6 +22,7 @@
     <DCCReference Include="tests\smoke\FF2P.Smoke.Temp.pas"/>
     <DCCReference Include="src\Core\FF2P.Core.FileCommandContext.pas"/>
     <DCCReference Include="src\Core\FF2P.Core.FileCommands.pas"/>
+    <DCCReference Include="src\Core\FF2P.Core.FileCompare.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.Paths.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.FileSources.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.ShellProgress.pas"/>

@@ -192,6 +192,7 @@ type
     function IsActive: Boolean;
     procedure Select(AIndex: Integer);
     procedure TrackCursor(AIndex: Integer);
+    procedure MarkLocations(const ALocations: TArray<TFileLocation>);
     procedure ConfigureSelection(const AView: ISelectionView);
     procedure ConfigureSelectionProfile(const ABindings: TArray<TSkinBinding>);
     procedure OpenSelected;
@@ -1163,6 +1164,13 @@ end;
 procedure TFilePanelPresenter.TrackCursor(AIndex: Integer);
 begin
   FSelection.TrackCursor(AIndex);
+end;
+
+procedure TFilePanelPresenter.MarkLocations(const ALocations: TArray<TFileLocation>);
+begin
+  FSelection.MarkLocations(ALocations);
+  if Assigned(FSelectionPresenter) then
+    FSelectionPresenter.Refresh;
 end;
 
 procedure TFilePanelPresenter.ConfigureSelection(const AView: ISelectionView);

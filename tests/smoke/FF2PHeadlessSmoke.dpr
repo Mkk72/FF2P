@@ -13,6 +13,7 @@ uses
   FF2P.Core.CommandRegistry in '..\..\src\Core\FF2P.Core.CommandRegistry.pas',
   FF2P.Core.FileCommandContext in '..\..\src\Core\FF2P.Core.FileCommandContext.pas',
   FF2P.Core.FileCommands in '..\..\src\Core\FF2P.Core.FileCommands.pas',
+  FF2P.Core.FileCompare in '..\..\src\Core\FF2P.Core.FileCompare.pas',
   FF2P.Core.Archives in '..\..\src\Core\FF2P.Core.Archives.pas',
   FF2P.Core.ArchiveFileSystem in '..\..\src\Core\FF2P.Core.ArchiveFileSystem.pas',
   FF2P.Core.Lister in '..\..\src\Core\FF2P.Core.Lister.pas',

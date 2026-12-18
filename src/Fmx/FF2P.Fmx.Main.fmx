@@ -334,6 +334,11 @@ object WorkspaceForm: TWorkspaceForm
         Tag = 158
         OnClick = WorkspaceMenuClick
       end
+      object MenuCompareDirectories: TMenuItem
+        Text = 'Compare directories (Shift+F2)'
+        Tag = 172
+        OnClick = WorkspaceMenuClick
+      end
     end
     object MenuPlaces: TMenuItem
       Text = 'Places'

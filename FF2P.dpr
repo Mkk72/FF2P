@@ -8,6 +8,7 @@ uses
   FF2P.Smoke.Temp in 'tests\smoke\FF2P.Smoke.Temp.pas',
   FF2P.Core.FileCommandContext in 'src\Core\FF2P.Core.FileCommandContext.pas',
   FF2P.Core.FileCommands in 'src\Core\FF2P.Core.FileCommands.pas',
+  FF2P.Core.FileCompare in 'src\Core\FF2P.Core.FileCompare.pas',
   FF2P.Windows.Paths in 'src\Platform\Windows\FF2P.Windows.Paths.pas',
   FF2P.Windows.FileSources in 'src\Platform\Windows\FF2P.Windows.FileSources.pas',
   FF2P.Windows.ShellProgress in 'src\Platform\Windows\FF2P.Windows.ShellProgress.pas',

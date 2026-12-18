@@ -30,6 +30,7 @@ uses
   FF2P.Core.Archives,
   FF2P.Core.ArchiveFileSystem,
   FF2P.Core.Lister,
+  FF2P.Core.FileCompare,
   FF2P.Windows.Djvu,
   FF2P.Core.Operations,
   FF2P.Presentation.Workspace,
@@ -2889,6 +2890,48 @@ begin
   Writeln('DjVu Viewer Tests Found: 1; Passed: 1');
 end;
 
+procedure CheckFileCompare;
+var
+  LeftEntries, RightEntries: TArray<TFileEntry>;
+  Comparison: TFileCompareResult;
+
+  function Entry(const AName: string; ASize: Int64; ADate: TDateTime;
+    ADirectory: Boolean): TFileEntry;
+  begin
+    Result := Default(TFileEntry);
+    Result.Name := AName;
+    Result.Location.ProviderId := 'local';
+    Result.Location.Path := 'C:\compare\' + AName;
+    Result.SizeBytes := ASize;
+    Result.ModifiedAt := ADate;
+    Result.IsDirectory := ADirectory;
+  end;
+
+begin
+  LeftEntries := [
+    Entry('same.txt', 10, 1, False),
+    Entry('size.txt', 10, 1, False),
+    Entry('date.txt', 10, 1, False),
+    Entry('left.txt', 5, 1, False),
+    Entry('alpha.txt', 1, 1, False),
+    Entry('folder', 0, 1, True),
+    Entry('bothdir', 0, 1, True)];
+  RightEntries := [
+    Entry('same.txt', 10, 1, False),
+    Entry('size.txt', 11, 1, False),
+    Entry('date.txt', 10, 2, False),
+    Entry('right.txt', 5, 1, False),
+    Entry('alpha.log', 1, 1, False),
+    Entry('bothdir', 0, 1, True)];
+  Comparison := CompareFilePanels(LeftEntries, RightEntries);
+  Check((Comparison.DifferentCount = 2) and
+    (Comparison.LeftOnlyCount = 3) and
+    (Comparison.RightOnlyCount = 2) and
+    (Length(Comparison.Items) = 7),
+    'file panel comparison counts size/date/name/extension differences');
+  Writeln('File Compare Tests Found: 1; Passed: 1');
+end;
+
 procedure RunViewSmoke;
 var
   Tabs: TFolderTabs;
@@ -2989,6 +3032,7 @@ begin
   CheckArchiveFileSystem;
   CheckFileViewerCore;
   CheckDjVuViewer;
+  CheckFileCompare;
   CheckMultiRename;
   CheckKeyBindings;
   CheckSettingsSchema;

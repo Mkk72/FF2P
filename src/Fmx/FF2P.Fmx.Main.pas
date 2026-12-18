@@ -35,6 +35,7 @@ uses
   FF2P.Presentation.PathHistory,
   FF2P.Storage.MultiRenameTemplates,
   FF2P.Core.Archives,
+  FF2P.Core.FileCompare,
   FF2P.Core.Operations,
   FF2P.Presentation.CommandLine,
   FF2P.Presentation.Copy,
@@ -207,6 +208,7 @@ type
     procedure ConfigureQueuePanel(AFrame: TQueuePanelFrame);
     procedure SetQueuePanelVisible(AVisible: Boolean);
     procedure ShowCopyStatus(const AText: string);
+    procedure ComparePanels;
     function HandleSelectionMaskKey(AKey: Word; AAlt: Boolean): Boolean;
     function HandleModifierShortcut(const AShortcut: string;
       AShift: TShiftState): Boolean;
@@ -1520,6 +1522,50 @@ begin
       Exit(FHost.FilePanelForList(Frame.DetailGrid));
 end;
 
+procedure TWorkspaceForm.ComparePanels;
+var
+  Frame: TFilePanelFrame;
+  Active, Peer: TFilePanelPresenter;
+  LeftEntries, RightEntries: TArray<TFileEntry>;
+  Comparison: TFileCompareResult;
+  LeftMarks, RightMarks: TArray<TFileLocation>;
+  Index: Integer;
+begin
+  if BookmarkEditorArea.Visible or not Assigned(FHost) then
+    Exit;
+  Frame := FHost.ActiveFileFrame;
+  if not Assigned(Frame) then
+    Exit;
+  Active := FHost.FilePanelForList(Frame.DetailGrid);
+  if not Assigned(Active) then
+    Exit;
+  Peer := PeerPanelFor(Frame);
+  if not Assigned(Peer) then
+  begin
+    ShowCopyStatus(UiText(FMenuLanguage, 'compare.no_peer',
+      'A second file panel is required'));
+    Exit;
+  end;
+  LeftEntries := Active.AllEntries;
+  RightEntries := Peer.AllEntries;
+  Comparison := CompareFilePanels(LeftEntries, RightEntries);
+  LeftMarks := nil;
+  RightMarks := nil;
+  for Index := 0 to High(Comparison.Items) do
+  begin
+    if Comparison.Items[Index].HasLeft then
+      LeftMarks := LeftMarks + [Comparison.Items[Index].Left];
+    if Comparison.Items[Index].HasRight then
+      RightMarks := RightMarks + [Comparison.Items[Index].Right];
+  end;
+  Active.MarkLocations(LeftMarks);
+  Peer.MarkLocations(RightMarks);
+  ShowCopyStatus(Format(UiText(FMenuLanguage, 'compare.done',
+    'Compare: %d different, %d only left, %d only right'),
+    [Comparison.DifferentCount, Comparison.LeftOnlyCount,
+     Comparison.RightOnlyCount]));
+end;
+
 procedure TWorkspaceForm.RunArchiveOperation(const ADescription, ASuccessText: string;
   const AOperation: TFunc<TOperationOutcome>);
 var
@@ -1912,6 +1958,11 @@ begin
     ShowArchiveUnpackDialog;
     Exit(True);
   end
+  else if AShortcut = 'Shift+F2' then
+  begin
+    ComparePanels;
+    Exit(True);
+  end
   else
     Result := Panel.SelectionPresenter.HandleKey(AShortcut);
 end;
@@ -2167,6 +2218,7 @@ begin
     169: OpenPlace('printers');
     170: OpenPlace('fonts');
     171: OpenPlace('network');
+    172: ComparePanels;
     13:
       begin
         Panel.ReturnToFiles;

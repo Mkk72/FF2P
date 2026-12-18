@@ -31,6 +31,7 @@
     <DCCReference Include="..\..\src\Core\FF2P.Core.CommandRegistry.pas"/>
     <DCCReference Include="..\..\src\Core\FF2P.Core.FileCommandContext.pas"/>
     <DCCReference Include="..\..\src\Core\FF2P.Core.FileCommands.pas"/>
+    <DCCReference Include="..\..\src\Core\FF2P.Core.FileCompare.pas"/>
     <DCCReference Include="..\..\src\Core\FF2P.Core.Archives.pas"/>
     <DCCReference Include="..\..\src\Core\FF2P.Core.ArchiveFileSystem.pas"/>
     <DCCReference Include="..\..\src\Core\FF2P.Core.Lister.pas"/>
