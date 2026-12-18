@@ -22,6 +22,8 @@ type
     Panel, Main, Dialog: TFontSpec;
     Menu, ActionBar, Drives, Bookmarks, QuickFolders: TFontSpec;
     Folders, Files: TFontSpec;
+    FolderName, FolderSize, FolderDate: TFontSpec;
+    FileName, FileType, FileSize, FileDate: TFontSpec;
     FileTypeRules: TArray<TFileTypeFontRule>;
     UseDpi: Boolean;
     Dpi: Integer;
@@ -37,6 +39,9 @@ function FontSpecText(const ASpec: TFontSpec): string;
 function NormalizeFontExtension(const AExtension: string): string;
 function FontSpecForFile(const ASettings: TUiFontSettings;
   const AExtension: string; AIsFolder: Boolean): TFontSpec;
+function FontSpecForFileColumn(const ASettings: TUiFontSettings;
+  const AExtension: string; AIsFolder: Boolean;
+  AColumnIndex: Integer): TFontSpec;
 
 implementation
 
@@ -61,6 +66,13 @@ begin
   Result.QuickFolders := Result.Main;
   Result.Folders := Result.Panel;
   Result.Files := Result.Panel;
+  Result.FolderName := Default(TFontSpec);
+  Result.FolderSize := Default(TFontSpec);
+  Result.FolderDate := Default(TFontSpec);
+  Result.FileName := Default(TFontSpec);
+  Result.FileType := Default(TFontSpec);
+  Result.FileSize := Default(TFontSpec);
+  Result.FileDate := Default(TFontSpec);
   Result.FileTypeRules := nil;
   Result.UseDpi := False;
   Result.Dpi := 96;
@@ -87,6 +99,13 @@ begin
     SameFontSpec(ALeft.QuickFolders, ARight.QuickFolders) and
     SameFontSpec(ALeft.Folders, ARight.Folders) and
     SameFontSpec(ALeft.Files, ARight.Files) and
+    SameFontSpec(ALeft.FolderName, ARight.FolderName) and
+    SameFontSpec(ALeft.FolderSize, ARight.FolderSize) and
+    SameFontSpec(ALeft.FolderDate, ARight.FolderDate) and
+    SameFontSpec(ALeft.FileName, ARight.FileName) and
+    SameFontSpec(ALeft.FileType, ARight.FileType) and
+    SameFontSpec(ALeft.FileSize, ARight.FileSize) and
+    SameFontSpec(ALeft.FileDate, ARight.FileDate) and
     (ALeft.UseDpi = ARight.UseDpi) and (ALeft.Dpi = ARight.Dpi) and
     (ALeft.FitDialogs = ARight.FitDialogs);
   if not Result or (Length(ALeft.FileTypeRules) <> Length(ARight.FileTypeRules)) then
@@ -129,6 +148,38 @@ begin
       (Rule.Font.Name <> '') and (Rule.Font.Size > 0) then
       Exit(Rule.Font);
   Result := ASettings.Files;
+end;
+
+function FontSpecForFileColumn(const ASettings: TUiFontSettings;
+  const AExtension: string; AIsFolder: Boolean;
+  AColumnIndex: Integer): TFontSpec;
+var
+  Base, Override: TFontSpec;
+begin
+  Base := FontSpecForFile(ASettings, AExtension, AIsFolder);
+  Override := DefaultFontSpec('', 0);
+  if AIsFolder then
+  begin
+    case AColumnIndex of
+      0: Override := ASettings.FolderName;
+      2: Override := ASettings.FolderSize;
+      3: Override := ASettings.FolderDate;
+    end;
+  end
+  else
+  begin
+    case AColumnIndex of
+      0: Override := ASettings.FileName;
+      1: Override := ASettings.FileType;
+      2: Override := ASettings.FileSize;
+      3: Override := ASettings.FileDate;
+    end;
+  end;
+  if (Override.Name = '') or (Override.Size <= 0) then
+    Exit(Base);
+  Result := Override;
+  if Result.Color = 0 then
+    Result.Color := Base.Color;
 end;
 
 end.

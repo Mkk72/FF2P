@@ -139,7 +139,7 @@ const
   BarsSection = 'Bars';
   ConfirmationSection = 'Confirmations';
   FormatsSection = 'FileFormats';
-  UiFontsVersion = '3';
+  UiFontsVersion = '4';
 
 function LegacyUiFontDefaults: TUiFontSettings;
 begin
@@ -1279,6 +1279,33 @@ begin
     '#' + IntToHex(ASpec.Color, 8));
 end;
 
+function ReadOptionalUiFontSpec(AIni: TMemIniFile; const ASection,
+  APrefix: string): TFontSpec;
+begin
+  Result := Default(TFontSpec);
+  if AIni.ReadString(ASection, APrefix + 'Name', '').Trim = '' then
+    Exit;
+  Result.Name := AIni.ReadString(ASection, APrefix + 'Name', '').Trim;
+  Result.Size := EnsureRange(AIni.ReadInteger(ASection, APrefix + 'Size', 0),
+    6, 72);
+  Result.Bold := AIni.ReadBool(ASection, APrefix + 'Bold', False);
+  Result.Color := ReadColor(AIni, ASection, APrefix + 'Color', 0);
+end;
+
+procedure WriteOptionalUiFontSpec(AIni: TMemIniFile; const ASection,
+  APrefix: string; const ASpec: TFontSpec);
+begin
+  if (ASpec.Name = '') or (ASpec.Size <= 0) then
+  begin
+    AIni.WriteString(ASection, APrefix + 'Name', '');
+    AIni.WriteInteger(ASection, APrefix + 'Size', 0);
+    AIni.WriteBool(ASection, APrefix + 'Bold', False);
+    AIni.WriteString(ASection, APrefix + 'Color', '#00000000');
+    Exit;
+  end;
+  WriteUiFontSpec(AIni, ASection, APrefix, ASpec);
+end;
+
 function LoadUiFontSettings(const AFileName: string): TUiFontSettings;
 var
   Ini: TMemIniFile;
@@ -1319,6 +1346,13 @@ begin
       Result.Main);
     Result.Folders := ReadUiFontSpec(Ini, 'Fonts', 'Folders', Result.Panel);
     Result.Files := ReadUiFontSpec(Ini, 'Fonts', 'Files', Result.Panel);
+    Result.FolderName := ReadOptionalUiFontSpec(Ini, 'Fonts', 'FolderName');
+    Result.FolderSize := ReadOptionalUiFontSpec(Ini, 'Fonts', 'FolderSize');
+    Result.FolderDate := ReadOptionalUiFontSpec(Ini, 'Fonts', 'FolderDate');
+    Result.FileName := ReadOptionalUiFontSpec(Ini, 'Fonts', 'FileName');
+    Result.FileType := ReadOptionalUiFontSpec(Ini, 'Fonts', 'FileType');
+    Result.FileSize := ReadOptionalUiFontSpec(Ini, 'Fonts', 'FileSize');
+    Result.FileDate := ReadOptionalUiFontSpec(Ini, 'Fonts', 'FileDate');
     Result.FileTypeRules := nil;
     Count := Ini.ReadInteger('FontRules', 'Count', 0);
     SetLength(Result.FileTypeRules, Count);
@@ -1376,6 +1410,13 @@ begin
     WriteUiFontSpec(Ini, 'Fonts', 'QuickFolders', ASettings.QuickFolders);
     WriteUiFontSpec(Ini, 'Fonts', 'Folders', ASettings.Folders);
     WriteUiFontSpec(Ini, 'Fonts', 'Files', ASettings.Files);
+    WriteOptionalUiFontSpec(Ini, 'Fonts', 'FolderName', ASettings.FolderName);
+    WriteOptionalUiFontSpec(Ini, 'Fonts', 'FolderSize', ASettings.FolderSize);
+    WriteOptionalUiFontSpec(Ini, 'Fonts', 'FolderDate', ASettings.FolderDate);
+    WriteOptionalUiFontSpec(Ini, 'Fonts', 'FileName', ASettings.FileName);
+    WriteOptionalUiFontSpec(Ini, 'Fonts', 'FileType', ASettings.FileType);
+    WriteOptionalUiFontSpec(Ini, 'Fonts', 'FileSize', ASettings.FileSize);
+    WriteOptionalUiFontSpec(Ini, 'Fonts', 'FileDate', ASettings.FileDate);
     Ini.WriteInteger('FontRules', 'Count', Length(ASettings.FileTypeRules));
     for Index := 0 to High(ASettings.FileTypeRules) do
     begin

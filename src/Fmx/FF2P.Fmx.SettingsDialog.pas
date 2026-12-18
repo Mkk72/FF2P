@@ -516,7 +516,7 @@ uses
 {$R *.fmx}
 
 const
-  FontTargetCount = 9;
+  FontTargetCount = 16;
   FontTargetKeys: array[0..FontTargetCount - 1] of string = (
     'settings.fonts.target.menu',
     'settings.fonts.target.action_bar',
@@ -524,7 +524,14 @@ const
     'settings.fonts.target.bookmarks',
     'settings.fonts.target.quick',
     'settings.fonts.target.folders',
+    'settings.fonts.target.folder_name',
+    'settings.fonts.target.folder_size',
+    'settings.fonts.target.folder_date',
     'settings.fonts.target.files',
+    'settings.fonts.target.file_name',
+    'settings.fonts.target.file_type',
+    'settings.fonts.target.file_size',
+    'settings.fonts.target.file_date',
     'settings.fonts.target.main',
     'settings.fonts.target.dialog');
   FontTargetDefaults: array[0..FontTargetCount - 1] of string = (
@@ -534,7 +541,14 @@ const
     'Bookmarks',
     'Quick folders',
     'Folder font',
+    'Folder name',
+    'Folder size',
+    'Folder date',
     'File font',
+    'File name',
+    'File type',
+    'File size',
+    'File date',
     'Main window',
     'Dialogs');
 
@@ -555,9 +569,37 @@ begin
     3: Result := ASettings.Bookmarks;
     4: Result := ASettings.QuickFolders;
     5: Result := ASettings.Folders;
-    6: Result := ASettings.Files;
-    7: Result := ASettings.Main;
-    8: Result := ASettings.Dialog;
+    6: if ASettings.FolderName.Name <> '' then
+         Result := ASettings.FolderName
+       else
+         Result := ASettings.Folders;
+    7: if ASettings.FolderSize.Name <> '' then
+         Result := ASettings.FolderSize
+       else
+         Result := ASettings.Folders;
+    8: if ASettings.FolderDate.Name <> '' then
+         Result := ASettings.FolderDate
+       else
+         Result := ASettings.Folders;
+    9: Result := ASettings.Files;
+    10: if ASettings.FileName.Name <> '' then
+          Result := ASettings.FileName
+        else
+          Result := ASettings.Files;
+    11: if ASettings.FileType.Name <> '' then
+          Result := ASettings.FileType
+        else
+          Result := ASettings.Files;
+    12: if ASettings.FileSize.Name <> '' then
+          Result := ASettings.FileSize
+        else
+          Result := ASettings.Files;
+    13: if ASettings.FileDate.Name <> '' then
+          Result := ASettings.FileDate
+        else
+          Result := ASettings.Files;
+    14: Result := ASettings.Main;
+    15: Result := ASettings.Dialog;
   else
     Result := ASettings.Files;
   end;
@@ -573,9 +615,16 @@ begin
     3: ASettings.Bookmarks := ASpec;
     4: ASettings.QuickFolders := ASpec;
     5: ASettings.Folders := ASpec;
-    6: ASettings.Files := ASpec;
-    7: ASettings.Main := ASpec;
-    8: ASettings.Dialog := ASpec;
+    6: ASettings.FolderName := ASpec;
+    7: ASettings.FolderSize := ASpec;
+    8: ASettings.FolderDate := ASpec;
+    9: ASettings.Files := ASpec;
+    10: ASettings.FileName := ASpec;
+    11: ASettings.FileType := ASpec;
+    12: ASettings.FileSize := ASpec;
+    13: ASettings.FileDate := ASpec;
+    14: ASettings.Main := ASpec;
+    15: ASettings.Dialog := ASpec;
   end;
 end;
 
