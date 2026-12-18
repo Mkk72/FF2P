@@ -77,6 +77,7 @@ type
     FKeys: TDictionary<Word, TProc>;
     FGesture: TBookmarkDragGesture;
     FPendingDragId: string;
+    FMenuX, FMenuY: Single;
     procedure BeginPendingDrag;
     procedure ClearInsertLine;
     procedure ShowRowInsertLine(const ALineRect: TRectF);
@@ -86,6 +87,7 @@ type
     function IdAt(ARow: Integer): string;
     function SelectedId: string;
     procedure CreateFolder;
+    procedure ReopenMenuAfterAction(Sender: TObject);
   public
     destructor Destroy; override;
     procedure CreateFolderNamed(const AName: string);
@@ -343,21 +345,44 @@ end;
 procedure TBookmarkEditPane.CreateFolderClick(Sender: TObject);
 begin
   CreateFolder;
+  ReopenMenuAfterAction(Sender);
 end;
 
 procedure TBookmarkEditPane.CopyClick(Sender: TObject);
 begin
   FPresenter.CopySelection(SelectedId, FPeerGroup());
+  ReopenMenuAfterAction(Sender);
 end;
 
 procedure TBookmarkEditPane.MoveClick(Sender: TObject);
 begin
   FPresenter.MoveSelection(SelectedId, FPeerGroup());
+  ReopenMenuAfterAction(Sender);
 end;
 
 procedure TBookmarkEditPane.DeleteClick(Sender: TObject);
 begin
   FPresenter.RemoveSelection(SelectedId);
+  ReopenMenuAfterAction(Sender);
+end;
+
+procedure TBookmarkEditPane.ReopenMenuAfterAction(Sender: TObject);
+var
+  IsMenuItem: Boolean;
+  X, Y: Single;
+begin
+  IsMenuItem := (Sender = CreateFolderItem) or (Sender = CopyItem) or
+    (Sender = MoveItem) or (Sender = DeleteItem);
+  if not IsMenuItem then
+    Exit;
+  X := FMenuX;
+  Y := FMenuY;
+  TThread.ForceQueue(nil,
+    procedure
+    begin
+      if Assigned(PaneMenu) and (X <> 0) and (Y <> 0) then
+        PaneMenu.Popup(X, Y);
+    end);
 end;
 
 procedure TBookmarkEditPane.DropOver(Sender: TObject; const Data: TDragObject; const Point: TPointF;
@@ -464,6 +489,8 @@ begin
     Row := Rows.RowByPoint(X, Y);
     if Row >= 0 then
       Rows.Row := Row;
+    FMenuX := Rows.LocalToScreen(PointF(X, Y)).X;
+    FMenuY := Rows.LocalToScreen(PointF(X, Y)).Y;
   end;
   FGesture.Arm('', X, Y);
   if Button = TMouseButton.mbLeft then
