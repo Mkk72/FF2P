@@ -126,6 +126,7 @@ type
     FHistoryWarning: string;
     FSelectedPaths: TArray<string>;
     FUpdatingModes: Boolean;
+    FPreviewHandler: TSearchPreviewHandler;
     FPreviewAction, FEditAction: IOperation<TSkinBinding, TNoOutput>;
     procedure InvokeResultAction(const AAction: IOperation<TSkinBinding, TNoOutput>);
     procedure LoadHistory;
@@ -145,6 +146,7 @@ type
       const AJobs: ISearchJobs; const ALanguage: IUiLanguage;
       const ATemplates: ISearchTemplateStore = nil; const AHistory: ISearchHistoryStore = nil);
     procedure ConfigureResultActions(const APreview, AEdit: IOperation<TSkinBinding, TNoOutput>);
+    procedure SetPreviewHandler(const AHandler: TSearchPreviewHandler);
     procedure SetSelectedPaths(const APaths: TArray<string>);
     function TrySelectedResult(out AEntry: TFileEntry): Boolean;
     function Results: TArray<TFileEntry>;
@@ -154,6 +156,7 @@ implementation
 
 uses
   System.SysUtils,
+  System.StrUtils,
   FF2P.Presentation.ExternalPrograms,
   FMX.Grid.Style;
 
@@ -605,8 +608,16 @@ procedure TSearchForm.ConfigureResultActions(const APreview, AEdit: IOperation<T
 begin
   FPreviewAction := APreview;
   FEditAction := AEdit;
-  PreviewButton.Enabled := Assigned(FPreviewAction) and PublishButton.Enabled;
+  PreviewButton.Enabled := (Assigned(FPreviewAction) or Assigned(FPreviewHandler)) and
+    PublishButton.Enabled;
   EditResultButton.Enabled := Assigned(FEditAction) and PublishButton.Enabled;
+end;
+
+procedure TSearchForm.SetPreviewHandler(const AHandler: TSearchPreviewHandler);
+begin
+  FPreviewHandler := AHandler;
+  PreviewButton.Enabled := (Assigned(FPreviewAction) or Assigned(FPreviewHandler)) and
+    PublishButton.Enabled;
 end;
 
 procedure TSearchForm.InvokeResultAction(const AAction: IOperation<TSkinBinding, TNoOutput>);
@@ -620,7 +631,27 @@ begin
 end;
 
 procedure TSearchForm.PreviewClick(Sender: TObject);
+var
+  Entry: TFileEntry;
+  Outcome: TOperationOutcome;
 begin
+  if not PreviewButton.Enabled then
+    Exit;
+  if Assigned(FPreviewHandler) then
+  begin
+    if not TrySelectedResult(Entry) then
+    begin
+      StatusText.Text := UiText(FLanguage, 'external.file_required',
+        'Place the cursor on a file');
+      Exit;
+    end;
+    Outcome := FPreviewHandler(Entry,
+      IfThen(ContentBox.IsChecked, ContentEdit.Text, ''),
+      ContentOptionsInput, CaseBox.IsChecked);
+    if Outcome.MessageText <> '' then
+      StatusText.Text := Outcome.MessageText;
+    Exit;
+  end;
   if PreviewButton.Enabled then
     InvokeResultAction(FPreviewAction);
 end;
@@ -693,7 +724,8 @@ begin
   StopButton.Enabled := False;
   PublishButton.Enabled := Length(AEntries) > 0;
   GoToFileButton.Enabled := PublishButton.Enabled;
-  PreviewButton.Enabled := Assigned(FPreviewAction) and PublishButton.Enabled;
+  PreviewButton.Enabled := (Assigned(FPreviewAction) or Assigned(FPreviewHandler)) and
+    PublishButton.Enabled;
   EditResultButton.Enabled := Assigned(FEditAction) and PublishButton.Enabled;
   FirstMissingRow := ResultsGrid.RowCount;
   if FirstMissingRow <> Length(AEntries) then

@@ -1,0 +1,91 @@
+object ViewerSearchForm: TViewerSearchForm
+  Caption = 'Search'
+  ClientWidth = 430.000000000000000000
+  ClientHeight = 190.000000000000000000
+  Position = ScreenCenter
+  object Layout: TLayout
+    Align = Client
+    Padding.Left = 10.000000000000000000
+    Padding.Top = 8.000000000000000000
+    Padding.Right = 10.000000000000000000
+    Padding.Bottom = 8.000000000000000000
+    object SearchPrompt: TLabel
+      Align = Top
+      Size.Height = 24.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Enter search string'
+      TextSettings.WordWrap = False
+    end
+    object SearchEdit: TEdit
+      Align = Top
+      Size.Height = 28.000000000000000000
+      Size.PlatformDefault = False
+    end
+    object Options: TFlowLayout
+      Align = Top
+      Position.Y = 60.000000000000000000
+      Size.Height = 70.000000000000000000
+      Size.PlatformDefault = False
+      HorizontalGap = 16.000000000000000000
+      VerticalGap = 4.000000000000000000
+      object WholeWordsBox: TCheckBox
+        Size.Width = 170.000000000000000000
+        Size.Height = 22.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Whole words only'
+      end
+      object CaseBox: TCheckBox
+        Size.Width = 170.000000000000000000
+        Size.Height = 22.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Match case'
+      end
+      object ReverseBox: TCheckBox
+        Size.Width = 170.000000000000000000
+        Size.Height = 22.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Reverse direction'
+      end
+      object HexBox: TCheckBox
+        Size.Width = 170.000000000000000000
+        Size.Height = 22.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'HEX code'
+      end
+      object RegexBox: TCheckBox
+        Size.Width = 170.000000000000000000
+        Size.Height = 22.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Regular expressions'
+      end
+    end
+    object Buttons: TFlowLayout
+      Align = Bottom
+      Size.Height = 30.000000000000000000
+      Size.PlatformDefault = False
+      HorizontalGap = 8.000000000000000000
+      object OkButton: TButton
+        Size.Width = 76.000000000000000000
+        Size.Height = 28.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'OK'
+        Default = True
+        ModalResult = 1
+      end
+      object CancelButton: TButton
+        Size.Width = 76.000000000000000000
+        Size.Height = 28.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Cancel'
+        Cancel = True
+        ModalResult = 2
+      end
+      object HelpButton: TButton
+        Size.Width = 76.000000000000000000
+        Size.Height = 28.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Help'
+      end
+    end
+  end
+end

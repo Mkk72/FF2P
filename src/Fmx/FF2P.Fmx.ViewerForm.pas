@@ -18,8 +18,11 @@ uses
   FMX.Graphics,
   FMX.Objects,
   FF2P.Core.Lister,
+  FF2P.Core.FileSearch,
+  FF2P.Core.SearchText,
   FF2P.Windows.Pdfium,
   FF2P.Windows.Djvu,
+  FF2P.Fmx.ViewerSearchForm,
   FF2P.Presentation.Language;
 
 type
@@ -52,16 +55,24 @@ type
     FPdfPage: Integer;
     FDjvu: TWindowsDjvuDocument;
     FDjvuPage: Integer;
+    FSearchText: string;
+    FSearchOptions: TContentSearchOptions;
+    FSearchMatchCase, FSearchReverse: Boolean;
     procedure ApplyLanguage;
     procedure LoadPage(AOffset: Int64);
     procedure RenderPdfPage(AIndex: Integer);
     procedure RenderDjvuPage(AIndex: Integer);
     procedure FillEncodingItems;
+    procedure OpenSearchDialog;
+    function FindText(AForward, AOpenDialogIfEmpty: Boolean): Boolean;
+    procedure HighlightSearchMatch(AIndex, ALength: Integer);
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
     function Attach(const ALanguage: IUiLanguage; const AFilePath,
       ADisplayPath: string): Boolean;
+    procedure SearchInitial(const AText: string;
+      const AOptions: TContentSearchOptions; AMatchCase: Boolean);
     property ErrorText: string read FErrorText;
   end;
 
@@ -74,6 +85,7 @@ begin
   inherited;
   OnClose := ViewerClose;
   OnKeyDown := ViewerKeyDown;
+  ContentMemo.OnKeyDown := ViewerKeyDown;
 end;
 
 destructor TViewerForm.Destroy;
@@ -133,6 +145,10 @@ begin
   FDjvu.Free;
   FDjvu := nil;
   FDjvuPage := 0;
+  FSearchText := '';
+  FSearchOptions := Default(TContentSearchOptions);
+  FSearchMatchCase := False;
+  FSearchReverse := False;
   FKind := ViewerFileKind(AFilePath);
   FileLabel.Text := ADisplayPath;
   EncodingCombo.ItemIndex := 0;
@@ -283,6 +299,124 @@ begin
     'Page %d of %d'), [FDjvuPage + 1, FDjvu.PageCount]);
 end;
 
+procedure TViewerForm.HighlightSearchMatch(AIndex, ALength: Integer);
+begin
+  ContentMemo.SelStart := AIndex;
+  ContentMemo.SelLength := ALength;
+  ContentMemo.SetFocus;
+end;
+
+procedure TViewerForm.OpenSearchDialog;
+var
+  Dialog: TViewerSearchForm;
+begin
+  if (FKind <> vfkText) or not Assigned(FViewer) then
+  begin
+    StatusLabel.Text := UiText(FLanguage, 'viewer.search.text_only',
+      'Search is available in text mode');
+    Exit;
+  end;
+  Dialog := TViewerSearchForm.Create(Self);
+  try
+    Dialog.Attach(FLanguage, FSearchText, FSearchOptions.WholeWords,
+      FSearchMatchCase, FSearchReverse, FSearchOptions.Hex, FSearchOptions.UseRegex);
+    if Dialog.ShowModal = mrOk then
+    begin
+      FSearchText := Dialog.SearchText;
+      FSearchOptions := Default(TContentSearchOptions);
+      FSearchOptions.WholeWords := Dialog.WholeWords;
+      FSearchOptions.UseRegex := Dialog.UseRegex;
+      FSearchOptions.Hex := Dialog.Hex;
+      FSearchMatchCase := Dialog.MatchCase;
+      FSearchReverse := Dialog.Reverse;
+      if FSearchText <> '' then
+        FindText(not FSearchReverse, False);
+    end;
+  finally
+    Dialog.Free;
+  end;
+end;
+
+function TViewerForm.FindText(AForward, AOpenDialogIfEmpty: Boolean): Boolean;
+var
+  MatchIndex, MatchLength, StartIndex: Integer;
+  PageStart: Int64;
+begin
+  Result := False;
+  if (FKind <> vfkText) or not Assigned(FViewer) or (FViewer.Mode <> vmText) then
+  begin
+    if AOpenDialogIfEmpty then
+      StatusLabel.Text := UiText(FLanguage, 'viewer.search.text_only',
+        'Search is available in text mode');
+    Exit;
+  end;
+  if FSearchText = '' then
+  begin
+    if AOpenDialogIfEmpty then
+      OpenSearchDialog;
+    Exit;
+  end;
+  if AForward then
+  begin
+    StartIndex := ContentMemo.SelStart + ContentMemo.SelLength;
+    while True do
+    begin
+      if FindTextMatch(ContentMemo.Text, FSearchText, FSearchOptions,
+        FSearchMatchCase, StartIndex, False, MatchIndex, MatchLength) then
+      begin
+        HighlightSearchMatch(MatchIndex, MatchLength);
+        Result := True;
+        Exit;
+      end;
+      if FNextOffset <= FOffset then
+        Break;
+      LoadPage(FNextOffset);
+      StartIndex := 0;
+    end;
+  end
+  else
+  begin
+    if ContentMemo.SelLength > 0 then
+      StartIndex := ContentMemo.SelStart
+    else
+      StartIndex := Length(ContentMemo.Text);
+    while True do
+    begin
+      if FindTextMatch(ContentMemo.Text, FSearchText, FSearchOptions,
+        FSearchMatchCase, StartIndex, True, MatchIndex, MatchLength) then
+      begin
+        HighlightSearchMatch(MatchIndex, MatchLength);
+        Result := True;
+        Exit;
+      end;
+      if FOffset <= 0 then
+        Break;
+      PageStart := FOffset - FViewer.PageSize;
+      if PageStart < 0 then
+        PageStart := 0;
+      LoadPage(PageStart);
+      StartIndex := Length(ContentMemo.Text);
+    end;
+  end;
+  StatusLabel.Text := UiText(FLanguage, 'viewer.search.not_found',
+    'Text not found');
+end;
+
+procedure TViewerForm.SearchInitial(const AText: string;
+  const AOptions: TContentSearchOptions; AMatchCase: Boolean);
+begin
+  FSearchText := AText;
+  FSearchOptions := AOptions;
+  FSearchMatchCase := AMatchCase;
+  FSearchReverse := False;
+  if (FKind = vfkText) and Assigned(FViewer) and (FSearchText <> '') then
+  begin
+    ContentMemo.SelStart := 0;
+    ContentMemo.SelLength := 0;
+    FindText(True, False);
+  end;
+end;
+
 procedure TViewerForm.LoadPage(AOffset: Int64);
 var
   Page: TViewerPage;
@@ -389,6 +523,21 @@ begin
   begin
     Key := 0;
     Close;
+  end
+  else if Key = vkF7 then
+  begin
+    Key := 0;
+    OpenSearchDialog;
+  end
+  else if Key = vkF3 then
+  begin
+    Key := 0;
+    FindText(True, True);
+  end
+  else if Key = vkF5 then
+  begin
+    Key := 0;
+    FindText(False, True);
   end
   else if Key = vkPrior then
   begin

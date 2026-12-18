@@ -459,6 +459,59 @@ begin
       end, AWrite, EmptyMessage, SuccessMessage));
 end;
 
+function OpenViewerFile(const ALanguage: IUiLanguage; const ASettingsName,
+  ALocalPath, ADisplayPath, ASearchText: string;
+  const ASearchOptions: TContentSearchOptions; AMatchCase: Boolean;
+  out AError: string): Boolean;
+var
+  Viewer: TViewerForm;
+  ViewerSettings: TExternalProgramSettings;
+  Launcher: IExternalProgramLauncher;
+  LaunchOutcome: TOperationOutcome;
+  InternalError: string;
+begin
+  AError := '';
+  Viewer := nil;
+  InternalError := '';
+  ViewerSettings := LoadExternalProgramSettings(ASettingsName);
+  if ViewerSettings.InternalViewer and IsInternalViewerSupported(ALocalPath) then
+  begin
+    try
+      Viewer := TViewerForm.Create(Application);
+      if Viewer.Attach(ALanguage, ALocalPath, ADisplayPath) then
+      begin
+        if ASearchText <> '' then
+          Viewer.SearchInitial(ASearchText, ASearchOptions, AMatchCase);
+        Viewer.Show;
+        Exit(True);
+      end;
+      InternalError := Viewer.ErrorText;
+      Viewer.Free;
+      Viewer := nil;
+    except
+      on Error: Exception do
+      begin
+        Viewer.Free;
+        Viewer := nil;
+        InternalError := Error.Message;
+      end;
+    end;
+  end;
+  Launcher := TWindowsExternalProgramLauncher.Create(ExtractFileDir(ParamStr(0)));
+  LaunchOutcome := Launcher.Launch(ViewerSettings.Viewer, LocalLocation(ALocalPath));
+  if LaunchOutcome.Status = osSucceeded then
+    Exit(True);
+  AError := LaunchOutcome.MessageText;
+  if InternalError <> '' then
+  begin
+    if AError <> '' then
+      AError := InternalError + '; ' + AError
+    else
+      AError := InternalError;
+  end;
+  Result := False;
+end;
+
 procedure ConfigureExternalPrograms(AForm: TWorkspaceForm; AHost: TFrameHost;
   AActions: TCommandRegistry<TSkinBinding, TNoOutput>; const ASettingsName: string;
   const ALanguage: IUiLanguage; const AArchiveCatalog: IArchiveCatalog);
@@ -608,6 +661,19 @@ begin
               LoadExternalProgramPaths(ASettingsName, Viewer, Editor);
               Result := Editor;
             end, NoFile));
+        Dialog.SetPreviewHandler(
+          function(const AEntry: TFileEntry; const AText: string;
+            const AOptions: TContentSearchOptions;
+            AMatchCase: Boolean): TOperationOutcome
+          var
+            ErrorText: string;
+          begin
+            if OpenViewerFile(Language, ASettingsName, AEntry.Location.Path,
+              AEntry.Location.Path, AText, AOptions, AMatchCase, ErrorText) then
+              Result := TOperationOutcome.Create(osSucceeded)
+            else
+              Result := TOperationOutcome.Create(osFailed, ErrorText);
+          end);
         Action := Dialog.ShowModal;
         if Action = mrOk then
         begin

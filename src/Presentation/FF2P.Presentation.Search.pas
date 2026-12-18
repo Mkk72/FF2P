@@ -65,6 +65,9 @@ type
 
   TSearchCompletion = reference to procedure(const AOutcome: TOperationOutcome;
     const AEntries: TArray<TFileEntry>);
+  TSearchPreviewHandler = reference to function(const AEntry: TFileEntry;
+    const AText: string; const AOptions: TContentSearchOptions;
+    AMatchCase: Boolean): TOperationOutcome;
 
   ISearchJobs = interface
     procedure Submit(const AQuery: TFileSearchRequest; const ACancellation: IOperationCancellation;

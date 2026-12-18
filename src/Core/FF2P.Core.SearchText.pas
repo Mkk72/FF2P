@@ -9,6 +9,9 @@ uses
 function DefaultContentSearchOptions: TContentSearchOptions;
 function MatchesContentBytes(const AData: TBytes; const APattern: string;
   const AOptions: TContentSearchOptions; AMatchCase: Boolean): Boolean;
+function FindTextMatch(const AText, APattern: string;
+  const AOptions: TContentSearchOptions; AMatchCase: Boolean; AStart: Integer;
+  AReverse: Boolean; out AIndex, ALength: Integer): Boolean;
 
 implementation
 
@@ -88,6 +91,17 @@ begin
   Result := True;
 end;
 
+function HexPatternText(const AText: string; out AValue: string): Boolean;
+var
+  Bytes: TBytes;
+begin
+  AValue := '';
+  if not HexPatternBytes(AText, Bytes) then
+    Exit(False);
+  AValue := TEncoding.Default.GetString(Bytes);
+  Result := True;
+end;
+
 function BytesContain(const AData, ANeedle: TBytes): Boolean;
 var
   Index, NeedleIndex: Integer;
@@ -151,6 +165,61 @@ begin
       Break;
   end;
   Result := Matched;
+end;
+
+function FindTextMatch(const AText, APattern: string;
+  const AOptions: TContentSearchOptions; AMatchCase: Boolean; AStart: Integer;
+  AReverse: Boolean; out AIndex, ALength: Integer): Boolean;
+var
+  Pattern, PlainPattern: string;
+  Options: TRegExOptions;
+  Matches: TMatchCollection;
+  Match: TMatch;
+  Position, MatchStart, MatchLength: Integer;
+begin
+  AIndex := 0;
+  ALength := 0;
+  Result := False;
+  if APattern = '' then
+    Exit;
+  PlainPattern := APattern;
+  if AOptions.Hex and not HexPatternText(APattern, PlainPattern) then
+    Exit;
+  Options := [roSingleLine];
+  if not AMatchCase then
+    Options := Options + [roIgnoreCase];
+  if AOptions.UseRegex and not AOptions.Hex then
+    Pattern := PlainPattern
+  else
+    Pattern := TRegEx.Escape(PlainPattern);
+  if AOptions.WholeWords then
+    Pattern := '(?<!\w)(?:' + Pattern + ')(?!\w)';
+  Matches := TRegEx.Matches(AText, Pattern, Options);
+  MatchStart := -1;
+  MatchLength := 0;
+  for Match in Matches do
+  begin
+    Position := Match.Index - 1;
+    if AReverse then
+    begin
+      if Position < AStart then
+      begin
+        MatchStart := Position;
+        MatchLength := Match.Length;
+      end;
+    end
+    else if Position >= AStart then
+    begin
+      MatchStart := Position;
+      MatchLength := Match.Length;
+      Break;
+    end;
+  end;
+  if MatchStart < 0 then
+    Exit;
+  AIndex := MatchStart;
+  ALength := MatchLength;
+  Result := True;
 end;
 
 end.

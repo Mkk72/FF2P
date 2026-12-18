@@ -3434,6 +3434,8 @@ var
   Success: TOperationOutcome;
   Key: Word;
   KeyChar: WideChar;
+  PreviewPath, PreviewText: string;
+  PreviewOptions: TContentSearchOptions;
 begin
   First := Default(TFileEntry);
   Second := Default(TFileEntry);
@@ -3492,10 +3494,26 @@ begin
     Dialog.GoToFileButton.OnClick(Dialog.GoToFileButton);
     Check((Dialog.ModalResult = mrRetry) and Dialog.TrySelectedResult(Selected) and
       (Selected.Location.Path = First.Location.Path), 'go to file returns the result retained after Stop');
+    Dialog.SetPreviewHandler(
+      function(const AEntry: TFileEntry; const AText: string;
+        const AOptions: TContentSearchOptions;
+        AMatchCase: Boolean): TOperationOutcome
+      begin
+        PreviewPath := AEntry.Location.Path;
+        PreviewText := AText;
+        PreviewOptions := AOptions;
+        Result := TOperationOutcome.Create(osSucceeded);
+      end);
+    Dialog.ContentBox.IsChecked := True;
+    Dialog.ContentEdit.Text := 'needle';
+    Dialog.ResultsGrid.Row := 0;
+    Dialog.PreviewClick(Dialog.PreviewButton);
+    Check((PreviewPath = First.Location.Path) and (PreviewText = 'needle'),
+      'search preview handler receives the selected result and the searched text');
   finally
     Dialog.Free;
   end;
-  WriteSmokeLine('Live Search Dialog Tests Found: 7; Passed: 7');
+  WriteSmokeLine('Live Search Dialog Tests Found: 8; Passed: 8');
 end;
 
 function SearchHistoryRowFits(ATabs, ALabel, AEdit, AButton: TControl): Boolean;
@@ -4322,6 +4340,9 @@ var
   Surface: TBitmapSurface;
   Stream: TMemoryStream;
   Bytes: TBytes;
+  SearchOptions: TContentSearchOptions;
+  Key: Word;
+  KeyChar: WideChar;
 begin
   Root := TPath.Combine(ASmokeRoot, 'viewer form');
   TDirectory.CreateDirectory(Root);
@@ -4346,6 +4367,27 @@ begin
     Check(Viewer.Attach(nil, Path, Path) and
       (Viewer.ContentMemo.Text = #$041F#$0440#$0438#$0432#$0435#$0442),
       'internal viewer form shows Unicode text');
+  finally
+    Viewer.Free;
+  end;
+  TFile.WriteAllText(Path, 'alpha needle beta needle', TEncoding.ASCII);
+  Viewer := TViewerForm.Create(Application);
+  try
+    Check(Viewer.Attach(nil, Path, Path), 'internal viewer opens a searchable text');
+    SearchOptions := Default(TContentSearchOptions);
+    Viewer.SearchInitial('needle', SearchOptions, False);
+    Check((Viewer.ContentMemo.SelStart = 6) and (Viewer.ContentMemo.SelLength = 6),
+      'internal viewer highlights the first initial search match');
+    Key := vkF3;
+    KeyChar := #0;
+    Viewer.ViewerKeyDown(Viewer, Key, KeyChar, []);
+    Check((Key = 0) and (Viewer.ContentMemo.SelStart = 18) and
+      (Viewer.ContentMemo.SelLength = 6), 'F3 finds the next viewer search match');
+    Key := vkF5;
+    KeyChar := #0;
+    Viewer.ViewerKeyDown(Viewer, Key, KeyChar, []);
+    Check((Key = 0) and (Viewer.ContentMemo.SelStart = 6) and
+      (Viewer.ContentMemo.SelLength = 6), 'F5 finds the previous viewer search match');
   finally
     Viewer.Free;
   end;
@@ -4377,7 +4419,7 @@ begin
   finally
     Viewer.Free;
   end;
-  WriteSmokeLine('Internal Viewer FMX Tests Found: 6; Passed: 6');
+  WriteSmokeLine('Internal Viewer FMX Tests Found: 7; Passed: 7');
 end;
 
 procedure TToolbarDialogProbe.Respond(Sender: TObject);
