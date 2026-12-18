@@ -876,7 +876,10 @@ begin
     (ALeft.AlternateBackgroundColor = ARight.AlternateBackgroundColor) and
     (ALeft.TextColor = ARight.TextColor) and
     (ALeft.CursorTextColor = ARight.CursorTextColor) and
-    (ALeft.HeaderTextColor = ARight.HeaderTextColor);
+    (ALeft.HeaderTextColor = ARight.HeaderTextColor) and
+    (ALeft.InverseCursor = ARight.InverseCursor) and
+    (ALeft.InverseSelection = ARight.InverseSelection) and
+    (ALeft.UseSystemCursor = ARight.UseSystemCursor);
 end;
 
 constructor TFilePanelAppearanceState.Create(const AInitial: TFilePanelAppearance);
@@ -955,6 +958,9 @@ begin
   Updated.TextColor := Defaults.TextColor;
   Updated.CursorTextColor := Defaults.CursorTextColor;
   Updated.HeaderTextColor := Defaults.HeaderTextColor;
+  Updated.InverseCursor := Defaults.InverseCursor;
+  Updated.InverseSelection := Defaults.InverseSelection;
+  Updated.UseSystemCursor := Defaults.UseSystemCursor;
   FView.ShowColors(Updated);
   Store(Updated);
   FView.ShowRowColors(nil);

@@ -311,6 +311,9 @@ type
     CursorBorderWidthRow: TLayout;
     ColorCursorBorderWidthLabel: TLabel;
     CursorBorderWidthBox: TNumberBox;
+    InverseCursorCheck: TCheckBox;
+    InverseSelectionCheck: TCheckBox;
+    SystemCursorCheck: TCheckBox;
     SelectedRow: TLayout;
     ColorSelectedLabel: TLabel;
     SelectedColorBox: TComboColorBox;
@@ -940,6 +943,12 @@ begin
     'settings.colors.cursor_inactive_border', 'Inactive cursor border color');
   ColorCursorBorderWidthLabel.Text := UiText(FLanguage,
     'settings.colors.cursor_border_width', 'Cursor border width (px)');
+  InverseCursorCheck.Text := UiText(FLanguage,
+    'settings.colors.inverse_cursor', 'Inverse cursor (solid fill)');
+  InverseSelectionCheck.Text := UiText(FLanguage,
+    'settings.colors.inverse_selection', 'Inverse selection (solid fill)');
+  SystemCursorCheck.Text := UiText(FLanguage,
+    'settings.colors.system_cursor', 'Use system cursor colors');
   ColorSelectedLabel.Text := UiText(FLanguage, 'settings.colors.selected',
     'Marked row text color');
   SelectedBoldCheck.Text := UiText(FLanguage, 'settings.colors.bold',
@@ -1822,6 +1831,9 @@ begin
     CursorInactiveBorderColorBox.Color :=
       TAlphaColor(AAppearance.CursorInactiveBorderColor);
     CursorBorderWidthBox.Value := AAppearance.CursorBorderWidth;
+    InverseCursorCheck.IsChecked := AAppearance.InverseCursor;
+    InverseSelectionCheck.IsChecked := AAppearance.InverseSelection;
+    SystemCursorCheck.IsChecked := AAppearance.UseSystemCursor;
     SelectedBoldCheck.IsChecked := AAppearance.SelectedTextBold;
     BackgroundColorBox.Color := TAlphaColor(AAppearance.BackgroundColor);
     AlternateBackgroundColorBox.Color :=
@@ -1853,6 +1865,9 @@ begin
   else if Width > 8 then
     Width := 8;
   AAppearance.CursorBorderWidth := Width;
+  AAppearance.InverseCursor := InverseCursorCheck.IsChecked;
+  AAppearance.InverseSelection := InverseSelectionCheck.IsChecked;
+  AAppearance.UseSystemCursor := SystemCursorCheck.IsChecked;
   AAppearance.SelectedTextBold := SelectedBoldCheck.IsChecked;
   AAppearance.BackgroundColor := Cardinal(BackgroundColorBox.Color);
   AAppearance.AlternateBackgroundColor :=

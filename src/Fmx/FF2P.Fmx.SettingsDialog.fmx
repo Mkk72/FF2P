@@ -1350,6 +1350,30 @@ object SettingsForm: TSettingsForm
                   OnChange = ColorsChange
                 end
               end
+              object InverseCursorCheck: TCheckBox
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 2.000000000000000000
+                Text = 'Inverse cursor (solid fill)'
+                IsChecked = True
+                OnChange = ColorsChange
+              end
+              object InverseSelectionCheck: TCheckBox
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Inverse selection (solid fill)'
+                IsChecked = True
+                OnChange = ColorsChange
+              end
+              object SystemCursorCheck: TCheckBox
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Use system cursor colors'
+                OnChange = ColorsChange
+              end
               object SelectedRow: TLayout
                 Align = Top
                 Size.Height = 38.000000000000000000

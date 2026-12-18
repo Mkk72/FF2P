@@ -710,6 +710,9 @@ begin
     EnsureSetting(Ini, FileSection, 'CursorBorderWidth', IntToStr(Result.CursorBorderWidth));
     EnsureSetting(Ini, FileSection, 'SelectedTextColor', '#' + IntToHex(Result.SelectedTextColor, 8));
     EnsureSetting(Ini, FileSection, 'SelectedTextBold', BoolToStr(Result.SelectedTextBold, True));
+    EnsureSetting(Ini, FileSection, 'InverseCursor', BoolToStr(Result.InverseCursor, True));
+    EnsureSetting(Ini, FileSection, 'InverseSelection', BoolToStr(Result.InverseSelection, True));
+    EnsureSetting(Ini, FileSection, 'UseSystemCursor', BoolToStr(Result.UseSystemCursor, True));
     EnsureSetting(Ini, FileSection, 'HeaderActiveColor', '#' + IntToHex(Result.HeaderActiveColor, 8));
     EnsureSetting(Ini, FileSection, 'BackgroundColor', '#' + IntToHex(Result.BackgroundColor, 8));
     EnsureSetting(Ini, FileSection, 'AlternateBackgroundColor', '#' + IntToHex(Result.AlternateBackgroundColor, 8));
@@ -733,6 +736,12 @@ begin
       'CursorBorderWidth', Result.CursorBorderWidth), 0, 8);
     Result.SelectedTextColor := ReadColor(Ini, FileSection, 'SelectedTextColor', Result.SelectedTextColor);
     Result.SelectedTextBold := Ini.ReadBool(FileSection, 'SelectedTextBold', Result.SelectedTextBold);
+    Result.InverseCursor := Ini.ReadBool(FileSection, 'InverseCursor',
+      Result.InverseCursor);
+    Result.InverseSelection := Ini.ReadBool(FileSection, 'InverseSelection',
+      Result.InverseSelection);
+    Result.UseSystemCursor := Ini.ReadBool(FileSection, 'UseSystemCursor',
+      Result.UseSystemCursor);
     Result.HeaderActiveColor := ReadColor(Ini, FileSection, 'HeaderActiveColor', Result.HeaderActiveColor);
     Result.BackgroundColor := ReadColor(Ini, FileSection, 'BackgroundColor',
       Result.BackgroundColor);
@@ -771,6 +780,9 @@ begin
     Ini.WriteString(FileSection, 'SelectedTextColor', '#' +
       IntToHex(AAppearance.SelectedTextColor, 8));
     Ini.WriteBool(FileSection, 'SelectedTextBold', AAppearance.SelectedTextBold);
+    Ini.WriteBool(FileSection, 'InverseCursor', AAppearance.InverseCursor);
+    Ini.WriteBool(FileSection, 'InverseSelection', AAppearance.InverseSelection);
+    Ini.WriteBool(FileSection, 'UseSystemCursor', AAppearance.UseSystemCursor);
     Ini.WriteString(FileSection, 'HeaderActiveColor', '#' +
       IntToHex(AAppearance.HeaderActiveColor, 8));
     Ini.WriteString(FileSection, 'BackgroundColor', '#' +

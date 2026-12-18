@@ -869,6 +869,8 @@ begin
   end;
 end;
 
+function SystemColorValue(AColorIndex: Integer): TAlphaColor; forward;
+
 procedure TFilePanelFrame.GridBackground(Sender: TObject; const Canvas: TCanvas;
   const Column: TColumn; const Bounds: TRectF; const Row: Integer; const Value: TValue;
   const State: TGridDrawStates);
@@ -882,7 +884,7 @@ begin
   Marked := (Row < Length(FMarks)) and FMarks[Row];
   CursorActive := (not Assigned(FPresenter)) or FPresenter.IsActive;
   InactiveCursor := (Row = FCursor) and not CursorActive;
-  if InactiveCursor and not Marked then
+  if InactiveCursor and not Marked and FAppearance.InverseCursor then
   begin
     BaseBackground := FDetails[Row].Background;
     if (BaseBackground and $FF000000) = 0 then
@@ -900,6 +902,9 @@ begin
       Background := FAppearance.AlternateBackgroundColor
     else
       Background := FAppearance.BackgroundColor;
+  if (Row = FCursor) and FAppearance.InverseCursor and
+    FAppearance.UseSystemCursor then
+    Background := SystemColorValue(COLOR_HIGHLIGHT);
   Saved := Canvas.SaveState;
   try
     Canvas.Fill.Kind := TBrushKind.Solid;
@@ -922,6 +927,15 @@ begin
     ACanvas.Font.Style := ACanvas.Font.Style - [TFontStyle.fsBold];
 end;
 
+function SystemColorValue(AColorIndex: Integer): TAlphaColor;
+var
+  Color: Cardinal;
+begin
+  Color := GetSysColor(AColorIndex);
+  Result := TAlphaColor($FF000000 or ((Color and $FF) shl 16) or
+    (Color and $FF00) or ((Color and $FF0000) shr 16));
+end;
+
 procedure DrawCursorBorder(ACanvas: TCanvas; const AColumn: TColumn;
   const ABounds: TRectF; const AAppearance: TFilePanelAppearance;
   AColumnCount: Integer; AInactive: Boolean);
@@ -930,7 +944,9 @@ var
   Edge: TAlphaColor;
 begin
   Width := AAppearance.CursorBorderWidth;
-  if AInactive and (AAppearance.CursorInactiveBorderColor <> 0) then
+  if AAppearance.UseSystemCursor then
+    Edge := SystemColorValue(COLOR_HIGHLIGHT)
+  else if AInactive and (AAppearance.CursorInactiveBorderColor <> 0) then
     Edge := TAlphaColor(AAppearance.CursorInactiveBorderColor)
   else
     Edge := TAlphaColor(AAppearance.CursorBorderColor);
@@ -975,6 +991,9 @@ begin
     TextColor := FAppearance.TextColor;
   if (Row = FCursor) and (FAppearance.CursorTextColor <> 0) then
     TextColor := FAppearance.CursorTextColor;
+  if (Row = FCursor) and FAppearance.InverseCursor and
+    FAppearance.UseSystemCursor then
+    TextColor := SystemColorValue(COLOR_HIGHLIGHTTEXT);
   Text := Value.ToString;
   if Row = FCursor then
   begin
@@ -982,11 +1001,11 @@ begin
     InactiveCursor := not CursorActive;
     BaseBackground := FDetails[Row].Background;
     if (BaseBackground and $FF000000) = 0 then
-    if Odd(Row) then
-      BaseBackground := FAppearance.AlternateBackgroundColor
-    else
-      BaseBackground := FAppearance.BackgroundColor;
-    if InactiveCursor and not Marked then
+      if Odd(Row) then
+        BaseBackground := FAppearance.AlternateBackgroundColor
+      else
+        BaseBackground := FAppearance.BackgroundColor;
+    if InactiveCursor and not Marked and FAppearance.InverseCursor then
       Background := CursorBackgroundColor(FAppearance, BaseBackground, True)
     else
     begin
@@ -998,6 +1017,8 @@ begin
         else
           Background := FAppearance.BackgroundColor;
     end;
+    if FAppearance.InverseCursor and FAppearance.UseSystemCursor then
+      Background := SystemColorValue(COLOR_HIGHLIGHT);
     FillBounds := Bounds;
     if Row = FCursor then
       FillBounds.Inflate(3, 3);

@@ -1789,6 +1789,16 @@ begin
     Check((State.Appearance.MarkColor = Initial.MarkColor) and
       (State.Appearance.RowHeight = 27),
       'colors reset restores colors and keeps spacing');
+    Applied := DefaultFilePanelAppearance;
+    Check(FileRowBackground($FF101010, True, False, Applied) =
+      Applied.MarkColor,
+      'inverse selection uses the mark color by default');
+    Applied.InverseSelection := False;
+    Check(FileRowBackground($FF101010, True, False, Applied) = $FF101010,
+      'disable inverse selection keeps the ordinary row background');
+    Applied.InverseCursor := False;
+    Check(FileRowBackground($FF101010, False, True, Applied) = $FF101010,
+      'disable inverse cursor keeps the ordinary row background');
     Root := CreateSmokeRoot('FontSettings');
     try
       FileName := TPath.Combine(Root, 'ff2p.ini');
@@ -1805,6 +1815,9 @@ begin
       Applied.TextColor := $FF123456;
       Applied.CursorTextColor := $FF654321;
       Applied.HeaderTextColor := $FFABCDEF;
+      Applied.InverseCursor := False;
+      Applied.InverseSelection := False;
+      Applied.UseSystemCursor := True;
       SaveFilePanelAppearance(FileName, Applied);
       Applied := LoadFilePanelAppearance(FileName);
       Check((Applied.RowHeight = 28) and (Applied.ColumnsPaddingTop = 4) and
@@ -1818,7 +1831,9 @@ begin
         (Applied.AlternateBackgroundColor = $FFE0E1E2) and
         (Applied.TextColor = $FF123456) and
         (Applied.CursorTextColor = $FF654321) and
-        (Applied.HeaderTextColor = $FFABCDEF),
+        (Applied.HeaderTextColor = $FFABCDEF) and
+        (not Applied.InverseCursor) and
+        (not Applied.InverseSelection) and Applied.UseSystemCursor,
         'font spacing round-trips through ff2p.ini');
       ChangedFonts := InitialFonts;
       ChangedFonts.Main.Name := 'Consolas';

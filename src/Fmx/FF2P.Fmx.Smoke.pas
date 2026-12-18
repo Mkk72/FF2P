@@ -2975,6 +2975,14 @@ begin
       (AppliedAppearance.CursorTextColor = $FF654321) and
       (AppliedAppearance.HeaderTextColor = $FFABCDEF),
       'colors page applies colors and cursor border settings');
+    Dialog.InverseCursorCheck.IsChecked := False;
+    Dialog.InverseSelectionCheck.IsChecked := False;
+    Dialog.SystemCursorCheck.IsChecked := True;
+    Dialog.ColorsChange(Dialog.SystemCursorCheck);
+    Check((not AppliedAppearance.InverseCursor) and
+      (not AppliedAppearance.InverseSelection) and
+      AppliedAppearance.UseSystemCursor,
+      'colors page applies inverse cursor and selection modes');
     Dialog.RowColorMaskEdit.Text := '*.pas';
     Dialog.RowColorScopeCombo.ItemIndex := 1;
     Dialog.RowColorColorBox.Color := TAlphaColor($FF205060);

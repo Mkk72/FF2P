@@ -45,6 +45,7 @@ type
     HeaderActiveColor: Cardinal;
     BackgroundColor, AlternateBackgroundColor: Cardinal;
     TextColor, CursorTextColor, HeaderTextColor: Cardinal;
+    InverseCursor, InverseSelection, UseSystemCursor: Boolean;
   end;
 
   TFileDateFormat = (fdfDayMonthYear, fdfYearMonthDay, fdfMonthDayYear);
@@ -265,6 +266,9 @@ begin
   Result.TextColor := $FF000000;
   Result.CursorTextColor := $FF000000;
   Result.HeaderTextColor := $FF1F2D48;
+  Result.InverseCursor := True;
+  Result.InverseSelection := True;
+  Result.UseSystemCursor := False;
 end;
 
 function HexColorText(AColor: Cardinal): string;
@@ -288,9 +292,9 @@ end;
 function FileRowBackground(ABase: Cardinal; AMarked, ACursor: Boolean;
   const AAppearance: TFilePanelAppearance): Cardinal;
 begin
-  if ACursor then
+  if ACursor and AAppearance.InverseCursor then
     Exit(AAppearance.CursorColor);
-  if AMarked then
+  if AMarked and AAppearance.InverseSelection then
     Exit(AAppearance.MarkColor);
   Result := ABase;
 end;
