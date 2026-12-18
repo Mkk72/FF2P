@@ -1040,6 +1040,7 @@ begin
   FOnKeyBindingsChanged := ABindings.OnKeyBindingsChanged;
   ViewerEdit.OnChange := ExternalProgramsChange;
   EditorEdit.OnChange := ExternalProgramsChange;
+  ViewerInternalCheck.OnChange := ExternalProgramsChange;
   SevenZipPathEdit.OnChange := SevenZipChange;
   SetLength(FPages, 16);
   FPages[0] := TViewWindowSettingsPage.Create(Self, ABindings.Bars,

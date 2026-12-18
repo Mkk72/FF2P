@@ -1196,7 +1196,8 @@ procedure TExternalProgramsSettingsPage.Store(
   const ASettings: TExternalProgramSettings);
 begin
   if (FSettings.Viewer = ASettings.Viewer) and
-    (FSettings.Editor = ASettings.Editor) then
+    (FSettings.Editor = ASettings.Editor) and
+    (FSettings.InternalViewer = ASettings.InternalViewer) then
     Exit;
   FSettings := ASettings;
   if Assigned(FOnChanged) then

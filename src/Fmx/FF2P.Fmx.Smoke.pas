@@ -3106,8 +3106,17 @@ begin
     Dialog.EditorEdit.OnChange(Dialog.EditorEdit);
     Check((ExternalChanges = 2) and
       (AppliedExternalPrograms.Viewer = 'modules\Other.exe') and
-      (AppliedExternalPrograms.Editor = 'modules\Edit.exe'),
+      (AppliedExternalPrograms.Editor = 'modules\Edit.exe') and
+      AppliedExternalPrograms.InternalViewer,
       'viewer editor page applies program paths immediately');
+    Dialog.ViewerInternalCheck.IsChecked := False;
+    Dialog.ViewerInternalCheck.OnChange(Dialog.ViewerInternalCheck);
+    Check((ExternalChanges = 3) and not AppliedExternalPrograms.InternalViewer,
+      'internal viewer switch disables the built-in viewer immediately');
+    Dialog.ViewerInternalCheck.IsChecked := True;
+    Dialog.ViewerInternalCheck.OnChange(Dialog.ViewerInternalCheck);
+    Check((ExternalChanges = 4) and AppliedExternalPrograms.InternalViewer,
+      'internal viewer switch re-enables the built-in viewer immediately');
     Dialog.SelectSectionIndex(15);
     Check(Dialog.QuickSearchPage.Visible and
       not Dialog.QuickSearchAltFilesCheck.Enabled and

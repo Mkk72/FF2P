@@ -2173,8 +2173,13 @@ begin
   Check((Changes = 1) and (Applied.Viewer = 'view\Other.exe') and
     (Applied.Editor = 'edit\Other.exe'),
     'external programs page applies both program paths');
+  Next.InternalViewer := False;
+  View.Next := Next;
+  Page.Changed;
+  Check((Changes = 2) and not Applied.InternalViewer,
+    'external programs page applies the internal viewer switch');
   Page.Reset;
-  Check((Changes = 2) and (View.Shown.Viewer = DefaultViewerProgram) and
+  Check((Changes = 3) and (View.Shown.Viewer = DefaultViewerProgram) and
     (View.Shown.Editor = DefaultEditorProgram),
     'external programs reset restores the default paths');
   Root := CreateSmokeRoot('ExternalProgramSettings');
@@ -2185,12 +2190,13 @@ begin
     LoadExternalProgramPaths(FileName, Viewer, Editor);
     Check((Loaded.Viewer = 'view\Other.exe') and
       (Loaded.Editor = 'edit\Other.exe') and
+      not Loaded.InternalViewer and
       (Viewer = 'view\Other.exe') and (Editor = 'edit\Other.exe'),
       'external program settings round-trip through ff2p.ini');
   finally
     RemoveSmokeRoot(Root);
   end;
-  Writeln('External Program Settings Tests Found: 4; Passed: 4');
+  Writeln('External Program Settings Tests Found: 5; Passed: 5');
 end;
 
 procedure CheckDirectoryHistorySettingsPage;

@@ -4,6 +4,10 @@ object ViewerForm: TViewerForm
   Caption = 'FF2P Viewer'
   ClientWidth = 900
   ClientHeight = 650
+  Padding.Left = 8.000000000000000000
+  Padding.Top = 8.000000000000000000
+  Padding.Right = 8.000000000000000000
+  Padding.Bottom = 8.000000000000000000
   OnClose = ViewerClose
   OnKeyDown = ViewerKeyDown
   FormFactor.Width = 320
@@ -78,6 +82,10 @@ object ViewerForm: TViewerForm
   end
   object ContentMemo: TMemo
     Align = Client
+    Margins.Left = 4.000000000000000000
+    Margins.Top = 4.000000000000000000
+    Margins.Right = 4.000000000000000000
+    Margins.Bottom = 4.000000000000000000
     Size.Width = 900.000000000000000000
     Size.Height = 588.000000000000000000
     Size.PlatformDefault = False
