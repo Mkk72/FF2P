@@ -43,6 +43,8 @@ type
     SelectedTextColor: Cardinal;
     SelectedTextBold: Boolean;
     HeaderActiveColor: Cardinal;
+    BackgroundColor, AlternateBackgroundColor: Cardinal;
+    TextColor, CursorTextColor, HeaderTextColor: Cardinal;
   end;
 
   TFileDateFormat = (fdfDayMonthYear, fdfYearMonthDay, fdfMonthDayYear);
@@ -257,6 +259,11 @@ begin
   Result.SelectedTextColor := $FFFF0000;
   Result.SelectedTextBold := True;
   Result.HeaderActiveColor := $FFB9D2EE;
+  Result.BackgroundColor := $FFFFFFFF;
+  Result.AlternateBackgroundColor := $FFF4F7FC;
+  Result.TextColor := $FF000000;
+  Result.CursorTextColor := $FF000000;
+  Result.HeaderTextColor := $FF1F2D48;
 end;
 
 function HexColorText(AColor: Cardinal): string;

@@ -858,9 +858,9 @@ begin
     if Assigned(FPresenter) and FPresenter.IsActive and (FAppearance.HeaderActiveColor <> 0) then
       Canvas.Fill.Color := FAppearance.HeaderActiveColor
     else
-      Canvas.Fill.Color := AppTheme.Surface;
+      Canvas.Fill.Color := FAppearance.BackgroundColor;
     Canvas.FillRect(Bounds, 0, 0, [], 1);
-    Canvas.Fill.Color := AppTheme.TextPrimary;
+    Canvas.Fill.Color := FAppearance.HeaderTextColor;
     Canvas.FillText(TextBounds, Column.Header, False, 1, [], TTextAlign.Leading, TTextAlign.Center);
     if Sorted then
       Canvas.FillText(ArrowBounds, Glyph[Reverse], False, 1, [], TTextAlign.Trailing, TTextAlign.Center);
@@ -887,9 +887,9 @@ begin
     BaseBackground := FDetails[Row].Background;
     if (BaseBackground and $FF000000) = 0 then
       if Odd(Row) then
-        BaseBackground := AppTheme.SubtleSurface
+        BaseBackground := FAppearance.AlternateBackgroundColor
       else
-        BaseBackground := AppTheme.Surface;
+        BaseBackground := FAppearance.BackgroundColor;
     Background := CursorBackgroundColor(FAppearance, BaseBackground, True);
   end
   else
@@ -897,9 +897,9 @@ begin
       (Row = FCursor) and CursorActive, FAppearance);
   if Background = 0 then
     if Odd(Row) then
-      Background := AppTheme.SubtleSurface
+      Background := FAppearance.AlternateBackgroundColor
     else
-      Background := AppTheme.Surface;
+      Background := FAppearance.BackgroundColor;
   Saved := Canvas.SaveState;
   try
     Canvas.Fill.Kind := TBrushKind.Solid;
@@ -972,7 +972,9 @@ begin
   if Spec.Color <> 0 then
     TextColor := Spec.Color
   else
-    TextColor := TAlphaColors.Black;
+    TextColor := FAppearance.TextColor;
+  if (Row = FCursor) and (FAppearance.CursorTextColor <> 0) then
+    TextColor := FAppearance.CursorTextColor;
   Text := Value.ToString;
   if Row = FCursor then
   begin
@@ -980,7 +982,10 @@ begin
     InactiveCursor := not CursorActive;
     BaseBackground := FDetails[Row].Background;
     if (BaseBackground and $FF000000) = 0 then
-      BaseBackground := AppTheme.Surface;
+    if Odd(Row) then
+      BaseBackground := FAppearance.AlternateBackgroundColor
+    else
+      BaseBackground := FAppearance.BackgroundColor;
     if InactiveCursor and not Marked then
       Background := CursorBackgroundColor(FAppearance, BaseBackground, True)
     else
@@ -989,9 +994,9 @@ begin
         CursorActive, FAppearance);
       if Background = 0 then
         if Odd(Row) then
-          Background := AppTheme.SubtleSurface
+          Background := FAppearance.AlternateBackgroundColor
         else
-          Background := AppTheme.Surface;
+          Background := FAppearance.BackgroundColor;
     end;
     FillBounds := Bounds;
     if Row = FCursor then

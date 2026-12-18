@@ -290,7 +290,7 @@ type
     IgnoreMasksLabel: TLabel;
     IgnoreMasksEdit: TEdit;
     IgnoreHint: TLabel;
-    ColorsPage: TLayout;
+    ColorsPage: TVertScrollBox;
     ColorsGroup: TLabel;
     ColorsDivider: TRectangle;
     MarkRow: TLayout;
@@ -318,6 +318,21 @@ type
     HeaderRow: TLayout;
     ColorHeaderLabel: TLabel;
     HeaderColorBox: TComboColorBox;
+    BackgroundRow: TLayout;
+    ColorBackgroundLabel: TLabel;
+    BackgroundColorBox: TComboColorBox;
+    AlternateBackgroundRow: TLayout;
+    ColorAlternateBackgroundLabel: TLabel;
+    AlternateBackgroundColorBox: TComboColorBox;
+    TextRow: TLayout;
+    ColorTextLabel: TLabel;
+    TextColorBox: TComboColorBox;
+    CursorTextRow: TLayout;
+    ColorCursorTextLabel: TLabel;
+    CursorTextColorBox: TComboColorBox;
+    HeaderTextRow: TLayout;
+    ColorHeaderTextLabel: TLabel;
+    HeaderTextColorBox: TComboColorBox;
     ColorHint: TLabel;
     LanguagePage: TLayout;
     LanguageGroup: TLabel;
@@ -882,6 +897,16 @@ begin
     'Bold text for marked rows');
   ColorHeaderLabel.Text := UiText(FLanguage, 'settings.colors.header',
     'Active panel header color');
+  ColorBackgroundLabel.Text := UiText(FLanguage, 'settings.colors.background',
+    'Row background');
+  ColorAlternateBackgroundLabel.Text := UiText(FLanguage,
+    'settings.colors.alternate_background', 'Alternate row background');
+  ColorTextLabel.Text := UiText(FLanguage, 'settings.colors.text',
+    'Row text color');
+  ColorCursorTextLabel.Text := UiText(FLanguage, 'settings.colors.cursor_text',
+    'Cursor row text color');
+  ColorHeaderTextLabel.Text := UiText(FLanguage, 'settings.colors.header_text',
+    'Active header text color');
   ColorHint.Text := UiText(FLanguage, 'settings.colors.hint',
     'Click a color swatch to choose color and transparency. Changes apply immediately.');
   LanguageGroup.Text := UiText(FLanguage, 'settings.group.language', 'Interface language');
@@ -1726,6 +1751,12 @@ begin
       TAlphaColor(AAppearance.CursorInactiveBorderColor);
     CursorBorderWidthBox.Value := AAppearance.CursorBorderWidth;
     SelectedBoldCheck.IsChecked := AAppearance.SelectedTextBold;
+    BackgroundColorBox.Color := TAlphaColor(AAppearance.BackgroundColor);
+    AlternateBackgroundColorBox.Color :=
+      TAlphaColor(AAppearance.AlternateBackgroundColor);
+    TextColorBox.Color := TAlphaColor(AAppearance.TextColor);
+    CursorTextColorBox.Color := TAlphaColor(AAppearance.CursorTextColor);
+    HeaderTextColorBox.Color := TAlphaColor(AAppearance.HeaderTextColor);
   finally
     FUpdatingPage := False;
   end;
@@ -1751,6 +1782,12 @@ begin
     Width := 8;
   AAppearance.CursorBorderWidth := Width;
   AAppearance.SelectedTextBold := SelectedBoldCheck.IsChecked;
+  AAppearance.BackgroundColor := Cardinal(BackgroundColorBox.Color);
+  AAppearance.AlternateBackgroundColor :=
+    Cardinal(AlternateBackgroundColorBox.Color);
+  AAppearance.TextColor := Cardinal(TextColorBox.Color);
+  AAppearance.CursorTextColor := Cardinal(CursorTextColorBox.Color);
+  AAppearance.HeaderTextColor := Cardinal(HeaderTextColorBox.Color);
   Result := True;
 end;
 

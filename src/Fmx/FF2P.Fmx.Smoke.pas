@@ -2957,13 +2957,23 @@ begin
     Dialog.CursorBorderWidthBox.Value := 2;
     Dialog.CursorInactiveColorBox.Color := TAlphaColor($FFD0E0F0);
     Dialog.CursorInactiveBorderColorBox.Color := TAlphaColor($FF112233);
+    Dialog.BackgroundColorBox.Color := TAlphaColor($FFF0F1F2);
+    Dialog.AlternateBackgroundColorBox.Color := TAlphaColor($FFE0E1E2);
+    Dialog.TextColorBox.Color := TAlphaColor($FF123456);
+    Dialog.CursorTextColorBox.Color := TAlphaColor($FF654321);
+    Dialog.HeaderTextColorBox.Color := TAlphaColor($FFABCDEF);
     Dialog.ColorsChange(Dialog.CursorBorderWidthBox);
     Check(Dialog.ColorsPage.Visible and (ColorChanges >= 1) and
       (AppliedAppearance.MarkColor = $FF112233) and
       (AppliedAppearance.CursorBorderColor = $FF445566) and
       (AppliedAppearance.CursorBorderWidth = 2) and
       (AppliedAppearance.CursorInactiveColor = $FFD0E0F0) and
-      (AppliedAppearance.CursorInactiveBorderColor = $FF112233),
+      (AppliedAppearance.CursorInactiveBorderColor = $FF112233) and
+      (AppliedAppearance.BackgroundColor = $FFF0F1F2) and
+      (AppliedAppearance.AlternateBackgroundColor = $FFE0E1E2) and
+      (AppliedAppearance.TextColor = $FF123456) and
+      (AppliedAppearance.CursorTextColor = $FF654321) and
+      (AppliedAppearance.HeaderTextColor = $FFABCDEF),
       'colors page applies colors and cursor border settings');
     Dialog.SelectSectionIndex(3);
     Dialog.FontsRowHeightBox.Value := 26;

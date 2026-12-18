@@ -1770,6 +1770,11 @@ begin
       Applied.CursorBorderWidth := 2;
       Applied.CursorInactiveColor := $FFD0E0F0;
       Applied.CursorInactiveBorderColor := $FF112233;
+      Applied.BackgroundColor := $FFF0F1F2;
+      Applied.AlternateBackgroundColor := $FFE0E1E2;
+      Applied.TextColor := $FF123456;
+      Applied.CursorTextColor := $FF654321;
+      Applied.HeaderTextColor := $FFABCDEF;
       SaveFilePanelAppearance(FileName, Applied);
       Applied := LoadFilePanelAppearance(FileName);
       Check((Applied.RowHeight = 28) and (Applied.ColumnsPaddingTop = 4) and
@@ -1778,7 +1783,12 @@ begin
         (Applied.CursorBorderColor = $FF445566) and
         (Applied.CursorBorderWidth = 2) and
         (Applied.CursorInactiveColor = $FFD0E0F0) and
-        (Applied.CursorInactiveBorderColor = $FF112233),
+        (Applied.CursorInactiveBorderColor = $FF112233) and
+        (Applied.BackgroundColor = $FFF0F1F2) and
+        (Applied.AlternateBackgroundColor = $FFE0E1E2) and
+        (Applied.TextColor = $FF123456) and
+        (Applied.CursorTextColor = $FF654321) and
+        (Applied.HeaderTextColor = $FFABCDEF),
         'font spacing round-trips through ff2p.ini');
       ChangedFonts := InitialFonts;
       ChangedFonts.Main.Name := 'Consolas';

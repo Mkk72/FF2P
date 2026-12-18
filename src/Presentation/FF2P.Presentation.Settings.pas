@@ -864,7 +864,12 @@ begin
     (ALeft.CursorBorderWidth = ARight.CursorBorderWidth) and
     (ALeft.SelectedTextColor = ARight.SelectedTextColor) and
     (ALeft.SelectedTextBold = ARight.SelectedTextBold) and
-    (ALeft.HeaderActiveColor = ARight.HeaderActiveColor);
+    (ALeft.HeaderActiveColor = ARight.HeaderActiveColor) and
+    (ALeft.BackgroundColor = ARight.BackgroundColor) and
+    (ALeft.AlternateBackgroundColor = ARight.AlternateBackgroundColor) and
+    (ALeft.TextColor = ARight.TextColor) and
+    (ALeft.CursorTextColor = ARight.CursorTextColor) and
+    (ALeft.HeaderTextColor = ARight.HeaderTextColor);
 end;
 
 constructor TFilePanelAppearanceState.Create(const AInitial: TFilePanelAppearance);
@@ -917,6 +922,11 @@ begin
   Updated.SelectedTextColor := Defaults.SelectedTextColor;
   Updated.SelectedTextBold := Defaults.SelectedTextBold;
   Updated.HeaderActiveColor := Defaults.HeaderActiveColor;
+  Updated.BackgroundColor := Defaults.BackgroundColor;
+  Updated.AlternateBackgroundColor := Defaults.AlternateBackgroundColor;
+  Updated.TextColor := Defaults.TextColor;
+  Updated.CursorTextColor := Defaults.CursorTextColor;
+  Updated.HeaderTextColor := Defaults.HeaderTextColor;
   FView.ShowColors(Updated);
   Store(Updated);
 end;

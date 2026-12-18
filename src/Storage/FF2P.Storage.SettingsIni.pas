@@ -711,6 +711,11 @@ begin
     EnsureSetting(Ini, FileSection, 'SelectedTextColor', '#' + IntToHex(Result.SelectedTextColor, 8));
     EnsureSetting(Ini, FileSection, 'SelectedTextBold', BoolToStr(Result.SelectedTextBold, True));
     EnsureSetting(Ini, FileSection, 'HeaderActiveColor', '#' + IntToHex(Result.HeaderActiveColor, 8));
+    EnsureSetting(Ini, FileSection, 'BackgroundColor', '#' + IntToHex(Result.BackgroundColor, 8));
+    EnsureSetting(Ini, FileSection, 'AlternateBackgroundColor', '#' + IntToHex(Result.AlternateBackgroundColor, 8));
+    EnsureSetting(Ini, FileSection, 'TextColor', '#' + IntToHex(Result.TextColor, 8));
+    EnsureSetting(Ini, FileSection, 'CursorTextColor', '#' + IntToHex(Result.CursorTextColor, 8));
+    EnsureSetting(Ini, FileSection, 'HeaderTextColor', '#' + IntToHex(Result.HeaderTextColor, 8));
     if Ini.Modified then
       Ini.UpdateFile;
     Result.RowHeight := EnsureRange(Ini.ReadInteger(FileSection, 'RowHeight', Result.RowHeight), 14, 80);
@@ -729,6 +734,15 @@ begin
     Result.SelectedTextColor := ReadColor(Ini, FileSection, 'SelectedTextColor', Result.SelectedTextColor);
     Result.SelectedTextBold := Ini.ReadBool(FileSection, 'SelectedTextBold', Result.SelectedTextBold);
     Result.HeaderActiveColor := ReadColor(Ini, FileSection, 'HeaderActiveColor', Result.HeaderActiveColor);
+    Result.BackgroundColor := ReadColor(Ini, FileSection, 'BackgroundColor',
+      Result.BackgroundColor);
+    Result.AlternateBackgroundColor := ReadColor(Ini, FileSection,
+      'AlternateBackgroundColor', Result.AlternateBackgroundColor);
+    Result.TextColor := ReadColor(Ini, FileSection, 'TextColor', Result.TextColor);
+    Result.CursorTextColor := ReadColor(Ini, FileSection, 'CursorTextColor',
+      Result.CursorTextColor);
+    Result.HeaderTextColor := ReadColor(Ini, FileSection, 'HeaderTextColor',
+      Result.HeaderTextColor);
   finally
     Ini.Free;
   end;
@@ -759,6 +773,16 @@ begin
     Ini.WriteBool(FileSection, 'SelectedTextBold', AAppearance.SelectedTextBold);
     Ini.WriteString(FileSection, 'HeaderActiveColor', '#' +
       IntToHex(AAppearance.HeaderActiveColor, 8));
+    Ini.WriteString(FileSection, 'BackgroundColor', '#' +
+      IntToHex(AAppearance.BackgroundColor, 8));
+    Ini.WriteString(FileSection, 'AlternateBackgroundColor', '#' +
+      IntToHex(AAppearance.AlternateBackgroundColor, 8));
+    Ini.WriteString(FileSection, 'TextColor', '#' +
+      IntToHex(AAppearance.TextColor, 8));
+    Ini.WriteString(FileSection, 'CursorTextColor', '#' +
+      IntToHex(AAppearance.CursorTextColor, 8));
+    Ini.WriteString(FileSection, 'HeaderTextColor', '#' +
+      IntToHex(AAppearance.HeaderTextColor, 8));
     Ini.UpdateFile;
   finally
     Ini.Free;

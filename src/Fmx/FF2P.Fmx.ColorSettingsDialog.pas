@@ -41,6 +41,8 @@ type
     Footer: TLayout;
     OkButton: TButton;
     CancelButton: TButton;
+  private
+    FAppearance: TFilePanelAppearance;
   public
     procedure Attach(const AAppearance: TFilePanelAppearance;
       const ALanguage: IUiLanguage = nil);
@@ -57,6 +59,7 @@ uses
 procedure TColorSettingsForm.Attach(const AAppearance: TFilePanelAppearance;
   const ALanguage: IUiLanguage);
 begin
+  FAppearance := AAppearance;
   Caption := UiText(ALanguage, 'color.caption', 'Element colors');
   HintLabel.Text := UiText(ALanguage, 'color.hint',
     'Click a color swatch to choose color and transparency.');
@@ -95,7 +98,7 @@ function TColorSettingsForm.TryAppearance(out AAppearance: TFilePanelAppearance)
 var
   Width: Integer;
 begin
-  AAppearance := DefaultFilePanelAppearance;
+  AAppearance := FAppearance;
   AAppearance.MarkColor := Cardinal(MarkColorBox.Color);
   AAppearance.CursorColor := Cardinal(CursorColorBox.Color);
   AAppearance.CursorInactiveColor := Cardinal(CursorInactiveColorBox.Color);

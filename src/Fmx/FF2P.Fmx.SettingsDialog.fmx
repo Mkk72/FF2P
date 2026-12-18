@@ -1178,7 +1178,7 @@ object SettingsForm: TSettingsForm
                 Text = 'Masks and paths separated by semicolons. Changes apply to all panels immediately.'
               end
             end
-            object ColorsPage: TLayout
+            object ColorsPage: TVertScrollBox
               Align = Client
               Visible = False
               object ColorsGroup: TLabel
@@ -1405,6 +1405,131 @@ object SettingsForm: TSettingsForm
                   Margins.Top = 5.000000000000000000
                   Margins.Bottom = 5.000000000000000000
                   Color = xFFB9D2EE
+                  UseAlpha = True
+                  OnChange = ColorsChange
+                end
+              end
+              object BackgroundRow: TLayout
+                Align = Top
+                Size.Height = 38.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 4.000000000000000000
+                object ColorBackgroundLabel: TLabel
+                  Align = Client
+                  StyledSettings = [Family, Style]
+                  TextSettings.Font.Size = 12.000000000000000000
+                  TextSettings.FontColor = xFF1F2D48
+                  TextSettings.VertAlign = Center
+                  Text = 'Row background'
+                end
+                object BackgroundColorBox: TComboColorBox
+                  Align = Right
+                  Size.Width = 160.000000000000000000
+                  Size.Height = 28.000000000000000000
+                  Size.PlatformDefault = False
+                  Margins.Top = 5.000000000000000000
+                  Margins.Bottom = 5.000000000000000000
+                  Color = xFFFFFFFF
+                  UseAlpha = True
+                  OnChange = ColorsChange
+                end
+              end
+              object AlternateBackgroundRow: TLayout
+                Align = Top
+                Size.Height = 38.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 4.000000000000000000
+                object ColorAlternateBackgroundLabel: TLabel
+                  Align = Client
+                  StyledSettings = [Family, Style]
+                  TextSettings.Font.Size = 12.000000000000000000
+                  TextSettings.FontColor = xFF1F2D48
+                  TextSettings.VertAlign = Center
+                  Text = 'Alternate row background'
+                end
+                object AlternateBackgroundColorBox: TComboColorBox
+                  Align = Right
+                  Size.Width = 160.000000000000000000
+                  Size.Height = 28.000000000000000000
+                  Size.PlatformDefault = False
+                  Margins.Top = 5.000000000000000000
+                  Margins.Bottom = 5.000000000000000000
+                  Color = xFFF4F7FC
+                  UseAlpha = True
+                  OnChange = ColorsChange
+                end
+              end
+              object TextRow: TLayout
+                Align = Top
+                Size.Height = 38.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 4.000000000000000000
+                object ColorTextLabel: TLabel
+                  Align = Client
+                  StyledSettings = [Family, Style]
+                  TextSettings.Font.Size = 12.000000000000000000
+                  TextSettings.FontColor = xFF1F2D48
+                  TextSettings.VertAlign = Center
+                  Text = 'Row text color'
+                end
+                object TextColorBox: TComboColorBox
+                  Align = Right
+                  Size.Width = 160.000000000000000000
+                  Size.Height = 28.000000000000000000
+                  Size.PlatformDefault = False
+                  Margins.Top = 5.000000000000000000
+                  Margins.Bottom = 5.000000000000000000
+                  Color = xFF000000
+                  UseAlpha = True
+                  OnChange = ColorsChange
+                end
+              end
+              object CursorTextRow: TLayout
+                Align = Top
+                Size.Height = 38.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 4.000000000000000000
+                object ColorCursorTextLabel: TLabel
+                  Align = Client
+                  StyledSettings = [Family, Style]
+                  TextSettings.Font.Size = 12.000000000000000000
+                  TextSettings.FontColor = xFF1F2D48
+                  TextSettings.VertAlign = Center
+                  Text = 'Cursor row text color'
+                end
+                object CursorTextColorBox: TComboColorBox
+                  Align = Right
+                  Size.Width = 160.000000000000000000
+                  Size.Height = 28.000000000000000000
+                  Size.PlatformDefault = False
+                  Margins.Top = 5.000000000000000000
+                  Margins.Bottom = 5.000000000000000000
+                  Color = xFF000000
+                  UseAlpha = True
+                  OnChange = ColorsChange
+                end
+              end
+              object HeaderTextRow: TLayout
+                Align = Top
+                Size.Height = 38.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 4.000000000000000000
+                object ColorHeaderTextLabel: TLabel
+                  Align = Client
+                  StyledSettings = [Family, Style]
+                  TextSettings.Font.Size = 12.000000000000000000
+                  TextSettings.FontColor = xFF1F2D48
+                  TextSettings.VertAlign = Center
+                  Text = 'Active header text color'
+                end
+                object HeaderTextColorBox: TComboColorBox
+                  Align = Right
+                  Size.Width = 160.000000000000000000
+                  Size.Height = 28.000000000000000000
+                  Size.PlatformDefault = False
+                  Margins.Top = 5.000000000000000000
+                  Margins.Bottom = 5.000000000000000000
+                  Color = xFF1F2D48
                   UseAlpha = True
                   OnChange = ColorsChange
                 end
