@@ -30,6 +30,7 @@ uses
   FF2P.Core.Archives,
   FF2P.Core.ArchiveFileSystem,
   FF2P.Core.Lister,
+  FF2P.Windows.Djvu,
   FF2P.Core.Operations,
   FF2P.Presentation.Workspace,
   FF2P.Presentation.Language,
@@ -2803,6 +2804,7 @@ begin
     Check(IsInternalViewerSupported('sample.txt') and
       IsInternalViewerSupported('photo.png') and
       IsInternalViewerSupported('document.pdf') and
+      IsInternalViewerSupported('book.djvu') and
       not IsInternalViewerSupported('tool.exe'),
       'internal viewer selects only supported formats');
     TFile.WriteAllText(TPath.Combine(Root, 'README'), 'readme', TEncoding.ASCII);
@@ -2851,6 +2853,40 @@ begin
     RemoveSmokeRoot(Root);
   end;
   Writeln('File Viewer Tests Found: 9; Passed: 9');
+end;
+
+procedure CheckDjVuViewer;
+var
+  Root, FileName: string;
+  Document: TWindowsDjvuDocument;
+  Rendered: TDjVuRenderResult;
+  RenderedOk: Boolean;
+begin
+  if not FileExists(TPath.Combine(ExtractFilePath(ParamStr(0)),
+    'Modules\DjVu\ddjvu.exe')) then
+    Exit;
+  Root := CreateSmokeRoot('DjVu');
+  try
+    FileName := TPath.Combine(Root, 'sample.djvu');
+    TFile.WriteAllBytes(FileName, [$41, $54, $26, $54, $46, $4F, $52, $4D,
+      $00, $00, $00, $33, $44, $4A, $56, $55, $49, $4E, $46, $4F, $00, $00,
+      $00, $0A, $00, $64, $00, $64, $18, $00, $2C, $01, $16, $01, $53, $6A,
+      $62, $7A, $00, $00, $00, $15, $81, $6B, $E8, $58, $53, $7A, $12, $00,
+      $C7, $2F, $6F, $43, $69, $65, $DA, $7A, $1A, $0F, $8C, $28, $33]);
+    Document := TWindowsDjvuDocument.Create(FileName);
+    try
+      RenderedOk := Document.RenderPage(0, 100, 100, Rendered);
+      Check((Document.PageCount = 1) and RenderedOk and
+        (Rendered.Width = 100) and (Rendered.Height = 100) and
+        (Length(Rendered.Pixels) = 100 * 100 * 3),
+        'DjVu document exposes page count and rendered pixels');
+    finally
+      Document.Free;
+    end;
+  finally
+    RemoveSmokeRoot(Root);
+  end;
+  Writeln('DjVu Viewer Tests Found: 1; Passed: 1');
 end;
 
 procedure RunViewSmoke;
@@ -2952,6 +2988,7 @@ begin
   CheckArchiveSettingsPage;
   CheckArchiveFileSystem;
   CheckFileViewerCore;
+  CheckDjVuViewer;
   CheckMultiRename;
   CheckKeyBindings;
   CheckSettingsSchema;

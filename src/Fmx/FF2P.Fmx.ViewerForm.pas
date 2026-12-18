@@ -19,6 +19,7 @@ uses
   FMX.Objects,
   FF2P.Core.Lister,
   FF2P.Windows.Pdfium,
+  FF2P.Windows.Djvu,
   FF2P.Presentation.Language;
 
 type
@@ -49,9 +50,12 @@ type
     FKind: TViewerFileKind;
     FPdf: TWindowsPdfiumDocument;
     FPdfPage: Integer;
+    FDjvu: TWindowsDjvuDocument;
+    FDjvuPage: Integer;
     procedure ApplyLanguage;
     procedure LoadPage(AOffset: Int64);
     procedure RenderPdfPage(AIndex: Integer);
+    procedure RenderDjvuPage(AIndex: Integer);
     procedure FillEncodingItems;
   public
     constructor Create(AOwner: TComponent); override;
@@ -76,6 +80,7 @@ destructor TViewerForm.Destroy;
 begin
   FViewer.Free;
   FPdf.Free;
+  FDjvu.Free;
   inherited;
 end;
 
@@ -125,6 +130,9 @@ begin
   FPdf.Free;
   FPdf := nil;
   FPdfPage := 0;
+  FDjvu.Free;
+  FDjvu := nil;
+  FDjvuPage := 0;
   FKind := ViewerFileKind(AFilePath);
   FileLabel.Text := ADisplayPath;
   EncodingCombo.ItemIndex := 0;
@@ -133,8 +141,8 @@ begin
   ApplyLanguage;
   ModeButton.Visible := FKind = vfkText;
   EncodingCombo.Visible := FKind = vfkText;
-  PreviousButton.Visible := FKind in [vfkText, vfkPdf];
-  NextButton.Visible := FKind in [vfkText, vfkPdf];
+  PreviousButton.Visible := FKind in [vfkText, vfkPdf, vfkDjVu];
+  NextButton.Visible := FKind in [vfkText, vfkPdf, vfkDjVu];
   try
     case FKind of
       vfkText:
@@ -165,6 +173,14 @@ begin
           ContentImage.Visible := True;
           ContentMemo.Visible := False;
           RenderPdfPage(0);
+          Result := FErrorText = '';
+        end;
+      vfkDjVu:
+        begin
+          FDjvu := TWindowsDjvuDocument.Create(AFilePath);
+          ContentImage.Visible := True;
+          ContentMemo.Visible := False;
+          RenderDjvuPage(0);
           Result := FErrorText = '';
         end;
     else
@@ -217,6 +233,54 @@ begin
   NextButton.Enabled := FPdfPage + 1 < FPdf.PageCount;
   StatusLabel.Text := Format(UiText(FLanguage, 'viewer.pdf.status',
     'Page %d of %d'), [FPdfPage + 1, FPdf.PageCount]);
+end;
+
+procedure TViewerForm.RenderDjvuPage(AIndex: Integer);
+var
+  Data: TBitmapData;
+  Rendered: TDjVuRenderResult;
+  MaxWidth, MaxHeight, Row, Column: Integer;
+  Source, Destination: PByte;
+begin
+  FErrorText := '';
+  if not Assigned(FDjvu) then
+    Exit;
+  MaxWidth := Round(ContentImage.Width);
+  MaxHeight := Round(ContentImage.Height);
+  if MaxWidth < 32 then
+    MaxWidth := 1600;
+  if MaxHeight < 32 then
+    MaxHeight := 1200;
+  if not FDjvu.RenderPage(AIndex, MaxWidth, MaxHeight, Rendered) then
+  begin
+    FErrorText := UiText(FLanguage, 'viewer.djvu.render_failed',
+      'Could not render DjVu page');
+    StatusLabel.Text := FErrorText;
+    Exit;
+  end;
+  ContentImage.Bitmap.SetSize(Rendered.Width, Rendered.Height);
+  if ContentImage.Bitmap.Map(TMapAccess.Write, Data) then
+    try
+      for Row := 0 to Rendered.Height - 1 do
+      begin
+        Source := PByte(@Rendered.Pixels[Row * Rendered.Width * 3]);
+        Destination := PByte(Data.GetScanline(Row));
+        for Column := 0 to Rendered.Width - 1 do
+        begin
+          Destination[Column * 4] := Source[Column * 3 + 2];
+          Destination[Column * 4 + 1] := Source[Column * 3 + 1];
+          Destination[Column * 4 + 2] := Source[Column * 3];
+          Destination[Column * 4 + 3] := $FF;
+        end;
+      end;
+    finally
+      ContentImage.Bitmap.Unmap(Data);
+    end;
+  FDjvuPage := AIndex;
+  PreviousButton.Enabled := FDjvuPage > 0;
+  NextButton.Enabled := FDjvuPage + 1 < FDjvu.PageCount;
+  StatusLabel.Text := Format(UiText(FLanguage, 'viewer.djvu.status',
+    'Page %d of %d'), [FDjvuPage + 1, FDjvu.PageCount]);
 end;
 
 procedure TViewerForm.LoadPage(AOffset: Int64);
@@ -274,6 +338,12 @@ end;
 
 procedure TViewerForm.PreviousClick(Sender: TObject);
 begin
+  if FKind = vfkDjVu then
+  begin
+    if Assigned(FDjvu) and (FDjvuPage > 0) then
+      RenderDjvuPage(FDjvuPage - 1);
+    Exit;
+  end;
   if FKind = vfkPdf then
   begin
     if Assigned(FPdf) and (FPdfPage > 0) then
@@ -286,6 +356,12 @@ end;
 
 procedure TViewerForm.NextClick(Sender: TObject);
 begin
+  if FKind = vfkDjVu then
+  begin
+    if Assigned(FDjvu) and (FDjvuPage + 1 < FDjvu.PageCount) then
+      RenderDjvuPage(FDjvuPage + 1);
+    Exit;
+  end;
   if FKind = vfkPdf then
   begin
     if Assigned(FPdf) and (FPdfPage + 1 < FPdf.PageCount) then

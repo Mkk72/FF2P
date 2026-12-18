@@ -9,7 +9,7 @@ uses
 type
   TViewerMode = (vmText, vmHex);
   TViewerEncoding = (veAuto, veUtf8, veAnsi, veUtf16Le, veUtf16Be);
-  TViewerFileKind = (vfkText, vfkImage, vfkPdf, vfkUnsupported);
+  TViewerFileKind = (vfkText, vfkImage, vfkPdf, vfkDjVu, vfkUnsupported);
 
   TViewerPage = record
     Content: string;
@@ -65,6 +65,7 @@ const
   ImageViewerExtensions =
     '|.png|.jpg|.jpeg|.bmp|.gif|.tif|.tiff|.webp|.ico|';
   PdfViewerExtensions = '|.pdf|';
+  DjVuViewerExtensions = '|.djvu|.djv|';
 
 function ViewerEncodingFromIndex(AIndex: Integer): TViewerEncoding;
 begin
@@ -150,6 +151,8 @@ begin
     Exit(vfkImage);
   if Pos('|' + Extension + '|', PdfViewerExtensions) > 0 then
     Exit(vfkPdf);
+  if Pos('|' + Extension + '|', DjVuViewerExtensions) > 0 then
+    Exit(vfkDjVu);
   if Extension = '' then
   begin
     if IsLikelyTextFile(AFileName) then

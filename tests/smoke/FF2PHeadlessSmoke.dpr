@@ -18,6 +18,7 @@ uses
   FF2P.Core.Lister in '..\..\src\Core\FF2P.Core.Lister.pas',
   FF2P.Windows.Paths in '..\..\src\Platform\Windows\FF2P.Windows.Paths.pas',
   FF2P.Windows.FileSources in '..\..\src\Platform\Windows\FF2P.Windows.FileSources.pas',
+  FF2P.Windows.Djvu in '..\..\src\Platform\Windows\FF2P.Windows.Djvu.pas',
   FF2P.Windows.ShellProgress in '..\..\src\Platform\Windows\FF2P.Windows.ShellProgress.pas',
   FF2P.Windows.ShellSession in '..\..\src\Platform\Windows\FF2P.Windows.ShellSession.pas',
   FF2P.Windows.ShellFiles in '..\..\src\Platform\Windows\FF2P.Windows.ShellFiles.pas',
