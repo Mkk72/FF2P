@@ -894,8 +894,12 @@ begin
   else
     Display := AEntry.Name;
   Result.Name := Display;
+  Result.Extension := #$00A0;
   if AEntry.Name = '..' then
+  begin
+    Result.SizeText := #$00A0;
     Exit;
+  end;
   Result.SizeText := UiText(ALanguage, 'files.folder_marker',
     '<'#$041F#$0430#$043F#$043A#$0430'>');
   Result.Background := RowBackground(AEntry, ARules);

@@ -1181,6 +1181,9 @@ begin
     FileDetail(Items[3]).Warning and FileDetail(Items[4]).Warning and
     not FileDetail(Items[0]).Warning and not FileDetail(Items[5]).Warning,
     'hidden and system rows carry the warning flag');
+  Check((FileDetail(Items[4]).Extension = #$00A0) and
+    (FileDetail(Items[4]).SizeText <> ''),
+    'folders suppress the empty type placeholder');
 
   View := DefaultFileViewSettings;
   Rows := VisibleEntries(Items, View);
