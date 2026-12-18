@@ -9,6 +9,7 @@ uses
   FF2P.Storage.FileViewJson,
   FF2P.Storage.AliasesJson,
   FF2P.Storage.SettingsIni,
+  FF2P.Storage.Profile,
   FF2P.Storage.SettingsSchema,
   FF2P.Storage.FilterPresetsJson,
   FF2P.Presentation.Search,
@@ -1876,6 +1877,37 @@ begin
   Writeln('File Format Tests Found: 9; Passed: 9');
 end;
 
+procedure CheckProfileMigration;
+var
+  Root, Legacy, ApplicationDir: string;
+begin
+  Root := CreateSmokeRoot('Profile');
+  try
+    Legacy := TPath.Combine(Root, 'legacy');
+    ApplicationDir := TPath.Combine(Root, 'app');
+    TDirectory.CreateDirectory(Legacy);
+    TFile.WriteAllText(TPath.Combine(Legacy, 'ff2p.ini'), 'legacy',
+      TEncoding.UTF8);
+    TDirectory.CreateDirectory(TPath.Combine(Legacy, 'views'));
+    TFile.WriteAllText(TPath.Combine(Legacy, 'views', 'view.json'), '{}',
+      TEncoding.UTF8);
+    MigrateLegacyProfile(Legacy, ApplicationDir);
+    Check(TFile.Exists(TPath.Combine(ApplicationDir, 'ff2p.ini')) and
+      TFile.Exists(TPath.Combine(ApplicationDir, 'views', 'view.json')),
+      'legacy profile migrates into the application profile folder');
+    TFile.WriteAllText(TPath.Combine(ApplicationDir, 'ff2p.ini'), 'new',
+      TEncoding.UTF8);
+    TFile.WriteAllText(TPath.Combine(Legacy, 'ff2p.ini'), 'old',
+      TEncoding.UTF8);
+    MigrateLegacyProfile(Legacy, ApplicationDir);
+    Check(TFile.ReadAllText(TPath.Combine(ApplicationDir, 'ff2p.ini'),
+      TEncoding.UTF8) = 'new',
+      'existing application profile is not overwritten');
+  finally
+    RemoveSmokeRoot(Root);
+  end;
+end;
+
 procedure CheckFormatsSettingsPage;
 var
   View: TTestFormatsView;
@@ -2638,6 +2670,7 @@ begin
   CheckPathHistory;
   CheckSettingsFramework;
   CheckFontSettingsPage;
+  CheckProfileMigration;
   CheckFileFormats;
   CheckFormatsSettingsPage;
   CheckGeneralSettings;

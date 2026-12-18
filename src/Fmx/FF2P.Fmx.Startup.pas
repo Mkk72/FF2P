@@ -25,6 +25,7 @@ uses
   FF2P.Storage.SkinJson,
   FF2P.Storage.BookmarkJson,
   FF2P.Storage.SettingsIni,
+  FF2P.Storage.Profile,
   FF2P.Storage.SettingsSchema,
   FF2P.Storage.LanguageIni,
   FF2P.Storage.SearchTemplates,
@@ -169,13 +170,8 @@ begin
 end;
 
 function BookmarkFileName: string;
-var
-  Base: string;
 begin
-  Base := GetEnvironmentVariable('APPDATA');
-  if Base = '' then
-    Base := TPath.GetHomePath;
-  Result := TPath.Combine(TPath.Combine(Base, 'FF2P'), 'bookmarks.json');
+  Result := TPath.Combine(ApplicationProfileDirectory, 'bookmarks.json');
 end;
 
 function InitializeWindowsBookmarks(const ABookmarks: IBookmarks;
@@ -611,6 +607,7 @@ begin
   else
   begin
     ProfileDirectory := ExtractFileDir(BookmarkFileName);
+    MigrateLegacyProfile(LegacyProfileDirectory, ProfileDirectory);
     SettingsName := TPath.Combine(ProfileDirectory, 'ff2p.ini');
     SchemaResult := EnsureSettingsSchema(ProfileDirectory);
     SchemaError := SchemaResult.Error;

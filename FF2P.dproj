@@ -168,6 +168,7 @@
       <DesignClass>TFrame</DesignClass>
     </DCCReference>
     <DCCReference Include="src\Storage\FF2P.Storage.SettingsIni.pas"/>
+    <DCCReference Include="src\Storage\FF2P.Storage.Profile.pas"/>
     <DCCReference Include="src\Storage\FF2P.Storage.MultiRenameTemplates.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.Language.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.Settings.pas"/>

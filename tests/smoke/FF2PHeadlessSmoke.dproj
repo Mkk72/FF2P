@@ -53,6 +53,7 @@
     <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.Navigation.pas"/>
     <DCCReference Include="..\..\src\Core\FF2P.Core.Bookmarks.pas"/>
     <DCCReference Include="..\..\src\Storage\FF2P.Storage.SettingsIni.pas"/>
+    <DCCReference Include="..\..\src\Storage\FF2P.Storage.Profile.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Language.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Settings.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Fonts.pas"/>
