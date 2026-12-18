@@ -95,7 +95,8 @@ type
     procedure OpenMenu(AButton: TRectangle; ALevel: Integer);
   procedure TrimMenus(AKeep: Integer);
   procedure ScheduleAutoClose;
-  procedure CancelAutoClose;
+    procedure CancelAutoClose;
+    procedure ApplyEditButtonStyle;
   procedure MenuMouseEnter(Sender: TObject);
   procedure MenuMouseLeave(Sender: TObject);
     procedure ResizePopup;
@@ -139,6 +140,14 @@ const
 
 {$R *.fmx}
 
+procedure TBookmarkBarFrame.ApplyEditButtonStyle;
+begin
+  if Assigned(EditButton) then
+    EditButton.TintColor := TAlphaColor(FSettings.EditorButtonColor);
+  if Assigned(EditGlow) then
+    EditGlow.GlowColor := TAlphaColor(FSettings.EditorButtonColor);
+end;
+
 destructor TBookmarkBarFrame.Destroy;
 begin
   FContextPending := False;
@@ -160,6 +169,7 @@ procedure TBookmarkBarFrame.ConfigureMenus(const ASettings: TBookmarkMenuSetting
   AOrientation: TActionOrientation);
 begin
   FSettings := ASettings;
+  ApplyEditButtonStyle;
   FOrientation := AOrientation;
   GroupPopup.VerticalOffset := ASettings.PanelGap;
   if AOrientation = aoVertical then
@@ -177,6 +187,7 @@ procedure TBookmarkBarFrame.ApplyMenuSettings(
   const ASettings: TBookmarkMenuSettings);
 begin
   FSettings := ASettings;
+  ApplyEditButtonStyle;
   GroupPopup.VerticalOffset := ASettings.PanelGap;
   TopButtons.Padding.Top := ASettings.PaddingTop;
   TopButtons.Padding.Bottom := ASettings.PaddingBottom;
@@ -329,6 +340,7 @@ begin
   EditButton.Visible := Assigned(FToggleEditor);
   EditButton.IsPressed := FEditing;
   EditGlow.Enabled := FEditing;
+  ApplyEditButtonStyle;
 end;
 
 procedure TBookmarkBarFrame.ApplyLanguage(const ALanguage: IUiLanguage);

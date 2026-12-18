@@ -1883,10 +1883,12 @@ begin
       AppliedBookmarks := DefaultBookmarkMenuSettings;
       AppliedBookmarks.PanelGlowColor := $FF234567;
       AppliedBookmarks.ButtonGlowColor := $FF765432;
+      AppliedBookmarks.EditorButtonColor := $FF123456;
       SaveBookmarkMenuSettings(FileName, AppliedBookmarks);
       AppliedBookmarks := LoadBookmarkMenuSettings(FileName);
       Check((AppliedBookmarks.PanelGlowColor = $FF234567) and
-        (AppliedBookmarks.ButtonGlowColor = $FF765432),
+        (AppliedBookmarks.ButtonGlowColor = $FF765432) and
+        (AppliedBookmarks.EditorButtonColor = $FF123456),
         'bookmark glow colors round-trip through ff2p.ini');
       ChangedFonts := InitialFonts;
       ChangedFonts.Main.Name := 'Consolas';

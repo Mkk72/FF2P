@@ -958,6 +958,11 @@ begin
     Assigned(Left.MoveButton) and Assigned(Left.DeleteButton) and
     Assigned(Left.PaneMenu),
     'bookmark editor exposes pane actions and context menu');
+  Check((EditBar.EditButton.TintColor =
+      TAlphaColor(DefaultBookmarkMenuSettings.EditorButtonColor)) and
+    (EditBar.EditGlow.GlowColor =
+      TAlphaColor(DefaultBookmarkMenuSettings.EditorButtonColor)),
+    'bookmark editor button uses the configured color');
   Rect := Left.Rows.CellRect(1, 0);
   Point := PointF(4, Rect.Top + 1);
   Drag := FileDragData([LocalLocation(LeftPath)], fdkCopy, Left.Rows);
@@ -1026,7 +1031,7 @@ begin
     SameText(NormalLeft.CurrentLocation.Path, LeftPath), 'closing bookmark editor restores the original file panels');
   AModel.Remove(Link2);
   AModel.Remove(Target);
-  WriteSmokeLine('Bookmark editor tests found: 11; passed: 11');
+  WriteSmokeLine('Bookmark editor tests found: 12; passed: 12');
 end;
 
 type
@@ -3012,10 +3017,12 @@ begin
       'colors page applies inverse cursor and selection modes');
     Dialog.BookmarkPanelColorBox.Color := TAlphaColor($FF234567);
     Dialog.BookmarkButtonColorBox.Color := TAlphaColor($FF765432);
+    Dialog.BookmarkEditorColorBox.Color := TAlphaColor($FF123456);
     Dialog.ColorsChange(Dialog.BookmarkPanelColorBox);
     Check((BookmarkChanges >= 1) and
       (AppliedBookmarks.PanelGlowColor = $FF234567) and
-      (AppliedBookmarks.ButtonGlowColor = $FF765432),
+      (AppliedBookmarks.ButtonGlowColor = $FF765432) and
+      (AppliedBookmarks.EditorButtonColor = $FF123456),
       'colors page applies bookmark glow colors');
     Dialog.RowColorMaskEdit.Text := '*.pas';
     Dialog.RowColorScopeCombo.ItemIndex := 1;

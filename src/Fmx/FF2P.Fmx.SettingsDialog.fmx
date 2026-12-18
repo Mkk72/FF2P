@@ -1700,6 +1700,24 @@ object SettingsForm: TSettingsForm
                 UseAlpha = True
                 OnChange = ColorsChange
               end
+              object BookmarkEditorColorLabel: TLabel
+                Align = Top
+                Size.Height = 38.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 12.000000000000000000
+                TextSettings.FontColor = xFF1F2D48
+                TextSettings.VertAlign = Center
+                Text = 'Bookmark editor button'
+              end
+              object BookmarkEditorColorBox: TComboColorBox
+                Align = Top
+                Size.Height = 28.000000000000000000
+                Size.PlatformDefault = False
+                Color = xFFFF8C00
+                UseAlpha = True
+                OnChange = ColorsChange
+              end
               object BookmarkColorsHint: TLabel
                 Align = Top
                 Size.Height = 30.000000000000000000

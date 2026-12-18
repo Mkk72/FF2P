@@ -16,6 +16,7 @@ type
     PaddingTop, PaddingBottom, PaddingLeft, PaddingRight: Integer;
     ButtonOutline: Boolean;
     PanelGlowColor, ButtonGlowColor: Cardinal;
+    EditorButtonColor: Cardinal;
     PanelGlowWidth, ButtonGlowWidth: Single;
   end;
 
@@ -126,6 +127,7 @@ begin
   Result.PaddingRight := 2;
   Result.PanelGlowColor := $FF858585;
   Result.ButtonGlowColor := $FFFFD338;
+  Result.EditorButtonColor := $FFFF8C00;
   Result.PanelGlowWidth := 0.55;
   Result.ButtonGlowWidth := 0.30;
 end;
@@ -145,6 +147,7 @@ begin
     (ALeft.ButtonOutline = ARight.ButtonOutline) and
     (ALeft.PanelGlowColor = ARight.PanelGlowColor) and
     (ALeft.ButtonGlowColor = ARight.ButtonGlowColor) and
+    (ALeft.EditorButtonColor = ARight.EditorButtonColor) and
     (ALeft.PanelGlowWidth = ARight.PanelGlowWidth) and
     (ALeft.ButtonGlowWidth = ARight.ButtonGlowWidth);
 end;

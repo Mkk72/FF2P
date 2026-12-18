@@ -649,6 +649,8 @@ begin
       Ini.WriteInteger('FilePanels', 'RowHeight', 19);
       Ini.WriteString(Section, 'PanelGlowColor', '#' + IntToHex(Result.PanelGlowColor, 8));
       Ini.WriteString(Section, 'ButtonGlowColor', '#' + IntToHex(Result.ButtonGlowColor, 8));
+      Ini.WriteString(Section, 'EditorButtonColor', '#' +
+        IntToHex(Result.EditorButtonColor, 8));
       Ini.WriteString(Section, 'PanelGlowWidth',
         FloatToStr(Result.PanelGlowWidth, TFormatSettings.Invariant));
       Ini.WriteString(Section, 'ButtonGlowWidth',
@@ -669,6 +671,8 @@ begin
     Result.PaddingRight := EnsureRange(Ini.ReadInteger(Section, 'PaddingRight', Result.PaddingRight), 0, 32);
     Result.PanelGlowColor := ReadColor(Ini, Section, 'PanelGlowColor', Result.PanelGlowColor);
     Result.ButtonGlowColor := ReadColor(Ini, Section, 'ButtonGlowColor', Result.ButtonGlowColor);
+    Result.EditorButtonColor := ReadColor(Ini, Section, 'EditorButtonColor',
+      Result.EditorButtonColor);
     Result.PanelGlowWidth := ReadGlowWidth(Ini, 'PanelGlowWidth', Result.PanelGlowWidth);
     Result.ButtonGlowWidth := ReadGlowWidth(Ini, 'ButtonGlowWidth', Result.ButtonGlowWidth);
   finally
@@ -699,6 +703,8 @@ begin
       IntToHex(ASettings.PanelGlowColor, 8));
     Ini.WriteString(Section, 'ButtonGlowColor', '#' +
       IntToHex(ASettings.ButtonGlowColor, 8));
+    Ini.WriteString(Section, 'EditorButtonColor', '#' +
+      IntToHex(ASettings.EditorButtonColor, 8));
     Ini.WriteString(Section, 'PanelGlowWidth',
       FloatToStr(ASettings.PanelGlowWidth, TFormatSettings.Invariant));
     Ini.WriteString(Section, 'ButtonGlowWidth',

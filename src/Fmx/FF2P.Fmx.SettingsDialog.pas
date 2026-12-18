@@ -353,6 +353,8 @@ type
     BookmarkPanelColorBox: TComboColorBox;
     BookmarkButtonColorLabel: TLabel;
     BookmarkButtonColorBox: TComboColorBox;
+    BookmarkEditorColorLabel: TLabel;
+    BookmarkEditorColorBox: TComboColorBox;
     BookmarkColorsHint: TLabel;
     ColorHint: TLabel;
     LanguagePage: TLayout;
@@ -992,6 +994,8 @@ begin
     'settings.colors.bookmark_panel', 'Bookmark panel glow');
   BookmarkButtonColorLabel.Text := UiText(FLanguage,
     'settings.colors.bookmark_button', 'Bookmark button glow');
+  BookmarkEditorColorLabel.Text := UiText(FLanguage,
+    'settings.colors.bookmark_editor', 'Bookmark editor button');
   BookmarkColorsHint.Text := UiText(FLanguage,
     'settings.colors.bookmark_hint', 'Glow colors of bookmark panels and buttons.');
   ScopeIndex := RowColorScopeCombo.ItemIndex;
@@ -1963,6 +1967,7 @@ begin
   try
     BookmarkPanelColorBox.Color := TAlphaColor(ASettings.PanelGlowColor);
     BookmarkButtonColorBox.Color := TAlphaColor(ASettings.ButtonGlowColor);
+    BookmarkEditorColorBox.Color := TAlphaColor(ASettings.EditorButtonColor);
   finally
     FUpdatingPage := WasUpdating;
   end;
@@ -1974,6 +1979,7 @@ begin
   Result := ACurrent;
   Result.PanelGlowColor := Cardinal(BookmarkPanelColorBox.Color);
   Result.ButtonGlowColor := Cardinal(BookmarkButtonColorBox.Color);
+  Result.EditorButtonColor := Cardinal(BookmarkEditorColorBox.Color);
 end;
 
 procedure TSettingsForm.RowColorsListChange(Sender: TObject);
