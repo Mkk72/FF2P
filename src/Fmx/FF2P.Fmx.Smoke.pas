@@ -4405,11 +4405,16 @@ begin
     Viewer.ViewerKeyDown(Viewer, Key, KeyChar, []);
     Check((Key = 0) and (Viewer.ContentMemo.SelStart = 18) and
       (Viewer.ContentMemo.SelLength = 6), 'F3 finds the next viewer search match');
-    Key := vkF5;
+    Key := vkF3;
     KeyChar := #0;
     Viewer.ViewerKeyDown(Viewer, Key, KeyChar, []);
     Check((Key = 0) and (Viewer.ContentMemo.SelStart = 6) and
-      (Viewer.ContentMemo.SelLength = 6), 'F5 finds the previous viewer search match');
+      (Viewer.ContentMemo.SelLength = 6), 'F3 wraps to the first viewer search match');
+    Key := vkF5;
+    KeyChar := #0;
+    Viewer.ViewerKeyDown(Viewer, Key, KeyChar, []);
+    Check((Key = 0) and (Viewer.ContentMemo.SelStart = 18) and
+      (Viewer.ContentMemo.SelLength = 6), 'F5 wraps to the previous viewer search match');
   finally
     Viewer.Free;
   end;

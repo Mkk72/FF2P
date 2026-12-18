@@ -26,6 +26,7 @@ type
     FMode: TViewerMode;
     FEncoding: TViewerEncoding;
     FEffectiveEncoding: TViewerEncoding;
+    FTotalSize: Int64;
     function ResolveEncoding(AStream: TFileStream; AOffset: Int64): TViewerEncoding;
     function DecodeText(const ABytes: TBytes; AEncoding: TViewerEncoding): string;
     function FormatHex(const ABytes: TBytes; AOffset: Int64): string;
@@ -36,6 +37,7 @@ type
     property FileName: string read FFileName;
     property Mode: TViewerMode read FMode write FMode;
     property Encoding: TViewerEncoding read FEncoding write FEncoding;
+    property TotalSize: Int64 read FTotalSize;
   end;
 
 function ViewerEncodingFromIndex(AIndex: Integer): TViewerEncoding;
@@ -316,6 +318,7 @@ begin
       AOffset := Stream.Size;
     APage.Offset := AOffset;
     APage.TotalSize := Stream.Size;
+    FTotalSize := Stream.Size;
     APage.AtStart := AOffset <= 0;
     EffectiveEncoding := ResolveEncoding(Stream, AOffset);
     Count := PageSize;

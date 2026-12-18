@@ -344,7 +344,8 @@ end;
 function TViewerForm.FindText(AForward, AOpenDialogIfEmpty: Boolean): Boolean;
 var
   MatchIndex, MatchLength, StartIndex: Integer;
-  PageStart: Int64;
+  CurrentOffset, LastOffset: Int64;
+  PageCount, Step: Integer;
 begin
   Result := False;
   if (FKind <> vfkText) or not Assigned(FViewer) or (FViewer.Mode <> vmText) then
@@ -360,10 +361,18 @@ begin
       OpenSearchDialog;
     Exit;
   end;
+  PageCount := (FViewer.TotalSize + FViewer.PageSize - 1) div FViewer.PageSize;
+  if PageCount < 1 then
+    PageCount := 1;
+  if FViewer.TotalSize <= 0 then
+    LastOffset := 0
+  else
+    LastOffset := ((FViewer.TotalSize - 1) div FViewer.PageSize) * FViewer.PageSize;
   if AForward then
   begin
     StartIndex := ContentMemo.SelStart + ContentMemo.SelLength;
-    while True do
+    CurrentOffset := FOffset;
+    for Step := 0 to PageCount do
     begin
       if FindTextMatch(ContentMemo.Text, FSearchText, FSearchOptions,
         FSearchMatchCase, StartIndex, False, MatchIndex, MatchLength) then
@@ -372,9 +381,13 @@ begin
         Result := True;
         Exit;
       end;
-      if FNextOffset <= FOffset then
+      if Step = PageCount then
         Break;
-      LoadPage(FNextOffset);
+      if CurrentOffset >= LastOffset then
+        CurrentOffset := 0
+      else
+        Inc(CurrentOffset, FViewer.PageSize);
+      LoadPage(CurrentOffset);
       StartIndex := 0;
     end;
   end
@@ -384,7 +397,8 @@ begin
       StartIndex := ContentMemo.SelStart
     else
       StartIndex := Length(ContentMemo.Text);
-    while True do
+    CurrentOffset := FOffset;
+    for Step := 0 to PageCount do
     begin
       if FindTextMatch(ContentMemo.Text, FSearchText, FSearchOptions,
         FSearchMatchCase, StartIndex, True, MatchIndex, MatchLength) then
@@ -393,12 +407,13 @@ begin
         Result := True;
         Exit;
       end;
-      if FOffset <= 0 then
+      if Step = PageCount then
         Break;
-      PageStart := FOffset - FViewer.PageSize;
-      if PageStart < 0 then
-        PageStart := 0;
-      LoadPage(PageStart);
+      if CurrentOffset <= 0 then
+        CurrentOffset := LastOffset
+      else
+        Dec(CurrentOffset, FViewer.PageSize);
+      LoadPage(CurrentOffset);
       StartIndex := Length(ContentMemo.Text);
     end;
   end;

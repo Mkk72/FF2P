@@ -155,6 +155,24 @@ var
     Result := False;
   end;
 
+  function SelectedAllowsDirectory(const ADirectoryPath: string): Boolean;
+  var
+    SelectedPath: string;
+  begin
+    if not AInput.OnlySelected then
+      Exit(True);
+    if not Assigned(SelectedSet) then
+      Exit(False);
+    if SelectedSet.ContainsKey(LowerCase(ADirectoryPath)) then
+      Exit(True);
+    for SelectedPath in AInput.SelectedPaths do
+      if ADirectoryPath.StartsWith(IncludeTrailingPathDelimiter(SelectedPath),
+        True) or SelectedPath.StartsWith(IncludeTrailingPathDelimiter(ADirectoryPath),
+        True) then
+        Exit(True);
+    Result := False;
+  end;
+
   function ContentMatches(const AEntry: TFileEntry): Boolean;
   begin
     if Supports(FText, ISearchFileContent, Advanced) then
@@ -252,7 +270,8 @@ begin
                 AInput.Progress.Match(Entry);
             end;
             if AInput.Recursive and not Entry.IsReparsePoint and
-              ((AInput.Criteria.MaxDepth = 0) or (Directory.Depth < AInput.Criteria.MaxDepth)) then
+              ((AInput.Criteria.MaxDepth = 0) or (Directory.Depth < AInput.Criteria.MaxDepth)) and
+              SelectedAllowsDirectory(Entry.Location.Path) then
             begin
               Child.Location := Entry.Location;
               Child.Depth := Directory.Depth + 1;
