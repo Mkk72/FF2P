@@ -80,7 +80,8 @@ type
     procedure BeginPendingDrag;
     procedure ClearInsertLine;
     procedure ShowRowInsertLine(const ALineRect: TRectF);
-    function ItemBounds(out AIds: TArray<string>; out ABounds: TArray<TRectF>): Boolean;
+    function ItemBounds(out AIds: TArray<string>; out ABounds: TArray<TRectF>;
+      const AExcludeId: string = ''): Boolean;
     procedure EditCurrentCell;
     function IdAt(ARow: Integer): string;
     function SelectedId: string;
@@ -396,7 +397,7 @@ begin
         Exit;
     end;
   end;
-  if not ItemBounds(Ids, Bounds) then
+  if not ItemBounds(Ids, Bounds, Drag.LinkId) then
     Exit;
   Items := BookmarkDropItems(Ids, Bounds, True);
   Gap := BookmarkDropGap(Items, AbsPoint.Y);
@@ -447,7 +448,7 @@ begin
       end;
     end;
   end;
-  ItemBounds(Ids, Bounds);
+  ItemBounds(Ids, Bounds, Drag.LinkId);
   Items := BookmarkDropItems(Ids, Bounds, True);
   Gap := BookmarkInsertIndex(Items, AbsPoint.Y, Drag.LinkId);
   FPresenter.Reorder(Drag.LinkId, Parent, Gap);
@@ -525,7 +526,7 @@ begin
 end;
 
 function TBookmarkEditPane.ItemBounds(out AIds: TArray<string>;
-  out ABounds: TArray<TRectF>): Boolean;
+  out ABounds: TArray<TRectF>; const AExcludeId: string): Boolean;
 var
   Index, Count: Integer;
   Rect: TRect;
@@ -535,7 +536,8 @@ begin
   SetLength(ABounds, Length(FItems));
   Count := 0;
   for Index := 0 to High(FItems) do
-    if FItems[Index].Id <> '' then
+    if (FItems[Index].Id <> '') and
+      ((AExcludeId = '') or (FItems[Index].Id <> AExcludeId)) then
     begin
       Rect := Rows.CellRect(0, Index);
       TopLeft := Rows.LocalToAbsolute(PointF(Rect.Left, Rect.Top));
