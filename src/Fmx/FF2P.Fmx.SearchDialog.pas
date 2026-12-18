@@ -147,6 +147,8 @@ type
       const ATemplates: ISearchTemplateStore = nil; const AHistory: ISearchHistoryStore = nil);
     procedure ConfigureResultActions(const APreview, AEdit: IOperation<TSkinBinding, TNoOutput>);
     procedure SetPreviewHandler(const AHandler: TSearchPreviewHandler);
+    procedure GetSearchContext(out AText: string;
+      out AOptions: TContentSearchOptions; out AMatchCase: Boolean);
     procedure SetSelectedPaths(const APaths: TArray<string>);
     function TrySelectedResult(out AEntry: TFileEntry): Boolean;
     function Results: TArray<TFileEntry>;
@@ -422,7 +424,7 @@ begin
   Query.MatchCase := CaseBox.IsChecked;
   Query.NameRegex := NameRegexBox.IsChecked;
   Query.ContentOptions := ContentOptionsInput;
-  Query.OnlySelected := OnlySelectedBox.IsChecked;
+  Query.OnlySelected := (Length(FSelectedPaths) > 0) or OnlySelectedBox.IsChecked;
   if Query.OnlySelected then
     Query.SelectedPaths := Copy(FSelectedPaths);
   if not TrySearchCriteria(CriteriaInput, Query.Criteria) then
@@ -617,6 +619,17 @@ begin
   FPreviewHandler := AHandler;
   PreviewButton.Enabled := (Assigned(FPreviewAction) or Assigned(FPreviewHandler)) and
     PublishButton.Enabled;
+end;
+
+procedure TSearchForm.GetSearchContext(out AText: string;
+  out AOptions: TContentSearchOptions; out AMatchCase: Boolean);
+begin
+  if ContentBox.IsChecked then
+    AText := ContentEdit.Text
+  else
+    AText := '';
+  AOptions := ContentOptionsInput;
+  AMatchCase := CaseBox.IsChecked;
 end;
 
 procedure TSearchForm.InvokeResultAction(const AAction: IOperation<TSkinBinding, TNoOutput>);

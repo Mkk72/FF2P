@@ -3517,10 +3517,16 @@ begin
     Dialog.PreviewClick(Dialog.PreviewButton);
     Check((PreviewPath = First.Location.Path) and (PreviewText = 'needle'),
       'search preview handler receives the selected result and the searched text');
+    Dialog.SetSelectedPaths([First.Location.Path]);
+    Dialog.OnlySelectedBox.IsChecked := False;
+    Dialog.FindClick(Dialog.FindButton);
+    Check(Jobs.Request.OnlySelected and (Length(Jobs.Request.SelectedPaths) = 1) and
+      (Jobs.Request.SelectedPaths[0] = First.Location.Path),
+      'selection forces selected-only search even if the checkbox is cleared');
   finally
     Dialog.Free;
   end;
-  WriteSmokeLine('Live Search Dialog Tests Found: 9; Passed: 9');
+  WriteSmokeLine('Live Search Dialog Tests Found: 10; Passed: 10');
 end;
 
 function SearchHistoryRowFits(ATabs, ALabel, AEdit, AButton: TControl): Boolean;
@@ -3808,6 +3814,13 @@ begin
   finally
     Dialog.Free;
   end;
+  RightPanel.ShowSearchResultsWithContext(Found, 'needle',
+    Default(TContentSearchOptions), False);
+  Check(RightPanel.SearchActive and (RightPanel.SearchText = 'needle'),
+    'publishing search results keeps the searched text for the viewer');
+  RightPanel.ReturnToFiles;
+  Check(not RightPanel.SearchActive and (RightPanel.SearchText = ''),
+    'returning to files clears the stored search text');
 
   FilterDialog := TFilterPresetsForm.Create(nil);
   try
@@ -4873,7 +4886,7 @@ begin
     CheckSearchShortcutGoToFile(AForm, AHost, AActivity, Root);
     CheckSearchPanel(AForm, AHost, Root);
     CheckLiveSearchDialog(Root);
-    WriteSmokeLine('Search FMX Tests Found: 14; Passed: 14');
+  WriteSmokeLine('Search FMX Tests Found: 16; Passed: 16');
     CheckRestoredPanelDirectories(AForm, AHost, ASkinDirectory, Root);
     CheckRefreshWithFilter(AForm, AHost, Root);
     CheckAltNameSearch(AForm, AHost, Root);

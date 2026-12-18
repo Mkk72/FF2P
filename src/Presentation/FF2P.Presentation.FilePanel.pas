@@ -12,6 +12,7 @@ uses
   FF2P.Core.ArchiveFileSystem,
   FF2P.Core.FileCommands,
   FF2P.Core.FileSelection,
+  FF2P.Core.FileSearch,
   FF2P.Presentation.Skin,
   FF2P.Presentation.Selection,
   FF2P.Core.Operations,
@@ -75,6 +76,9 @@ type
     FSearchView: ISearchResultsView;
     FSearchActive: Boolean;
     FSearchEntries: TArray<TFileEntry>;
+    FSearchText: string;
+    FSearchOptions: TContentSearchOptions;
+    FSearchMatchCase: Boolean;
     FDirectorySelection: TFileSelectionSnapshot;
     FSizeJobs: IFolderSizeJobs;
     FSizeRequest: ICancellationSource;
@@ -138,10 +142,15 @@ type
     procedure ConfigureDetails(const AView: IFileDetailsView);
     procedure ConfigureSearchResults(const AView: ISearchResultsView);
     procedure ShowSearchResults(const AEntries: TArray<TFileEntry>);
+    procedure ShowSearchResultsWithContext(const AEntries: TArray<TFileEntry>;
+      const AText: string; const AOptions: TContentSearchOptions; AMatchCase: Boolean);
     procedure GoToFile(const AFile: TFileLocation);
     procedure FocusNamePrefix(const APrefix: string; ADirectories: Boolean);
     procedure ReturnToFiles;
     property SearchActive: Boolean read FSearchActive;
+    property SearchText: string read FSearchText;
+    property SearchContentOptions: TContentSearchOptions read FSearchOptions;
+    property SearchMatchCase: Boolean read FSearchMatchCase;
     procedure ConfigureSummary(const AView: IFileSummaryView);
     procedure ConfigureViewProfile(const AId: string; const AStore: IFileViewStore);
     procedure SortBy(AColumn: TFileSort; AAdditive: Boolean);
@@ -680,12 +689,22 @@ begin
 end;
 
 procedure TFilePanelPresenter.ShowSearchResults(const AEntries: TArray<TFileEntry>);
+begin
+  ShowSearchResultsWithContext(AEntries, '', Default(TContentSearchOptions), False);
+end;
+
+procedure TFilePanelPresenter.ShowSearchResultsWithContext(
+  const AEntries: TArray<TFileEntry>; const AText: string;
+  const AOptions: TContentSearchOptions; AMatchCase: Boolean);
 var
   View: TFileViewSettings;
 begin
   if not FSearchActive then
     FDirectorySelection := FSelection.CaptureSnapshot;
   FSearchEntries := Copy(AEntries);
+  FSearchText := AText;
+  FSearchOptions := AOptions;
+  FSearchMatchCase := AMatchCase;
   FSearchActive := True;
   if Assigned(FSearchView) then
     FSearchView.ShowSearchMode(True);
@@ -700,6 +719,9 @@ begin
     Exit;
   FSearchActive := False;
   FSearchEntries := nil;
+  FSearchText := '';
+  FSearchOptions := Default(TContentSearchOptions);
+  FSearchMatchCase := False;
   if Assigned(FSearchView) then
     FSearchView.ShowSearchMode(False);
 end;

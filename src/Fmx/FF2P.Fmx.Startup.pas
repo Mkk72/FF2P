@@ -526,50 +526,28 @@ begin
       function(const ALocalPath, ADisplayPath: string;
         out AError: string): Boolean
       var
-        Viewer: TViewerForm;
-        ViewerSettings: TExternalProgramSettings;
-        LaunchOutcome: TOperationOutcome;
-        InternalError: string;
+        Frame: TFilePanelFrame;
+        Panel: TFilePanelPresenter;
+        SearchText: string;
+        SearchOptions: TContentSearchOptions;
+        SearchMatchCase: Boolean;
       begin
-        AError := '';
-        Viewer := nil;
-        InternalError := '';
-        ViewerSettings := LoadExternalProgramSettings(ASettingsName);
-        if ViewerSettings.InternalViewer and
-          IsInternalViewerSupported(ALocalPath) then
+        SearchText := '';
+        SearchOptions := Default(TContentSearchOptions);
+        SearchMatchCase := False;
+        Frame := AHost.ActiveFileFrame;
+        if Assigned(Frame) then
         begin
-          try
-            Viewer := TViewerForm.Create(Application);
-            if Viewer.Attach(ALanguage, ALocalPath, ADisplayPath) then
-            begin
-              Viewer.Show;
-              Exit(True);
-            end;
-            InternalError := Viewer.ErrorText;
-            Viewer.Free;
-            Viewer := nil;
-          except
-            on Error: Exception do
-            begin
-              Viewer.Free;
-              Viewer := nil;
-              InternalError := Error.Message;
-            end;
+          Panel := AHost.FilePanelForList(Frame.DetailGrid);
+          if Assigned(Panel) and Panel.SearchActive then
+          begin
+            SearchText := Panel.SearchText;
+            SearchOptions := Panel.SearchContentOptions;
+            SearchMatchCase := Panel.SearchMatchCase;
           end;
         end;
-        LaunchOutcome := Launcher.Launch(ViewerSettings.Viewer,
-          LocalLocation(ALocalPath));
-        if LaunchOutcome.Status = osSucceeded then
-          Exit(True);
-        AError := LaunchOutcome.MessageText;
-        if InternalError <> '' then
-        begin
-          if AError <> '' then
-            AError := InternalError + '; ' + AError
-          else
-            AError := InternalError;
-        end;
-        Result := False;
+        Result := OpenViewerFile(ALanguage, ASettingsName, ALocalPath,
+          ADisplayPath, SearchText, SearchOptions, SearchMatchCase, AError);
       end, MessageText));
   AActions.RegisterCommand(EditFileCommandId,
     TExternalProgramAction.CreateDynamic(AHost.TryCursorEntry, Launcher,
@@ -618,6 +596,9 @@ begin
       SelectedEntries: TArray<TFileEntry>;
       SelectedPaths: TArray<string>;
       Index: Integer;
+      SearchText: string;
+      SearchOptions: TContentSearchOptions;
+      SearchMatchCase: Boolean;
     begin
       Active := AActivity.ActiveId;
       Panels := AHost.FilePanelIds;
@@ -677,7 +658,9 @@ begin
         Action := Dialog.ShowModal;
         if Action = mrOk then
         begin
-          Target.ShowSearchResults(Dialog.Results);
+          Dialog.GetSearchContext(SearchText, SearchOptions, SearchMatchCase);
+          Target.ShowSearchResultsWithContext(Dialog.Results, SearchText,
+            SearchOptions, SearchMatchCase);
           AHost.FocusFilePanel(TargetId);
         end
         else if (Action = mrRetry) and Dialog.TrySelectedResult(Selected) then
