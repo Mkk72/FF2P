@@ -1,6 +1,9 @@
 # Local reference copy from AiMD
 /work/
 
+# Portable application settings
+/Res/
+
 # Locally unpacked third-party applications
 /Modules/
 

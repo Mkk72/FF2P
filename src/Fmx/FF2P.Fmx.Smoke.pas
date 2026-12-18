@@ -2880,6 +2880,9 @@ begin
     CustomFonts.Dialog.Size := 13;
     AForm.SetUiFontSettings(CustomFonts);
     ApplyDialogFont(Dialog);
+    Item := TMenuItem(AForm.FindComponent('MenuFiles'));
+    Check(Assigned(Item) and (Item.TextSettings.Font.Size = 15),
+      'main menu applies the configured main font');
     Check(AForm.StatusLabel.TextSettings.Font.Size = 15,
       'main window applies the configured main font');
     Check(Dialog.FontsDpiCheck.TextSettings.Font.Size = 13,
@@ -3097,10 +3100,17 @@ begin
     'main window applies theme canvas, command line surface and accent labels');
   PanelFrame := TFilePanelFrame.Create(nil);
   try
+    CustomFonts := DefaultUiFontSettings;
+    CustomFonts.Main.Size := 15;
+    AForm.SetUiFontSettings(CustomFonts);
+    ApplyMainWindowFont(PanelFrame);
+    Check(PanelFrame.RefreshButton.TextSettings.Font.Size = 15,
+      'file panel buttons apply the configured main font');
     Check(PanelFrame.AddressBackground.Fill.Color = Theme.Chrome,
       'file panel address bar uses shared chrome color');
   finally
     PanelFrame.Free;
+    AForm.SetUiFontSettings(DefaultUiFontSettings);
   end;
   BookmarkButton := TBookmarkButtonFrame.Create(nil);
   try

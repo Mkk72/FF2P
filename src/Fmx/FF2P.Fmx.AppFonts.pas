@@ -5,6 +5,8 @@ interface
 uses
   System.Classes,
   System.SysUtils,
+  System.Math,
+  System.Types,
   System.Rtti,
   System.UITypes,
   FMX.Types,
@@ -88,7 +90,7 @@ begin
   end;
   if AObject is TMenuItem then
   begin
-    Result := TMenuItem(AObject).TextSettings.Font;
+    Result := TMenuItem(AObject).Font;
     Exit;
   end;
   TextSettings := TextSettingsObject(AObject);
@@ -121,7 +123,7 @@ begin
   if AObject is TTextControl then
     TTextControl(AObject).StyledSettings :=
       TTextControl(AObject).StyledSettings -
-      [TStyledSetting.Family, TStyledSetting.Style];
+      [TStyledSetting.Family, TStyledSetting.Style, TStyledSetting.Size];
   Font := FontObject(AObject);
   if not Assigned(Font) or IsIconFont(Font) then
     Exit;
@@ -153,6 +155,27 @@ begin
     ApplyMenuItemFont(AItem.Items[Index], ASpec, APreserveLarge);
 end;
 
+procedure RecalcMenuBar(AMenu: TMenuBar);
+var
+  Index: Integer;
+  Item: TMenuItem;
+  Size: TPointF;
+  MaxHeight: Single;
+begin
+  MaxHeight := 0;
+  for Index := 0 to AMenu.ItemsCount - 1 do
+  begin
+    Item := AMenu.Items[Index];
+    Size := Item.CalcRenderSize;
+    if Size.X > 0 then
+      Item.Width := Ceil(Size.X);
+    if Size.Y > MaxHeight then
+      MaxHeight := Size.Y;
+  end;
+  if (MaxHeight > 0) and (MaxHeight + 4 > AMenu.Height) then
+    AMenu.Height := Ceil(MaxHeight + 4);
+end;
+
 procedure ApplyFontTree(AObject: TFmxObject; const ASpec: TFontSpec;
   APreserveLarge: Boolean);
 var
@@ -166,6 +189,7 @@ begin
   begin
     for Index := 0 to TMenuBar(AObject).ItemsCount - 1 do
       ApplyMenuItemFont(TMenuBar(AObject).Items[Index], ASpec, APreserveLarge);
+    RecalcMenuBar(TMenuBar(AObject));
   end;
   if AObject is TMenuItem then
     ApplyFontToObject(AObject, ASpec, APreserveLarge);
