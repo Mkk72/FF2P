@@ -5,6 +5,7 @@ interface
 uses
   System.Classes,
   System.Generics.Collections,
+  System.IOUtils,
   System.Rtti,
   System.SysUtils,
   System.Types,
@@ -12,30 +13,48 @@ uses
   FMX.Types,
   FMX.Controls,
   FMX.Forms,
+  FMX.Layouts,
   FMX.StdCtrls,
   FMX.Grid,
   FMX.Graphics,
+  FMX.Menus,
   FMX.Objects,
   FF2P.Presentation.FileView,
+  FF2P.Core.FilePorts,
   FF2P.Presentation.Language,
   FF2P.Presentation.Copy,
   FF2P.Core.Bookmarks,
   FF2P.Presentation.BookmarkEditor,
   FF2P.Presentation.Bookmarks,
-  FF2P.Fmx.BookmarkDrag;
+  FF2P.Fmx.BookmarkDrag,
+  FF2P.Fmx.FileDrag,
+  FF2P.Presentation.FileDrag;
 
 type
   TBookmarkEditPane = class(TFrame, IBookmarkDirectoryView)
     PathLabel: TLabel;
     Rows: TStringGrid;
+    IconColumn: TStringColumn;
     AliasColumn: TStringColumn;
     AddressColumn: TStringColumn;
     StatusLabel: TLabel;
+    ActionsBar: TLayout;
+    CreateFolderButton: TButton;
+    CopyButton: TButton;
+    MoveButton: TButton;
+    DeleteButton: TButton;
+    PaneMenu: TPopupMenu;
+    CreateFolderItem: TMenuItem;
+    CopyItem: TMenuItem;
+    MoveItem: TMenuItem;
+    DeleteItem: TMenuItem;
     InsertLine: TRectangle;
     procedure OpenRow(Sender: TObject);
     procedure RowKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar; Shift: TShiftState);
     procedure EditDone(Sender: TObject; const ACol, ARow: Integer);
     procedure DrawBackground(Sender: TObject; const Canvas: TCanvas; const Column: TColumn;
+      const Bounds: TRectF; const Row: Integer; const Value: TValue; const State: TGridDrawStates);
+    procedure DrawCell(Sender: TObject; const Canvas: TCanvas; const Column: TColumn;
       const Bounds: TRectF; const Row: Integer; const Value: TValue; const State: TGridDrawStates);
     procedure DropOver(Sender: TObject; const Data: TDragObject; const Point: TPointF;
       var Operation: TDragOperation);
@@ -43,6 +62,10 @@ type
     procedure GridMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Single);
     procedure GridMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Single);
     procedure GridDragLeave(Sender: TObject);
+    procedure CreateFolderClick(Sender: TObject);
+    procedure CopyClick(Sender: TObject);
+    procedure MoveClick(Sender: TObject);
+    procedure DeleteClick(Sender: TObject);
   private
     FPresenter: TBookmarkDirectoryPresenter;
     FPeerGroup: TFunc<string>;
@@ -106,6 +129,8 @@ begin
   Rows.OnDragOver := DropOver;
   Rows.OnDragDrop := DropItem;
   Rows.OnDragLeave := GridDragLeave;
+  Rows.PopupMenu := PaneMenu;
+  Rows.OnDrawColumnCell := DrawCell;
   FKeys := TDictionary<Word, TProc>.Create;
   FKeys.Add(vkReturn,
     procedure begin OpenRow(Rows); end);
@@ -131,6 +156,15 @@ begin
   FLanguage := ALanguage;
   AliasColumn.Header := UiText(ALanguage, 'bookmark.alias', 'Alias');
   AddressColumn.Header := UiText(ALanguage, 'bookmark.target_path', 'Target path');
+  CreateFolderButton.Text := UiText(ALanguage, 'bookmark.action.create_folder',
+    'Create folder');
+  CopyButton.Text := UiText(ALanguage, 'bookmark.action.copy', 'Copy');
+  MoveButton.Text := UiText(ALanguage, 'bookmark.action.move', 'Move');
+  DeleteButton.Text := UiText(ALanguage, 'bookmark.action.delete', 'Delete');
+  CreateFolderItem.Text := CreateFolderButton.Text;
+  CopyItem.Text := CopyButton.Text;
+  MoveItem.Text := MoveButton.Text;
+  DeleteItem.Text := DeleteButton.Text;
   if Assigned(FPrompt) then
     FPrompt := TFileCommandPrompt.Create(Self, ALanguage);
   if Assigned(FPresenter) then
@@ -182,8 +216,9 @@ begin
     Rows.RowCount := Length(AItems);
     for Index := 0 to High(AItems) do
     begin
-      Rows.Cells[0, Index] := AItems[Index].Title;
-      Rows.Cells[1, Index] := AItems[Index].Address;
+      Rows.Cells[0, Index] := #$00A0;
+      Rows.Cells[1, Index] := AItems[Index].Title;
+      Rows.Cells[2, Index] := AItems[Index].Address;
       if AItems[Index].Id = Previous then
         Cursor := Index;
     end;
@@ -224,7 +259,9 @@ end;
 
 procedure TBookmarkEditPane.EditCurrentCell;
 begin
-  if (SelectedId <> '') and ((Rows.Col = 0) or (FPresenter.Item(SelectedId).Kind = bkLink)) then
+  if (SelectedId <> '') and
+    ((Rows.Col = 1) or ((Rows.Col = 2) and
+      (FPresenter.Item(SelectedId).Kind = bkLink))) then
     Rows.EditorMode := True;
 end;
 
@@ -249,7 +286,7 @@ begin
   if FUpdating then
     Exit;
   Id := IdAt(ARow);
-  FPresenter.EditCell(Id, Rows.Cells[ACol, ARow], ACol = 1);
+  FPresenter.EditCell(Id, Rows.Cells[ACol, ARow], ACol = 2);
   FPresenter.Refresh;
 end;
 
@@ -275,10 +312,58 @@ begin
   end;
 end;
 
+procedure TBookmarkEditPane.DrawCell(Sender: TObject; const Canvas: TCanvas;
+  const Column: TColumn; const Bounds: TRectF; const Row: Integer;
+  const Value: TValue; const State: TGridDrawStates);
+var
+  Glyph: string;
+  Saved: TCanvasSaveState;
+begin
+  if (Column.Index <> 0) or (Row < 0) or (Row >= Length(FItems)) then
+    Exit;
+  if FItems[Row].Kind = bkFolder then
+    Glyph := #$D83D#$DCC1
+  else
+    Glyph := #$D83D#$DD17;
+  Saved := Canvas.SaveState;
+  try
+    if FAppearance.TextColor <> 0 then
+      Canvas.Fill.Color := TAlphaColor(FAppearance.TextColor)
+    else
+      Canvas.Fill.Color := TAlphaColors.Black;
+    Canvas.Font.Assign(Rows.TextSettings.Font);
+    Canvas.FillText(Bounds, Glyph, False, 1, [], TTextAlign.Center,
+      TTextAlign.Center);
+  finally
+    Canvas.RestoreState(Saved);
+  end;
+end;
+
+procedure TBookmarkEditPane.CreateFolderClick(Sender: TObject);
+begin
+  CreateFolder;
+end;
+
+procedure TBookmarkEditPane.CopyClick(Sender: TObject);
+begin
+  FPresenter.CopySelection(SelectedId, FPeerGroup());
+end;
+
+procedure TBookmarkEditPane.MoveClick(Sender: TObject);
+begin
+  FPresenter.MoveSelection(SelectedId, FPeerGroup());
+end;
+
+procedure TBookmarkEditPane.DeleteClick(Sender: TObject);
+begin
+  FPresenter.RemoveSelection(SelectedId);
+end;
+
 procedure TBookmarkEditPane.DropOver(Sender: TObject; const Data: TDragObject; const Point: TPointF;
   var Operation: TDragOperation);
 var
   Drag: TBookmarkDrop;
+  FileDrag: TFileDragRequest;
   Row, Gap: Integer;
   Target: TBookmark;
   Rect: TRect;
@@ -290,6 +375,11 @@ var
 begin
   Operation := TDragOperation.None;
   ClearInsertLine;
+  if TryFileDrag(Data, FileDrag) then
+  begin
+    Operation := TDragOperation.Copy;
+    Exit;
+  end;
   if not TryBookmarkDrag(Data, Drag) or (Drag.LinkId = '') then
     Exit;
   Operation := TDragOperation.Move;
@@ -317,6 +407,8 @@ end;
 procedure TBookmarkEditPane.DropItem(Sender: TObject; const Data: TDragObject; const Point: TPointF);
 var
   Drag: TBookmarkDrop;
+  FileDrag: TFileDragRequest;
+  Source: TFileLocation;
   Row, Gap: Integer;
   Target: TBookmark;
   Action: TBookmarkDropAction;
@@ -328,6 +420,13 @@ var
   Items: TArray<TBookmarkDropItem>;
 begin
   ClearInsertLine;
+  if TryFileDrag(Data, FileDrag) then
+  begin
+    for Source in FileDrag.Sources do
+      if TDirectory.Exists(Source.Path) then
+        FPresenter.Add(bkLink, BookmarkDragAlias(Source.Path), Source.Path);
+    Exit;
+  end;
   if not TryBookmarkDrag(Data, Drag) or (Drag.LinkId = '') then
     Exit;
   Parent := FPresenter.GroupId;
@@ -359,6 +458,12 @@ procedure TBookmarkEditPane.GridMouseDown(Sender: TObject; Button: TMouseButton;
 var
   Row: Integer;
 begin
+  if Button = TMouseButton.mbRight then
+  begin
+    Row := Rows.RowByPoint(X, Y);
+    if Row >= 0 then
+      Rows.Row := Row;
+  end;
   FGesture.Arm('', X, Y);
   if Button = TMouseButton.mbLeft then
   begin

@@ -55,6 +55,7 @@ uses
   FF2P.Fmx.BookmarkMenu in 'src\Fmx\FF2P.Fmx.BookmarkMenu.pas' {BookmarkMenuFrame: TFrame},
   FF2P.Presentation.BookmarkEditor in 'src\Presentation\FF2P.Presentation.BookmarkEditor.pas',
   FF2P.Fmx.BookmarkEditPane in 'src\Fmx\FF2P.Fmx.BookmarkEditPane.pas' {BookmarkEditPane: TFrame},
+  FF2P.Fmx.BookmarkSourcePane in 'src\Fmx\FF2P.Fmx.BookmarkSourcePane.pas' {BookmarkSourcePane: TFrame},
   FF2P.Fmx.BookmarkEditor in 'src\Fmx\FF2P.Fmx.BookmarkEditor.pas' {BookmarkEditorFrame: TFrame},
   FF2P.Storage.SettingsIni in 'src\Storage\FF2P.Storage.SettingsIni.pas',
   FF2P.Storage.Profile in 'src\Storage\FF2P.Storage.Profile.pas',

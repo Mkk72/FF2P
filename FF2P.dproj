@@ -162,6 +162,11 @@
       <FormType>fmx</FormType>
       <DesignClass>TFrame</DesignClass>
     </DCCReference>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.BookmarkSourcePane.pas">
+      <Form>BookmarkSourcePane</Form>
+      <FormType>fmx</FormType>
+      <DesignClass>TFrame</DesignClass>
+    </DCCReference>
     <DCCReference Include="src\Fmx\FF2P.Fmx.BookmarkEditor.pas">
       <Form>BookmarkEditorFrame</Form>
       <FormType>fmx</FormType>

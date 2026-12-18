@@ -28,6 +28,7 @@ type
   public
     destructor Destroy; override;
     procedure ConfigureRatio(AStore: ISplitRatioStore; ASkinId, ASplitId: string);
+    procedure SetRatio(ARatio: Integer);
   end;
 
 implementation
@@ -46,6 +47,15 @@ procedure TSplitHorizontalFrame.ConfigureRatio(AStore: ISplitRatioStore;
 begin
   FPresenter := TSplitRatioPresenter.Create(Self, AStore, ASkinId, ASplitId);
   SplitResize(Self);
+end;
+
+procedure TSplitHorizontalFrame.SetRatio(ARatio: Integer);
+begin
+  if Assigned(FPresenter) then
+  begin
+    FPresenter.SetRatio(ARatio);
+    SplitResize(Self);
+  end;
 end;
 
 procedure TSplitHorizontalFrame.ShowFirstWidth(AWidth: Single);

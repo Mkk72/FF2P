@@ -9,6 +9,46 @@ object BookmarkEditPane: TBookmarkEditPane
     Size.PlatformDefault = False
     Text = 'Bookmarks'
   end
+  object ActionsBar: TLayout
+    Align = Bottom
+    Size.Height = 34.000000000000000000
+    Size.PlatformDefault = False
+    object CreateFolderButton: TButton
+      Align = Left
+      Size.Width = 105.000000000000000000
+      Size.Height = 28.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Create folder'
+      OnClick = CreateFolderClick
+    end
+    object CopyButton: TButton
+      Align = Left
+      Size.Width = 70.000000000000000000
+      Size.Height = 28.000000000000000000
+      Size.PlatformDefault = False
+      Margins.Left = 4.000000000000000000
+      Text = 'Copy'
+      OnClick = CopyClick
+    end
+    object MoveButton: TButton
+      Align = Left
+      Size.Width = 70.000000000000000000
+      Size.Height = 28.000000000000000000
+      Size.PlatformDefault = False
+      Margins.Left = 4.000000000000000000
+      Text = 'Move'
+      OnClick = MoveClick
+    end
+    object DeleteButton: TButton
+      Align = Left
+      Size.Width = 70.000000000000000000
+      Size.Height = 28.000000000000000000
+      Size.PlatformDefault = False
+      Margins.Left = 4.000000000000000000
+      Text = 'Delete'
+      OnClick = DeleteClick
+    end
+  end
   object StatusLabel: TLabel
     Align = Bottom
     Size.Height = 24.000000000000000000
@@ -21,13 +61,18 @@ object BookmarkEditPane: TBookmarkEditPane
     Options = [AlternatingRowBackground, Editing, ColumnResize, ColLines, Header, CancelEditingByDefault]
     OnEditingDone = EditDone
     OnDrawColumnBackground = DrawBackground
+    OnDrawColumnCell = DrawCell
+    object IconColumn: TStringColumn
+      Header = ' '
+      Width = 28.000000000000000000
+    end
     object AliasColumn: TStringColumn
       Header = 'Alias'
-      Width = 220.000000000000000000
+      Width = 200.000000000000000000
     end
     object AddressColumn: TStringColumn
       Header = 'Target path'
-      Width = 350.000000000000000000
+      Width = 320.000000000000000000
     end
   end
   object InsertLine: TRectangle
@@ -39,5 +84,23 @@ object BookmarkEditPane: TBookmarkEditPane
     Fill.Kind = Solid
     Stroke.Kind = None
     Visible = False
+  end
+  object PaneMenu: TPopupMenu
+    object CreateFolderItem: TMenuItem
+      Text = 'Create folder'
+      OnClick = CreateFolderClick
+    end
+    object CopyItem: TMenuItem
+      Text = 'Copy'
+      OnClick = CopyClick
+    end
+    object MoveItem: TMenuItem
+      Text = 'Move'
+      OnClick = MoveClick
+    end
+    object DeleteItem: TMenuItem
+      Text = 'Delete'
+      OnClick = DeleteClick
+    end
   end
 end

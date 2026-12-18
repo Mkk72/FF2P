@@ -158,6 +158,7 @@ var
 begin
   Frame := TSplitHorizontalFrame.Create(nil);
   Result.ConfigureRatio := Frame.ConfigureRatio;
+  Result.SetRatio := Frame.SetRatio;
   if AFirstSize > 0 then
   begin
     if Frame.Divider.MinSize > AFirstSize then

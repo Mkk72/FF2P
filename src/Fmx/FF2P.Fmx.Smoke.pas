@@ -90,6 +90,7 @@ uses
   FF2P.Fmx.BookmarkButton,
   FF2P.Fmx.BookmarkEditor,
   FF2P.Fmx.BookmarkEditPane,
+  FF2P.Fmx.BookmarkSourcePane,
   FF2P.Fmx.SplitHorizontal,
   FF2P.Fmx.FrameHost,
   FF2P.Fmx.Main;
@@ -922,8 +923,9 @@ procedure RunBookmarkEditorSmoke(AForm: TWorkspaceForm; AHost: TFrameHost; const
 var
   NormalBar, EditBar: TBookmarkBarFrame;
   Editor: TBookmarkEditorFrame;
-  Split: TSplitHorizontalFrame;
+  Split, InnerSplit: TSplitHorizontalFrame;
   Left, Right: TBookmarkEditPane;
+  Source: TBookmarkSourcePane;
   NormalLeft: TFilePanelPresenter;
   LeftPath, Target, Link1, Link2: string;
   Entries: TArray<TBookmark>;
@@ -943,10 +945,17 @@ begin
   EditBar := TBookmarkBarFrame(FindFrameOfType(Editor.BarSlot, TBookmarkBarFrame));
   Split := TSplitHorizontalFrame(Editor.PaneSlot.Children[0]);
   Left := TBookmarkEditPane(Split.FirstSlot.Children[0]);
-  Right := TBookmarkEditPane(Split.SecondSlot.Children[0]);
+  InnerSplit := TSplitHorizontalFrame(Split.SecondSlot.Children[0]);
+  Right := TBookmarkEditPane(InnerSplit.FirstSlot.Children[0]);
+  Source := TBookmarkSourcePane(InnerSplit.SecondSlot.Children[0]);
   Check(AForm.BookmarkEditorArea.Visible and not AForm.WorkspaceArea.Visible and
     EditBar.EditButton.IsPressed and EditBar.EditGlow.Enabled and
-    (Left.GroupId = '') and (Right.GroupId = ''), 'bookmark editor opens two virtual roots with glow');
+    (Left.GroupId = '') and (Right.GroupId = '') and Assigned(Source),
+    'bookmark editor opens two virtual roots and a source pane with glow');
+  Check(Assigned(Left.CreateFolderButton) and Assigned(Left.CopyButton) and
+    Assigned(Left.MoveButton) and Assigned(Left.DeleteButton) and
+    Assigned(Left.PaneMenu),
+    'bookmark editor exposes pane actions and context menu');
 
   Left.CreateFolderNamed('Destination');
   Entries := BookmarkChildren(AModel.Snapshot, '');
@@ -961,10 +970,10 @@ begin
   Check((Length(Entries) = 1) and (Entries[0].Title = 'Entry') and
     (Left.Rows.RowCount = 1) and (Right.Rows.RowCount = 2),
     'bookmark editor creates and moves an entry between its panes');
-  Right.Rows.Cells[0, 1] := 'Edited';
-  Right.EditDone(Right.Rows, 0, 1);
-  Right.Rows.Cells[1, 1] := 'C:\changed';
+  Right.Rows.Cells[1, 1] := 'Edited';
   Right.EditDone(Right.Rows, 1, 1);
+  Right.Rows.Cells[2, 1] := 'C:\changed';
+  Right.EditDone(Right.Rows, 2, 1);
   Index := BookmarkIndex(AModel.Snapshot, Entries[0].Id);
   Entries := AModel.Snapshot;
   Check((Entries[Index].Title = 'Edited') and (Entries[Index].Address = 'C:\changed'),
@@ -1008,7 +1017,7 @@ begin
     SameText(NormalLeft.CurrentLocation.Path, LeftPath), 'closing bookmark editor restores the original file panels');
   AModel.Remove(Link2);
   AModel.Remove(Target);
-  WriteSmokeLine('Bookmark editor tests found: 9; passed: 9');
+  WriteSmokeLine('Bookmark editor tests found: 10; passed: 10');
 end;
 
 type

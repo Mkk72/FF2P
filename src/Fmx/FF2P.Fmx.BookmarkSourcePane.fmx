@@ -1,0 +1,54 @@
+object BookmarkSourcePane: TBookmarkSourcePane
+  Align = Client
+  Size.Width = 360.000000000000000000
+  Size.Height = 520.000000000000000000
+  Size.PlatformDefault = False
+  object TopBar: TLayout
+    Align = Top
+    Size.Height = 36.000000000000000000
+    Size.PlatformDefault = False
+    object DriveCombo: TComboBox
+      Align = Left
+      Size.Width = 105.000000000000000000
+      Size.Height = 28.000000000000000000
+      Size.PlatformDefault = False
+      OnChange = DriveComboChange
+    end
+    object UpButton: TButton
+      Align = Left
+      Size.Width = 60.000000000000000000
+      Size.Height = 28.000000000000000000
+      Size.PlatformDefault = False
+      Margins.Left = 4.000000000000000000
+      Text = 'Up'
+      OnClick = UpClick
+    end
+    object PathLabel: TLabel
+      Align = Client
+      StyledSettings = [Family, Style]
+      TextSettings.Font.Size = 11.000000000000000000
+      TextSettings.FontColor = xFF1F2D48
+      TextSettings.VertAlign = Center
+      Text = ''
+    end
+  end
+  object StatusLabel: TLabel
+    Align = Bottom
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+  end
+  object Grid: TStringGrid
+    Align = Client
+    RowHeight = 19.000000000000000000
+    RowCount = 0
+    Options = [AlternatingRowBackground, ColumnResize, ColLines, Header]
+    object NameColumn: TStringColumn
+      Header = 'Name'
+      Width = 270.000000000000000000
+    end
+    object TypeColumn: TStringColumn
+      Header = 'Type'
+      Width = 90.000000000000000000
+    end
+  end
+end

@@ -46,6 +46,7 @@ type
     ShowFirst: TProc<Boolean>;
     SetFirstScrollReserve: TProc<Single>;
     ConfigureRatio: TProc<ISplitRatioStore, string, string>;
+    SetRatio: TProc<Integer>;
   end;
 
   TSplitFactory = reference to function(AFirstSize: Integer): TSplitInstance;

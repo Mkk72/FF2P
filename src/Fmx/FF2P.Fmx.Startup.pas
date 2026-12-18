@@ -713,7 +713,8 @@ begin
       WorkspaceForm.ToggleBookmarkEditor;
     end;
   Editor := TBookmarkEditorFrame.Create(WorkspaceForm);
-  Editor.Attach(Bookmarks, ToggleEditor, MenuSettings, Appearance, Language);
+  Editor.Attach(Bookmarks, ToggleEditor, MenuSettings, Appearance, Language,
+    SplitRatios, 'bookmark-editor');
   WorkspaceForm.ConfigureBookmarkEditor(Editor,
     procedure
     begin

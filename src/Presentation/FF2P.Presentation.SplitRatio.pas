@@ -26,6 +26,7 @@ type
     procedure Resize(AWidth, ADividerWidth, AMinimumWidth: Single);
     procedure FinishDrag(AWidth, ADividerWidth, AMinimumWidth, AFirstWidth: Single);
     procedure Reset(AWidth, ADividerWidth, AMinimumWidth: Single);
+    procedure SetRatio(ARatio: Integer);
   end;
 
 implementation
@@ -90,6 +91,11 @@ procedure TSplitRatioPresenter.Reset(AWidth, ADividerWidth, AMinimumWidth: Singl
 begin
   ChangeRatio(EqualRatio);
   Resize(AWidth, ADividerWidth, AMinimumWidth);
+end;
+
+procedure TSplitRatioPresenter.SetRatio(ARatio: Integer);
+begin
+  ChangeRatio(EnsureRange(ARatio, 1, RatioScale - 1));
 end;
 
 end.
