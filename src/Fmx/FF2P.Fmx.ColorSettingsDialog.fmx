@@ -1,7 +1,7 @@
 object ColorSettingsForm: TColorSettingsForm
   Caption = 'Element colors'
   ClientWidth = 400
-  ClientHeight = 380
+  ClientHeight = 480
   Position = OwnerFormCenter
   Padding.Left = 8.000000000000000000
   Padding.Top = 8.000000000000000000
@@ -38,6 +38,19 @@ object ColorSettingsForm: TColorSettingsForm
     Size.PlatformDefault = False
     UseAlpha = True
   end
+  object CursorInactiveLabel: TLabel
+    Align = Top
+    Size.Height = 18.000000000000000000
+    Size.PlatformDefault = False
+    Margins.Top = 4.000000000000000000
+    Text = 'Inactive cursor row background:'
+  end
+  object CursorInactiveColorBox: TComboColorBox
+    Align = Top
+    Size.Height = 28.000000000000000000
+    Size.PlatformDefault = False
+    UseAlpha = True
+  end
   object CursorBorderLabel: TLabel
     Align = Top
     Size.Height = 18.000000000000000000
@@ -46,6 +59,19 @@ object ColorSettingsForm: TColorSettingsForm
     Text = 'Cursor border color:'
   end
   object CursorBorderColorBox: TComboColorBox
+    Align = Top
+    Size.Height = 28.000000000000000000
+    Size.PlatformDefault = False
+    UseAlpha = True
+  end
+  object CursorInactiveBorderLabel: TLabel
+    Align = Top
+    Size.Height = 18.000000000000000000
+    Size.PlatformDefault = False
+    Margins.Top = 4.000000000000000000
+    Text = 'Inactive cursor border color:'
+  end
+  object CursorInactiveBorderColorBox: TComboColorBox
     Align = Top
     Size.Height = 28.000000000000000000
     Size.PlatformDefault = False

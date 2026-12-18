@@ -2955,11 +2955,15 @@ begin
     Dialog.ColorsChange(Dialog.MarkColorBox);
     Dialog.CursorBorderColorBox.Color := TAlphaColor($FF445566);
     Dialog.CursorBorderWidthBox.Value := 2;
+    Dialog.CursorInactiveColorBox.Color := TAlphaColor($FFD0E0F0);
+    Dialog.CursorInactiveBorderColorBox.Color := TAlphaColor($FF112233);
     Dialog.ColorsChange(Dialog.CursorBorderWidthBox);
     Check(Dialog.ColorsPage.Visible and (ColorChanges >= 1) and
       (AppliedAppearance.MarkColor = $FF112233) and
       (AppliedAppearance.CursorBorderColor = $FF445566) and
-      (AppliedAppearance.CursorBorderWidth = 2),
+      (AppliedAppearance.CursorBorderWidth = 2) and
+      (AppliedAppearance.CursorInactiveColor = $FFD0E0F0) and
+      (AppliedAppearance.CursorInactiveBorderColor = $FF112233),
       'colors page applies colors and cursor border settings');
     Dialog.SelectSectionIndex(3);
     Dialog.FontsRowHeightBox.Value := 26;

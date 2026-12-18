@@ -299,9 +299,15 @@ type
     CursorRow: TLayout;
     ColorCursorLabel: TLabel;
     CursorColorBox: TComboColorBox;
+    CursorInactiveRow: TLayout;
+    ColorCursorInactiveLabel: TLabel;
+    CursorInactiveColorBox: TComboColorBox;
     CursorBorderRow: TLayout;
     ColorCursorBorderLabel: TLabel;
     CursorBorderColorBox: TComboColorBox;
+    CursorInactiveBorderRow: TLayout;
+    ColorCursorInactiveBorderLabel: TLabel;
+    CursorInactiveBorderColorBox: TComboColorBox;
     CursorBorderWidthRow: TLayout;
     ColorCursorBorderWidthLabel: TLabel;
     CursorBorderWidthBox: TNumberBox;
@@ -862,8 +868,12 @@ begin
   ColorsGroup.Text := UiText(FLanguage, 'settings.group.colors', 'Element colors');
   ColorMarkLabel.Text := UiText(FLanguage, 'settings.colors.mark', 'Marked row background');
   ColorCursorLabel.Text := UiText(FLanguage, 'settings.colors.cursor', 'Cursor row background');
+  ColorCursorInactiveLabel.Text := UiText(FLanguage,
+    'settings.colors.cursor_inactive', 'Inactive cursor row background');
   ColorCursorBorderLabel.Text := UiText(FLanguage, 'settings.colors.cursor_border',
     'Cursor border color');
+  ColorCursorInactiveBorderLabel.Text := UiText(FLanguage,
+    'settings.colors.cursor_inactive_border', 'Inactive cursor border color');
   ColorCursorBorderWidthLabel.Text := UiText(FLanguage,
     'settings.colors.cursor_border_width', 'Cursor border width (px)');
   ColorSelectedLabel.Text := UiText(FLanguage, 'settings.colors.selected',
@@ -1708,9 +1718,12 @@ begin
   try
     MarkColorBox.Color := TAlphaColor(AAppearance.MarkColor);
     CursorColorBox.Color := TAlphaColor(AAppearance.CursorColor);
+    CursorInactiveColorBox.Color := TAlphaColor(AAppearance.CursorInactiveColor);
     SelectedColorBox.Color := TAlphaColor(AAppearance.SelectedTextColor);
     HeaderColorBox.Color := TAlphaColor(AAppearance.HeaderActiveColor);
     CursorBorderColorBox.Color := TAlphaColor(AAppearance.CursorBorderColor);
+    CursorInactiveBorderColorBox.Color :=
+      TAlphaColor(AAppearance.CursorInactiveBorderColor);
     CursorBorderWidthBox.Value := AAppearance.CursorBorderWidth;
     SelectedBoldCheck.IsChecked := AAppearance.SelectedTextBold;
   finally
@@ -1725,9 +1738,12 @@ begin
   AAppearance := FColorShown;
   AAppearance.MarkColor := Cardinal(MarkColorBox.Color);
   AAppearance.CursorColor := Cardinal(CursorColorBox.Color);
+  AAppearance.CursorInactiveColor := Cardinal(CursorInactiveColorBox.Color);
   AAppearance.SelectedTextColor := Cardinal(SelectedColorBox.Color);
   AAppearance.HeaderActiveColor := Cardinal(HeaderColorBox.Color);
   AAppearance.CursorBorderColor := Cardinal(CursorBorderColorBox.Color);
+  AAppearance.CursorInactiveBorderColor :=
+    Cardinal(CursorInactiveBorderColorBox.Color);
   Width := Round(CursorBorderWidthBox.Value);
   if Width < 0 then
     Width := 0

@@ -1250,6 +1250,31 @@ object SettingsForm: TSettingsForm
                   OnChange = ColorsChange
                 end
               end
+              object CursorInactiveRow: TLayout
+                Align = Top
+                Size.Height = 38.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 4.000000000000000000
+                object ColorCursorInactiveLabel: TLabel
+                  Align = Client
+                  StyledSettings = [Family, Style]
+                  TextSettings.Font.Size = 12.000000000000000000
+                  TextSettings.FontColor = xFF1F2D48
+                  TextSettings.VertAlign = Center
+                  Text = 'Inactive cursor row background'
+                end
+                object CursorInactiveColorBox: TComboColorBox
+                  Align = Right
+                  Size.Width = 160.000000000000000000
+                  Size.Height = 28.000000000000000000
+                  Size.PlatformDefault = False
+                  Margins.Top = 5.000000000000000000
+                  Margins.Bottom = 5.000000000000000000
+                  Color = xFFD6E8FA
+                  UseAlpha = True
+                  OnChange = ColorsChange
+                end
+              end
               object CursorBorderRow: TLayout
                 Align = Top
                 Size.Height = 38.000000000000000000
@@ -1264,6 +1289,31 @@ object SettingsForm: TSettingsForm
                   Text = 'Cursor border color'
                 end
                 object CursorBorderColorBox: TComboColorBox
+                  Align = Right
+                  Size.Width = 160.000000000000000000
+                  Size.Height = 28.000000000000000000
+                  Size.PlatformDefault = False
+                  Margins.Top = 5.000000000000000000
+                  Margins.Bottom = 5.000000000000000000
+                  Color = xFFB9D2EE
+                  UseAlpha = True
+                  OnChange = ColorsChange
+                end
+              end
+              object CursorInactiveBorderRow: TLayout
+                Align = Top
+                Size.Height = 38.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 4.000000000000000000
+                object ColorCursorInactiveBorderLabel: TLabel
+                  Align = Client
+                  StyledSettings = [Family, Style]
+                  TextSettings.Font.Size = 12.000000000000000000
+                  TextSettings.FontColor = xFF1F2D48
+                  TextSettings.VertAlign = Center
+                  Text = 'Inactive cursor border color'
+                end
+                object CursorInactiveBorderColorBox: TComboColorBox
                   Align = Right
                   Size.Width = 160.000000000000000000
                   Size.Height = 28.000000000000000000

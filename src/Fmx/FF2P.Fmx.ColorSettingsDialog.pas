@@ -25,8 +25,12 @@ type
     MarkColorBox: TComboColorBox;
     CursorLabel: TLabel;
     CursorColorBox: TComboColorBox;
+    CursorInactiveLabel: TLabel;
+    CursorInactiveColorBox: TComboColorBox;
     CursorBorderLabel: TLabel;
     CursorBorderColorBox: TComboColorBox;
+    CursorInactiveBorderLabel: TLabel;
+    CursorInactiveBorderColorBox: TComboColorBox;
     CursorBorderWidthLabel: TLabel;
     CursorBorderWidthBox: TNumberBox;
     SelectedLabel: TLabel;
@@ -58,8 +62,12 @@ begin
     'Click a color swatch to choose color and transparency.');
   MarkLabel.Text := UiText(ALanguage, 'color.mark', 'Marked row background:');
   CursorLabel.Text := UiText(ALanguage, 'color.cursor', 'Cursor row background:');
+  CursorInactiveLabel.Text := UiText(ALanguage,
+    'settings.colors.cursor_inactive', 'Inactive cursor row background:');
   CursorBorderLabel.Text := UiText(ALanguage, 'settings.colors.cursor_border',
     'Cursor border color:');
+  CursorInactiveBorderLabel.Text := UiText(ALanguage,
+    'settings.colors.cursor_inactive_border', 'Inactive cursor border color:');
   CursorBorderWidthLabel.Text := UiText(ALanguage,
     'settings.colors.cursor_border_width', 'Cursor border width (px):');
   SelectedLabel.Text := UiText(ALanguage, 'color.selected',
@@ -72,7 +80,10 @@ begin
   CancelButton.Text := UiText(ALanguage, 'common.cancel', 'Cancel');
   MarkColorBox.Color := TAlphaColor(AAppearance.MarkColor);
   CursorColorBox.Color := TAlphaColor(AAppearance.CursorColor);
+  CursorInactiveColorBox.Color := TAlphaColor(AAppearance.CursorInactiveColor);
   CursorBorderColorBox.Color := TAlphaColor(AAppearance.CursorBorderColor);
+  CursorInactiveBorderColorBox.Color :=
+    TAlphaColor(AAppearance.CursorInactiveBorderColor);
   CursorBorderWidthBox.Value := AAppearance.CursorBorderWidth;
   SelectedColorBox.Color := TAlphaColor(AAppearance.SelectedTextColor);
   SelectedBoldCheck.IsChecked := AAppearance.SelectedTextBold;
@@ -87,7 +98,10 @@ begin
   AAppearance := DefaultFilePanelAppearance;
   AAppearance.MarkColor := Cardinal(MarkColorBox.Color);
   AAppearance.CursorColor := Cardinal(CursorColorBox.Color);
+  AAppearance.CursorInactiveColor := Cardinal(CursorInactiveColorBox.Color);
   AAppearance.CursorBorderColor := Cardinal(CursorBorderColorBox.Color);
+  AAppearance.CursorInactiveBorderColor :=
+    Cardinal(CursorInactiveBorderColorBox.Color);
   Width := Round(CursorBorderWidthBox.Value);
   if Width < 0 then
     Width := 0

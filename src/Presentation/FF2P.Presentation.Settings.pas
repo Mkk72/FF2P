@@ -858,7 +858,9 @@ begin
     (ALeft.ColumnsPaddingBottom = ARight.ColumnsPaddingBottom) and
     (ALeft.MarkColor = ARight.MarkColor) and
     (ALeft.CursorColor = ARight.CursorColor) and
+    (ALeft.CursorInactiveColor = ARight.CursorInactiveColor) and
     (ALeft.CursorBorderColor = ARight.CursorBorderColor) and
+    (ALeft.CursorInactiveBorderColor = ARight.CursorInactiveBorderColor) and
     (ALeft.CursorBorderWidth = ARight.CursorBorderWidth) and
     (ALeft.SelectedTextColor = ARight.SelectedTextColor) and
     (ALeft.SelectedTextBold = ARight.SelectedTextBold) and
@@ -908,7 +910,9 @@ begin
   Updated := FState.Appearance;
   Updated.MarkColor := Defaults.MarkColor;
   Updated.CursorColor := Defaults.CursorColor;
+  Updated.CursorInactiveColor := Defaults.CursorInactiveColor;
   Updated.CursorBorderColor := Defaults.CursorBorderColor;
+  Updated.CursorInactiveBorderColor := Defaults.CursorInactiveBorderColor;
   Updated.CursorBorderWidth := Defaults.CursorBorderWidth;
   Updated.SelectedTextColor := Defaults.SelectedTextColor;
   Updated.SelectedTextBold := Defaults.SelectedTextBold;

@@ -36,7 +36,9 @@ type
   TFilePanelAppearance = record
     RowHeight, ColumnsPaddingTop, ColumnsPaddingBottom: Integer;
     MarkColor, CursorColor: Cardinal;
+    CursorInactiveColor: Cardinal;
     CursorBorderColor: Cardinal;
+    CursorInactiveBorderColor: Cardinal;
     CursorBorderWidth: Integer;
     SelectedTextColor: Cardinal;
     SelectedTextBold: Boolean;
@@ -131,6 +133,8 @@ function FileRowBackground(ABase: Cardinal; AMarked, ACursor: Boolean;
   const AAppearance: TFilePanelAppearance): Cardinal;
 function DimmedCursorColor(ACursor, ABackground: Cardinal;
   ADimPercent: Integer = 70): Cardinal;
+function CursorBackgroundColor(const AAppearance: TFilePanelAppearance;
+  ABackground: Cardinal; AInactive: Boolean): Cardinal;
 function FileSortDirection(const ASettings: TFileViewSettings; AColumn: TFileSort;
   out AReverse: Boolean): Boolean;
 function ChangeFileSort(const ASettings: TFileViewSettings; AColumn: TFileSort;
@@ -246,7 +250,9 @@ begin
   Result.ColumnsPaddingBottom := 1;
   Result.MarkColor := $FFD8EBFF;
   Result.CursorColor := $FF9BCDF7;
+  Result.CursorInactiveColor := $FFD6E8FA;
   Result.CursorBorderColor := $FFB9D2EE;
+  Result.CursorInactiveBorderColor := $FFB9D2EE;
   Result.CursorBorderWidth := 1;
   Result.SelectedTextColor := $FFFF0000;
   Result.SelectedTextBold := True;
@@ -303,6 +309,16 @@ begin
     (Cardinal(BlendColorChannel((ACursor shr 8) and $FF,
       (ABackground shr 8) and $FF, DimPercent)) shl 8) or
     Cardinal(BlendColorChannel(ACursor and $FF, ABackground and $FF, DimPercent));
+end;
+
+function CursorBackgroundColor(const AAppearance: TFilePanelAppearance;
+  ABackground: Cardinal; AInactive: Boolean): Cardinal;
+begin
+  if not AInactive then
+    Exit(AAppearance.CursorColor);
+  if AAppearance.CursorInactiveColor <> 0 then
+    Exit(AAppearance.CursorInactiveColor);
+  Result := DimmedCursorColor(AAppearance.CursorColor, ABackground);
 end;
 
 function FileSortDirection(const ASettings: TFileViewSettings; AColumn: TFileSort;

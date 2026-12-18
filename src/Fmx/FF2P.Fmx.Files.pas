@@ -890,7 +890,7 @@ begin
         BaseBackground := AppTheme.SubtleSurface
       else
         BaseBackground := AppTheme.Surface;
-    Background := DimmedCursorColor(FAppearance.CursorColor, BaseBackground);
+    Background := CursorBackgroundColor(FAppearance, BaseBackground, True);
   end
   else
     Background := FileRowBackground(FDetails[Row].Background, Marked,
@@ -924,13 +924,16 @@ end;
 
 procedure DrawCursorBorder(ACanvas: TCanvas; const AColumn: TColumn;
   const ABounds: TRectF; const AAppearance: TFilePanelAppearance;
-  AColumnCount: Integer);
+  AColumnCount: Integer; AInactive: Boolean);
 var
   Width: Integer;
   Edge: TAlphaColor;
 begin
   Width := AAppearance.CursorBorderWidth;
-  Edge := TAlphaColor(AAppearance.CursorBorderColor);
+  if AInactive and (AAppearance.CursorInactiveBorderColor <> 0) then
+    Edge := TAlphaColor(AAppearance.CursorInactiveBorderColor)
+  else
+    Edge := TAlphaColor(AAppearance.CursorBorderColor);
   if (Width <= 0) or ((Edge and $FF000000) = 0) or (AColumn.Index < 0) then
     Exit;
   ACanvas.Fill.Kind := TBrushKind.Solid;
@@ -979,7 +982,7 @@ begin
     if (BaseBackground and $FF000000) = 0 then
       BaseBackground := AppTheme.Surface;
     if InactiveCursor and not Marked then
-      Background := DimmedCursorColor(FAppearance.CursorColor, BaseBackground)
+      Background := CursorBackgroundColor(FAppearance, BaseBackground, True)
     else
     begin
       Background := FileRowBackground(FDetails[Row].Background, Marked,
@@ -1029,8 +1032,8 @@ begin
     Canvas.RestoreState(Saved);
   end;
   if Row = FCursor then
-    DrawCursorBorder(Canvas, Column, Bounds, FAppearance,
-      DetailGrid.ColumnCount);
+    DrawCursorBorder(Canvas, Column, FillBounds, FAppearance,
+      DetailGrid.ColumnCount, InactiveCursor);
   if Column <> NameColumn then
     Exit;
   if Marked then
