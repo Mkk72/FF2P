@@ -22,6 +22,7 @@ uses
   FF2P.Core.FileCommands,
   FF2P.Core.Archives,
   FF2P.Core.ArchiveFileSystem,
+  FF2P.Core.Lister,
   FF2P.Presentation.Fonts,
   FF2P.Storage.SkinJson,
   FF2P.Storage.BookmarkJson,
@@ -480,7 +481,8 @@ begin
         Viewer := nil;
         try
           ViewerSettings := LoadExternalProgramSettings(ASettingsName);
-          if not ViewerSettings.InternalViewer then
+          if (not ViewerSettings.InternalViewer) or
+            (not IsInternalViewerSupported(ALocalPath)) then
           begin
             LaunchOutcome := Launcher.Launch(ViewerSettings.Viewer,
               LocalLocation(ALocalPath));

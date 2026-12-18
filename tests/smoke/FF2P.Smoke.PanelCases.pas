@@ -2800,6 +2800,13 @@ begin
     finally
       Viewer.Free;
     end;
+    Check(IsInternalViewerSupported('sample.txt') and
+      not IsInternalViewerSupported('photo.png') and
+      not IsInternalViewerSupported('tool.exe'),
+      'internal viewer selects only supported formats');
+    TFile.WriteAllText(TPath.Combine(Root, 'README'), 'readme', TEncoding.ASCII);
+    Check(IsInternalViewerSupported(TPath.Combine(Root, 'README')),
+      'internal viewer detects extensionless text');
     TFile.WriteAllBytes(FileName, [$C3, $28, $FF, $41]);
     Viewer := TFileViewer.Create(FileName);
     try
@@ -2842,7 +2849,7 @@ begin
   finally
     RemoveSmokeRoot(Root);
   end;
-  Writeln('File Viewer Tests Found: 7; Passed: 7');
+  Writeln('File Viewer Tests Found: 9; Passed: 9');
 end;
 
 procedure RunViewSmoke;

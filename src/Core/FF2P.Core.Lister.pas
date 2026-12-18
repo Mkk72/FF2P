@@ -41,12 +41,25 @@ function ViewerEncodingFromIndex(AIndex: Integer): TViewerEncoding;
 function ViewerEncodingIndex(AEncoding: TViewerEncoding): Integer;
 function ViewerModeFromIndex(AIndex: Integer): TViewerMode;
 function ViewerModeIndex(AMode: TViewerMode): Integer;
+function IsInternalViewerSupported(const AFileName: string): Boolean;
 
 implementation
 
 const
   TextPageSize = 64 * 1024;
   HexPageSize = 16 * 256;
+  TextViewerExtensions =
+    '|.txt|.log|.ini|.cfg|.conf|.json|.jsonc|.xml|.csv|.tsv|.md|.markdown|' +
+    '.html|.htm|.css|.scss|.less|.js|.mjs|.ts|.jsx|.tsx|.py|.pas|.dpr|.dpk|' +
+    '.inc|.c|.h|.cpp|.cxx|.hpp|.cc|.cs|.java|.kt|.go|.rs|.rb|.php|.sh|' +
+    '.bash|.bat|.cmd|.ps1|.sql|.yaml|.yml|.toml|.properties|.env|.reg|' +
+    '.inf|.nfo|.srt|.sub|.ass|.vtt|.asc|.rst|.tex|.diff|.patch|.lst|' +
+    '.editorconfig|.gitignore|.dockerignore|.makefile|.cmake|';
+  BinaryViewerExtensions =
+    '|.png|.jpg|.jpeg|.gif|.bmp|.ico|.webp|.tif|.tiff|.psd|.pdf|.doc|' +
+    '.docx|.xls|.xlsx|.ppt|.pptx|.zip|.rar|.7z|.tar|.gz|.bz2|.xz|.cab|' +
+    '.iso|.exe|.dll|.sys|.com|.msi|.mp3|.wav|.ogg|.flac|.mp4|.avi|.mkv|' +
+    '.mov|.wmv|.ttf|.otf|.woff|.woff2|';
 
 function ViewerEncodingFromIndex(AIndex: Integer): TViewerEncoding;
 begin
@@ -76,6 +89,60 @@ end;
 function ViewerModeIndex(AMode: TViewerMode): Integer;
 begin
   Result := Ord(AMode);
+end;
+
+function IsLikelyTextFile(const AFileName: string): Boolean;
+var
+  Stream: TFileStream;
+  Buffer: array[0..4095] of Byte;
+  Read, Index, ControlCount: Integer;
+  B: Byte;
+begin
+  Result := False;
+  if not FileExists(AFileName) then
+    Exit;
+  try
+    Stream := TFileStream.Create(AFileName, fmOpenRead or fmShareDenyNone);
+    try
+      Read := Stream.Read(Buffer, SizeOf(Buffer));
+    finally
+      Stream.Free;
+    end;
+    if Read = 0 then
+      Exit(True);
+    if (Read >= 2) and (((Buffer[0] = $FF) and (Buffer[1] = $FE)) or
+      ((Buffer[0] = $FE) and (Buffer[1] = $FF))) then
+      Exit(True);
+    if (Read >= 3) and (Buffer[0] = $EF) and (Buffer[1] = $BB) and
+      (Buffer[2] = $BF) then
+      Exit(True);
+    ControlCount := 0;
+    for Index := 0 to Read - 1 do
+    begin
+      B := Buffer[Index];
+      if B = 0 then
+        Exit(False);
+      if (B < 32) and (B <> 9) and (B <> 10) and (B <> 12) and (B <> 13) then
+        Inc(ControlCount);
+    end;
+    Result := (ControlCount * 100) <= (Read * 10);
+  except
+    Result := False;
+  end;
+end;
+
+function IsInternalViewerSupported(const AFileName: string): Boolean;
+var
+  Extension: string;
+begin
+  Extension := LowerCase(ExtractFileExt(AFileName));
+  if Extension = '' then
+    Exit(IsLikelyTextFile(AFileName));
+  if Pos('|' + Extension + '|', TextViewerExtensions) > 0 then
+    Exit(True);
+  if Pos('|' + Extension + '|', BinaryViewerExtensions) > 0 then
+    Exit(False);
+  Result := IsLikelyTextFile(AFileName);
 end;
 
 constructor TFileViewer.Create(const AFileName: string);
