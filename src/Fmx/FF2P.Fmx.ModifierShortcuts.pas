@@ -102,7 +102,9 @@ begin
     Result := True;
     Exit;
   end;
-  if not ((ssCtrl in Shift) or (ssAlt in Shift) or ((Key = VK_RETURN) and (ssShift in Shift))) then
+  if not ((ssCtrl in Shift) or (ssAlt in Shift) or
+    ((Key = VK_RETURN) and (ssShift in Shift)) or
+    ((Key = VK_F2) and (ssShift in Shift))) then
     Exit;
   Shortcut := ShortcutName(Key, Shift);
   if Shortcut = '' then

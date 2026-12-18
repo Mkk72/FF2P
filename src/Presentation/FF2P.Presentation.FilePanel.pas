@@ -186,6 +186,7 @@ type
     procedure NavigateBack;
     procedure NavigateForward;
     procedure NavigateUp;
+    procedure NavigateRoot;
     procedure Refresh;
     procedure RefreshIfCurrent(const ALocation: TFileLocation);
     procedure Activate;
@@ -1125,6 +1126,24 @@ begin
   end;
   if FNavigator.TryParent(FDirectory.Location, Parent) then
     NavigateCandidate(Parent.Path, nil, ExcludeTrailingPathDelimiter(FDirectory.Location.Path));
+end;
+
+procedure TFilePanelPresenter.NavigateRoot;
+var
+  Root: string;
+begin
+  if FSearchActive then
+  begin
+    ReturnToFiles;
+    Exit;
+  end;
+  Root := ExtractFileDrive(FDirectory.Location.Path);
+  if Root = '' then
+    Exit;
+  Root := IncludeTrailingPathDelimiter(Root);
+  if SameText(Root, FDirectory.Location.Path) then
+    Exit;
+  Navigate(Root);
 end;
 
 procedure TFilePanelPresenter.Refresh;

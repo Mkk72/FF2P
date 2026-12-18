@@ -491,12 +491,16 @@ begin
   Frame := TFilePanelFrame(FindFrameOfType(Split.FirstSlot, TFilePanelFrame));
   Check((Frame.AddressHistoryButton.AbsoluteRect.Right <= Frame.FilterToggleButton.AbsoluteRect.Left + 1) and
     (Frame.FilterToggleButton.AbsoluteRect.Right <= Frame.ColumnsToggleButton.AbsoluteRect.Left + 1) and
-    (Frame.ColumnsToggleButton.AbsoluteRect.Right <= Frame.PathToggleButton.AbsoluteRect.Left + 1),
-    Format('panel toggle buttons follow the history arrow (history=%g..%g filter=%g..%g columns=%g..%g path=%g..%g)',
+    (Frame.ColumnsToggleButton.AbsoluteRect.Right <= Frame.PathToggleButton.AbsoluteRect.Left + 1) and
+    (Frame.PathToggleButton.AbsoluteRect.Right <= Frame.DirectoryUpButton.AbsoluteRect.Left + 1) and
+    (Frame.DirectoryUpButton.AbsoluteRect.Right <= Frame.DirectoryRootButton.AbsoluteRect.Left + 1),
+    Format('panel toggle buttons follow the history arrow and directory buttons end the row (history=%g..%g filter=%g..%g columns=%g..%g path=%g..%g up=%g..%g root=%g..%g)',
       [Frame.AddressHistoryButton.AbsoluteRect.Left, Frame.AddressHistoryButton.AbsoluteRect.Right,
        Frame.FilterToggleButton.AbsoluteRect.Left, Frame.FilterToggleButton.AbsoluteRect.Right,
        Frame.ColumnsToggleButton.AbsoluteRect.Left, Frame.ColumnsToggleButton.AbsoluteRect.Right,
-       Frame.PathToggleButton.AbsoluteRect.Left, Frame.PathToggleButton.AbsoluteRect.Right]));
+       Frame.PathToggleButton.AbsoluteRect.Left, Frame.PathToggleButton.AbsoluteRect.Right,
+       Frame.DirectoryUpButton.AbsoluteRect.Left, Frame.DirectoryUpButton.AbsoluteRect.Right,
+       Frame.DirectoryRootButton.AbsoluteRect.Left, Frame.DirectoryRootButton.AbsoluteRect.Right]));
   Check(not Frame.FilterPanel.Visible and not Frame.ColumnsScroll.Visible and
     not Frame.CrumbScroll.Visible and not Frame.FilterToggleButton.IsPressed and
     not Frame.ColumnsToggleButton.IsPressed and not Frame.PathToggleButton.IsPressed,

@@ -1884,6 +1884,11 @@ begin
   Result := False;
   if BookmarkEditorArea.Visible or not Assigned(FHost) then
     Exit;
+  if AShortcut = 'Shift+F2' then
+  begin
+    ComparePanels;
+    Exit(True);
+  end;
   Panel := nil;
   if Assigned(ActiveControl) then
     Panel := FHost.FilePanelForList(ActiveControl);
@@ -1956,11 +1961,6 @@ begin
   else if AShortcut = 'Alt+F9' then
   begin
     ShowArchiveUnpackDialog;
-    Exit(True);
-  end
-  else if AShortcut = 'Shift+F2' then
-  begin
-    ComparePanels;
     Exit(True);
   end
   else

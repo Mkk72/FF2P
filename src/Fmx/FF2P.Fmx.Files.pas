@@ -68,6 +68,7 @@ type
     ReturnToFilesButton: TButton;
     AddressEdit: TEdit;
     AddressHistoryButton: TButton;
+    DirectoryUpButton, DirectoryRootButton: TSpeedButton;
     StatusSlot: TLayout;
     FilterEdit: TComboEdit;
     ClearFilterButton: TButton;
@@ -112,6 +113,8 @@ type
     procedure DropMoveItemClick(Sender: TObject);
     procedure DropShortcutItemClick(Sender: TObject);
     procedure AddressStyleApplied(Sender: TObject);
+    procedure DirectoryUpClick(Sender: TObject);
+    procedure DirectoryRootClick(Sender: TObject);
     procedure ScrollRowsResized(Sender: TObject);
     procedure ClearFilterClick(Sender: TObject);
     procedure FilterEntered(Sender: TObject);
@@ -290,7 +293,9 @@ begin
   FChrome := [];
   FAddressScroll := THorizontalControlRow.Create(AddressScroll, AddressBar,
     [ReturnToFilesButton, AddressHistoryButton, FilterToggleButton, ColumnsToggleButton,
-     PathToggleButton], AddressEdit.Tag);
+     PathToggleButton, DirectoryUpButton, DirectoryRootButton], AddressEdit.Tag);
+  // FMX orders right-aligned controls by their design position; the directory
+  // buttons use later design X values so they stay at the end of the row.
   FColumnsScroll := THorizontalControlRow.Create(ColumnsScroll, ColumnsBar,
     [ModeButton, FileIconsCheck, FolderIconsCheck, ExtensionCheck, SizeCheck, ModifiedCheck]);
   FLastMask := '*';
@@ -676,6 +681,24 @@ end;
 procedure TFilePanelFrame.AddressHistoryClick(Sender: TObject);
 begin
   ShowAddressHistory;
+end;
+
+procedure TFilePanelFrame.DirectoryUpClick(Sender: TObject);
+begin
+  if Assigned(FPresenter) then
+  begin
+    FPresenter.NavigateUp;
+    FocusFileList;
+  end;
+end;
+
+procedure TFilePanelFrame.DirectoryRootClick(Sender: TObject);
+begin
+  if Assigned(FPresenter) then
+  begin
+    FPresenter.NavigateRoot;
+    FocusFileList;
+  end;
 end;
 
 procedure TFilePanelFrame.FilterPresetClick(Sender: TObject);

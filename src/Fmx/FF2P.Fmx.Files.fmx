@@ -80,6 +80,30 @@ object FilePanelFrame: TFilePanelFrame
         ShowHint = True
         OnClick = ChromeToggleClick
       end
+      object DirectoryUpButton: TSpeedButton
+        Align = Right
+        Position.X = 1000.000000000000000000
+        Size.Width = 22.000000000000000000
+        Size.PlatformDefault = False
+        StyledSettings = []
+        TextSettings.Font.Size = 11.000000000000000000
+        Text = '..'
+        Hint = 'Up one level (Backspace)'
+        ShowHint = True
+        OnClick = DirectoryUpClick
+      end
+      object DirectoryRootButton: TSpeedButton
+        Align = Right
+        Position.X = 1100.000000000000000000
+        Size.Width = 22.000000000000000000
+        Size.PlatformDefault = False
+        StyledSettings = []
+        TextSettings.Font.Size = 11.000000000000000000
+        Text = '\'
+        Hint = 'Drive root'
+        ShowHint = True
+        OnClick = DirectoryRootClick
+      end
       object AddressEdit: TEdit
         Align = Client
         Tag = 96
