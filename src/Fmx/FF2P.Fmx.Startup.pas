@@ -21,6 +21,7 @@ uses
   FF2P.Core.Bookmarks,
   FF2P.Core.FileCommands,
   FF2P.Core.Archives,
+  FF2P.Core.ArchiveFileSystem,
   FF2P.Presentation.Fonts,
   FF2P.Storage.SkinJson,
   FF2P.Storage.BookmarkJson,
@@ -61,6 +62,7 @@ uses
   FF2P.Fmx.ActionBar,
   FF2P.Presentation.DirectoryJobs,
   FF2P.Windows.FileSources,
+  FF2P.Windows.ArchiveFileSystem,
   FF2P.Windows.Navigation,
   FF2P.Windows.ShellFiles,
   FF2P.Windows.ShellContextMenu,
@@ -106,19 +108,24 @@ procedure RegisterFactories(AHost: TFrameHost; const AActivity: IPanelActivity;
   const ALanguage: IUiLanguage; const ANavigationStore: IPanelNavigationStore;
   const AColumnWidthStore: IFileColumnWidthStore; const AMaskHistory: IFileMaskHistory;
   const AFilterPresets: IFileFilterPresetStore; const AToolbarStore: IToolbarStore;
-  const AToolbarDefaults: TToolbarDefaults; const AContextMenu: ISystemContextMenu);
+  const AToolbarDefaults: TToolbarDefaults; const AContextMenu: ISystemContextMenu;
+  const AArchiveCatalog: IArchiveCatalog);
 var
   Settings: TShellSettings;
   ToolbarRuns: array[TToolbarKind] of TToolbarRun;
   Navigate: IOperation<TFileLocation, TDirectoryContents>;
   Reader: IDirectoryReader;
+  Opener: IFileOpen;
 begin
   Settings := Default(TShellSettings);
   Settings.UiMode := suInteractive;
-  Reader := TWindowsDirectoryReader.Create;
+  Reader := TArchiveAwareDirectoryReader.Create(TWindowsDirectoryReader.Create,
+    AArchiveCatalog);
   Navigate := TOpenLocation.Create(Reader);
+  Opener := TArchiveAwareFileOpener.Create(TShellFileOpener.Create(Settings),
+    AArchiveCatalog);
   AHost.RegisterFrameType('files', TFilePanelFactory.Create(TDirectoryJobs.Create(Navigate),
-    TWindowsLocationNavigator.Create(AAliases), TShellFileOpener.Create(Settings), AActivity, TPath.GetHomePath, AViewStore,
+    TWindowsLocationNavigator.Create(AAliases), Opener, AActivity, TPath.GetHomePath, AViewStore,
     TFolderSizeJobs.Create(TMeasureFolder.Create(Reader)), AAppearance, ALanguage, ANavigationStore,
     AColumnWidthStore, AMaskHistory, AFilterPresets, AActions, AContextMenu,
     TBranchDirectoryJobs.Create(TBranchLocation.Create(Reader))));
@@ -246,7 +253,7 @@ end;
 procedure ConfigureCopy(AForm: TWorkspaceForm; AHost: TFrameHost; AActivity: TWorkspaceActivity;
   ASmoke: Boolean; const ASmokeRoot: string; const ALanguage: IUiLanguage;
   AActions: TCommandRegistry<TSkinBinding, TNoOutput>;
-  ASmokeDriver: TFileOperationModalDriver);
+  ASmokeDriver: TFileOperationModalDriver; const AArchiveCatalog: IArchiveCatalog);
 var
   Settings: TShellSettings;
   MultiSettings: TShellSettings;
@@ -260,6 +267,7 @@ var
   Clipboard: IFileClipboard;
   MultiExecutor: IMultiRenameExecutor;
   Templates: TArray<TMultiRenameTemplate>;
+  VerbLauncher: IFileVerbLauncher;
 begin
   Settings := Default(TShellSettings);
   Settings.MutationRoot := ASmokeRoot;
@@ -268,11 +276,15 @@ begin
     Settings.UiMode := suInteractive;
     Settings.OwnerWindow := WindowHandleToPlatform(AForm.Handle).Wnd;
   end;
+  VerbLauncher := TArchiveAwareFileVerbLauncher.Create(
+    TShellFileVerbLauncher.Create(Settings), AArchiveCatalog);
 
   Registry := TCommandRegistry<TFileCommandContext, TNoOutput>.Create;
   Dispatcher := Registry;
   Registry.RegisterCommand(CopyFilesCommandId, TCopyFiles.Create(
-    TFileCopyRouter.Create(TShellFileOperations.Create(Settings), TCopyFileEx.Create(Settings))));
+    TArchiveAwareFileCopy.Create(
+      TFileCopyRouter.Create(TShellFileOperations.Create(Settings),
+        TCopyFileEx.Create(Settings)), AArchiveCatalog)));
   Registry.RegisterCommand(MoveFilesCommandId, TMoveFiles.Create(TShellFileOperations.Create(Settings)));
   Registry.RegisterCommand(DeleteFilesCommandId, TDeleteFiles.Create(TShellFileOperations.Create(Settings)));
   Registry.RegisterCommand(DeletePermanentCommandId, TDeleteFiles.Create(TShellFileOperations.Create(Settings), ddPermanent));
@@ -389,13 +401,13 @@ begin
     end,
     UiText(ALanguage, 'panel.folder_required', 'Put the cursor on a folder')));
   AActions.RegisterCommand(OpenWithCommandId, TFileVerbAction.Create(
-    AHost.TryCursorEntry, TShellFileVerbLauncher.Create(Settings), 'openas',
+    AHost.TryCursorEntry, VerbLauncher, 'openas',
     UiText(ALanguage, 'external.file_required', 'Place the cursor on a file')));
   AActions.RegisterCommand(RunAsCommandId, TFileVerbAction.Create(
-    AHost.TryCursorEntry, TShellFileVerbLauncher.Create(Settings), 'runas',
+    AHost.TryCursorEntry, VerbLauncher, 'runas',
     UiText(ALanguage, 'external.file_required', 'Place the cursor on a file')));
   AActions.RegisterCommand(RunAsUserCommandId, TFileVerbAction.Create(
-    AHost.TryCursorEntry, TShellFileVerbLauncher.Create(Settings), 'runasuser',
+    AHost.TryCursorEntry, VerbLauncher, 'runasuser',
     UiText(ALanguage, 'external.file_required', 'Place the cursor on a file')));
 end;
 
@@ -586,6 +598,7 @@ var
   UiFonts: TUiFontSettings;
   DriveTop, DriveBottom: Integer;
   SmokeDriver: TFileOperationModalDriver;
+  ArchiveCatalog: IArchiveCatalog;
   ClipboardWriter: TProc<string>;
   ClipboardReader: IClipboardSaveReader;
   ClipboardFixture: TClipboardSmokeReader;
@@ -693,6 +706,8 @@ begin
     DirectoryWatch.Enabled := False;
   WorkspaceForm.SetDirectoryWatchSettings(DirectoryWatch);
   WorkspaceForm.SetArchiveSettings(ArchiveSettings);
+  ArchiveCatalog := TWindowsArchiveCatalog.Create(ExtractFilePath(ParamStr(0)),
+    ArchiveSettings);
   WorkspaceForm.SetUiFontSettings(UiFonts);
   SmokeDriver := nil;
   SelectionMaskDialogEnabled := not ASmoke;
@@ -706,7 +721,8 @@ begin
     ShellSettings.OwnerWindow := WindowHandleToPlatform(WorkspaceForm.Handle).Wnd;
     SystemContextMenu := TWindowsShellContextMenu.Create(ShellSettings);
   end;
-  ConfigureCopy(WorkspaceForm, Host, ActivityObject, ASmoke, ASmokeRoot, Language, Actions, SmokeDriver);
+  ConfigureCopy(WorkspaceForm, Host, ActivityObject, ASmoke, ASmokeRoot, Language,
+    Actions, SmokeDriver, ArchiveCatalog);
   ToggleEditor :=
     procedure
     begin
@@ -732,7 +748,7 @@ begin
       Result := nil;
       if not ASmoke then
         Result := ReadCommanderToolbars(TPath.Combine(GetEnvironmentVariable('ProgramFiles(x86)'), 'Total Commander'));
-    end, SystemContextMenu);
+    end, SystemContextMenu, ArchiveCatalog);
   ConfigureSearch(WorkspaceForm, Host, ActivityObject, Aliases, Language, ProfileDirectory, SettingsName);
   ConfigureExternalPrograms(WorkspaceForm, Host, Actions, SettingsName, Language);
   if ASmoke then
@@ -805,6 +821,7 @@ begin
         end);
       RunClipboardSaveSmoke(WorkspaceForm, Host, ASmokeRoot, ClipboardFixture);
       RunContextMenuSmoke(WorkspaceForm, Host, ASmokeRoot);
+      RunArchiveBrowseSmoke(WorkspaceForm, Host, ASmokeRoot);
       RunToolbarSmoke(WorkspaceForm, SkinDirectory, ASmokeRoot);
       RunWorkspaceSessionSmoke(WorkspaceForm, Host, SkinDirectory, ASmokeRoot);
       RunCommandLineSmoke(WorkspaceForm, Host, SkinDirectory, ASmokeRoot,

@@ -28,6 +28,7 @@ uses
   FF2P.Core.FilePorts,
   FF2P.Core.FileCommands,
   FF2P.Core.Archives,
+  FF2P.Core.ArchiveFileSystem,
   FF2P.Core.Operations,
   FF2P.Presentation.Workspace,
   FF2P.Presentation.Language,
@@ -2718,6 +2719,56 @@ begin
   end;
 end;
 
+procedure CheckArchiveFileSystem;
+var
+  Root, ArchivePath, Listing: string;
+  Location: TArchiveLocation;
+  Raw: TArray<TArchiveEntry>;
+  Children: TArray<TArchiveDirectoryEntry>;
+begin
+  Root := CreateSmokeRoot('ArchiveFS');
+  try
+    ArchivePath := TPath.Combine(Root, 'sample.zip');
+    TFile.WriteAllText(ArchivePath, 'placeholder');
+    Check(ParseArchiveLocation(ArchivePath + '\sub\b.txt', Location) and
+      Location.IsArchive and (Location.ArchivePath = ArchivePath) and
+      (Location.InternalPath = 'sub\b.txt') and
+      (BuildArchiveLocationPath(Location.ArchivePath, Location.InternalPath) =
+        ArchivePath + '\sub\b.txt'),
+      'archive paths split into the archive file and an internal path');
+    Listing :=
+      '7-Zip listing' + sLineBreak +
+      '----------' + sLineBreak +
+      'Path = a.txt' + sLineBreak +
+      'Folder = -' + sLineBreak +
+      'Size = 5' + sLineBreak +
+      'Modified = 2026-12-18 17:13:51.4390414' + sLineBreak +
+      'Encrypted = -' + sLineBreak + sLineBreak +
+      'Path = sub\b.txt' + sLineBreak +
+      'Folder = -' + sLineBreak +
+      'Size = 7' + sLineBreak +
+      'Modified = 2026-12-18 17:14:00.0000000' + sLineBreak +
+      'Encrypted = +' + sLineBreak + sLineBreak;
+    Check(Parse7zListing(Listing, Raw) and (Length(Raw) = 2) and
+      (Raw[0].Path = 'a.txt') and (Raw[0].SizeBytes = 5) and
+      Raw[1].Encrypted, '7-Zip listing records paths, sizes, timestamps and encryption');
+    Children := ArchiveDirectoryEntries(Raw, '');
+    Check((Length(Children) = 2) and (Children[0].Name = 'a.txt') and
+      (Children[1].Name = 'sub') and Children[1].IsDirectory,
+      'archive listing synthesizes implicit folders at the archive root');
+    Children := ArchiveDirectoryEntries(Raw, 'sub');
+    Check((Length(Children) = 1) and (Children[0].Name = 'b.txt') and
+      (Children[0].InternalPath = 'sub\b.txt'),
+      'archive listing resolves a child folder');
+    Check(IsExecutableArchiveEntry('tools\launcher.exe') and
+      not IsExecutableArchiveEntry('docs\readme.txt'),
+      'executable archive entries are recognized for on-demand extraction');
+  finally
+    RemoveSmokeRoot(Root);
+  end;
+  Writeln('Archive File System Tests Found: 5; Passed: 5');
+end;
+
 procedure RunViewSmoke;
 var
   Tabs: TFolderTabs;
@@ -2815,6 +2866,7 @@ begin
   CheckDirectoryHistorySettingsPage;
   CheckDirectoryWatchSettingsPage;
   CheckArchiveSettingsPage;
+  CheckArchiveFileSystem;
   CheckMultiRename;
   CheckKeyBindings;
   CheckSettingsSchema;

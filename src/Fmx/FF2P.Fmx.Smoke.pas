@@ -60,6 +60,7 @@ uses
   FF2P.Presentation.ExternalPrograms,
   FF2P.Presentation.PathHistory,
   FF2P.Core.Archives,
+  FF2P.Core.ArchiveFileSystem,
   FF2P.Presentation.CommandLine,
   FF2P.Presentation.ClipboardSave,
   FF2P.Presentation.Copy,
@@ -75,6 +76,8 @@ uses
   FF2P.Presentation.Search,
   FF2P.Windows.FileSources,
   FF2P.Windows.Paths,
+  FF2P.Windows.Archives,
+  FF2P.Windows.ArchiveFileSystem,
   FF2P.Windows.Navigation,
   FF2P.Core.FileSelection,
   FF2P.Presentation.FileView,
@@ -156,6 +159,8 @@ procedure RunClipboardSaveSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
   const ASmokeRoot: string; AClipboard: TClipboardSmokeReader);
 
 procedure RunContextMenuSmoke(AForm: TWorkspaceForm; AHost: TFrameHost; const ASmokeRoot: string);
+procedure RunArchiveBrowseSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
+  const ASmokeRoot: string);
 
 procedure RunFileTextCopySmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
   const ASkinDirectory, ASmokeRoot: string; const ARead: TFunc<string>);
@@ -4190,6 +4195,88 @@ begin
     Frame.ConfigureSystemContextMenu(nil);
   end;
   WriteSmokeLine('Context Menu FMX Tests Found: 11; Passed: 11');
+end;
+
+procedure RunArchiveBrowseSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
+  const ASmokeRoot: string);
+var
+  Root, SourceDirectory, ArchivePath, LocalPath, Tool: string;
+  Engine: IArchiveEngine;
+  Catalog: IArchiveCatalog;
+  Entries: TArray<TArchiveEntry>;
+  Panel: TFilePanelPresenter;
+  Outcome: TOperationOutcome;
+  Index, I: Integer;
+  Found: Boolean;
+
+  function FindEntry(const APath: string): Integer;
+  var
+    All: TArray<TFileEntry>;
+    J: Integer;
+  begin
+    All := Panel.AllEntries;
+    for J := 0 to High(All) do
+      if SameText(All[J].Location.Path, APath) then
+        Exit(J);
+    Result := -1;
+  end;
+
+begin
+  Tool := TPath.Combine(ExtractFilePath(ParamStr(0)),
+    'Modules\Total7zip\64\7z.exe');
+  if not TFile.Exists(Tool) then
+  begin
+    WriteSmokeLine('Archive browse tests skipped: 7-Zip tool is not deployed');
+    Exit;
+  end;
+  Root := TPath.Combine(ASmokeRoot, 'archive browse');
+  SourceDirectory := TPath.Combine(Root, 'source');
+  TDirectory.CreateDirectory(TPath.Combine(SourceDirectory, 'sub'));
+  TFile.WriteAllText(TPath.Combine(SourceDirectory, 'a.txt'), 'alpha', TEncoding.ASCII);
+  TFile.WriteAllText(TPath.Combine(SourceDirectory, 'sub\b.txt'), 'beta', TEncoding.ASCII);
+  ArchivePath := TPath.Combine(Root, 'sample.zip');
+  Engine := TWindowsArchiveEngine.Create(ExtractFilePath(ParamStr(0)));
+  Outcome := Engine.Pack(BuildPackRequest(SourceDirectory, ArchivePath,
+    ['a.txt', 'sub'], afZip, 5, True, False));
+  Check(Outcome.Status = osSucceeded, 'archive browsing fixture is packed');
+
+  Catalog := TWindowsArchiveCatalog.Create(ExtractFilePath(ParamStr(0)),
+    DefaultArchiveSettings);
+  Outcome := Catalog.ListEntries(ArchivePath, Entries);
+  Found := False;
+  for I := 0 to High(Entries) do
+    if SameText(Entries[I].Path, 'sub\b.txt') then
+      Found := True;
+  Check((Outcome.Status = osSucceeded) and Found,
+    'archive catalog lists an entry without unpacking the archive');
+  Outcome := Catalog.Materialize(ArchivePath, 'sub\b.txt', False, LocalPath);
+  Check((Outcome.Status = osSucceeded) and TFile.Exists(LocalPath) and
+    (TFile.ReadAllText(LocalPath, TEncoding.ASCII) = 'beta'),
+    'archive entry is readable through the on-demand cache');
+  Outcome := Catalog.Materialize(ArchivePath, '', True, LocalPath);
+  Check((Outcome.Status = osSucceeded) and
+    TFile.Exists(TPath.Combine(LocalPath, 'sub\b.txt')),
+    'whole archive materialization provides files for launching programs');
+
+  Panel := AHost.FindFilePanel('files.left');
+  Panel.Navigate(Root);
+  Check(WaitForDirectory(Panel, Root), 'the archive fixture folder opens in the panel');
+  Index := FindEntry(ArchivePath);
+  Check(Index >= 0, 'the archive file is visible in its folder');
+  Panel.Select(Index);
+  Panel.OpenSelected;
+  Check(WaitForDirectory(Panel, ArchivePath), 'Enter opens the archive as a directory');
+  Check((FindEntry(ArchivePath + '\a.txt') >= 0) and
+    (FindEntry(ArchivePath + '\sub') >= 0),
+    'archive root lists its files and folders');
+  Index := FindEntry(ArchivePath + '\sub');
+  Panel.Select(Index);
+  Panel.OpenSelected;
+  Check(WaitForDirectory(Panel, ArchivePath + '\sub'),
+    'an archive folder opens like a normal directory');
+  Check(FindEntry(ArchivePath + '\sub\b.txt') >= 0,
+    'the archive child folder lists its file');
+  WriteSmokeLine('Archive Browse FMX Tests Found: 10; Passed: 10');
 end;
 
 procedure TToolbarDialogProbe.Respond(Sender: TObject);

@@ -32,7 +32,9 @@
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.NetworkPaths.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.Volumes.pas"/>
     <DCCReference Include="src\Core\FF2P.Core.Archives.pas"/>
+    <DCCReference Include="src\Core\FF2P.Core.ArchiveFileSystem.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.Archives.pas"/>
+    <DCCReference Include="src\Platform\Windows\FF2P.Windows.ArchiveFileSystem.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.DirectoryWatch.pas"/>    <DCCReference Include="src\Platform\Windows\FF2P.Windows.FileCopy.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.ShellContextMenu.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.Conflicts.pas"/>

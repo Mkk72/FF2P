@@ -114,7 +114,9 @@ var
 begin
   Extension := LowerCase(ExtractFileExt(AFileName));
   Result := (Extension = '.zip') or (Extension = '.rar') or (Extension = '.7z') or
-    (Extension = '.tar') or (Extension = '.gz') or (Extension = '.tgz');
+    (Extension = '.tar') or (Extension = '.gz') or (Extension = '.tgz') or
+    (Extension = '.bz2') or (Extension = '.xz') or (Extension = '.cab') or
+    (Extension = '.iso');
 end;
 
 function ArchiveBaseName(const ANames: TArray<string>): string;

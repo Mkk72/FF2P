@@ -9,6 +9,7 @@ uses
   FF2P.Presentation.FileView,
   FF2P.Presentation.Cancellation,
   FF2P.Core.FilePorts,
+  FF2P.Core.ArchiveFileSystem,
   FF2P.Core.FileCommands,
   FF2P.Core.FileSelection,
   FF2P.Presentation.Skin,
@@ -1199,6 +1200,8 @@ begin
   if Entry.Name = '..' then
     NavigateUp
   else if Entry.IsDirectory then
+    Navigate(Entry.Location.Path)
+  else if IsLocalArchiveFile(Entry.Location.Path) then
     Navigate(Entry.Location.Path)
   else
   begin
