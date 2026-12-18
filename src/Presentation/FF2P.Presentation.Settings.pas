@@ -114,6 +114,8 @@ type
   IColorsSettingsView = interface
     procedure ShowColors(const AAppearance: TFilePanelAppearance);
     function TrySelectedColors(out AAppearance: TFilePanelAppearance): Boolean;
+    procedure ShowRowColors(const ARules: TArray<TRowColorRule>);
+    function SelectedRowColors(const ACurrent: TArray<TRowColorRule>): TArray<TRowColorRule>;
   end;
 
   IFontsSettingsView = interface
@@ -299,12 +301,17 @@ type
   private
     FView: IColorsSettingsView;
     FState: TFilePanelAppearanceState;
+    FViewState: TFileViewSettingsState;
     FOnChanged: TProc<TFilePanelAppearance>;
+    FOnViewChanged: TProc<TFileViewSettings>;
     procedure Store(const AAppearance: TFilePanelAppearance);
+    procedure StoreRowColors(const ARules: TArray<TRowColorRule>);
   public
     constructor Create(const AView: IColorsSettingsView;
       const AState: TFilePanelAppearanceState;
-      const AOnChanged: TProc<TFilePanelAppearance>);
+      const AOnChanged: TProc<TFilePanelAppearance>;
+      const AViewState: TFileViewSettingsState;
+      const AOnViewChanged: TProc<TFileViewSettings>);
     function SectionId: string;
     procedure Load;
     procedure Reset;
@@ -880,12 +887,16 @@ end;
 
 constructor TColorsSettingsPage.Create(const AView: IColorsSettingsView;
   const AState: TFilePanelAppearanceState;
-  const AOnChanged: TProc<TFilePanelAppearance>);
+  const AOnChanged: TProc<TFilePanelAppearance>;
+  const AViewState: TFileViewSettingsState;
+  const AOnViewChanged: TProc<TFileViewSettings>);
 begin
   inherited Create;
   FView := AView;
   FState := AState;
   FOnChanged := AOnChanged;
+  FViewState := AViewState;
+  FOnViewChanged := AOnViewChanged;
 end;
 
 function TColorsSettingsPage.SectionId: string;
@@ -902,9 +913,26 @@ begin
     FOnChanged(FState.Appearance);
 end;
 
+procedure TColorsSettingsPage.StoreRowColors(
+  const ARules: TArray<TRowColorRule>);
+var
+  Updated: TFileViewSettings;
+begin
+  if not Assigned(FViewState) or
+    SameRowColors(FViewState.Settings.RowColors, ARules) then
+    Exit;
+  Updated := FViewState.Settings;
+  Updated.RowColors := Copy(ARules);
+  FViewState.Settings := Updated;
+  if Assigned(FOnViewChanged) then
+    FOnViewChanged(Updated);
+end;
+
 procedure TColorsSettingsPage.Load;
 begin
   FView.ShowColors(FState.Appearance);
+  if Assigned(FViewState) then
+    FView.ShowRowColors(FViewState.Settings.RowColors);
 end;
 
 procedure TColorsSettingsPage.Reset;
@@ -929,14 +957,23 @@ begin
   Updated.HeaderTextColor := Defaults.HeaderTextColor;
   FView.ShowColors(Updated);
   Store(Updated);
+  FView.ShowRowColors(nil);
+  StoreRowColors(nil);
 end;
 
 procedure TColorsSettingsPage.Changed;
 var
   Updated: TFilePanelAppearance;
+  CurrentRules, UpdatedRules: TArray<TRowColorRule>;
 begin
   if FView.TrySelectedColors(Updated) then
     Store(Updated);
+  if Assigned(FViewState) then
+  begin
+    CurrentRules := FViewState.Settings.RowColors;
+    UpdatedRules := FView.SelectedRowColors(CurrentRules);
+    StoreRowColors(UpdatedRules);
+  end;
 end;
 
 constructor TFontsSettingsPage.Create(const AView: IFontsSettingsView;

@@ -2975,6 +2975,25 @@ begin
       (AppliedAppearance.CursorTextColor = $FF654321) and
       (AppliedAppearance.HeaderTextColor = $FFABCDEF),
       'colors page applies colors and cursor border settings');
+    Dialog.RowColorMaskEdit.Text := '*.pas';
+    Dialog.RowColorScopeCombo.ItemIndex := 1;
+    Dialog.RowColorColorBox.Color := TAlphaColor($FF205060);
+    Dialog.RowColorAddClick(Dialog.RowColorAddButton);
+    Check((Dialog.RowColorsList.Items.Count = 1) and
+      (Length(AppliedView.RowColors) = 1) and
+      (AppliedView.RowColors[0].Scope = rcFiles) and
+      (AppliedView.RowColors[0].NameMask = '*.pas') and
+      (AppliedView.RowColors[0].Background = $FF205060),
+      'colors page adds a file type background rule');
+    Dialog.RowColorColorBox.Color := TAlphaColor($FF405060);
+    Dialog.RowColorColorChange(Dialog.RowColorColorBox);
+    Check((Length(AppliedView.RowColors) = 1) and
+      (AppliedView.RowColors[0].Background = $FF405060),
+      'colors page updates a file type background color');
+    Dialog.RowColorRemoveClick(Dialog.RowColorRemoveButton);
+    Check((Dialog.RowColorsList.Items.Count = 0) and
+      (Length(AppliedView.RowColors) = 0),
+      'colors page removes a file type background rule');
     Dialog.SelectSectionIndex(3);
     Dialog.FontsRowHeightBox.Value := 26;
     Dialog.FontsChange(Dialog.FontsRowHeightBox);

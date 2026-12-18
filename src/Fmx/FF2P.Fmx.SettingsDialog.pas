@@ -333,6 +333,16 @@ type
     HeaderTextRow: TLayout;
     ColorHeaderTextLabel: TLabel;
     HeaderTextColorBox: TComboColorBox;
+    RowColorsGroup: TLabel;
+    RowColorsDivider: TRectangle;
+    RowColorsList: TListBox;
+    RowColorRow: TLayout;
+    RowColorMaskEdit: TEdit;
+    RowColorScopeCombo: TComboBox;
+    RowColorColorBox: TComboColorBox;
+    RowColorAddButton: TButton;
+    RowColorRemoveButton: TButton;
+    RowColorsHint: TLabel;
     ColorHint: TLabel;
     LanguagePage: TLayout;
     LanguageGroup: TLabel;
@@ -386,6 +396,10 @@ type
     procedure ViewerBrowseClick(Sender: TObject);
     procedure EditorBrowseClick(Sender: TObject);
     procedure ColorsChange(Sender: TObject);
+    procedure RowColorsListChange(Sender: TObject);
+    procedure RowColorAddClick(Sender: TObject);
+    procedure RowColorRemoveClick(Sender: TObject);
+    procedure RowColorColorChange(Sender: TObject);
     procedure LanguageChange(Sender: TObject);
     procedure SkinChange(Sender: TObject);
     procedure MiscChange(Sender: TObject);
@@ -407,6 +421,7 @@ type
     FActiveSectionId: string;
     FFileViewShown: TFileViewSettings;
     FColorShown: TFilePanelAppearance;
+    FRowColors: TArray<TRowColorRule>;
     FUiFontsShown: TUiFontSettings;
     FSelectedFontTarget: Integer;
     FLanguageCodes: TArray<string>;
@@ -425,6 +440,7 @@ type
     procedure RefreshFontTargets;
     procedure RefreshFontRules;
     procedure UpdateSelectedFontPreview;
+    procedure RefreshRowColorsList;
     procedure NotifyPageChanged;
     procedure NotifyKeyBindingsChanged;
   public
@@ -449,6 +465,9 @@ type
     function SelectedIgnoreMasks: string;
     procedure ShowColors(const AAppearance: TFilePanelAppearance);
     function TrySelectedColors(out AAppearance: TFilePanelAppearance): Boolean;
+    procedure ShowRowColors(const ARules: TArray<TRowColorRule>);
+    function SelectedRowColors(
+      const ACurrent: TArray<TRowColorRule>): TArray<TRowColorRule>;
     procedure ShowFontSettings(const AAppearance: TFilePanelAppearance);
     function TrySelectedFontSettings(const ACurrent: TFilePanelAppearance;
       out AUpdated: TFilePanelAppearance): Boolean;
@@ -557,9 +576,39 @@ begin
   inherited;
 end;
 
+function RowColorScopeName(ALanguage: IUiLanguage;
+  AScope: TRowColorScope): string;
+const
+  Keys: array[TRowColorScope] of string = (
+    'settings.colors.scope_all',
+    'settings.colors.scope_files',
+    'settings.colors.scope_folders');
+  Defaults: array[TRowColorScope] of string = ('All', 'Files', 'Folders');
+begin
+  Result := UiText(ALanguage, Keys[AScope], Defaults[AScope]);
+end;
+
+function NormalizeRowColorMask(const AText: string): string;
+var
+  Mask: string;
+begin
+  Mask := Trim(AText);
+  if Mask = '' then
+    Exit('*');
+  if (Mask = '*') or (Pos('*', Mask) > 0) or (Pos('?', Mask) > 0) then
+    Exit(Mask);
+  while (Length(Mask) > 0) and (Mask[1] = '.') do
+    Delete(Mask, 1, 1);
+  if Mask = '' then
+    Result := '*'
+  else
+    Result := '*.' + Mask;
+end;
+
 procedure TSettingsForm.ApplyLanguage(const ALanguage: IUiLanguage);
 var
   UpdatingPage: Boolean;
+  ScopeIndex: Integer;
 begin
   FLanguage := ALanguage;
   Caption := UiText(FLanguage, 'settings.caption', 'Settings');
@@ -907,6 +956,29 @@ begin
     'Cursor row text color');
   ColorHeaderTextLabel.Text := UiText(FLanguage, 'settings.colors.header_text',
     'Active header text color');
+  RowColorsGroup.Text := UiText(FLanguage, 'settings.colors.row_rules_group',
+    'File type backgrounds');
+  RowColorMaskEdit.TextPrompt := UiText(FLanguage,
+    'settings.colors.row_rules_mask', 'Mask (e.g. *.txt)');
+  RowColorAddButton.Text := UiText(FLanguage, 'settings.colors.row_rules_add',
+    'Add');
+  RowColorRemoveButton.Text := UiText(FLanguage,
+    'settings.colors.row_rules_remove', 'Remove');
+  RowColorsHint.Text := UiText(FLanguage, 'settings.colors.row_rules_hint',
+    'First matching rule sets the row background. Use a mask like *.txt.');
+  ScopeIndex := RowColorScopeCombo.ItemIndex;
+  RowColorScopeCombo.Items.BeginUpdate;
+  try
+    RowColorScopeCombo.Items.Clear;
+    RowColorScopeCombo.Items.Add(RowColorScopeName(FLanguage, rcAll));
+    RowColorScopeCombo.Items.Add(RowColorScopeName(FLanguage, rcFiles));
+    RowColorScopeCombo.Items.Add(RowColorScopeName(FLanguage, rcFolders));
+  finally
+    RowColorScopeCombo.Items.EndUpdate;
+  end;
+  if (ScopeIndex < 0) or (ScopeIndex >= RowColorScopeCombo.Items.Count) then
+    ScopeIndex := 1;
+  RowColorScopeCombo.ItemIndex := ScopeIndex;
   ColorHint.Text := UiText(FLanguage, 'settings.colors.hint',
     'Click a color swatch to choose color and transparency. Changes apply immediately.');
   LanguageGroup.Text := UiText(FLanguage, 'settings.group.language', 'Interface language');
@@ -949,7 +1021,7 @@ begin
     ABindings.OnAppearanceChanged, ABindings.UiFonts,
     ABindings.OnUiFontsChanged);
   FPages[4] := TColorsSettingsPage.Create(Self, FAppearanceState,
-    ABindings.OnAppearanceChanged);
+    ABindings.OnAppearanceChanged, FFileViewState, ABindings.OnFileViewChanged);
   FPages[5] := TLanguageSettingsPage.Create(Self, ABindings.LanguageOptions,
     ABindings.LanguageCode, ABindings.OnLanguageChanged);
   FPages[6] := TMiscSettingsPage.Create(Self, ABindings.Confirmations,
@@ -1789,6 +1861,155 @@ begin
   AAppearance.CursorTextColor := Cardinal(CursorTextColorBox.Color);
   AAppearance.HeaderTextColor := Cardinal(HeaderTextColorBox.Color);
   Result := True;
+end;
+
+procedure TSettingsForm.RefreshRowColorsList;
+var
+  Index, Selected: Integer;
+  WasUpdating: Boolean;
+begin
+  WasUpdating := FUpdatingPage;
+  FUpdatingPage := True;
+  try
+    Selected := RowColorsList.ItemIndex;
+    RowColorsList.Items.BeginUpdate;
+    try
+      RowColorsList.Items.Clear;
+      for Index := 0 to High(FRowColors) do
+        RowColorsList.Items.Add(FRowColors[Index].NameMask + ' — ' +
+          RowColorScopeName(FLanguage, FRowColors[Index].Scope));
+    finally
+      RowColorsList.Items.EndUpdate;
+    end;
+    if Length(FRowColors) = 0 then
+      RowColorsList.ItemIndex := -1
+    else
+    begin
+      if (Selected < 0) or (Selected >= Length(FRowColors)) then
+        Selected := 0;
+      RowColorsList.ItemIndex := Selected;
+    end;
+    Index := RowColorsList.ItemIndex;
+    if (Index >= 0) and (Index < Length(FRowColors)) then
+    begin
+      RowColorMaskEdit.Text := FRowColors[Index].NameMask;
+      RowColorScopeCombo.ItemIndex := Ord(FRowColors[Index].Scope);
+      RowColorColorBox.Color := TAlphaColor(FRowColors[Index].Background);
+    end
+    else
+    begin
+      RowColorMaskEdit.Text := '';
+      RowColorScopeCombo.ItemIndex := 1;
+      RowColorColorBox.Color := TAlphaColor($FFFFFFFF);
+    end;
+  finally
+    FUpdatingPage := WasUpdating;
+  end;
+end;
+
+procedure TSettingsForm.ShowRowColors(const ARules: TArray<TRowColorRule>);
+begin
+  FRowColors := Copy(ARules);
+  RefreshRowColorsList;
+end;
+
+function TSettingsForm.SelectedRowColors(
+  const ACurrent: TArray<TRowColorRule>): TArray<TRowColorRule>;
+begin
+  Result := Copy(FRowColors);
+end;
+
+procedure TSettingsForm.RowColorsListChange(Sender: TObject);
+var
+  Index: Integer;
+begin
+  if FUpdatingPage then
+    Exit;
+  Index := RowColorsList.ItemIndex;
+  if (Index < 0) or (Index >= Length(FRowColors)) then
+    Exit;
+  FUpdatingPage := True;
+  try
+    RowColorMaskEdit.Text := FRowColors[Index].NameMask;
+    RowColorScopeCombo.ItemIndex := Ord(FRowColors[Index].Scope);
+    RowColorColorBox.Color := TAlphaColor(FRowColors[Index].Background);
+  finally
+    FUpdatingPage := False;
+  end;
+end;
+
+procedure TSettingsForm.RowColorColorChange(Sender: TObject);
+var
+  Index: Integer;
+  Rules: TArray<TRowColorRule>;
+begin
+  if FUpdatingPage then
+    Exit;
+  Index := RowColorsList.ItemIndex;
+  if (Index < 0) or (Index >= Length(FRowColors)) then
+    Exit;
+  Rules := Copy(FRowColors);
+  Rules[Index].Background := Cardinal(RowColorColorBox.Color);
+  FRowColors := Rules;
+  RefreshRowColorsList;
+  RowColorsList.ItemIndex := Index;
+  NotifyPageChanged;
+end;
+
+procedure TSettingsForm.RowColorAddClick(Sender: TObject);
+var
+  Rule: TRowColorRule;
+  Rules: TArray<TRowColorRule>;
+  Index: Integer;
+begin
+  Rule.Scope := TRowColorScope(RowColorScopeCombo.ItemIndex);
+  if RowColorScopeCombo.ItemIndex < 0 then
+    Rule.Scope := rcFiles;
+  Rule.NameMask := NormalizeRowColorMask(RowColorMaskEdit.Text);
+  Rule.Path := '';
+  Rule.Background := Cardinal(RowColorColorBox.Color);
+  for Index := 0 to High(FRowColors) do
+    if (FRowColors[Index].Scope = Rule.Scope) and
+      SameText(FRowColors[Index].NameMask, Rule.NameMask) then
+    begin
+      Rules := Copy(FRowColors);
+      Rules[Index].Background := Rule.Background;
+      FRowColors := Rules;
+      RowColorsList.ItemIndex := Index;
+      RefreshRowColorsList;
+      NotifyPageChanged;
+      Exit;
+    end;
+  Rules := Copy(FRowColors);
+  SetLength(Rules, Length(Rules) + 1);
+  Rules[High(Rules)] := Rule;
+  FRowColors := Rules;
+  RefreshRowColorsList;
+  RowColorsList.ItemIndex := High(FRowColors);
+  RowColorMaskEdit.Text := Rule.NameMask;
+  RowColorScopeCombo.ItemIndex := Ord(Rule.Scope);
+  RowColorColorBox.Color := TAlphaColor(Rule.Background);
+  NotifyPageChanged;
+end;
+
+procedure TSettingsForm.RowColorRemoveClick(Sender: TObject);
+var
+  Index, NewIndex: Integer;
+  Rules: TArray<TRowColorRule>;
+begin
+  Index := RowColorsList.ItemIndex;
+  if (Index < 0) or (Index >= Length(FRowColors)) then
+    Exit;
+  Rules := Copy(FRowColors);
+  Delete(Rules, Index, 1);
+  FRowColors := Rules;
+  NewIndex := Index;
+  if NewIndex >= Length(FRowColors) then
+    NewIndex := Length(FRowColors) - 1;
+  RefreshRowColorsList;
+  if NewIndex >= 0 then
+    RowColorsList.ItemIndex := NewIndex;
+  NotifyPageChanged;
 end;
 
 procedure TSettingsForm.ShowFontSettings(const AAppearance: TFilePanelAppearance);

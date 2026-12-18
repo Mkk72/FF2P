@@ -127,9 +127,13 @@ type
   TTestColorsView = class(TInterfacedObject, IColorsSettingsView)
   public
     Shown, Next: TFilePanelAppearance;
-    HasSelection: Boolean;
+    ShownRules, NextRules: TArray<TRowColorRule>;
+    HasSelection, HasRules: Boolean;
     procedure ShowColors(const AAppearance: TFilePanelAppearance);
     function TrySelectedColors(out AAppearance: TFilePanelAppearance): Boolean;
+    procedure ShowRowColors(const ARules: TArray<TRowColorRule>);
+    function SelectedRowColors(
+      const ACurrent: TArray<TRowColorRule>): TArray<TRowColorRule>;
   end;
 
   TTestFormatsView = class(TInterfacedObject, IFormatsSettingsView)
@@ -1439,6 +1443,20 @@ begin
   Result := HasSelection;
 end;
 
+procedure TTestColorsView.ShowRowColors(const ARules: TArray<TRowColorRule>);
+begin
+  ShownRules := Copy(ARules);
+end;
+
+function TTestColorsView.SelectedRowColors(
+  const ACurrent: TArray<TRowColorRule>): TArray<TRowColorRule>;
+begin
+  if HasRules then
+    Result := Copy(NextRules)
+  else
+    Result := Copy(ACurrent);
+end;
+
 procedure TTestFormatsView.ShowFormats(const ASettings: TFileFormatSettings);
 begin
   Shown := ASettings;
@@ -1670,6 +1688,7 @@ var
   FontsView: TTestFontsView;
   ColorsView: TTestColorsView;
   State: TFilePanelAppearanceState;
+  ViewState: TFileViewSettingsState;
   FontsPage: TFontsSettingsPage;
   ColorsPage: TColorsSettingsPage;
   Initial, Changed, Applied: TFilePanelAppearance;
@@ -1680,6 +1699,7 @@ begin
   Initial := DefaultFilePanelAppearance;
   InitialFonts := DefaultUiFontSettings;
   State := TFilePanelAppearanceState.Create(Initial);
+  ViewState := TFileViewSettingsState.Create(DefaultFileViewSettings);
   try
     FontsView := TTestFontsView.Create;
     ColorsView := TTestColorsView.Create;
@@ -1701,7 +1721,7 @@ begin
       begin
         Applied := AAppearance;
         Inc(Changes);
-      end);
+      end, ViewState, nil);
     FontsPage.Load;
     Check((FontsView.Shown.RowHeight = Initial.RowHeight) and
       (FontsView.Shown.ColumnsPaddingTop = Initial.ColumnsPaddingTop) and
@@ -1742,6 +1762,16 @@ begin
     Check((State.Appearance.MarkColor = $FF112233) and
       (State.Appearance.RowHeight = 26),
       'changing colors keeps spacing');
+    SetLength(ColorsView.NextRules, 1);
+    ColorsView.NextRules[0].Scope := rcFiles;
+    ColorsView.NextRules[0].NameMask := '*.pas';
+    ColorsView.NextRules[0].Background := $FFABCDEF;
+    ColorsView.HasRules := True;
+    ColorsPage.Changed;
+    Check((Length(ViewState.Settings.RowColors) = 1) and
+      (ViewState.Settings.RowColors[0].NameMask = '*.pas') and
+      (ViewState.Settings.RowColors[0].Background = $FFABCDEF),
+      'colors page applies file type background rules');
     FontsPage.Reset;
     Check((State.Appearance.RowHeight = Initial.RowHeight) and
       (State.Appearance.ColumnsPaddingTop = Initial.ColumnsPaddingTop) and
@@ -1832,6 +1862,7 @@ begin
       RemoveSmokeRoot(Root);
     end;
   finally
+    ViewState.Free;
     State.Free;
   end;
   Writeln('Font Settings Tests Found: 7; Passed: 7');

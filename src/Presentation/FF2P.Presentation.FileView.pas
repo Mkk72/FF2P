@@ -167,6 +167,7 @@ function SameFileFormatSettings(const ALeft, ARight: TFileFormatSettings): Boole
 function FileFormatDateText(const AValue: TDateTime; const AFormat: TFileFormatSettings): string;
 function FileDisplayName(const AEntry: TFileEntry): string;
 procedure ValidateRowColors(const ARules: TArray<TRowColorRule>);
+function SameRowColors(const ALeft, ARight: TArray<TRowColorRule>): Boolean;
 function FileRowIcon(const AEntry: TFileEntry; const ASettings: TFileViewSettings): TFileRowIcon;
 function IsPerFileIconExtension(const AExtension: string): Boolean;
 function FileDetail(const AEntry: TFileEntry;
@@ -804,6 +805,21 @@ begin
   for Rule in ARules do
     if Rule.NameMask <> '' then
       TMask.Create(Rule.NameMask).Free;
+end;
+
+function SameRowColors(const ALeft, ARight: TArray<TRowColorRule>): Boolean;
+var
+  Index: Integer;
+begin
+  if Length(ALeft) <> Length(ARight) then
+    Exit(False);
+  for Index := 0 to High(ALeft) do
+    if (ALeft[Index].Scope <> ARight[Index].Scope) or
+      not SameText(ALeft[Index].NameMask, ARight[Index].NameMask) or
+      not SameText(ALeft[Index].Path, ARight[Index].Path) or
+      (ALeft[Index].Background <> ARight[Index].Background) then
+      Exit(False);
+  Result := True;
 end;
 
 function RowBackground(const AEntry: TFileEntry; const ARules: TArray<TRowColorRule>): Cardinal;

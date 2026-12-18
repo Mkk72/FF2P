@@ -1534,6 +1534,91 @@ object SettingsForm: TSettingsForm
                   OnChange = ColorsChange
                 end
               end
+              object RowColorsGroup: TLabel
+                Align = Top
+                Size.Height = 26.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 12.000000000000000000
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.Font.Style = [fsBold]
+                TextSettings.FontColor = xFF2563EB
+                TextSettings.VertAlign = Center
+                Text = 'File type backgrounds'
+              end
+              object RowColorsDivider: TRectangle
+                Align = Top
+                Size.Height = 1.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 2.000000000000000000
+                Margins.Bottom = 8.000000000000000000
+                Fill.Color = xFFE7ECF3
+                Stroke.Kind = None
+              end
+              object RowColorsList: TListBox
+                Align = Top
+                Size.Height = 90.000000000000000000
+                Size.PlatformDefault = False
+                OnChange = RowColorsListChange
+              end
+              object RowColorRow: TLayout
+                Align = Top
+                Size.Height = 34.000000000000000000
+                Size.PlatformDefault = False
+                object RowColorMaskEdit: TEdit
+                  Align = Left
+                  Size.Width = 130.000000000000000000
+                  Size.Height = 28.000000000000000000
+                  Size.PlatformDefault = False
+                  TextPrompt = 'Mask (e.g. *.txt)'
+                end
+                object RowColorScopeCombo: TComboBox
+                  Align = Left
+                  Size.Width = 110.000000000000000000
+                  Size.Height = 28.000000000000000000
+                  Size.PlatformDefault = False
+                  Margins.Left = 4.000000000000000000
+                end
+                object RowColorColorBox: TComboColorBox
+                  Align = Left
+                  Size.Width = 120.000000000000000000
+                  Size.Height = 28.000000000000000000
+                  Size.PlatformDefault = False
+                  Margins.Left = 4.000000000000000000
+                  Color = xFFD8EBFF
+                  UseAlpha = True
+                  OnChange = RowColorColorChange
+                end
+                object RowColorAddButton: TButton
+                  Align = Left
+                  Size.Width = 60.000000000000000000
+                  Size.Height = 28.000000000000000000
+                  Size.PlatformDefault = False
+                  Margins.Left = 4.000000000000000000
+                  Text = 'Add'
+                  OnClick = RowColorAddClick
+                end
+                object RowColorRemoveButton: TButton
+                  Align = Left
+                  Size.Width = 80.000000000000000000
+                  Size.Height = 28.000000000000000000
+                  Size.PlatformDefault = False
+                  Margins.Left = 4.000000000000000000
+                  Text = 'Remove'
+                  OnClick = RowColorRemoveClick
+                end
+              end
+              object RowColorsHint: TLabel
+                Align = Top
+                Size.Height = 36.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 6.000000000000000000
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.FontColor = xFF6B7788
+                TextSettings.WordWrap = True
+                Text = 'First matching rule sets the row background. Use a mask like *.txt.'
+              end
               object ColorHint: TLabel
                 Align = Top
                 Size.Height = 36.000000000000000000

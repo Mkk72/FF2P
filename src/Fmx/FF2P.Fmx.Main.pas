@@ -1028,6 +1028,7 @@ begin
     Updated.IconMode := ASettings.IconMode;
     Updated.IgnoreEnabled := ASettings.IgnoreEnabled;
     Updated.IgnoreMasks := Copy(ASettings.IgnoreMasks);
+    Updated.RowColors := Copy(ASettings.RowColors);
     Panel.ChangeView(Updated);
   end;
 end;
