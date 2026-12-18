@@ -285,7 +285,7 @@
     },
     {
       "trigger": {
-        "mouse": "Right"
+        "mouse": "Alt+Right"
       },
       "command": "selection.toggle"
     },

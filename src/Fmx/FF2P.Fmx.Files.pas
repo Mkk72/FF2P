@@ -182,6 +182,7 @@ type
     FSystemContextMenu: ISystemContextMenu;
     FHoldTracking, FHoldBackground, FHoldPopupDetached: Boolean;
     FContextUseAppMenu: Boolean;
+    FContextSelectionOnly: Boolean;
     FChrome: TPanelChromeState;
     FPathBarVisible, FSearchActive: Boolean;
     procedure ApplyChromeVisibility;
@@ -1445,7 +1446,8 @@ begin
     FTransferDrag.Arm(FPresenter.SelectedLocations, fdkCopy, FPanelId, DetailGrid, X, Y, True);
   if Button = TMouseButton.mbRight then
   begin
-    FContextUseAppMenu := (ssCtrl in Shift) or (ssAlt in Shift);
+    FContextUseAppMenu := ssCtrl in Shift;
+    FContextSelectionOnly := (ssAlt in Shift) and not (ssCtrl in Shift);
     DetailGrid.PopupMenu := nil;
     FRightHold.Start(Round(X), Round(Y), GetTickCount);
     FHoldTracking := True;
@@ -1655,7 +1657,7 @@ begin
     Background := FHoldBackground;
     if FContextUseAppMenu then
       ShowFileContextMenu(X, Y)
-    else
+    else if not FContextSelectionOnly then
       ShowSystemContextMenu(Background, X, Y);
   end;
 end;

@@ -4118,7 +4118,7 @@ begin
   try
     Check((Frame.DetailGrid.PopupMenu = nil) and
       (Frame.ContextHoldTimer.Interval = 100) and not Frame.ContextHoldTimer.Enabled,
-      'the FF2P context menu is reserved for Ctrl/Alt right click');
+      'the FF2P context menu is reserved for Ctrl right click');
 
     Panel.SelectionPresenter.HandleCommand('selection.clear-all');
     Panel.Select(1);
@@ -4151,6 +4151,18 @@ begin
       (Length(ProbeObject.Targets) = 1) and (ProbeObject.Targets[0].Path = Root),
       'Shift+F10 on the parent row opens the folder system menu');
 
+    Panel.SelectionPresenter.HandleCommand('selection.clear-all');
+    Frame.DetailGrid.OnMouseDown(Frame.DetailGrid, TMouseButton.mbRight, [ssAlt],
+      Frame.DetailGrid.CellRect(1, 3).Left + 2,
+      Frame.DetailGrid.CellRect(1, 3).Top + 2);
+    Frame.DetailGrid.OnMouseUp(Frame.DetailGrid, TMouseButton.mbRight, [ssAlt],
+      Frame.DetailGrid.CellRect(1, 3).Left + 2,
+      Frame.DetailGrid.CellRect(1, 3).Top + 2);
+    Check((ProbeObject.Calls = 4) and (Length(Panel.SelectedLocations) = 1) and
+      (Panel.SelectedLocations[0].Path = AlphaPath),
+      'Alt+right click marks the file without opening a menu');
+    Panel.SelectionPresenter.HandleCommand('selection.clear-all');
+
     Frame.DetailGrid.OnMouseDown(Frame.DetailGrid, TMouseButton.mbRight, [], 10,
       Frame.DetailGrid.Height - 4);
     Check(Frame.ContextHoldTimer.Enabled and (Frame.DetailGrid.PopupMenu = nil),
@@ -4177,7 +4189,7 @@ begin
   finally
     Frame.ConfigureSystemContextMenu(nil);
   end;
-  WriteSmokeLine('Context Menu FMX Tests Found: 10; Passed: 10');
+  WriteSmokeLine('Context Menu FMX Tests Found: 11; Passed: 11');
 end;
 
 procedure TToolbarDialogProbe.Respond(Sender: TObject);
