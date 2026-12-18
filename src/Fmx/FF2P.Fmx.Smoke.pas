@@ -3529,14 +3529,13 @@ begin
   WriteSmokeLine('Live Search Dialog Tests Found: 10; Passed: 10');
 end;
 
-function SearchHistoryRowFits(ATabs, ALabel, AEdit, AButton: TControl): Boolean;
+function SearchHistoryRowFits(ATabs, ALabel, AEdit: TControl): Boolean;
 var
   RightEdge: TPointF;
 begin
-  RightEdge := ATabs.AbsoluteToLocal(AButton.LocalToAbsolute(PointF(AButton.Width, 0)));
-  Result := (AEdit.Width > 80) and (AButton.Width >= 24) and
+  RightEdge := ATabs.AbsoluteToLocal(AEdit.LocalToAbsolute(PointF(AEdit.Width, 0)));
+  Result := (AEdit.Width > 80) and
     (ALabel.Position.X + ALabel.Width <= AEdit.Position.X + 1) and
-    (AEdit.Position.X + AEdit.Width <= AButton.Position.X + 1) and
     (RightEdge.X <= ATabs.Width - 4);
 end;
 
@@ -3571,16 +3570,11 @@ var
   function AllRowsFit: Boolean;
   begin
     Result :=
-      SearchHistoryRowFits(ADialog.SearchTabs, ADialog.PatternLabel, ADialog.PatternEdit,
-        ADialog.PatternHistoryButton) and
-      SearchHistoryRowFits(ADialog.SearchTabs, ADialog.PathLabel, ADialog.PathEdit,
-        ADialog.PathHistoryButton) and
-      SearchHistoryRowFits(ADialog.SearchTabs, ADialog.ContentLabel, ADialog.ContentEdit,
-        ADialog.ContentHistoryButton) and
+      SearchHistoryRowFits(ADialog.SearchTabs, ADialog.PatternLabel, ADialog.PatternEdit) and
+      SearchHistoryRowFits(ADialog.SearchTabs, ADialog.PathLabel, ADialog.PathEdit) and
+      SearchHistoryRowFits(ADialog.SearchTabs, ADialog.ContentLabel, ADialog.ContentEdit) and
       (Abs(ADialog.PatternEdit.Width - ADialog.PathEdit.Width) < 1) and
-      (Abs(ADialog.PatternEdit.Width - ADialog.ContentEdit.Width) < 1) and
-      (Abs(ADialog.PatternHistoryButton.Position.X - ADialog.PathHistoryButton.Position.X) < 1) and
-      (Abs(ADialog.PatternHistoryButton.Position.X - ADialog.ContentHistoryButton.Position.X) < 1);
+      (Abs(ADialog.PatternEdit.Width - ADialog.ContentEdit.Width) < 1);
   end;
 
   function AllControlsFit: Boolean;
@@ -3636,10 +3630,11 @@ begin
   end;
 end;
 
-procedure CheckHistoryDropDown(AEdit: TComboEdit; AButton: TSpeedButton; const ADescription: string);
+procedure CheckHistoryDropDown(AEdit: TComboEdit; const ADescription: string);
 begin
-  AButton.OnClick(AButton);
-  Check(AButton.Visible and AEdit.DroppedDown, ADescription);
+  AEdit.SetFocus;
+  AEdit.DropDown;
+  Check(AEdit.DroppedDown, ADescription);
   AEdit.DropDown;
 end;
 
@@ -3801,9 +3796,9 @@ begin
       'all three editable search controls show their saved history');
     Dialog.ContentBox.IsChecked := False;
     Dialog.ContentModeChanged(Dialog.ContentBox);
-    CheckHistoryDropDown(Dialog.PatternEdit, Dialog.PatternHistoryButton, 'mask arrow opens its history');
-    CheckHistoryDropDown(Dialog.PathEdit, Dialog.PathHistoryButton, 'location arrow opens its history');
-    CheckHistoryDropDown(Dialog.ContentEdit, Dialog.ContentHistoryButton, 'text arrow opens its history with text mode off');
+    CheckHistoryDropDown(Dialog.PatternEdit, 'mask arrow opens its history');
+    CheckHistoryDropDown(Dialog.PathEdit, 'location arrow opens its history');
+    CheckHistoryDropDown(Dialog.ContentEdit, 'text arrow opens its history with text mode off');
     Dialog.PatternEdit.Text := '*.ff2p-no-match';
     Dialog.FindClick(Dialog.FindButton);
     Watch := TStopwatch.StartNew;

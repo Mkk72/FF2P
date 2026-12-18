@@ -71,9 +71,6 @@ type
     PathEdit: TComboEdit;
     PatternEdit: TComboEdit;
     ContentEdit: TComboEdit;
-    PatternHistoryButton: TSpeedButton;
-    PathHistoryButton: TSpeedButton;
-    ContentHistoryButton: TSpeedButton;
     CurrentPathEdit: TEdit;
     GeneralOptionsRow, ContentOptionsRow, EncodingRow: TFlowLayout;
     NameRegexBox, OnlySelectedBox, ArchivesBox, EverythingBox, PluginsBox: TCheckBox;
@@ -106,9 +103,6 @@ type
     CloseButton: TButton;
     procedure FindClick(Sender: TObject);
     procedure StopClick(Sender: TObject);
-    procedure PatternHistoryClick(Sender: TObject);
-    procedure PathHistoryClick(Sender: TObject);
-    procedure ContentHistoryClick(Sender: TObject);
     procedure PreviewClick(Sender: TObject);
     procedure EditResultClick(Sender: TObject);
     procedure GoToFileClick(Sender: TObject);
@@ -130,7 +124,6 @@ type
     FPreviewAction, FEditAction: IOperation<TSkinBinding, TNoOutput>;
     procedure InvokeResultAction(const AAction: IOperation<TSkinBinding, TNoOutput>);
     procedure LoadHistory;
-    procedure OpenHistory(AEdit: TComboEdit);
     procedure ApplyTemplate(ATemplate: TSearchTemplate);
     function CaptureTemplate: TSearchTemplate;
     function CriteriaInput: TSearchCriteriaInput;
@@ -199,9 +192,6 @@ begin
   ContentLabel.Text := UiText(ALanguage, 'search.content', 'Find text');
   ContentBox.Text := UiText(ALanguage, 'search.content_mode', 'Search inside files');
   ContentEdit.TextPrompt := UiText(ALanguage, 'search.content', 'Find text');
-  PatternHistoryButton.Hint := UiText(ALanguage, 'search.mask_history', 'File mask history');
-  PathHistoryButton.Hint := UiText(ALanguage, 'search.root_history', 'Search location history');
-  ContentHistoryButton.Hint := UiText(ALanguage, 'search.text_history', 'Search text history');
   CurrentPathEdit.TextPrompt := UiText(ALanguage, 'search.current_path', 'Current path');
   NameRegexBox.Text := UiText(ALanguage, 'search.name_regex', 'Regex in file name');
   OnlySelectedBox.Text := UiText(ALanguage, 'search.only_selected', 'Only selected files/folders');
@@ -526,32 +516,6 @@ begin
     OnlySelectedBox.Enabled := Length(FSelectedPaths) > 0;
     OnlySelectedBox.IsChecked := Length(FSelectedPaths) > 0;
   end;
-end;
-
-procedure TSearchForm.OpenHistory(AEdit: TComboEdit);
-begin
-  if AEdit.Items.Count = 0 then
-  begin
-    StatusText.Text := UiText(FLanguage, 'search.history_empty', 'No search history yet');
-    Exit;
-  end;
-  AEdit.SetFocus;
-  AEdit.DropDown;
-end;
-
-procedure TSearchForm.PatternHistoryClick(Sender: TObject);
-begin
-  OpenHistory(PatternEdit);
-end;
-
-procedure TSearchForm.PathHistoryClick(Sender: TObject);
-begin
-  OpenHistory(PathEdit);
-end;
-
-procedure TSearchForm.ContentHistoryClick(Sender: TObject);
-begin
-  OpenHistory(ContentEdit);
 end;
 
 procedure TSearchForm.LoadHistory;

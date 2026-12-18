@@ -37,15 +37,6 @@ object SearchForm: TSearchForm
               Text = 'Find files'
               TextSettings.WordWrap = False
             end
-            object PatternHistoryButton: TSpeedButton
-              Align = Right
-              Size.Width = 28.000000000000000000
-              Size.PlatformDefault = False
-              Margins.Left = 4.000000000000000000
-              Text = #9662
-              ShowHint = True
-              OnClick = PatternHistoryClick
-            end
             object PatternEdit: TComboEdit
               Align = Client
               Text = '*.*'
@@ -66,15 +57,6 @@ object SearchForm: TSearchForm
               Text = 'Look in'
               TextSettings.WordWrap = False
             end
-            object PathHistoryButton: TSpeedButton
-              Align = Right
-              Size.Width = 28.000000000000000000
-              Size.PlatformDefault = False
-              Margins.Left = 4.000000000000000000
-              Text = #9662
-              ShowHint = True
-              OnClick = PathHistoryClick
-            end
             object PathEdit: TComboEdit
               Align = Client
               Text = ''
@@ -94,15 +76,6 @@ object SearchForm: TSearchForm
               Margins.Right = 6.000000000000000000
               Text = 'Find text'
               TextSettings.WordWrap = False
-            end
-            object ContentHistoryButton: TSpeedButton
-              Align = Right
-              Size.Width = 28.000000000000000000
-              Size.PlatformDefault = False
-              Margins.Left = 4.000000000000000000
-              Text = #9662
-              ShowHint = True
-              OnClick = ContentHistoryClick
             end
             object ContentEdit: TComboEdit
               Align = Client
