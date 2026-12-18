@@ -16,46 +16,54 @@ object ViewerForm: TViewerForm
   DesignerMasterStyle = 0
   object TopBar: TLayout
     Align = Top
-    Size.Height = 40.000000000000000000
+    Size.Height = 26.000000000000000000
     Size.PlatformDefault = False
     object CloseButton: TButton
       Align = Right
-      Size.Width = 76.000000000000000000
-      Size.Height = 30.000000000000000000
+      Size.Width = 68.000000000000000000
+      Size.Height = 24.000000000000000000
       Size.PlatformDefault = False
+      StyledSettings = [Family, Style]
+      TextSettings.Font.Size = 11.000000000000000000
       Text = 'Close'
       OnClick = CloseClick
     end
     object NextButton: TButton
       Align = Right
-      Size.Width = 76.000000000000000000
-      Size.Height = 30.000000000000000000
+      Size.Width = 58.000000000000000000
+      Size.Height = 24.000000000000000000
       Size.PlatformDefault = False
+      StyledSettings = [Family, Style]
+      TextSettings.Font.Size = 11.000000000000000000
       Margins.Right = 4.000000000000000000
       Text = 'Next'
       OnClick = NextClick
     end
     object PreviousButton: TButton
       Align = Right
-      Size.Width = 86.000000000000000000
-      Size.Height = 30.000000000000000000
+      Size.Width = 66.000000000000000000
+      Size.Height = 24.000000000000000000
       Size.PlatformDefault = False
+      StyledSettings = [Family, Style]
+      TextSettings.Font.Size = 11.000000000000000000
       Margins.Right = 4.000000000000000000
       Text = 'Previous'
       OnClick = PreviousClick
     end
     object ModeButton: TButton
       Align = Left
-      Size.Width = 86.000000000000000000
-      Size.Height = 30.000000000000000000
+      Size.Width = 52.000000000000000000
+      Size.Height = 24.000000000000000000
       Size.PlatformDefault = False
+      StyledSettings = [Family, Style]
+      TextSettings.Font.Size = 11.000000000000000000
       Text = 'Text'
       OnClick = ModeButtonClick
     end
     object EncodingCombo: TComboBox
       Align = Left
-      Size.Width = 116.000000000000000000
-      Size.Height = 28.000000000000000000
+      Size.Width = 96.000000000000000000
+      Size.Height = 24.000000000000000000
       Size.PlatformDefault = False
       Margins.Left = 4.000000000000000000
       Margins.Right = 4.000000000000000000
@@ -63,7 +71,7 @@ object ViewerForm: TViewerForm
     end
     object FileLabel: TLabel
       Align = Client
-      Size.Height = 30.000000000000000000
+      Size.Height = 24.000000000000000000
       Size.PlatformDefault = False
       StyledSettings = [Family, Style]
       TextSettings.Font.Size = 11.000000000000000000

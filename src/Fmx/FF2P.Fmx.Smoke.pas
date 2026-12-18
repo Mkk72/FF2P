@@ -4302,6 +4302,9 @@ begin
   Viewer := TViewerForm.Create(Application);
   try
     Check(Viewer.Attach(nil, Path, Path), 'internal viewer form opens a file');
+    Check((Viewer.TopBar.Height <= 28) and (Viewer.CloseButton.Height <= 28) and
+      (Viewer.CloseButton.Width <= 70) and (Viewer.PreviousButton.Width <= 70),
+      'internal viewer toolbar uses compact buttons');
     Check(Viewer.ContentMemo.Text = 'hello', 'internal viewer form shows text');
     Viewer.ModeButtonClick(Viewer.ModeButton);
     Check(Pos('68 65 6C 6C 6F', Viewer.ContentMemo.Text) > 0,
@@ -4318,7 +4321,7 @@ begin
   finally
     Viewer.Free;
   end;
-  WriteSmokeLine('Internal Viewer FMX Tests Found: 4; Passed: 4');
+  WriteSmokeLine('Internal Viewer FMX Tests Found: 5; Passed: 5');
 end;
 
 procedure TToolbarDialogProbe.Respond(Sender: TObject);
