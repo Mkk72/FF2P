@@ -1899,8 +1899,10 @@ begin
       ChangedFonts.FileName := DefaultFontSpec('Consolas', 14);
       ChangedFonts.FileName.Color := $FF112233;
       ChangedFonts.FileName.Italic := True;
+      ChangedFonts.FileNameStyleSet := True;
       ChangedFonts.FolderDate := DefaultFontSpec('Tahoma', 16);
       ChangedFonts.FolderDate.Bold := True;
+      ChangedFonts.FolderDateStyleSet := True;
       SetLength(ChangedFonts.FileTypeRules, 1);
       ChangedFonts.FileTypeRules[0].Extension := '.pas';
       ChangedFonts.FileTypeRules[0].Font := DefaultFontSpec('Consolas', 11);
@@ -1916,7 +1918,7 @@ begin
         (AppliedFonts.Folders.Size = 10) and (AppliedFonts.Files.Size = 11) and
         (AppliedFonts.FileName.Name = 'Consolas') and
         (AppliedFonts.FileName.Size = 14) and
-        AppliedFonts.FileName.Italic and
+        AppliedFonts.FileName.Italic and AppliedFonts.FileNameStyleSet and
         (AppliedFonts.FolderDate.Size = 16) and
         AppliedFonts.FolderDate.Bold,
         'ui font settings round-trip through ff2p.ini');
@@ -1930,6 +1932,10 @@ begin
         (FontSpecForFileColumn(AppliedFonts, '', True, 3).Name = 'Tahoma') and
         (FontSpecForFileColumn(AppliedFonts, '', True, 0).Size = 10),
         'per-column fonts override base folder and file fonts');
+      AppliedFonts.FileNameStyleSet := False;
+      Check(FontSpecForFileColumn(AppliedFonts, 'exe', False, 0).Bold and
+        not FontSpecForFileColumn(AppliedFonts, 'exe', False, 0).Italic,
+        'column style inherits base when not explicitly overridden');
       LegacyName := TPath.Combine(Root, 'legacy-fonts.ini');
       TFile.WriteAllText(LegacyName,
         '[Fonts]' + sLineBreak +

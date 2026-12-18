@@ -898,6 +898,7 @@ begin
   if AEntry.Name = '..' then
   begin
     Result.SizeText := #$00A0;
+    Result.ModifiedText := #$00A0;
     Exit;
   end;
   Result.SizeText := UiText(ALanguage, 'files.folder_marker',

@@ -1357,6 +1357,20 @@ begin
     Result.FileType := ReadOptionalUiFontSpec(Ini, 'Fonts', 'FileType');
     Result.FileSize := ReadOptionalUiFontSpec(Ini, 'Fonts', 'FileSize');
     Result.FileDate := ReadOptionalUiFontSpec(Ini, 'Fonts', 'FileDate');
+    Result.FolderNameStyleSet := Ini.ReadBool('Fonts', 'FolderNameStyle',
+      Result.FolderNameStyleSet);
+    Result.FolderSizeStyleSet := Ini.ReadBool('Fonts', 'FolderSizeStyle',
+      Result.FolderSizeStyleSet);
+    Result.FolderDateStyleSet := Ini.ReadBool('Fonts', 'FolderDateStyle',
+      Result.FolderDateStyleSet);
+    Result.FileNameStyleSet := Ini.ReadBool('Fonts', 'FileNameStyle',
+      Result.FileNameStyleSet);
+    Result.FileTypeStyleSet := Ini.ReadBool('Fonts', 'FileTypeStyle',
+      Result.FileTypeStyleSet);
+    Result.FileSizeStyleSet := Ini.ReadBool('Fonts', 'FileSizeStyle',
+      Result.FileSizeStyleSet);
+    Result.FileDateStyleSet := Ini.ReadBool('Fonts', 'FileDateStyle',
+      Result.FileDateStyleSet);
     Result.FileTypeRules := nil;
     Count := Ini.ReadInteger('FontRules', 'Count', 0);
     SetLength(Result.FileTypeRules, Count);
@@ -1421,6 +1435,13 @@ begin
     WriteOptionalUiFontSpec(Ini, 'Fonts', 'FileType', ASettings.FileType);
     WriteOptionalUiFontSpec(Ini, 'Fonts', 'FileSize', ASettings.FileSize);
     WriteOptionalUiFontSpec(Ini, 'Fonts', 'FileDate', ASettings.FileDate);
+    Ini.WriteBool('Fonts', 'FolderNameStyle', ASettings.FolderNameStyleSet);
+    Ini.WriteBool('Fonts', 'FolderSizeStyle', ASettings.FolderSizeStyleSet);
+    Ini.WriteBool('Fonts', 'FolderDateStyle', ASettings.FolderDateStyleSet);
+    Ini.WriteBool('Fonts', 'FileNameStyle', ASettings.FileNameStyleSet);
+    Ini.WriteBool('Fonts', 'FileTypeStyle', ASettings.FileTypeStyleSet);
+    Ini.WriteBool('Fonts', 'FileSizeStyle', ASettings.FileSizeStyleSet);
+    Ini.WriteBool('Fonts', 'FileDateStyle', ASettings.FileDateStyleSet);
     Ini.WriteInteger('FontRules', 'Count', Length(ASettings.FileTypeRules));
     for Index := 0 to High(ASettings.FileTypeRules) do
     begin
