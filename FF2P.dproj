@@ -19,6 +19,7 @@
     <DCCReference Include="src\Core\FF2P.Core.Operations.pas"/>
     <DCCReference Include="src\Core\FF2P.Core.FilePorts.pas"/>
     <DCCReference Include="src\Core\FF2P.Core.FileSearch.pas"/>
+    <DCCReference Include="src\Core\FF2P.Core.SearchText.pas"/>
     <DCCReference Include="tests\smoke\FF2P.Smoke.Temp.pas"/>
     <DCCReference Include="src\Core\FF2P.Core.FileCommandContext.pas"/>
     <DCCReference Include="src\Core\FF2P.Core.FileCommands.pas"/>

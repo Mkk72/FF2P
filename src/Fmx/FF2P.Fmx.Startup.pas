@@ -548,7 +548,8 @@ begin
   NoFile := UiText(Language, 'external.file_required', 'Place the cursor on a file');
   if AProfileDirectory <> '' then
   begin
-    Templates := TSearchTemplateIni.Create(TPath.Combine(AProfileDirectory, 'search-templates.ini'));
+    Templates := TBundledSearchTemplateStore.Create(
+      TSearchTemplateIni.Create(TPath.Combine(AProfileDirectory, 'search-templates.ini')));
     History := TSearchHistoryIni.Create(TPath.Combine(AProfileDirectory, 'ff2p.ini'));
   end;
   AForm.ConfigureSearch(
@@ -561,6 +562,9 @@ begin
       Cursor: TFileCursorSource;
       Selected: TFileEntry;
       Action: TModalResult;
+      SelectedEntries: TArray<TFileEntry>;
+      SelectedPaths: TArray<string>;
+      Index: Integer;
     begin
       Active := AActivity.ActiveId;
       Panels := AHost.FilePanelIds;
@@ -576,6 +580,14 @@ begin
       Dialog := TSearchForm.Create(AForm);
       try
         Dialog.Attach(Source.CurrentLocation.Path, Navigator, Jobs, Language, Templates, History);
+        SelectedEntries := Source.SelectedEntries;
+        if Length(SelectedEntries) > 0 then
+        begin
+          SetLength(SelectedPaths, Length(SelectedEntries));
+          for Index := 0 to High(SelectedEntries) do
+            SelectedPaths[Index] := SelectedEntries[Index].Location.Path;
+          Dialog.SetSelectedPaths(SelectedPaths);
+        end;
         Cursor :=
           function(const ASource: string; out AEntry: TFileEntry): Boolean
           begin

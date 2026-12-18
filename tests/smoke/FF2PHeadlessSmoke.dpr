@@ -8,6 +8,7 @@ uses
   FF2P.Core.CommandSlot in '..\..\src\Core\FF2P.Core.CommandSlot.pas',
   FF2P.Core.FilePorts in '..\..\src\Core\FF2P.Core.FilePorts.pas',
   FF2P.Core.FileSearch in '..\..\src\Core\FF2P.Core.FileSearch.pas',
+  FF2P.Core.SearchText in '..\..\src\Core\FF2P.Core.SearchText.pas',
   FF2P.Smoke.Temp in 'FF2P.Smoke.Temp.pas',
   FF2P.Presentation.Commands in '..\..\src\Presentation\FF2P.Presentation.Commands.pas',
   FF2P.Core.CommandRegistry in '..\..\src\Core\FF2P.Core.CommandRegistry.pas',

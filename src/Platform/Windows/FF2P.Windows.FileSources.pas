@@ -18,9 +18,13 @@ type
       out AEntries: TArray<TFileEntry>): TOperationOutcome;
   end;
 
-  TWindowsSearchText = class(TInterfacedObject, ISearchFileText)
+  TWindowsSearchText = class(TInterfacedObject, ISearchFileText, ISearchFileContent, ISearchFileHash)
     function Contains(const AFile: TFileLocation; const AText: string; AMatchCase: Boolean;
       const AContext: TOperationContext): Boolean;
+    function Matches(const AFile: TFileLocation; const AText: string;
+      const AOptions: TContentSearchOptions; AMatchCase: Boolean;
+      const AContext: TOperationContext): Boolean;
+    function Hash(const AFile: TFileLocation; const AContext: TOperationContext): string;
   end;
 
   TWindowsVolumeReader = class(TInterfacedObject, IVolumeReader)
@@ -30,7 +34,8 @@ type
 implementation
 
 uses
-  System.Classes, System.StrUtils;
+  System.Classes, System.Hash, System.IOUtils, System.StrUtils, System.Zip,
+  FF2P.Core.SearchText;
 
 function FindFirstFileExLong(lpFileName: PWideChar; fInfoLevelId: DWORD;
   lpFindFileData: Pointer; fSearchOp: DWORD; lpSearchFilter: Pointer;
@@ -120,21 +125,88 @@ begin
   end;
 end;
 
+function TWindowsSearchText.Matches(const AFile: TFileLocation; const AText: string;
+  const AOptions: TContentSearchOptions; AMatchCase: Boolean;
+  const AContext: TOperationContext): Boolean;
+var
+  Path, Extension, EntryName: string;
+  Data: TBytes;
+  Zip: TZipFile;
+  Index: Integer;
+  EntryOptions: TContentSearchOptions;
+begin
+  Result := False;
+  if CancellationRequested(AContext) then
+    Exit;
+  Path := RequireLocalPath(AFile);
+  if AOptions.OfficeXml then
+  begin
+    Extension := LowerCase(ExtractFileExt(Path));
+    if (Extension = '.docx') or (Extension = '.xlsx') or (Extension = '.pptx') or
+      (Extension = '.odt') or (Extension = '.ods') or (Extension = '.odp') or
+      (Extension = '.epub') then
+    begin
+      EntryOptions := AOptions;
+      EntryOptions.OfficeXml := False;
+      Zip := TZipFile.Create;
+      try
+        Zip.Open(Path, zmRead);
+        for Index := 0 to Zip.FileCount - 1 do
+        begin
+          EntryName := LowerCase(Zip.FileNames[Index]);
+          if (ExtractFileExt(EntryName) = '.xml') or
+            (ExtractFileExt(EntryName) = '.xhtml') or
+            (ExtractFileExt(EntryName) = '.html') or
+            (ExtractFileExt(EntryName) = '.htm') then
+          begin
+            Zip.Read(Index, Data);
+            if MatchesContentBytes(Data, AText, EntryOptions, AMatchCase) then
+              Exit(True);
+          end;
+        end;
+      finally
+        Zip.Free;
+      end;
+      Exit;
+    end;
+  end;
+  if CancellationRequested(AContext) then
+    Exit;
+  Result := MatchesContentBytes(TFile.ReadAllBytes(Path), AText, AOptions, AMatchCase);
+end;
+
+function TWindowsSearchText.Hash(const AFile: TFileLocation;
+  const AContext: TOperationContext): string;
+var
+  Stream: TFileStream;
+begin
+  Result := '';
+  if CancellationRequested(AContext) then
+    Exit;
+  Stream := TFileStream.Create(RequireLocalPath(AFile), fmOpenRead or fmShareDenyNone);
+  try
+    Result := THashSHA2.GetHashString(Stream);
+  finally
+    Stream.Free;
+  end;
+end;
+
 function EntryFromFindData(const APath: string; const AData: TWin32FindDataW): TFileEntry;
 const
-  WindowsAttributes: array[TFileAttribute] of DWORD =
+  WindowsAttributes: array[FF2P.Core.FilePorts.TFileAttribute] of DWORD =
     (FILE_ATTRIBUTE_READONLY, FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_SYSTEM,
      FILE_ATTRIBUTE_ARCHIVE, FILE_ATTRIBUTE_COMPRESSED, FILE_ATTRIBUTE_ENCRYPTED);
 var
   Modified: TSystemTime;
-  Attribute: TFileAttribute;
+  Attribute: FF2P.Core.FilePorts.TFileAttribute;
 begin
   Result := Default(TFileEntry);
   Result.Name := PWideChar(@AData.cFileName[0]);
   Result.Location := LocalLocation(IncludeTrailingPathDelimiter(APath) + Result.Name);
   Result.IsDirectory := (AData.dwFileAttributes and FILE_ATTRIBUTE_DIRECTORY) <> 0;
   Result.IsReparsePoint := (AData.dwFileAttributes and FILE_ATTRIBUTE_REPARSE_POINT) <> 0;
-  for Attribute := Low(TFileAttribute) to High(TFileAttribute) do
+  for Attribute := Low(FF2P.Core.FilePorts.TFileAttribute) to
+    High(FF2P.Core.FilePorts.TFileAttribute) do
     if AData.dwFileAttributes and WindowsAttributes[Attribute] <> 0 then
       Include(Result.Attributes, Attribute);
   Result.SizeBytes := (Int64(AData.nFileSizeHigh) shl 32) or AData.nFileSizeLow;

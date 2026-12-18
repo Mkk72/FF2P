@@ -5,6 +5,7 @@ uses
   FF2P.Core.Operations in 'src\Core\FF2P.Core.Operations.pas',
   FF2P.Core.FilePorts in 'src\Core\FF2P.Core.FilePorts.pas',
   FF2P.Core.FileSearch in 'src\Core\FF2P.Core.FileSearch.pas',
+  FF2P.Core.SearchText in 'src\Core\FF2P.Core.SearchText.pas',
   FF2P.Smoke.Temp in 'tests\smoke\FF2P.Smoke.Temp.pas',
   FF2P.Core.FileCommandContext in 'src\Core\FF2P.Core.FileCommandContext.pas',
   FF2P.Core.FileCommands in 'src\Core\FF2P.Core.FileCommands.pas',

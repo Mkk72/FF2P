@@ -3556,6 +3556,15 @@ var
   begin
     Result := AllRowsFit() and SearchControlsFit(ADialog.SearchOptionsRow,
       [ADialog.ContentBox, ADialog.CaseBox, ADialog.RecursiveBox]) and
+      SearchControlsFit(ADialog.GeneralOptionsRow,
+      [ADialog.NameRegexBox, ADialog.OnlySelectedBox, ADialog.ArchivesBox,
+        ADialog.EverythingBox, ADialog.PluginsBox]) and
+      SearchControlsFit(ADialog.ContentOptionsRow,
+      [ADialog.WholeWordsBox, ADialog.ContentRegexBox, ADialog.HexBox,
+        ADialog.ExcludeContentBox, ADialog.OfficeXmlBox]) and
+      SearchControlsFit(ADialog.EncodingRow,
+      [ADialog.AnsiEncodingBox, ADialog.AsciiEncodingBox,
+        ADialog.Utf16EncodingBox, ADialog.Utf8EncodingBox]) and
       SearchControlsFit(ADialog.ActionButtons, [ADialog.FindButton, ADialog.StopButton,
         ADialog.PreviewButton, ADialog.EditResultButton, ADialog.GoToFileButton,
         ADialog.PublishButton, ADialog.CloseButton]) and
@@ -3565,8 +3574,18 @@ var
     try
       Result := Result and SearchControlsFit(ADialog.AdvancedFields, [ADialog.DepthRow, ADialog.FromRow,
         ADialog.MinBytesRow, ADialog.UntilRow, ADialog.MaxBytesRow]) and
+        SearchControlsFit(ADialog.SizeOperatorRow,
+        [ADialog.SizeOperatorLabel, ADialog.SizeOperatorCombo,
+          ADialog.SizeValueEdit, ADialog.SizeUnitCombo]) and
+        SearchControlsFit(ADialog.DateModeRow,
+        [ADialog.DateBetweenBox, ADialog.DateNewerBox, ADialog.DateOlderBox,
+          ADialog.DateAgeEdit, ADialog.DateUnitCombo]) and
+        SearchControlsFit(ADialog.DuplicateRow,
+        [ADialog.DuplicateSearchBox, ADialog.DuplicateNameBox,
+          ADialog.DuplicateSizeBox, ADialog.DuplicateContentBox]) and
         SearchControlsFit(ADialog.AdvancedAttributes, [ADialog.ReadOnlyBox, ADialog.HiddenBox,
-          ADialog.SystemBox, ADialog.ArchiveBox, ADialog.CompressedBox, ADialog.EncryptedBox]);
+          ADialog.SystemBox, ADialog.ArchiveBox, ADialog.CompressedBox, ADialog.EncryptedBox,
+          ADialog.DirectoryAttrBox]);
     finally
       ADialog.SearchTabs.ActiveTab := ADialog.GeneralTab;
     end;

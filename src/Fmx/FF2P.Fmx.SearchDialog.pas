@@ -75,6 +75,22 @@ type
     PathHistoryButton: TSpeedButton;
     ContentHistoryButton: TSpeedButton;
     CurrentPathEdit: TEdit;
+    GeneralOptionsRow, ContentOptionsRow, EncodingRow: TFlowLayout;
+    NameRegexBox, OnlySelectedBox, ArchivesBox, EverythingBox, PluginsBox: TCheckBox;
+    WholeWordsBox, ContentRegexBox, HexBox, ExcludeContentBox, OfficeXmlBox: TCheckBox;
+    AnsiEncodingBox, AsciiEncodingBox, Utf16EncodingBox, Utf8EncodingBox: TCheckBox;
+    SizeOperatorRow: TLayout;
+    SizeOperatorLabel: TLabel;
+    SizeOperatorCombo, SizeUnitCombo, DateUnitCombo: TComboBox;
+    SizeValueEdit, DateAgeEdit: TEdit;
+    DateModeRow: TFlowLayout;
+    DateBetweenBox, DateNewerBox, DateOlderBox: TCheckBox;
+    DirectoryAttrBox: TCheckBox;
+    DuplicateRow: TFlowLayout;
+    DuplicateSearchBox, DuplicateNameBox, DuplicateSizeBox, DuplicateContentBox: TCheckBox;
+    PluginsTab: TTabItem;
+    PluginsLayout: TLayout;
+    PluginsHintLabel: TLabel;
 
     RecursiveBox: TCheckBox;
     CaseBox: TCheckBox;
@@ -98,6 +114,8 @@ type
     procedure GoToFileClick(Sender: TObject);
     procedure ResultKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar; Shift: TShiftState);
     procedure ContentModeChanged(Sender: TObject);
+    procedure DateModeChanged(Sender: TObject);
+    procedure DuplicateModeChanged(Sender: TObject);
 
 
   private
@@ -106,6 +124,8 @@ type
     FLanguage: IUiLanguage;
     FTemplatePicker: TTemplatePickerFrame;
     FHistoryWarning: string;
+    FSelectedPaths: TArray<string>;
+    FUpdatingModes: Boolean;
     FPreviewAction, FEditAction: IOperation<TSkinBinding, TNoOutput>;
     procedure InvokeResultAction(const AAction: IOperation<TSkinBinding, TNoOutput>);
     procedure LoadHistory;
@@ -113,6 +133,7 @@ type
     procedure ApplyTemplate(ATemplate: TSearchTemplate);
     function CaptureTemplate: TSearchTemplate;
     function CriteriaInput: TSearchCriteriaInput;
+    function ContentOptionsInput: TContentSearchOptions;
     procedure SearchStarted;
     procedure SearchVisiting(const APath: string);
     procedure SearchMatched(const AEntry: TFileEntry);
@@ -124,6 +145,7 @@ type
       const AJobs: ISearchJobs; const ALanguage: IUiLanguage;
       const ATemplates: ISearchTemplateStore = nil; const AHistory: ISearchHistoryStore = nil);
     procedure ConfigureResultActions(const APreview, AEdit: IOperation<TSkinBinding, TNoOutput>);
+    procedure SetSelectedPaths(const APaths: TArray<string>);
     function TrySelectedResult(out AEntry: TFileEntry): Boolean;
     function Results: TArray<TFileEntry>;
   end;
@@ -176,6 +198,41 @@ begin
   PathHistoryButton.Hint := UiText(ALanguage, 'search.root_history', 'Search location history');
   ContentHistoryButton.Hint := UiText(ALanguage, 'search.text_history', 'Search text history');
   CurrentPathEdit.TextPrompt := UiText(ALanguage, 'search.current_path', 'Current path');
+  NameRegexBox.Text := UiText(ALanguage, 'search.name_regex', 'Regex in file name');
+  OnlySelectedBox.Text := UiText(ALanguage, 'search.only_selected', 'Only selected files/folders');
+  ArchivesBox.Text := UiText(ALanguage, 'search.archives', 'Also search in archives');
+  EverythingBox.Text := UiText(ALanguage, 'search.everything', 'Everything');
+  PluginsBox.Text := UiText(ALanguage, 'search.plugins', 'Plugins');
+  ArchivesBox.Enabled := False;
+  EverythingBox.Enabled := False;
+  PluginsBox.Enabled := False;
+  ArchivesBox.Hint := UiText(ALanguage, 'search.not_connected', 'Not connected yet');
+  EverythingBox.Hint := ArchivesBox.Hint;
+  PluginsBox.Hint := ArchivesBox.Hint;
+  ArchivesBox.ShowHint := True;
+  EverythingBox.ShowHint := True;
+  PluginsBox.ShowHint := True;
+  WholeWordsBox.Text := UiText(ALanguage, 'search.whole_words', 'Whole words only');
+  ContentRegexBox.Text := UiText(ALanguage, 'search.content_regex', 'Regular expressions');
+  HexBox.Text := UiText(ALanguage, 'search.hex', 'HEX code');
+  ExcludeContentBox.Text := UiText(ALanguage, 'search.exclude', 'Files not containing this text');
+  OfficeXmlBox.Text := UiText(ALanguage, 'search.office_xml', 'Office XML (docx, xlsx, odt...) and EPUB');
+  AnsiEncodingBox.Text := UiText(ALanguage, 'search.encoding_ansi', 'ANSI (Windows)');
+  AsciiEncodingBox.Text := UiText(ALanguage, 'search.encoding_ascii', 'ASCII (DOS)');
+  Utf16EncodingBox.Text := UiText(ALanguage, 'search.encoding_utf16', 'UTF-16');
+  Utf8EncodingBox.Text := UiText(ALanguage, 'search.encoding_utf8', 'UTF-8');
+  SizeOperatorLabel.Text := UiText(ALanguage, 'search.size', 'File size');
+  DateBetweenBox.Text := UiText(ALanguage, 'search.date_between', 'Date between');
+  DateNewerBox.Text := UiText(ALanguage, 'search.date_newer', 'Not older than');
+  DateOlderBox.Text := UiText(ALanguage, 'search.date_older', 'Older than');
+  DirectoryAttrBox.Text := UiText(ALanguage, 'search.attr_directory', 'Directory');
+  DuplicateSearchBox.Text := UiText(ALanguage, 'search.duplicates', 'Find duplicates');
+  DuplicateNameBox.Text := UiText(ALanguage, 'search.dup_name', 'by name');
+  DuplicateSizeBox.Text := UiText(ALanguage, 'search.dup_size', 'by size');
+  DuplicateContentBox.Text := UiText(ALanguage, 'search.dup_content', 'by content');
+  PluginsTab.Text := UiText(ALanguage, 'search.plugins_tab', 'Plugins');
+  PluginsHintLabel.Text := UiText(ALanguage, 'search.plugins_hint',
+    'Plugins are not connected yet.');
   ContentModeChanged(ContentBox);
   LoadHistory;
   RecursiveBox.Text := UiText(ALanguage, 'search.recursive', 'Search subdirectories');
@@ -197,6 +254,10 @@ begin
     FTemplatePicker.Attach(FPresenter.TemplatePicker(CaptureTemplate, ApplyTemplate), ALanguage);
   end;
   ApplyDialogFont(Self);
+  ContentModeChanged(ContentBox);
+  DateModeChanged(DateBetweenBox);
+  DuplicateModeChanged(DuplicateSearchBox);
+  SetSelectedPaths(nil);
 end;
 
 function TSearchForm.CaptureTemplate: TSearchTemplate;
@@ -208,19 +269,51 @@ begin
     Result.Content := ContentEdit.Text;
   Result.Recursive := RecursiveBox.IsChecked;
   Result.MatchCase := CaseBox.IsChecked;
+  Result.NameRegex := NameRegexBox.IsChecked;
+  Result.ContentOptions := ContentOptionsInput;
   Result.Criteria := CriteriaInput;
+end;
+
+function TSearchForm.ContentOptionsInput: TContentSearchOptions;
+begin
+  Result := Default(TContentSearchOptions);
+  Result.WholeWords := WholeWordsBox.IsChecked;
+  Result.UseRegex := ContentRegexBox.IsChecked;
+  Result.Hex := HexBox.IsChecked;
+  Result.Exclude := ExcludeContentBox.IsChecked;
+  Result.OfficeXml := OfficeXmlBox.IsChecked;
+  Result.Encodings := [];
+  if AnsiEncodingBox.IsChecked then
+    Include(Result.Encodings, steAnsi);
+  if AsciiEncodingBox.IsChecked then
+    Include(Result.Encodings, steAscii);
+  if Utf16EncodingBox.IsChecked then
+    Include(Result.Encodings, steUtf16);
+  if Utf8EncodingBox.IsChecked then
+    Include(Result.Encodings, steUtf8);
 end;
 
 procedure TSearchForm.ApplyTemplate(ATemplate: TSearchTemplate);
 begin
   SearchTabs.ActiveTab := GeneralTab;
-  PathEdit.Text := ATemplate.Path;
+  if ATemplate.Path <> '' then
+    PathEdit.Text := ATemplate.Path;
   PatternEdit.Text := ATemplate.Mask;
   ContentEdit.Text := ATemplate.Content;
   ContentBox.IsChecked := ATemplate.Content <> '';
   ContentModeChanged(ContentBox);
   RecursiveBox.IsChecked := ATemplate.Recursive;
   CaseBox.IsChecked := ATemplate.MatchCase;
+  NameRegexBox.IsChecked := ATemplate.NameRegex;
+  WholeWordsBox.IsChecked := ATemplate.ContentOptions.WholeWords;
+  ContentRegexBox.IsChecked := ATemplate.ContentOptions.UseRegex;
+  HexBox.IsChecked := ATemplate.ContentOptions.Hex;
+  ExcludeContentBox.IsChecked := ATemplate.ContentOptions.Exclude;
+  OfficeXmlBox.IsChecked := ATemplate.ContentOptions.OfficeXml;
+  AnsiEncodingBox.IsChecked := steAnsi in ATemplate.ContentOptions.Encodings;
+  AsciiEncodingBox.IsChecked := steAscii in ATemplate.ContentOptions.Encodings;
+  Utf16EncodingBox.IsChecked := steUtf16 in ATemplate.ContentOptions.Encodings;
+  Utf8EncodingBox.IsChecked := steUtf8 in ATemplate.ContentOptions.Encodings;
   DepthEdit.Text := ATemplate.Criteria.Depth;
   MinBytesEdit.Text := ATemplate.Criteria.MinBytes;
   MaxBytesEdit.Text := ATemplate.Criteria.MaxBytes;
@@ -232,6 +325,23 @@ begin
   ArchiveBox.IsChecked := fatArchive in ATemplate.Criteria.RequiredAttributes;
   CompressedBox.IsChecked := fatCompressed in ATemplate.Criteria.RequiredAttributes;
   EncryptedBox.IsChecked := fatEncrypted in ATemplate.Criteria.RequiredAttributes;
+  DirectoryAttrBox.IsChecked := ATemplate.Criteria.IncludeDirectories;
+  DateBetweenBox.IsChecked := ATemplate.Criteria.DateMode = sdmBetween;
+  DateNewerBox.IsChecked := ATemplate.Criteria.DateMode = sdmNewer;
+  DateOlderBox.IsChecked := ATemplate.Criteria.DateMode = sdmOlder;
+  DateAgeEdit.Text := ATemplate.Criteria.DateValue;
+  DateUnitCombo.ItemIndex := Ord(ATemplate.Criteria.DateUnit);
+  SizeOperatorCombo.ItemIndex := Ord(ATemplate.Criteria.SizeOperator);
+  SizeValueEdit.Text := ATemplate.Criteria.SizeValue;
+  SizeUnitCombo.ItemIndex := Ord(ATemplate.Criteria.SizeUnit);
+  DuplicateSearchBox.IsChecked := ATemplate.Criteria.DuplicateByName or
+    ATemplate.Criteria.DuplicateBySize or ATemplate.Criteria.DuplicateByContent;
+  DuplicateNameBox.IsChecked := ATemplate.Criteria.DuplicateByName;
+  DuplicateSizeBox.IsChecked := ATemplate.Criteria.DuplicateBySize;
+  DuplicateContentBox.IsChecked := ATemplate.Criteria.DuplicateByContent;
+  ContentModeChanged(ContentBox);
+  DateModeChanged(DateBetweenBox);
+  DuplicateModeChanged(DuplicateSearchBox);
 end;
 
 function TSearchForm.CriteriaInput: TSearchCriteriaInput;
@@ -244,6 +354,23 @@ begin
   Result.LastDay := UntilEdit.Text;
   Result.MinBytes := MinBytesEdit.Text;
   Result.MaxBytes := MaxBytesEdit.Text;
+  Result.SizeOperator := TSearchSizeOperator(SizeOperatorCombo.ItemIndex);
+  Result.SizeValue := SizeValueEdit.Text;
+  Result.SizeUnit := TSearchSizeUnit(SizeUnitCombo.ItemIndex);
+  if DateBetweenBox.IsChecked then
+    Result.DateMode := sdmBetween
+  else if DateNewerBox.IsChecked then
+    Result.DateMode := sdmNewer
+  else if DateOlderBox.IsChecked then
+    Result.DateMode := sdmOlder
+  else
+    Result.DateMode := sdmBetween;
+  Result.DateValue := DateAgeEdit.Text;
+  Result.DateUnit := TSearchDateUnit(DateUnitCombo.ItemIndex);
+  Result.IncludeDirectories := DirectoryAttrBox.IsChecked;
+  Result.DuplicateByName := DuplicateSearchBox.IsChecked and DuplicateNameBox.IsChecked;
+  Result.DuplicateBySize := DuplicateSearchBox.IsChecked and DuplicateSizeBox.IsChecked;
+  Result.DuplicateByContent := DuplicateSearchBox.IsChecked and DuplicateContentBox.IsChecked;
   Result.RequiredAttributes := [];
   Boxes[fatReadOnly] := ReadOnlyBox;
   Boxes[fatHidden] := HiddenBox;
@@ -290,12 +417,20 @@ begin
   end;
   Query.Recursive := RecursiveBox.IsChecked;
   Query.MatchCase := CaseBox.IsChecked;
+  Query.NameRegex := NameRegexBox.IsChecked;
+  Query.ContentOptions := ContentOptionsInput;
+  Query.OnlySelected := OnlySelectedBox.IsChecked;
+  if Query.OnlySelected then
+    Query.SelectedPaths := Copy(FSelectedPaths);
   if not TrySearchCriteria(CriteriaInput, Query.Criteria) then
   begin
     SearchTabs.ActiveTab := AdvancedTab;
     StatusText.Text := UiText(FLanguage, 'search.invalid_criteria', 'Check depth, size range and ISO dates');
     Exit;
   end;
+  Query.DuplicateByName := DuplicateSearchBox.IsChecked and DuplicateNameBox.IsChecked;
+  Query.DuplicateBySize := DuplicateSearchBox.IsChecked and DuplicateSizeBox.IsChecked;
+  Query.DuplicateByContent := DuplicateSearchBox.IsChecked and DuplicateContentBox.IsChecked;
   History[shMask] := Query.NameMask;
   History[shRoot] := PathEdit.Text;
   History[shText] := Query.Content;
@@ -316,8 +451,77 @@ begin
 end;
 
 procedure TSearchForm.ContentModeChanged(Sender: TObject);
+var
+  Enabled: Boolean;
 begin
-  CaseBox.Enabled := ContentBox.IsChecked;
+  Enabled := ContentBox.IsChecked;
+  CaseBox.Enabled := Enabled;
+  WholeWordsBox.Enabled := Enabled;
+  ContentRegexBox.Enabled := Enabled;
+  HexBox.Enabled := Enabled;
+  ExcludeContentBox.Enabled := Enabled;
+  OfficeXmlBox.Enabled := Enabled;
+  AnsiEncodingBox.Enabled := Enabled;
+  AsciiEncodingBox.Enabled := Enabled;
+  Utf16EncodingBox.Enabled := Enabled;
+  Utf8EncodingBox.Enabled := Enabled;
+end;
+
+procedure TSearchForm.DateModeChanged(Sender: TObject);
+begin
+  if FUpdatingModes then
+    Exit;
+  FUpdatingModes := True;
+  try
+    if Sender = DateBetweenBox then
+    begin
+      if DateBetweenBox.IsChecked then
+      begin
+        DateNewerBox.IsChecked := False;
+        DateOlderBox.IsChecked := False;
+      end;
+    end
+    else if Sender = DateNewerBox then
+    begin
+      if DateNewerBox.IsChecked then
+      begin
+        DateBetweenBox.IsChecked := False;
+        DateOlderBox.IsChecked := False;
+      end;
+    end
+    else if Sender = DateOlderBox then
+    begin
+      if DateOlderBox.IsChecked then
+      begin
+        DateBetweenBox.IsChecked := False;
+        DateNewerBox.IsChecked := False;
+      end;
+    end;
+    FromEdit.Enabled := DateBetweenBox.IsChecked;
+    UntilEdit.Enabled := DateBetweenBox.IsChecked;
+    DateAgeEdit.Enabled := DateNewerBox.IsChecked or DateOlderBox.IsChecked;
+    DateUnitCombo.Enabled := DateAgeEdit.Enabled;
+  finally
+    FUpdatingModes := False;
+  end;
+end;
+
+procedure TSearchForm.DuplicateModeChanged(Sender: TObject);
+begin
+  DuplicateNameBox.Enabled := DuplicateSearchBox.IsChecked;
+  DuplicateSizeBox.Enabled := DuplicateSearchBox.IsChecked;
+  DuplicateContentBox.Enabled := DuplicateSearchBox.IsChecked;
+end;
+
+procedure TSearchForm.SetSelectedPaths(const APaths: TArray<string>);
+begin
+  FSelectedPaths := Copy(APaths);
+  if Assigned(OnlySelectedBox) then
+  begin
+    OnlySelectedBox.Enabled := Length(FSelectedPaths) > 0;
+    if Length(FSelectedPaths) = 0 then
+      OnlySelectedBox.IsChecked := False;
+  end;
 end;
 
 procedure TSearchForm.OpenHistory(AEdit: TComboEdit);

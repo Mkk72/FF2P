@@ -1,7 +1,7 @@
 object SearchForm: TSearchForm
   Caption = 'Find files'
   ClientWidth = 675
-  ClientHeight = 638
+  ClientHeight = 734
   Position = ScreenCenter
   OnKeyDown = ResultKeyDown
   object DialogLayout: TLayout
@@ -12,7 +12,7 @@ object SearchForm: TSearchForm
     Padding.Bottom = 10.000000000000000000
     object SearchTabs: TTabControl
       Align = Top
-      Size.Height = 234.000000000000000000
+      Size.Height = 330.000000000000000000
       Size.PlatformDefault = False
       TabIndex = 0
       object GeneralTab: TTabItem
@@ -137,6 +137,116 @@ object SearchForm: TSearchForm
               IsChecked = True
             end
           end
+          object GeneralOptionsRow: TFlowLayout
+            Align = Top
+            Position.Y = 144.000000000000000000
+            Size.Height = 46.000000000000000000
+            Size.PlatformDefault = False
+            HorizontalGap = 8.000000000000000000
+            VerticalGap = 0.000000000000000000
+            object NameRegexBox: TCheckBox
+              Size.Width = 132.000000000000000000
+              Size.Height = 22.000000000000000000
+              Size.PlatformDefault = False
+              Text = 'Regex in file name'
+            end
+            object OnlySelectedBox: TCheckBox
+              Size.Width = 150.000000000000000000
+              Size.Height = 22.000000000000000000
+              Size.PlatformDefault = False
+              Text = 'Only selected files/folders'
+            end
+            object ArchivesBox: TCheckBox
+              Size.Width = 168.000000000000000000
+              Size.Height = 22.000000000000000000
+              Size.PlatformDefault = False
+              Text = 'Also search in archives'
+            end
+            object EverythingBox: TCheckBox
+              Size.Width = 108.000000000000000000
+              Size.Height = 22.000000000000000000
+              Size.PlatformDefault = False
+              Text = 'Everything'
+            end
+            object PluginsBox: TCheckBox
+              Size.Width = 92.000000000000000000
+              Size.Height = 22.000000000000000000
+              Size.PlatformDefault = False
+              Text = 'Plugins'
+            end
+          end
+          object ContentOptionsRow: TFlowLayout
+            Align = Top
+            Position.Y = 190.000000000000000000
+            Size.Height = 46.000000000000000000
+            Size.PlatformDefault = False
+            HorizontalGap = 8.000000000000000000
+            VerticalGap = 0.000000000000000000
+            object WholeWordsBox: TCheckBox
+              Size.Width = 128.000000000000000000
+              Size.Height = 22.000000000000000000
+              Size.PlatformDefault = False
+              Text = 'Whole words only'
+            end
+            object ContentRegexBox: TCheckBox
+              Size.Width = 120.000000000000000000
+              Size.Height = 22.000000000000000000
+              Size.PlatformDefault = False
+              Text = 'Regular expressions'
+            end
+            object HexBox: TCheckBox
+              Size.Width = 92.000000000000000000
+              Size.Height = 22.000000000000000000
+              Size.PlatformDefault = False
+              Text = 'HEX code'
+            end
+            object ExcludeContentBox: TCheckBox
+              Size.Width = 182.000000000000000000
+              Size.Height = 22.000000000000000000
+              Size.PlatformDefault = False
+              Text = 'Files not containing this text'
+            end
+            object OfficeXmlBox: TCheckBox
+              Size.Width = 182.000000000000000000
+              Size.Height = 22.000000000000000000
+              Size.PlatformDefault = False
+              Text = 'Office XML (docx, xlsx, odt...) and EPUB'
+            end
+          end
+          object EncodingRow: TFlowLayout
+            Align = Top
+            Position.Y = 236.000000000000000000
+            Size.Height = 46.000000000000000000
+            Size.PlatformDefault = False
+            HorizontalGap = 12.000000000000000000
+            VerticalGap = 0.000000000000000000
+            object AnsiEncodingBox: TCheckBox
+              Size.Width = 160.000000000000000000
+              Size.Height = 22.000000000000000000
+              Size.PlatformDefault = False
+              Text = 'ANSI (Windows)'
+              IsChecked = True
+            end
+            object AsciiEncodingBox: TCheckBox
+              Size.Width = 150.000000000000000000
+              Size.Height = 22.000000000000000000
+              Size.PlatformDefault = False
+              Text = 'ASCII (DOS)'
+            end
+            object Utf16EncodingBox: TCheckBox
+              Size.Width = 100.000000000000000000
+              Size.Height = 22.000000000000000000
+              Size.PlatformDefault = False
+              Text = 'UTF-16'
+            end
+            object Utf8EncodingBox: TCheckBox
+              Size.Width = 100.000000000000000000
+              Size.Height = 22.000000000000000000
+              Size.PlatformDefault = False
+              Text = 'UTF-8'
+              IsChecked = True
+            end
+          end
         end
       end
       object AdvancedTab: TTabItem
@@ -243,9 +353,99 @@ object SearchForm: TSearchForm
               end
             end
           end
-          object AdvancedAttributes: TFlowLayout
+          object SizeOperatorRow: TLayout
             Align = Top
             Position.Y = 143.000000000000000000
+            Size.Height = 26.000000000000000000
+            Size.PlatformDefault = False
+            Padding.Top = 1.000000000000000000
+            Padding.Bottom = 1.000000000000000000
+            object SizeOperatorLabel: TLabel
+              Align = Left
+              Size.Width = 92.000000000000000000
+              Size.PlatformDefault = False
+              Text = 'File size'
+              TextSettings.WordWrap = False
+            end
+            object SizeOperatorCombo: TComboBox
+              Align = Left
+              Size.Width = 56.000000000000000000
+              Size.PlatformDefault = False
+              ItemIndex = 0
+              Items.Strings = (
+                '='
+                '<'
+                '>')
+            end
+            object SizeValueEdit: TEdit
+              Align = Left
+              Position.X = 148.000000000000000000
+              Size.Width = 100.000000000000000000
+              Size.PlatformDefault = False
+            end
+            object SizeUnitCombo: TComboBox
+              Align = Left
+              Position.X = 248.000000000000000000
+              Size.Width = 96.000000000000000000
+              Size.PlatformDefault = False
+              ItemIndex = 0
+              Items.Strings = (
+                'bytes'
+                'KB'
+                'MB'
+                'GB')
+            end
+          end
+          object DateModeRow: TFlowLayout
+            Align = Top
+            Position.Y = 173.000000000000000000
+            Size.Height = 46.000000000000000000
+            Size.PlatformDefault = False
+            HorizontalGap = 4.000000000000000000
+            VerticalGap = 0.000000000000000000
+            object DateBetweenBox: TCheckBox
+              Size.Width = 108.000000000000000000
+              Size.Height = 22.000000000000000000
+              Size.PlatformDefault = False
+              Text = 'Date between'
+              IsChecked = True
+              OnChange = DateModeChanged
+            end
+            object DateNewerBox: TCheckBox
+              Size.Width = 100.000000000000000000
+              Size.Height = 22.000000000000000000
+              Size.PlatformDefault = False
+              Text = 'Not older than'
+              OnChange = DateModeChanged
+            end
+            object DateOlderBox: TCheckBox
+              Size.Width = 86.000000000000000000
+              Size.Height = 22.000000000000000000
+              Size.PlatformDefault = False
+              Text = 'Older than'
+              OnChange = DateModeChanged
+            end
+            object DateAgeEdit: TEdit
+              Size.Width = 56.000000000000000000
+              Size.Height = 22.000000000000000000
+              Size.PlatformDefault = False
+              Text = '1'
+            end
+            object DateUnitCombo: TComboBox
+              Size.Width = 128.000000000000000000
+              Size.Height = 22.000000000000000000
+              Size.PlatformDefault = False
+              ItemIndex = 0
+              Items.Strings = (
+                'days'
+                'weeks'
+                'months'
+                'years')
+            end
+          end
+          object AdvancedAttributes: TFlowLayout
+            Align = Top
+            Position.Y = 219.000000000000000000
             Size.Height = 46.000000000000000000
             Size.PlatformDefault = False
             HorizontalGap = 4.000000000000000000
@@ -286,6 +486,63 @@ object SearchForm: TSearchForm
               Size.PlatformDefault = False
               Text = 'Encrypted'
             end
+            object DirectoryAttrBox: TCheckBox
+              Size.Width = 104.000000000000000000
+              Size.Height = 22.000000000000000000
+              Size.PlatformDefault = False
+              Text = 'Directory'
+            end
+          end
+          object DuplicateRow: TFlowLayout
+            Align = Top
+            Position.Y = 265.000000000000000000
+            Size.Height = 46.000000000000000000
+            Size.PlatformDefault = False
+            HorizontalGap = 8.000000000000000000
+            VerticalGap = 0.000000000000000000
+            object DuplicateSearchBox: TCheckBox
+              Size.Width = 150.000000000000000000
+              Size.Height = 22.000000000000000000
+              Size.PlatformDefault = False
+              Text = 'Find duplicates'
+              OnChange = DuplicateModeChanged
+            end
+            object DuplicateNameBox: TCheckBox
+              Size.Width = 110.000000000000000000
+              Size.Height = 22.000000000000000000
+              Size.PlatformDefault = False
+              Text = 'by name'
+              Enabled = False
+            end
+            object DuplicateSizeBox: TCheckBox
+              Size.Width = 110.000000000000000000
+              Size.Height = 22.000000000000000000
+              Size.PlatformDefault = False
+              Text = 'by size'
+              Enabled = False
+            end
+            object DuplicateContentBox: TCheckBox
+              Size.Width = 150.000000000000000000
+              Size.Height = 22.000000000000000000
+              Size.PlatformDefault = False
+              Text = 'by content'
+              Enabled = False
+            end
+          end
+        end
+      end
+      object PluginsTab: TTabItem
+        Text = 'Plugins'
+        object PluginsLayout: TLayout
+          Align = Client
+          Padding.Left = 12.000000000000000000
+          Padding.Top = 8.000000000000000000
+          object PluginsHintLabel: TLabel
+            Align = Top
+            Size.Height = 48.000000000000000000
+            Size.PlatformDefault = False
+            Text = 'Plugins are not connected yet.'
+            TextSettings.WordWrap = True
           end
         end
       end

@@ -15,14 +15,29 @@ const
   SearchFilesCommandId = 'files.search';
 
 type
+  TSearchDateMode = (sdmBetween, sdmNewer, sdmOlder);
+  TSearchDateUnit = (sduDays, sduWeeks, sduMonths, sduYears);
+  TSearchSizeOperator = (ssoEqual, ssoLess, ssoGreater);
+  TSearchSizeUnit = (ssuBytes, ssuKb, ssuMb, ssuGb);
+
   TSearchCriteriaInput = record
     Depth, MinBytes, MaxBytes, FirstDay, LastDay: string;
     RequiredAttributes: TFileAttributes;
+    DateMode: TSearchDateMode;
+    DateValue: string;
+    DateUnit: TSearchDateUnit;
+    SizeOperator: TSearchSizeOperator;
+    SizeValue: string;
+    SizeUnit: TSearchSizeUnit;
+    IncludeDirectories: Boolean;
+    DuplicateByName, DuplicateBySize, DuplicateByContent: Boolean;
   end;
 
   TSearchTemplate = record
     Name, Path, Mask, Content: string;
     Recursive, MatchCase: Boolean;
+    NameRegex: Boolean;
+    ContentOptions: TContentSearchOptions;
     Criteria: TSearchCriteriaInput;
   end;
 
@@ -196,9 +211,41 @@ begin
     TryEncodeDate(Year, Month, Day, AValue);
 end;
 
+function ParseRelativeDate(const AText: string; AUnit: TSearchDateUnit;
+  out AValue: TDateTime): Boolean;
+var
+  Count: Integer;
+begin
+  AValue := 0;
+  Result := TryStrToInt(AText.Trim, Count) and (Count >= 0);
+  if not Result then
+    Exit;
+  AValue := Now;
+  case AUnit of
+    sduDays: AValue := IncDay(AValue, -Count);
+    sduWeeks: AValue := IncWeek(AValue, -Count);
+    sduMonths: AValue := IncMonth(AValue, -Count);
+    sduYears: AValue := IncYear(AValue, -Count);
+  end;
+end;
+
+function SizeUnitMultiplier(AUnit: TSearchSizeUnit): Int64;
+begin
+  case AUnit of
+    ssuBytes: Result := 1;
+    ssuKb: Result := 1024;
+    ssuMb: Result := 1024 * 1024;
+    ssuGb: Result := 1024 * 1024 * 1024;
+  else
+    Result := 1;
+  end;
+end;
+
 function TrySearchCriteria(const AInput: TSearchCriteriaInput; out ACriteria: TFileSearchCriteria): Boolean;
 var
-  FirstDay, LastDay: TDateTime;
+  FirstDay, LastDay, RelativeDate: TDateTime;
+  SizeValue: Int64;
+  Multiplier: Int64;
 begin
   ACriteria := Default(TFileSearchCriteria);
   Result := ((AInput.Depth.Trim = '') or
@@ -210,10 +257,61 @@ begin
     ((FirstDay = 0) or (LastDay = 0) or (FirstDay <= LastDay));
   if not Result then
     Exit;
-  if FirstDay <> 0 then
-    ACriteria.ModifiedFrom := TTimeZone.Local.ToUniversalTime(FirstDay);
-  if LastDay <> 0 then
-    ACriteria.ModifiedBefore := TTimeZone.Local.ToUniversalTime(IncDay(LastDay));
+  if AInput.SizeValue.Trim <> '' then
+  begin
+    Result := TryStrToInt64(AInput.SizeValue.Trim, SizeValue) and (SizeValue >= 0);
+    if not Result then
+      Exit;
+    Multiplier := SizeUnitMultiplier(AInput.SizeUnit);
+    if (SizeValue > High(Int64) div Multiplier) then
+      Exit(False);
+    SizeValue := SizeValue * Multiplier;
+    case AInput.SizeOperator of
+      ssoEqual:
+        begin
+          ACriteria.MinBytes := SizeValue;
+          ACriteria.MaxBytes := SizeValue;
+          ACriteria.HasMinBytes := True;
+          ACriteria.HasMaxBytes := True;
+        end;
+      ssoLess:
+        begin
+          ACriteria.MinBytes := 0;
+          ACriteria.MaxBytes := SizeValue - 1;
+          ACriteria.HasMinBytes := False;
+          ACriteria.HasMaxBytes := True;
+        end;
+      ssoGreater:
+        begin
+          ACriteria.MinBytes := SizeValue + 1;
+          ACriteria.MaxBytes := 0;
+          ACriteria.HasMinBytes := True;
+          ACriteria.HasMaxBytes := False;
+        end;
+    end;
+  end;
+  case AInput.DateMode of
+    sdmBetween:
+      begin
+        if FirstDay <> 0 then
+          ACriteria.ModifiedFrom := TTimeZone.Local.ToUniversalTime(FirstDay);
+        if LastDay <> 0 then
+          ACriteria.ModifiedBefore := TTimeZone.Local.ToUniversalTime(IncDay(LastDay));
+      end;
+    sdmNewer:
+      begin
+        if not ParseRelativeDate(AInput.DateValue, AInput.DateUnit, RelativeDate) then
+          Exit(False);
+        ACriteria.ModifiedFrom := TTimeZone.Local.ToUniversalTime(RelativeDate);
+      end;
+    sdmOlder:
+      begin
+        if not ParseRelativeDate(AInput.DateValue, AInput.DateUnit, RelativeDate) then
+          Exit(False);
+        ACriteria.ModifiedBefore := TTimeZone.Local.ToUniversalTime(RelativeDate);
+      end;
+  end;
+  ACriteria.IncludeDirectories := AInput.IncludeDirectories;
   ACriteria.RequiredAttributes := AInput.RequiredAttributes;
 end;
 

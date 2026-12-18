@@ -1012,6 +1012,8 @@ begin
   TDirectory.CreateDirectory(Deep);
   TFile.WriteAllText(TPath.Combine(Deep, 'match.txt'), 'Needle', TEncoding.UTF8);
   TFile.WriteAllText(TPath.Combine(Root, 'different.txt'), 'another line', TEncoding.UTF8);
+  TFile.WriteAllText(TPath.Combine(Root, 'dup1.txt'), 'duplicate payload', TEncoding.UTF8);
+  TFile.WriteAllText(TPath.Combine(Root, 'dup2.txt'), 'duplicate payload', TEncoding.UTF8);
   TFile.WriteAllText(TPath.Combine(Nested, 'masked.md'), 'Needle', TEncoding.UTF8);
   Search := TFileSearch.Create(TWindowsDirectoryReader.Create, TWindowsSearchText.Create);
   Query := Default(TFileSearchRequest);
@@ -1050,9 +1052,95 @@ begin
   Filter.Depth := '2';
   Check(TrySearchCriteria(Filter, Criteria) and (Criteria.MaxDepth = 2) and
     Criteria.HasMinBytes and (Criteria.ModifiedBefore > 0), 'valid criteria preserve a zero-byte limit');
+  Filter := Default(TSearchCriteriaInput);
+  Filter.DateMode := sdmNewer;
+  Filter.DateValue := '2';
+  Filter.DateUnit := sduDays;
+  Check(TrySearchCriteria(Filter, Criteria) and (Criteria.ModifiedFrom > 0) and
+    (Criteria.ModifiedBefore = 0), 'relative newer date criteria map to a modification cutoff');
+  Filter := Default(TSearchCriteriaInput);
+  Filter.DateMode := sdmOlder;
+  Filter.DateValue := '3';
+  Filter.DateUnit := sduDays;
+  Check(TrySearchCriteria(Filter, Criteria) and (Criteria.ModifiedBefore > 0) and
+    (Criteria.ModifiedFrom = 0), 'relative older date criteria map to a modification cutoff');
+  Filter := Default(TSearchCriteriaInput);
+  Filter.SizeOperator := ssoLess;
+  Filter.SizeValue := '10';
+  Filter.SizeUnit := ssuBytes;
+  Check(TrySearchCriteria(Filter, Criteria) and Criteria.HasMaxBytes and
+    (Criteria.MaxBytes = 9), 'size operator less maps to an exclusive maximum');
+  Filter := Default(TSearchCriteriaInput);
+  Filter.SizeOperator := ssoGreater;
+  Filter.SizeValue := '1';
+  Filter.SizeUnit := ssuKb;
+  Check(TrySearchCriteria(Filter, Criteria) and Criteria.HasMinBytes and
+    (Criteria.MinBytes = 1025), 'size operator greater maps from the selected unit');
   Query.MatchCase := True;
   CheckStatus(Search.Execute(Query, Context, Found), osSucceeded, 'case sensitive search');
   Check(Length(Found) = 0, 'search honors case sensitivity');
+  Query.Criteria := Default(TFileSearchCriteria);
+  Query.Criteria.MaxDepth := 1;
+  Query.NameMask := '*.txt';
+  Query.MatchCase := False;
+  Query.Content := 'Needle';
+  Query.ContentOptions := Default(TContentSearchOptions);
+  Query.ContentOptions.Encodings := [steUtf8];
+  CheckStatus(Search.Execute(Query, Context, Found), osSucceeded, 'content search with explicit UTF-8');
+  Check((Length(Found) = 1) and SameText(Found[0].Location.Path, Expected),
+    'content search accepts explicit UTF-8 encoding');
+  Query.NameMask := '^match\.txt$';
+  Query.NameRegex := True;
+  CheckStatus(Search.Execute(Query, Context, Found), osSucceeded, 'regex file name search');
+  Check((Length(Found) = 1) and SameText(Found[0].Location.Path, Expected),
+    'regex file name search matches only the masked file');
+  Query.NameMask := '*.txt';
+  Query.NameRegex := False;
+  Query.ContentOptions.WholeWords := True;
+  Query.Content := 'Need';
+  CheckStatus(Search.Execute(Query, Context, Found), osSucceeded, 'whole word search');
+  Check(Length(Found) = 0, 'whole word search rejects a partial word');
+  Query.Content := 'needle';
+  CheckStatus(Search.Execute(Query, Context, Found), osSucceeded, 'whole word match');
+  Check(Length(Found) = 1, 'whole word search accepts a complete word');
+  Query.ContentOptions.WholeWords := False;
+  Query.ContentOptions.UseRegex := True;
+  Query.Content := 'N[aeiou]+dle';
+  CheckStatus(Search.Execute(Query, Context, Found), osSucceeded, 'regex content search');
+  Check(Length(Found) = 1, 'regex content search matches the file text');
+  Query.ContentOptions.UseRegex := False;
+  Query.ContentOptions.Hex := True;
+  Query.Content := '4E6565646C65';
+  CheckStatus(Search.Execute(Query, Context, Found), osSucceeded, 'hex content search');
+  Check(Length(Found) = 1, 'hex content search matches the byte sequence');
+  Query.ContentOptions.Hex := False;
+  Query.ContentOptions.Exclude := True;
+  Query.Content := 'Needle';
+  Query.NameMask := 'different.txt';
+  CheckStatus(Search.Execute(Query, Context, Found), osSucceeded, 'exclude content search');
+  Check((Length(Found) = 1) and (ExtractFileName(Found[0].Location.Path) = 'different.txt'),
+    'exclude content search keeps files without the text');
+  Query.ContentOptions.Exclude := False;
+  Query.NameMask := '*.txt';
+  Query.Content := '';
+  Query.ContentOptions := Default(TContentSearchOptions);
+  Query.Recursive := False;
+  Query.NameMask := 'dup*.txt';
+  Query.DuplicateBySize := True;
+  CheckStatus(Search.Execute(Query, Context, Found), osSucceeded, 'duplicate size search');
+  Check(Length(Found) = 2, 'duplicate size search keeps files sharing a size');
+  Query.DuplicateBySize := False;
+  Query.DuplicateByName := False;
+  Query.NameMask := '*.txt';
+  Query.Recursive := True;
+  Query.Criteria.MaxDepth := 1;
+  Query.OnlySelected := True;
+  Query.SelectedPaths := [Expected];
+  CheckStatus(Search.Execute(Query, Context, Found), osSucceeded, 'selected-only search');
+  Check((Length(Found) = 1) and SameText(Found[0].Location.Path, Expected),
+    'selected-only search limits results to selected paths');
+  Query.OnlySelected := False;
+  Query.SelectedPaths := nil;
   Context.Cancellation := TCancelled.Create;
   Check((Search.Execute(Query, Context, Found).Status = osCancelled) and (Length(Found) = 0),
     'pre-cancelled search exits without opening files');
@@ -1074,6 +1162,23 @@ begin
   Original.Content := 'needle';
   Original.Recursive := True;
   Original.MatchCase := True;
+  Original.NameRegex := True;
+  Original.ContentOptions.WholeWords := True;
+  Original.ContentOptions.UseRegex := True;
+  Original.ContentOptions.Hex := True;
+  Original.ContentOptions.Exclude := True;
+  Original.ContentOptions.OfficeXml := True;
+  Original.ContentOptions.Encodings := [steAscii, steUtf16, steUtf8];
+  Original.Criteria.DateMode := sdmOlder;
+  Original.Criteria.DateValue := '4';
+  Original.Criteria.DateUnit := sduWeeks;
+  Original.Criteria.SizeOperator := ssoGreater;
+  Original.Criteria.SizeValue := '2';
+  Original.Criteria.SizeUnit := ssuMb;
+  Original.Criteria.IncludeDirectories := True;
+  Original.Criteria.DuplicateByName := True;
+  Original.Criteria.DuplicateBySize := True;
+  Original.Criteria.DuplicateByContent := True;
   Original.Criteria.MaxBytes := '0';
   Original.Criteria.LastDay := '2024-02-29';
   Original.Criteria.RequiredAttributes := [fatHidden, fatArchive];
@@ -1086,6 +1191,16 @@ begin
     (Loaded.Criteria.LastDay = '2024-02-29') and (Loaded.Criteria.RequiredAttributes =
       Original.Criteria.RequiredAttributes) and Loaded.Recursive and Loaded.MatchCase and
     (Loaded.Mask = '*.txt') and (Loaded.Content = 'needle'), 'search template preserves all active criteria');
+  Check(Loaded.NameRegex and Loaded.ContentOptions.WholeWords and
+    Loaded.ContentOptions.UseRegex and Loaded.ContentOptions.Hex and
+    Loaded.ContentOptions.Exclude and Loaded.ContentOptions.OfficeXml and
+    (Loaded.ContentOptions.Encodings = [steAscii, steUtf16, steUtf8]) and
+    (Loaded.Criteria.DateMode = sdmOlder) and (Loaded.Criteria.DateValue = '4') and
+    (Loaded.Criteria.DateUnit = sduWeeks) and
+    (Loaded.Criteria.SizeOperator = ssoGreater) and (Loaded.Criteria.SizeValue = '2') and
+    (Loaded.Criteria.SizeUnit = ssuMb) and Loaded.Criteria.IncludeDirectories and
+    Loaded.Criteria.DuplicateByName and Loaded.Criteria.DuplicateBySize and
+    Loaded.Criteria.DuplicateByContent, 'search template preserves extended options');
   Original.Mask := '*.md';
   Store.Save(Original);
   Check(Store.TryLoad(Original.Name, Loaded) and (Loaded.Mask = '*.md'),
@@ -1093,6 +1208,9 @@ begin
   Store.Remove(Original.Name);
   Check(not Store.TryLoad(Original.Name, Loaded) and (Length(Store.Names) = 0),
     'removing a search template clears it from the profile');
+  Store := TBundledSearchTemplateStore.Create(TSearchTemplateIni.Create(FileName));
+  Check((Length(Store.Names) >= 13) and Store.TryLoad('VirtualBox', Loaded) and
+    Loaded.Mask.Contains('*.vdi'), 'bundled search templates load alongside user templates');
 end;
 
 procedure CheckShellResultMapping;
