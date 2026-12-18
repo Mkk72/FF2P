@@ -91,6 +91,8 @@ uses
   FF2P.Fmx.BookmarkEditor,
   FF2P.Fmx.BookmarkEditPane,
   FF2P.Fmx.BookmarkSourcePane,
+  FF2P.Fmx.FileDrag,
+  FF2P.Presentation.FileDrag,
   FF2P.Fmx.SplitHorizontal,
   FF2P.Fmx.FrameHost,
   FF2P.Fmx.Main;
@@ -956,6 +958,13 @@ begin
     Assigned(Left.MoveButton) and Assigned(Left.DeleteButton) and
     Assigned(Left.PaneMenu),
     'bookmark editor exposes pane actions and context menu');
+  Rect := Left.Rows.CellRect(1, 0);
+  Point := PointF(4, Rect.Top + 1);
+  Drag := FileDragData([LocalLocation(LeftPath)], fdkCopy, Left.Rows);
+  Operation := TDragOperation.None;
+  Left.Rows.OnDragOver(Left.Rows, Drag, Point, Operation);
+  Check(Operation = TDragOperation.Copy,
+    'bookmark pane accepts a dragged source folder');
 
   Left.CreateFolderNamed('Destination');
   Entries := BookmarkChildren(AModel.Snapshot, '');
@@ -1017,7 +1026,7 @@ begin
     SameText(NormalLeft.CurrentLocation.Path, LeftPath), 'closing bookmark editor restores the original file panels');
   AModel.Remove(Link2);
   AModel.Remove(Target);
-  WriteSmokeLine('Bookmark editor tests found: 10; passed: 10');
+  WriteSmokeLine('Bookmark editor tests found: 11; passed: 11');
 end;
 
 type
