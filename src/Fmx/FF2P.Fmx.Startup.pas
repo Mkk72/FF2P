@@ -62,6 +62,7 @@ uses
   FF2P.Fmx.ActionBar,
   FF2P.Presentation.DirectoryJobs,
   FF2P.Windows.FileSources,
+  FF2P.Windows.Paths,
   FF2P.Windows.ArchiveFileSystem,
   FF2P.Windows.Navigation,
   FF2P.Windows.ShellFiles,
@@ -69,6 +70,7 @@ uses
   FF2P.Windows.FileCopy,
   FF2P.Windows.ExternalPrograms,
   FF2P.Presentation.ExternalPrograms,
+  FF2P.Presentation.FileViewer,
   FF2P.Presentation.FileTextCopy,
   FF2P.Presentation.FileClipboard,
   FF2P.Core.FileClipboard,
@@ -90,6 +92,7 @@ uses
   FF2P.Fmx.FileOperationDialog,
   FF2P.Fmx.SelectionMaskDialog,
   FF2P.Fmx.SearchDialog,
+  FF2P.Fmx.ViewerForm,
   FF2P.Fmx.Main,
   FF2P.Fmx.QueuePanel,
   FF2P.Fmx.Smoke,
@@ -457,7 +460,7 @@ end;
 
 procedure ConfigureExternalPrograms(AForm: TWorkspaceForm; AHost: TFrameHost;
   AActions: TCommandRegistry<TSkinBinding, TNoOutput>; const ASettingsName: string;
-  const ALanguage: IUiLanguage);
+  const ALanguage: IUiLanguage; const AArchiveCatalog: IArchiveCatalog);
 var
   Launcher: IExternalProgramLauncher;
   MessageText: string;
@@ -465,12 +468,45 @@ begin
   Launcher := TWindowsExternalProgramLauncher.Create(ExtractFileDir(ParamStr(0)));
   MessageText := UiText(ALanguage, 'external.file_required', 'Place the cursor on a file');
   AActions.RegisterCommand(ViewFileCommandId,
-    TExternalProgramAction.CreateDynamic(AHost.TryCursorEntry, Launcher,
-      function: string
-      var Viewer, Editor: string;
+    TFileViewerAction.Create(AHost.TryCursorEntry, AArchiveCatalog,
+      function(const ALocalPath, ADisplayPath: string;
+        out AError: string): Boolean
+      var
+        Viewer: TViewerForm;
+        ViewerSettings: TExternalProgramSettings;
+        LaunchOutcome: TOperationOutcome;
       begin
-        LoadExternalProgramPaths(ASettingsName, Viewer, Editor);
-        Result := Viewer;
+        AError := '';
+        Viewer := nil;
+        try
+          ViewerSettings := LoadExternalProgramSettings(ASettingsName);
+          if not ViewerSettings.InternalViewer then
+          begin
+            LaunchOutcome := Launcher.Launch(ViewerSettings.Viewer,
+              LocalLocation(ALocalPath));
+            if LaunchOutcome.Status <> osSucceeded then
+              AError := LaunchOutcome.MessageText;
+            Exit(LaunchOutcome.Status = osSucceeded);
+          end;
+          Viewer := TViewerForm.Create(Application);
+          if not Viewer.Attach(ALanguage, ALocalPath, ADisplayPath) then
+          begin
+            AError := Viewer.ErrorText;
+            if AError = '' then
+              AError := UiText(ALanguage, 'viewer.cannot_open', 'Cannot open file');
+            Viewer.Free;
+            Exit(False);
+          end;
+          Viewer.Show;
+          Result := True;
+        except
+          on Error: Exception do
+          begin
+            Viewer.Free;
+            AError := Error.Message;
+            Result := False;
+          end;
+        end;
       end, MessageText));
   AActions.RegisterCommand(EditFileCommandId,
     TExternalProgramAction.CreateDynamic(AHost.TryCursorEntry, Launcher,
@@ -750,7 +786,8 @@ begin
         Result := ReadCommanderToolbars(TPath.Combine(GetEnvironmentVariable('ProgramFiles(x86)'), 'Total Commander'));
     end, SystemContextMenu, ArchiveCatalog);
   ConfigureSearch(WorkspaceForm, Host, ActivityObject, Aliases, Language, ProfileDirectory, SettingsName);
-  ConfigureExternalPrograms(WorkspaceForm, Host, Actions, SettingsName, Language);
+  ConfigureExternalPrograms(WorkspaceForm, Host, Actions, SettingsName, Language,
+    ArchiveCatalog);
   if ASmoke then
     ClipboardWriter :=
       procedure(AText: string)
@@ -822,6 +859,7 @@ begin
       RunClipboardSaveSmoke(WorkspaceForm, Host, ASmokeRoot, ClipboardFixture);
       RunContextMenuSmoke(WorkspaceForm, Host, ASmokeRoot);
       RunArchiveBrowseSmoke(WorkspaceForm, Host, ASmokeRoot);
+      RunViewerFormSmoke(WorkspaceForm, ASmokeRoot);
       RunToolbarSmoke(WorkspaceForm, SkinDirectory, ASmokeRoot);
       RunWorkspaceSessionSmoke(WorkspaceForm, Host, SkinDirectory, ASmokeRoot);
       RunCommandLineSmoke(WorkspaceForm, Host, SkinDirectory, ASmokeRoot,

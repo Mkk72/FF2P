@@ -33,6 +33,7 @@
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.Volumes.pas"/>
     <DCCReference Include="src\Core\FF2P.Core.Archives.pas"/>
     <DCCReference Include="src\Core\FF2P.Core.ArchiveFileSystem.pas"/>
+    <DCCReference Include="src\Core\FF2P.Core.Lister.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.Archives.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.ArchiveFileSystem.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.DirectoryWatch.pas"/>    <DCCReference Include="src\Platform\Windows\FF2P.Windows.FileCopy.pas"/>
@@ -40,6 +41,7 @@
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.Conflicts.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.Skin.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.ExternalPrograms.pas"/>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.FileViewer.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.CommandLine.pas"/>
     <DCCReference Include="src\Fmx\FF2P.Fmx.ClipboardReader.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.ClipboardSave.pas"/>
@@ -105,6 +107,11 @@
     <DCCReference Include="src\Fmx\FF2P.Fmx.ViewSettingsDialog.pas">
       <Form>ViewSettingsForm</Form>
       <FormType>fmx</FormType>
+    </DCCReference>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.ViewerForm.pas">
+      <Form>ViewerForm</Form>
+      <FormType>fmx</FormType>
+      <DesignClass>TForm</DesignClass>
     </DCCReference>
     <DCCReference Include="src\Fmx\FF2P.Fmx.SettingsDialog.pas">
       <Form>SettingsForm</Form>

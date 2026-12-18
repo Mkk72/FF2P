@@ -29,6 +29,7 @@ uses
   FF2P.Core.FileCommands,
   FF2P.Core.Archives,
   FF2P.Core.ArchiveFileSystem,
+  FF2P.Core.Lister,
   FF2P.Core.Operations,
   FF2P.Presentation.Workspace,
   FF2P.Presentation.Language,
@@ -2769,6 +2770,53 @@ begin
   Writeln('Archive File System Tests Found: 5; Passed: 5');
 end;
 
+procedure CheckFileViewerCore;
+var
+  Root, FileName: string;
+  Viewer: TFileViewer;
+  Page: TViewerPage;
+  LargeText: string;
+begin
+  Root := CreateSmokeRoot('Lister');
+  try
+    FileName := TPath.Combine(Root, 'sample.txt');
+    TFile.WriteAllText(FileName, 'hello' + sLineBreak + 'world', TEncoding.UTF8);
+    Viewer := TFileViewer.Create(FileName);
+    try
+      Viewer.Mode := vmText;
+      Viewer.Encoding := veAuto;
+      Check(Viewer.ReadPage(0, Page) and (Page.Content = 'hello' + sLineBreak + 'world') and
+        Page.AtStart and Page.AtEnd, 'viewer reads text with automatic encoding');
+      Viewer.Mode := vmHex;
+      Check(Viewer.ReadPage(0, Page) and
+        (Pos('68 65 6C 6C 6F', Page.Content) > 0) and
+        (Pos('hello', Page.Content) > 0), 'viewer renders hexadecimal bytes and ASCII');
+    finally
+      Viewer.Free;
+    end;
+    LargeText := StringOfChar('A', 70000);
+    TFile.WriteAllText(FileName, LargeText, TEncoding.ASCII);
+    Viewer := TFileViewer.Create(FileName);
+    try
+      Viewer.Mode := vmText;
+      Viewer.Encoding := veUtf8;
+      Check(Viewer.ReadPage(0, Page) and not Page.AtEnd and (Page.NextOffset > 0),
+        'viewer pages a large text file');
+      Check(Viewer.ReadPage(Page.NextOffset, Page) and Page.AtEnd and
+        (Length(Page.Content) = 70000 - 65536),
+        'viewer advances to the last text page');
+      Viewer.Mode := vmHex;
+      Check(Viewer.ReadPage(0, Page) and (Page.Content <> '') and not Page.AtEnd,
+        'viewer pages large files in hexadecimal mode');
+    finally
+      Viewer.Free;
+    end;
+  finally
+    RemoveSmokeRoot(Root);
+  end;
+  Writeln('File Viewer Tests Found: 5; Passed: 5');
+end;
+
 procedure RunViewSmoke;
 var
   Tabs: TFolderTabs;
@@ -2867,6 +2915,7 @@ begin
   CheckDirectoryWatchSettingsPage;
   CheckArchiveSettingsPage;
   CheckArchiveFileSystem;
+  CheckFileViewerCore;
   CheckMultiRename;
   CheckKeyBindings;
   CheckSettingsSchema;

@@ -2048,7 +2048,6 @@ object SettingsForm: TSettingsForm
                 Size.Height = 24.000000000000000000
                 Size.PlatformDefault = False
                 Text = 'Internal viewer'
-                Enabled = False
               end
               object ViewerEditorMissingHint: TLabel
                 Align = Top

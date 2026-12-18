@@ -16,6 +16,7 @@ const
 type
   TExternalProgramSettings = record
     Viewer, Editor: string;
+    InternalViewer: Boolean;
   end;
 
   TExternalProgramPathProvider = reference to function: string;
@@ -88,6 +89,7 @@ function DefaultExternalProgramSettings: TExternalProgramSettings;
 begin
   Result.Viewer := DefaultViewerProgram;
   Result.Editor := DefaultEditorProgram;
+  Result.InternalViewer := True;
 end;
 
 end.

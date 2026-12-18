@@ -1,0 +1,238 @@
+unit FF2P.Core.Lister;
+
+interface
+
+uses
+  System.Classes,
+  System.SysUtils;
+
+type
+  TViewerMode = (vmText, vmHex);
+  TViewerEncoding = (veAuto, veUtf8, veAnsi, veUtf16Le, veUtf16Be);
+
+  TViewerPage = record
+    Content: string;
+    Offset: Int64;
+    NextOffset: Int64;
+    TotalSize: Int64;
+    AtStart: Boolean;
+    AtEnd: Boolean;
+  end;
+
+  TFileViewer = class
+  private
+    FFileName: string;
+    FMode: TViewerMode;
+    FEncoding: TViewerEncoding;
+    FEffectiveEncoding: TViewerEncoding;
+    function ResolveEncoding(AStream: TFileStream; AOffset: Int64): TViewerEncoding;
+    function DecodeText(const ABytes: TBytes; AEncoding: TViewerEncoding): string;
+    function FormatHex(const ABytes: TBytes; AOffset: Int64): string;
+  public
+    constructor Create(const AFileName: string);
+    function ReadPage(AOffset: Int64; out APage: TViewerPage): Boolean;
+    function PageSize: Integer;
+    property FileName: string read FFileName;
+    property Mode: TViewerMode read FMode write FMode;
+    property Encoding: TViewerEncoding read FEncoding write FEncoding;
+  end;
+
+function ViewerEncodingFromIndex(AIndex: Integer): TViewerEncoding;
+function ViewerEncodingIndex(AEncoding: TViewerEncoding): Integer;
+function ViewerModeFromIndex(AIndex: Integer): TViewerMode;
+function ViewerModeIndex(AMode: TViewerMode): Integer;
+
+implementation
+
+const
+  TextPageSize = 64 * 1024;
+  HexPageSize = 16 * 256;
+
+function ViewerEncodingFromIndex(AIndex: Integer): TViewerEncoding;
+begin
+  case AIndex of
+    1: Result := veUtf8;
+    2: Result := veAnsi;
+    3: Result := veUtf16Le;
+    4: Result := veUtf16Be;
+  else
+    Result := veAuto;
+  end;
+end;
+
+function ViewerEncodingIndex(AEncoding: TViewerEncoding): Integer;
+begin
+  Result := Ord(AEncoding);
+end;
+
+function ViewerModeFromIndex(AIndex: Integer): TViewerMode;
+begin
+  if AIndex = 1 then
+    Result := vmHex
+  else
+    Result := vmText;
+end;
+
+function ViewerModeIndex(AMode: TViewerMode): Integer;
+begin
+  Result := Ord(AMode);
+end;
+
+constructor TFileViewer.Create(const AFileName: string);
+begin
+  inherited Create;
+  FFileName := AFileName;
+  FMode := vmText;
+  FEncoding := veAuto;
+  FEffectiveEncoding := veUtf8;
+end;
+
+function TFileViewer.PageSize: Integer;
+begin
+  if FMode = vmHex then
+    Result := HexPageSize
+  else
+    Result := TextPageSize;
+end;
+
+function TFileViewer.ResolveEncoding(AStream: TFileStream;
+  AOffset: Int64): TViewerEncoding;
+var
+  Header: array[0..2] of Byte;
+  Read: Integer;
+  Start: Int64;
+begin
+  if FEncoding <> veAuto then
+    Exit(FEncoding);
+  if Assigned(AStream) and (AStream.Size > 0) then
+  begin
+    Start := 0;
+    AStream.Position := Start;
+    Read := AStream.Read(Header, SizeOf(Header));
+    if (Read >= 3) and (Header[0] = $EF) and (Header[1] = $BB) and (Header[2] = $BF) then
+      Exit(veUtf8);
+    if (Read >= 2) and (Header[0] = $FF) and (Header[1] = $FE) then
+      Exit(veUtf16Le);
+    if (Read >= 2) and (Header[0] = $FE) and (Header[1] = $FF) then
+      Exit(veUtf16Be);
+  end;
+  Result := FEffectiveEncoding;
+  if AOffset = 0 then
+  begin
+    FEffectiveEncoding := veUtf8;
+    Result := veUtf8;
+  end;
+end;
+
+function TFileViewer.DecodeText(const ABytes: TBytes;
+  AEncoding: TViewerEncoding): string;
+begin
+  case AEncoding of
+    veUtf8:
+      begin
+        Result := TEncoding.UTF8.GetString(ABytes);
+        if (Length(Result) > 0) and (Result[1] = #$FEFF) then
+          Delete(Result, 1, 1);
+      end;
+    veAnsi:
+      Result := TEncoding.Default.GetString(ABytes);
+    veUtf16Le:
+      begin
+        Result := TEncoding.Unicode.GetString(ABytes);
+        if (Length(Result) > 0) and (Result[1] = #$FEFF) then
+          Delete(Result, 1, 1);
+      end;
+    veUtf16Be:
+      begin
+        Result := TEncoding.BigEndianUnicode.GetString(ABytes);
+        if (Length(Result) > 0) and (Result[1] = #$FEFF) then
+          Delete(Result, 1, 1);
+      end;
+  else
+    Result := TEncoding.UTF8.GetString(ABytes);
+  end;
+end;
+
+function TFileViewer.FormatHex(const ABytes: TBytes; AOffset: Int64): string;
+var
+  Line, HexText, AsciiText: string;
+  Index, Column, Count: Integer;
+  B: Byte;
+  Offset: Int64;
+begin
+  Result := '';
+  Count := Length(ABytes);
+  Offset := AOffset;
+  for Index := 0 to Count - 1 do
+  begin
+    if (Index mod 16) = 0 then
+    begin
+      Line := Format('%.8x  ', [Offset + Index]);
+      HexText := '';
+      AsciiText := '';
+    end;
+    B := ABytes[Index];
+    if HexText <> '' then
+      HexText := HexText + ' ';
+    HexText := HexText + Format('%.2x', [B]);
+    if (B >= 32) and (B < 127) then
+      AsciiText := AsciiText + Char(B)
+    else
+      AsciiText := AsciiText + '.';
+    if ((Index mod 16) = 15) or (Index = Count - 1) then
+    begin
+      for Column := ((Index mod 16) + 1) to 16 do
+        HexText := HexText + '   ';
+      Result := Result + Line + HexText + '  ' + AsciiText + sLineBreak;
+    end;
+  end;
+end;
+
+function TFileViewer.ReadPage(AOffset: Int64; out APage: TViewerPage): Boolean;
+var
+  Stream: TFileStream;
+  Bytes: TBytes;
+  Count, Read, Remaining: Integer;
+  EffectiveEncoding: TViewerEncoding;
+begin
+  APage := Default(TViewerPage);
+  Result := False;
+  if not FileExists(FFileName) then
+    Exit;
+  Stream := TFileStream.Create(FFileName, fmOpenRead or fmShareDenyNone);
+  try
+    if AOffset < 0 then
+      AOffset := 0;
+    if AOffset > Stream.Size then
+      AOffset := Stream.Size;
+    APage.Offset := AOffset;
+    APage.TotalSize := Stream.Size;
+    APage.AtStart := AOffset <= 0;
+    EffectiveEncoding := ResolveEncoding(Stream, AOffset);
+    Count := PageSize;
+    Remaining := Stream.Size - AOffset;
+    if Remaining < Count then
+      Count := Remaining;
+    if Count < 0 then
+      Count := 0;
+    SetLength(Bytes, Count);
+    Stream.Position := AOffset;
+    Read := 0;
+    if Count > 0 then
+    begin
+      Read := Stream.Read(Bytes[0], Count);
+      SetLength(Bytes, Read);
+    end;
+    APage.NextOffset := AOffset + Read;
+    APage.AtEnd := APage.NextOffset >= Stream.Size;
+    if FMode = vmHex then
+      APage.Content := FormatHex(Bytes, AOffset)
+    else
+      APage.Content := DecodeText(Bytes, EffectiveEncoding);
+    Result := True;
+  finally
+    Stream.Free;
+  end;
+end;
+
+end.

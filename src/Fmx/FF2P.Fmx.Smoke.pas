@@ -94,6 +94,7 @@ uses
   FF2P.Fmx.BookmarkEditor,
   FF2P.Fmx.BookmarkEditPane,
   FF2P.Fmx.BookmarkSourcePane,
+  FF2P.Fmx.ViewerForm,
   FF2P.Fmx.FileDrag,
   FF2P.Presentation.FileDrag,
   FF2P.Fmx.SplitHorizontal,
@@ -161,6 +162,7 @@ procedure RunClipboardSaveSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
 procedure RunContextMenuSmoke(AForm: TWorkspaceForm; AHost: TFrameHost; const ASmokeRoot: string);
 procedure RunArchiveBrowseSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
   const ASmokeRoot: string);
+procedure RunViewerFormSmoke(AForm: TWorkspaceForm; const ASmokeRoot: string);
 
 procedure RunFileTextCopySmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
   const ASkinDirectory, ASmokeRoot: string; const ARead: TFunc<string>);
@@ -4277,6 +4279,28 @@ begin
   Check(FindEntry(ArchivePath + '\sub\b.txt') >= 0,
     'the archive child folder lists its file');
   WriteSmokeLine('Archive Browse FMX Tests Found: 10; Passed: 10');
+end;
+
+procedure RunViewerFormSmoke(AForm: TWorkspaceForm; const ASmokeRoot: string);
+var
+  Root, Path: string;
+  Viewer: TViewerForm;
+begin
+  Root := TPath.Combine(ASmokeRoot, 'viewer form');
+  TDirectory.CreateDirectory(Root);
+  Path := TPath.Combine(Root, 'sample.txt');
+  TFile.WriteAllText(Path, 'hello', TEncoding.ASCII);
+  Viewer := TViewerForm.Create(Application);
+  try
+    Check(Viewer.Attach(nil, Path, Path), 'internal viewer form opens a file');
+    Check(Viewer.ContentMemo.Text = 'hello', 'internal viewer form shows text');
+    Viewer.ModeButtonClick(Viewer.ModeButton);
+    Check(Pos('68 65 6C 6C 6F', Viewer.ContentMemo.Text) > 0,
+      'internal viewer form switches to hexadecimal mode');
+  finally
+    Viewer.Free;
+  end;
+  WriteSmokeLine('Internal Viewer FMX Tests Found: 3; Passed: 3');
 end;
 
 procedure TToolbarDialogProbe.Respond(Sender: TObject);

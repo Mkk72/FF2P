@@ -1,0 +1,87 @@
+object ViewerForm: TViewerForm
+  Left = 0
+  Top = 0
+  Caption = 'FF2P Viewer'
+  ClientWidth = 900
+  ClientHeight = 650
+  OnClose = ViewerClose
+  OnKeyDown = ViewerKeyDown
+  FormFactor.Width = 320
+  FormFactor.Height = 480
+  FormFactor.Devices = [Desktop]
+  DesignerMasterStyle = 0
+  object TopBar: TLayout
+    Align = Top
+    Size.Height = 40.000000000000000000
+    Size.PlatformDefault = False
+    object CloseButton: TButton
+      Align = Right
+      Size.Width = 76.000000000000000000
+      Size.Height = 30.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Close'
+      OnClick = CloseClick
+    end
+    object NextButton: TButton
+      Align = Right
+      Size.Width = 76.000000000000000000
+      Size.Height = 30.000000000000000000
+      Size.PlatformDefault = False
+      Margins.Right = 4.000000000000000000
+      Text = 'Next'
+      OnClick = NextClick
+    end
+    object PreviousButton: TButton
+      Align = Right
+      Size.Width = 86.000000000000000000
+      Size.Height = 30.000000000000000000
+      Size.PlatformDefault = False
+      Margins.Right = 4.000000000000000000
+      Text = 'Previous'
+      OnClick = PreviousClick
+    end
+    object ModeButton: TButton
+      Align = Left
+      Size.Width = 86.000000000000000000
+      Size.Height = 30.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Text'
+      OnClick = ModeButtonClick
+    end
+    object EncodingCombo: TComboBox
+      Align = Left
+      Size.Width = 116.000000000000000000
+      Size.Height = 28.000000000000000000
+      Size.PlatformDefault = False
+      Margins.Left = 4.000000000000000000
+      Margins.Right = 4.000000000000000000
+      OnChange = EncodingChange
+    end
+    object FileLabel: TLabel
+      Align = Client
+      Size.Height = 30.000000000000000000
+      Size.PlatformDefault = False
+      StyledSettings = [Family, Style]
+      TextSettings.Font.Size = 11.000000000000000000
+      TextSettings.VertAlign = Center
+      Text = ''
+    end
+  end
+  object StatusLabel: TLabel
+    Align = Bottom
+    Size.Height = 22.000000000000000000
+    Size.PlatformDefault = False
+    StyledSettings = [Family, Style]
+    TextSettings.Font.Size = 10.000000000000000000
+    TextSettings.FontColor = xFF5B687A
+    Text = ''
+  end
+  object ContentMemo: TMemo
+    Align = Client
+    Size.Width = 900.000000000000000000
+    Size.Height = 588.000000000000000000
+    Size.PlatformDefault = False
+    ReadOnly = True
+    Text = ''
+  end
+end

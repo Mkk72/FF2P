@@ -2241,6 +2241,7 @@ begin
   try
     ViewerEdit.Text := ASettings.Viewer;
     EditorEdit.Text := ASettings.Editor;
+    ViewerInternalCheck.IsChecked := ASettings.InternalViewer;
   finally
     FUpdatingPage := False;
   end;
@@ -2250,6 +2251,7 @@ function TSettingsForm.SelectedExternalPrograms: TExternalProgramSettings;
 begin
   Result.Viewer := ViewerEdit.Text;
   Result.Editor := EditorEdit.Text;
+  Result.InternalViewer := ViewerInternalCheck.IsChecked;
 end;
 
 procedure TSettingsForm.ShowDirectoryHistory(const ASettings: TDirectoryHistorySettings);

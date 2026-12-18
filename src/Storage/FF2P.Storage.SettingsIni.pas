@@ -1007,6 +1007,8 @@ begin
       Result.Viewer).Trim;
     Result.Editor := Ini.ReadString('ExternalPrograms', 'Editor',
       Result.Editor).Trim;
+    Result.InternalViewer := Ini.ReadBool('ExternalPrograms', 'InternalViewer',
+      Result.InternalViewer);
   finally
     Ini.Free;
   end;
@@ -1021,6 +1023,7 @@ begin
   try
     Ini.WriteString('ExternalPrograms', 'Viewer', ASettings.Viewer.Trim);
     Ini.WriteString('ExternalPrograms', 'Editor', ASettings.Editor.Trim);
+    Ini.WriteBool('ExternalPrograms', 'InternalViewer', ASettings.InternalViewer);
     Ini.UpdateFile;
   finally
     Ini.Free;

@@ -32,6 +32,7 @@
     <DCCReference Include="..\..\src\Core\FF2P.Core.FileCommands.pas"/>
     <DCCReference Include="..\..\src\Core\FF2P.Core.Archives.pas"/>
     <DCCReference Include="..\..\src\Core\FF2P.Core.ArchiveFileSystem.pas"/>
+    <DCCReference Include="..\..\src\Core\FF2P.Core.Lister.pas"/>
     <DCCReference Include="FF2P.Smoke.CommandCases.pas"/>
     <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.ExternalPrograms.pas"/>
     <DCCReference Include="FF2P.Smoke.WindowsCases.pas"/>
