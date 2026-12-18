@@ -526,7 +526,7 @@ end;
 
 procedure CheckConfirmationSettings;
 var
-  Root, FileName: string;
+  Root, FileName, LegacyName: string;
   Settings, Loaded, Defaults: TConfirmationSettings;
 begin
   Root := CreateSmokeRoot('ConfirmSettings');
@@ -1674,7 +1674,7 @@ var
   Initial, Changed, Applied: TFilePanelAppearance;
   InitialFonts, ChangedFonts, AppliedFonts: TUiFontSettings;
   Changes, FontChanges: Integer;
-  Root, FileName: string;
+  Root, FileName, LegacyName: string;
 begin
   Initial := DefaultFilePanelAppearance;
   InitialFonts := DefaultUiFontSettings;
@@ -1781,6 +1781,18 @@ begin
         (AppliedFonts.Dialog.Size = 13) and (AppliedFonts.Dpi = 120) and
         AppliedFonts.UseDpi,
         'ui font settings round-trip through ff2p.ini');
+      LegacyName := TPath.Combine(Root, 'legacy-fonts.ini');
+      TFile.WriteAllText(LegacyName,
+        '[Fonts]' + sLineBreak +
+        'PanelName=Segoe UI' + sLineBreak + 'PanelSize=12' + sLineBreak +
+        'PanelBold=0' + sLineBreak + 'MainName=Segoe UI' + sLineBreak +
+        'MainSize=11' + sLineBreak + 'MainBold=0' + sLineBreak +
+        'DialogName=Segoe UI' + sLineBreak + 'DialogSize=11' + sLineBreak +
+        'DialogBold=0' + sLineBreak + 'UseDpi=0' + sLineBreak +
+        'Dpi=96' + sLineBreak + 'FitDialogs=1' + sLineBreak, TEncoding.UTF8);
+      AppliedFonts := LoadUiFontSettings(LegacyName);
+      Check(SameUiFontSettings(AppliedFonts, DefaultUiFontSettings),
+        'legacy unversioned fonts migrate to Total Commander defaults');
     finally
       RemoveSmokeRoot(Root);
     end;

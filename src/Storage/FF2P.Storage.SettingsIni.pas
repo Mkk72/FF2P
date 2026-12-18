@@ -137,6 +137,15 @@ const
   BarsSection = 'Bars';
   ConfirmationSection = 'Confirmations';
   FormatsSection = 'FileFormats';
+  UiFontsVersion = '2';
+
+function LegacyUiFontDefaults: TUiFontSettings;
+begin
+  Result := DefaultUiFontSettings;
+  Result.Panel := DefaultFontSpec('Segoe UI', 12);
+  Result.Main := DefaultFontSpec('Segoe UI', 11);
+  Result.Dialog := DefaultFontSpec('Segoe UI', 11);
+end;
 
 procedure SaveIniAtomically(AIni: TMemIniFile; const AFileName: string);
 var
@@ -1151,6 +1160,7 @@ end;
 function LoadUiFontSettings(const AFileName: string): TUiFontSettings;
 var
   Ini: TMemIniFile;
+  Version: string;
 begin
   Result := DefaultUiFontSettings;
   if not TFile.Exists(AFileName) then
@@ -1177,6 +1187,9 @@ begin
     Result.Dpi := EnsureRange(Ini.ReadInteger('Fonts', 'Dpi', Result.Dpi), 72, 480);
     Result.FitDialogs := Ini.ReadBool('Fonts', 'FitDialogs',
       Result.FitDialogs);
+    Version := Ini.ReadString('Fonts', 'DefaultsVersion', '');
+    if (Version = '') and SameUiFontSettings(Result, LegacyUiFontDefaults) then
+      Result := DefaultUiFontSettings;
   finally
     Ini.Free;
   end;
@@ -1189,6 +1202,7 @@ var
 begin
   Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
   try
+    Ini.WriteString('Fonts', 'DefaultsVersion', UiFontsVersion);
     Ini.WriteString('Fonts', 'PanelName', ASettings.Panel.Name);
     Ini.WriteInteger('Fonts', 'PanelSize', EnsureRange(ASettings.Panel.Size, 6, 72));
     Ini.WriteBool('Fonts', 'PanelBold', ASettings.Panel.Bold);
