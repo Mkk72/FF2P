@@ -1234,6 +1234,13 @@ begin
   View := ChangeIgnoreListEnabled(View);
   Rows := VisibleEntries(Items, View);
   Check(Length(Rows) = 7, 'disabling ignore list returns excluded names');
+  View := DefaultFileViewSettings;
+  View.ShowHidden := True;
+  View.ShowSystem := True;
+  View := ChangeIgnoreMasks(View, 'C:\work\cache.tmp');
+  Rows := VisibleEntries(Items, View);
+  Check(Length(Rows) = 6,
+    'ignore list matches full paths as well as names');
 
   Root := CreateSmokeRoot('Visibility');
   try

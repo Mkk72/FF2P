@@ -542,7 +542,12 @@ begin
         end;
         if not EntryVisibleInView(Item, ASettings) then
           Continue;
-        if (IgnoreMasks.Count > 0) and MatchesFileMasks(IgnoreMasks, Item.Name) then
+        if (IgnoreMasks.Count > 0) and
+          (MatchesFileMasks(IgnoreMasks, Item.Name) or
+          ((Item.Location.Path <> '') and
+            MatchesFileMasks(IgnoreMasks, Item.Location.Path)) or
+          ((Item.RelativePath <> '') and
+            MatchesFileMasks(IgnoreMasks, Item.RelativePath))) then
           Continue;
         if MatchesFileMasks(Masks, Item.Name) then
           Entries.Add(Item);
