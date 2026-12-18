@@ -4062,7 +4062,7 @@ begin
   Check(WaitForDirectory(Panel, Root) and AHost.FocusFilePanel('files.right'),
     'the right panel opens the clipboard destination');
   Frame := AHost.ActiveFileFrame;
-  Check((Frame.DetailGrid.PopupMenu = Frame.FileContextMenu) and
+  Check(Assigned(Frame.FileContextMenu) and
     Assigned(Frame.SaveClipboardItem.OnClick), 'the file grid has a clipboard context command');
   Check(AHost.FocusFilePanel('files.left'), 'the left panel starts active before the context click');
   Frame.DetailGrid.OnMouseDown(Frame.DetailGrid, TMouseButton.mbRight, [], 10,
@@ -4116,9 +4116,9 @@ begin
   Probe := ProbeObject;
   Frame.ConfigureSystemContextMenu(Probe);
   try
-    Check((Frame.DetailGrid.PopupMenu = Frame.FileContextMenu) and
+    Check((Frame.DetailGrid.PopupMenu = nil) and
       (Frame.ContextHoldTimer.Interval = 100) and not Frame.ContextHoldTimer.Enabled,
-      'the FF2P context menu and hold timer stay ready by default');
+      'the FF2P context menu is reserved for Ctrl/Alt right click');
 
     Panel.SelectionPresenter.HandleCommand('selection.clear-all');
     Panel.Select(1);
@@ -4153,26 +4153,27 @@ begin
 
     Frame.DetailGrid.OnMouseDown(Frame.DetailGrid, TMouseButton.mbRight, [], 10,
       Frame.DetailGrid.Height - 4);
-    Check(Frame.ContextHoldTimer.Enabled and (Frame.DetailGrid.PopupMenu = Frame.FileContextMenu),
-      'a right press arms the hold timer without changing the FF2P menu');
+    Check(Frame.ContextHoldTimer.Enabled and (Frame.DetailGrid.PopupMenu = nil),
+      'a plain right press arms the hold timer without opening the FF2P menu');
     Frame.DetailGrid.OnMouseUp(Frame.DetailGrid, TMouseButton.mbRight, [], 10,
       Frame.DetailGrid.Height - 4);
-    Check((ProbeObject.Calls = 4) and not Frame.ContextHoldTimer.Enabled and
-      (Frame.DetailGrid.PopupMenu = Frame.FileContextMenu),
-      'a short right click keeps the FF2P context menu');
+    Check((ProbeObject.Calls = 5) and ProbeObject.Background and
+      (Length(ProbeObject.Targets) = 1) and (ProbeObject.Targets[0].Path = Root) and
+      not Frame.ContextHoldTimer.Enabled and (Frame.DetailGrid.PopupMenu = nil),
+      'a short right click opens the Windows system menu');
 
     Frame.DetailGrid.OnMouseDown(Frame.DetailGrid, TMouseButton.mbRight, [], 10,
       Frame.DetailGrid.Height - 4);
     TThread.Sleep(1100);
     Frame.ContextHoldTimerTick(Frame.ContextHoldTimer);
     Check(Frame.DetailGrid.PopupMenu = nil,
-      'holding the right button detaches the FF2P menu before release');
+      'holding the right button keeps the FF2P menu detached');
     Frame.DetailGrid.OnMouseUp(Frame.DetailGrid, TMouseButton.mbRight, [], 10,
       Frame.DetailGrid.Height - 4);
-    Check((ProbeObject.Calls = 5) and ProbeObject.Background and
+    Check((ProbeObject.Calls = 6) and ProbeObject.Background and
       (Length(ProbeObject.Targets) = 1) and (ProbeObject.Targets[0].Path = Root) and
-      (Frame.DetailGrid.PopupMenu = Frame.FileContextMenu),
-      'releasing a long right hold opens the folder system menu and restores the FF2P menu');
+      (Frame.DetailGrid.PopupMenu = nil),
+      'releasing a long right hold opens the folder system menu');
   finally
     Frame.ConfigureSystemContextMenu(nil);
   end;

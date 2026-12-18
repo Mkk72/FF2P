@@ -181,6 +181,7 @@ type
     FRightHold: TRightHoldDetector;
     FSystemContextMenu: ISystemContextMenu;
     FHoldTracking, FHoldBackground, FHoldPopupDetached: Boolean;
+    FContextUseAppMenu: Boolean;
     FChrome: TPanelChromeState;
     FPathBarVisible, FSearchActive: Boolean;
     procedure ApplyChromeVisibility;
@@ -188,6 +189,7 @@ type
     procedure CloseAddressHistory;
     procedure AddressHistoryPicked(const APath: string);
     procedure ShowSystemContextMenu(ABackground: Boolean; AX, AY: Single);
+    procedure ShowFileContextMenu(AX, AY: Single);
     procedure StartDirectoryWatch(const APath: string);
     procedure UpdateCrumbs(const APath: string);
     procedure CrumbClick(Sender: TObject);
@@ -1310,6 +1312,16 @@ begin
     ShowStatus(Outcome.MessageText);
 end;
 
+procedure TFilePanelFrame.ShowFileContextMenu(AX, AY: Single);
+var
+  ScreenPoint: TPointF;
+begin
+  if not Assigned(FileContextMenu) then
+    Exit;
+  ScreenPoint := DetailGrid.LocalToScreen(PointF(AX, AY));
+  FileContextMenu.Popup(Round(ScreenPoint.X), Round(ScreenPoint.Y));
+end;
+
 procedure TFilePanelFrame.ContextHoldTimerTick(Sender: TObject);
 begin
   if not FHoldTracking or not Assigned(FRightHold) then
@@ -1433,6 +1445,8 @@ begin
     FTransferDrag.Arm(FPresenter.SelectedLocations, fdkCopy, FPanelId, DetailGrid, X, Y, True);
   if Button = TMouseButton.mbRight then
   begin
+    FContextUseAppMenu := (ssCtrl in Shift) or (ssAlt in Shift);
+    DetailGrid.PopupMenu := nil;
     FRightHold.Start(Round(X), Round(Y), GetTickCount);
     FHoldTracking := True;
     FHoldBackground := RowIndex < 0;
@@ -1622,7 +1636,7 @@ end;
 
 procedure TFilePanelFrame.GridMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Single);
 var
-  LongHold, Detached, Background: Boolean;
+  Background: Boolean;
 begin
   if Button = TMouseButton.mbLeft then
   begin
@@ -1636,21 +1650,13 @@ begin
       Exit;
     FHoldTracking := False;
     ContextHoldTimer.Enabled := False;
-    LongHold := FRightHold.Release(GetTickCount);
-    Detached := FHoldPopupDetached;
+    FRightHold.Release(GetTickCount);
     FHoldPopupDetached := False;
     Background := FHoldBackground;
-    if LongHold then
-    begin
-      DetailGrid.PopupMenu := nil;
-      try
-        ShowSystemContextMenu(Background, X, Y);
-      finally
-        DetailGrid.PopupMenu := FileContextMenu;
-      end;
-    end
-    else if Detached then
-      DetailGrid.PopupMenu := FileContextMenu;
+    if FContextUseAppMenu then
+      ShowFileContextMenu(X, Y)
+    else
+      ShowSystemContextMenu(Background, X, Y);
   end;
 end;
 

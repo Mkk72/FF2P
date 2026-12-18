@@ -332,7 +332,6 @@ object FilePanelFrame: TFilePanelFrame
   end
   object DetailGrid: TStringGrid
     Align = Client
-    PopupMenu = FileContextMenu
     ReadOnly = True
     RowCount = 0
     Options = [AlternatingRowBackground, ColumnResize, ColLines, RowSelect, Header, HeaderClick]
