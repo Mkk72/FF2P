@@ -10,6 +10,7 @@ type
     Name: string;
     Size: Integer;
     Bold: Boolean;
+    Italic: Boolean;
     Color: Cardinal;
   end;
 
@@ -31,7 +32,7 @@ type
   end;
 
 function DefaultFontSpec(const AName: string; ASize: Integer;
-  ABold: Boolean = False): TFontSpec;
+  ABold: Boolean = False; AItalic: Boolean = False): TFontSpec;
 function DefaultUiFontSettings: TUiFontSettings;
 function SameFontSpec(const ALeft, ARight: TFontSpec): Boolean;
 function SameUiFontSettings(const ALeft, ARight: TUiFontSettings): Boolean;
@@ -46,11 +47,12 @@ function FontSpecForFileColumn(const ASettings: TUiFontSettings;
 implementation
 
 function DefaultFontSpec(const AName: string; ASize: Integer;
-  ABold: Boolean): TFontSpec;
+  ABold, AItalic: Boolean): TFontSpec;
 begin
   Result.Name := AName;
   Result.Size := ASize;
   Result.Bold := ABold;
+  Result.Italic := AItalic;
   Result.Color := 0;
 end;
 
@@ -82,7 +84,8 @@ end;
 function SameFontSpec(const ALeft, ARight: TFontSpec): Boolean;
 begin
   Result := SameText(ALeft.Name, ARight.Name) and (ALeft.Size = ARight.Size) and
-    (ALeft.Bold = ARight.Bold) and (ALeft.Color = ARight.Color);
+    (ALeft.Bold = ARight.Bold) and (ALeft.Italic = ARight.Italic) and
+    (ALeft.Color = ARight.Color);
 end;
 
 function SameUiFontSettings(const ALeft, ARight: TUiFontSettings): Boolean;
@@ -123,6 +126,8 @@ begin
   Result := ASpec.Name + ',' + IntToStr(ASpec.Size);
   if ASpec.Bold then
     Result := Result + ',b';
+  if ASpec.Italic then
+    Result := Result + ',i';
 end;
 
 function NormalizeFontExtension(const AExtension: string): string;

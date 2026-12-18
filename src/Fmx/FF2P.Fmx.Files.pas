@@ -925,6 +925,10 @@ begin
     ACanvas.Font.Style := ACanvas.Font.Style + [TFontStyle.fsBold]
   else
     ACanvas.Font.Style := ACanvas.Font.Style - [TFontStyle.fsBold];
+  if ASpec.Italic then
+    ACanvas.Font.Style := ACanvas.Font.Style + [TFontStyle.fsItalic]
+  else
+    ACanvas.Font.Style := ACanvas.Font.Style - [TFontStyle.fsItalic];
 end;
 
 function SystemColorValue(AColorIndex: Integer): TAlphaColor;
@@ -1070,10 +1074,11 @@ begin
   try
     Layout.Font.Family := Spec.Name;
     Layout.Font.Size := Spec.Size;
+    Layout.Font.Style := [];
     if Spec.Bold then
-      Layout.Font.Style := [TFontStyle.fsBold]
-    else
-      Layout.Font.Style := [];
+      Layout.Font.Style := Layout.Font.Style + [TFontStyle.fsBold];
+    if Spec.Italic then
+      Layout.Font.Style := Layout.Font.Style + [TFontStyle.fsItalic];
     Layout.WordWrap := False;
     Layout.Text := Prefix;
     X := Bounds.Left + Layout.TextWidth;

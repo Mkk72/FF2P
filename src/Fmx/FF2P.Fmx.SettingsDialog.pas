@@ -2140,6 +2140,12 @@ begin
     APreview.TextSettings.Font.Style := [TFontStyle.fsBold]
   else
     APreview.TextSettings.Font.Style := [];
+  if ASpec.Italic then
+    APreview.TextSettings.Font.Style :=
+      APreview.TextSettings.Font.Style + [TFontStyle.fsItalic]
+  else
+    APreview.TextSettings.Font.Style :=
+      APreview.TextSettings.Font.Style - [TFontStyle.fsItalic];
   if ASpec.Color <> 0 then
     APreview.TextSettings.FontColor := ASpec.Color
   else

@@ -1898,6 +1898,7 @@ begin
       ChangedFonts.Files.Size := 11;
       ChangedFonts.FileName := DefaultFontSpec('Consolas', 14);
       ChangedFonts.FileName.Color := $FF112233;
+      ChangedFonts.FileName.Italic := True;
       ChangedFonts.FolderDate := DefaultFontSpec('Tahoma', 16);
       ChangedFonts.FolderDate.Bold := True;
       SetLength(ChangedFonts.FileTypeRules, 1);
@@ -1915,6 +1916,7 @@ begin
         (AppliedFonts.Folders.Size = 10) and (AppliedFonts.Files.Size = 11) and
         (AppliedFonts.FileName.Name = 'Consolas') and
         (AppliedFonts.FileName.Size = 14) and
+        AppliedFonts.FileName.Italic and
         (AppliedFonts.FolderDate.Size = 16) and
         AppliedFonts.FolderDate.Bold,
         'ui font settings round-trip through ff2p.ini');
@@ -1923,6 +1925,7 @@ begin
         (FontSpecForFile(AppliedFonts, '', True).Size = 10),
         'file type font rules resolve by extension and folders use folder font');
       Check((FontSpecForFileColumn(AppliedFonts, '.pas', False, 0).Size = 14) and
+        FontSpecForFileColumn(AppliedFonts, '.pas', False, 0).Italic and
         (FontSpecForFileColumn(AppliedFonts, '.pas', False, 1).Size = 11) and
         (FontSpecForFileColumn(AppliedFonts, '', True, 3).Name = 'Tahoma') and
         (FontSpecForFileColumn(AppliedFonts, '', True, 0).Size = 10),

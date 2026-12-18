@@ -150,12 +150,17 @@ begin
   if Large then
     Exit;
   Font.Size := ASpec.Size;
-  if PreserveBold then
-    Exit;
-  if ASpec.Bold then
-    Font.Style := Font.Style + [TFontStyle.fsBold]
+  if not PreserveBold then
+  begin
+    if ASpec.Bold then
+      Font.Style := Font.Style + [TFontStyle.fsBold]
+    else
+      Font.Style := Font.Style - [TFontStyle.fsBold];
+  end;
+  if ASpec.Italic then
+    Font.Style := Font.Style + [TFontStyle.fsItalic]
   else
-    Font.Style := Font.Style - [TFontStyle.fsBold];
+    Font.Style := Font.Style - [TFontStyle.fsItalic];
 end;
 
 procedure ApplyMenuItemFont(AItem: TMenuItem; const ASpec: TFontSpec;
@@ -268,6 +273,12 @@ begin
   else
     AGrid.TextSettings.Font.Style := AGrid.TextSettings.Font.Style -
       [TFontStyle.fsBold];
+  if ASpec.Italic then
+    AGrid.TextSettings.Font.Style := AGrid.TextSettings.Font.Style +
+      [TFontStyle.fsItalic]
+  else
+    AGrid.TextSettings.Font.Style := AGrid.TextSettings.Font.Style -
+      [TFontStyle.fsItalic];
   AGrid.TextSettings.FontColor := TAlphaColors.Null;
   AGrid.Repaint;
 end;
@@ -311,6 +322,8 @@ begin
     LogFont.lfWeight := FW_BOLD
   else
     LogFont.lfWeight := FW_NORMAL;
+  if ACurrent.Italic then
+    LogFont.lfItalic := 1;
   LogFont.lfCharSet := DEFAULT_CHARSET;
   LogFont.lfQuality := DEFAULT_QUALITY;
   StrPLCopy(LogFont.lfFaceName, ACurrent.Name, LF_FACESIZE - 1);
@@ -330,6 +343,7 @@ begin
   else if ASelected.Size > 72 then
     ASelected.Size := 72;
   ASelected.Bold := LogFont.lfWeight >= FW_BOLD;
+  ASelected.Italic := LogFont.lfItalic <> 0;
   if (ACurrent.Color = 0) and (Choose.rgbColors = 0) then
     ASelected.Color := 0
   else

@@ -139,7 +139,7 @@ const
   BarsSection = 'Bars';
   ConfirmationSection = 'Confirmations';
   FormatsSection = 'FileFormats';
-  UiFontsVersion = '4';
+  UiFontsVersion = '5';
 
 function LegacyUiFontDefaults: TUiFontSettings;
 begin
@@ -1265,6 +1265,7 @@ begin
   Result.Size := EnsureRange(AIni.ReadInteger(ASection, APrefix + 'Size',
     Result.Size), 6, 72);
   Result.Bold := AIni.ReadBool(ASection, APrefix + 'Bold', Result.Bold);
+  Result.Italic := AIni.ReadBool(ASection, APrefix + 'Italic', Result.Italic);
   Result.Color := ReadColor(AIni, ASection, APrefix + 'Color', Result.Color);
 end;
 
@@ -1275,6 +1276,7 @@ begin
   AIni.WriteInteger(ASection, APrefix + 'Size',
     EnsureRange(ASpec.Size, 6, 72));
   AIni.WriteBool(ASection, APrefix + 'Bold', ASpec.Bold);
+  AIni.WriteBool(ASection, APrefix + 'Italic', ASpec.Italic);
   AIni.WriteString(ASection, APrefix + 'Color',
     '#' + IntToHex(ASpec.Color, 8));
 end;
@@ -1289,6 +1291,7 @@ begin
   Result.Size := EnsureRange(AIni.ReadInteger(ASection, APrefix + 'Size', 0),
     6, 72);
   Result.Bold := AIni.ReadBool(ASection, APrefix + 'Bold', False);
+  Result.Italic := AIni.ReadBool(ASection, APrefix + 'Italic', False);
   Result.Color := ReadColor(AIni, ASection, APrefix + 'Color', 0);
 end;
 
@@ -1300,6 +1303,7 @@ begin
     AIni.WriteString(ASection, APrefix + 'Name', '');
     AIni.WriteInteger(ASection, APrefix + 'Size', 0);
     AIni.WriteBool(ASection, APrefix + 'Bold', False);
+    AIni.WriteBool(ASection, APrefix + 'Italic', False);
     AIni.WriteString(ASection, APrefix + 'Color', '#00000000');
     Exit;
   end;
