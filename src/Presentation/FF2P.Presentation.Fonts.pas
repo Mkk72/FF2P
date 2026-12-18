@@ -38,9 +38,9 @@ end;
 
 function DefaultUiFontSettings: TUiFontSettings;
 begin
-  Result.Panel := DefaultFontSpec('Segoe UI', 12);
-  Result.Main := DefaultFontSpec('Segoe UI', 11);
-  Result.Dialog := DefaultFontSpec('Segoe UI', 11);
+  Result.Panel := DefaultFontSpec('Microsoft Sans Serif', 8, True);
+  Result.Main := DefaultFontSpec('Microsoft Sans Serif', 8, True);
+  Result.Dialog := DefaultFontSpec('Microsoft Sans Serif', 8);
   Result.UseDpi := False;
   Result.Dpi := 96;
   Result.FitDialogs := True;
