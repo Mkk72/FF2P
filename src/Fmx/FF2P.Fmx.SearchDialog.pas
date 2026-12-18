@@ -522,8 +522,7 @@ begin
   if Assigned(OnlySelectedBox) then
   begin
     OnlySelectedBox.Enabled := Length(FSelectedPaths) > 0;
-    if Length(FSelectedPaths) = 0 then
-      OnlySelectedBox.IsChecked := False;
+    OnlySelectedBox.IsChecked := Length(FSelectedPaths) > 0;
   end;
 end;
 

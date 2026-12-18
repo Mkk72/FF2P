@@ -1,7 +1,7 @@
 object ViewerSearchForm: TViewerSearchForm
   Caption = 'Search'
-  ClientWidth = 430.000000000000000000
-  ClientHeight = 190.000000000000000000
+  ClientWidth = 430
+  ClientHeight = 190
   Position = ScreenCenter
   object Layout: TLayout
     Align = Client

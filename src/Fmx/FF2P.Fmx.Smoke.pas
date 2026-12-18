@@ -96,6 +96,7 @@ uses
   FF2P.Fmx.BookmarkEditPane,
   FF2P.Fmx.BookmarkSourcePane,
   FF2P.Fmx.ViewerForm,
+  FF2P.Fmx.ViewerSearchForm,
   FF2P.Fmx.FileDrag,
   FF2P.Presentation.FileDrag,
   FF2P.Fmx.SplitHorizontal,
@@ -3447,6 +3448,12 @@ begin
   Dialog := TSearchForm.Create(nil);
   try
     Dialog.Attach(ARoot, TWindowsLocationNavigator.Create, JobsPort, nil);
+    Dialog.SetSelectedPaths([First.Location.Path]);
+    Check(Dialog.OnlySelectedBox.Enabled and Dialog.OnlySelectedBox.IsChecked,
+      'search dialog defaults to only selected files when a selection exists');
+    Dialog.SetSelectedPaths(nil);
+    Check(not Dialog.OnlySelectedBox.Enabled and not Dialog.OnlySelectedBox.IsChecked,
+      'search dialog searches all files when nothing is selected');
     Launcher := TSearchResultLauncherFixture.Create;
     LaunchPort := Launcher;
     Cursor :=
@@ -3513,7 +3520,7 @@ begin
   finally
     Dialog.Free;
   end;
-  WriteSmokeLine('Live Search Dialog Tests Found: 8; Passed: 8');
+  WriteSmokeLine('Live Search Dialog Tests Found: 9; Passed: 9');
 end;
 
 function SearchHistoryRowFits(ATabs, ALabel, AEdit, AButton: TControl): Boolean;
@@ -4343,6 +4350,7 @@ var
   SearchOptions: TContentSearchOptions;
   Key: Word;
   KeyChar: WideChar;
+  SearchDialog: TViewerSearchForm;
 begin
   Root := TPath.Combine(ASmokeRoot, 'viewer form');
   TDirectory.CreateDirectory(Root);
@@ -4355,6 +4363,7 @@ begin
       (Viewer.CloseButton.Width <= 70) and (Viewer.PreviousButton.Width <= 70),
       'internal viewer toolbar uses compact buttons');
     Check(Viewer.ContentMemo.Text = 'hello', 'internal viewer form shows text');
+    Check(Viewer.SearchButton.Visible, 'internal viewer text mode offers a search button');
     Viewer.ModeButtonClick(Viewer.ModeButton);
     Check(Pos('68 65 6C 6C 6F', Viewer.ContentMemo.Text) > 0,
       'internal viewer form switches to hexadecimal mode');
@@ -4391,6 +4400,13 @@ begin
   finally
     Viewer.Free;
   end;
+  SearchDialog := TViewerSearchForm.Create(nil);
+  try
+    SearchDialog.Attach(nil, 'needle', False, False, False, False, False);
+    Check(SearchDialog.SearchText = 'needle', 'viewer search dialog loads its query');
+  finally
+    SearchDialog.Free;
+  end;
   ImagePath := TPath.Combine(Root, 'sample.png');
   Bitmap := FMX.Graphics.TBitmap.Create(4, 4);
   Surface := TBitmapSurface.Create;
@@ -4416,10 +4432,11 @@ begin
       Viewer.ContentImage.Visible and not Viewer.ContentMemo.Visible and
       (Viewer.ContentImage.Bitmap.Width = 4),
       'internal viewer shows PNG images');
+    Check(not Viewer.SearchButton.Visible, 'image viewer hides the text search button');
   finally
     Viewer.Free;
   end;
-  WriteSmokeLine('Internal Viewer FMX Tests Found: 7; Passed: 7');
+  WriteSmokeLine('Internal Viewer FMX Tests Found: 8; Passed: 8');
 end;
 
 procedure TToolbarDialogProbe.Respond(Sender: TObject);

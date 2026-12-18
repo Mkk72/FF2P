@@ -28,6 +28,17 @@ object ViewerForm: TViewerForm
       Text = 'Close'
       OnClick = CloseClick
     end
+    object SearchButton: TButton
+      Align = Right
+      Size.Width = 68.000000000000000000
+      Size.Height = 24.000000000000000000
+      Size.PlatformDefault = False
+      StyledSettings = [Family, Style]
+      TextSettings.Font.Size = 11.000000000000000000
+      Margins.Right = 4.000000000000000000
+      Text = 'Search'
+      OnClick = SearchClick
+    end
     object NextButton: TButton
       Align = Right
       Size.Width = 58.000000000000000000

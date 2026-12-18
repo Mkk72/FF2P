@@ -29,6 +29,7 @@ type
   TViewerForm = class(TForm)
     TopBar: TLayout;
     CloseButton: TButton;
+    SearchButton: TButton;
     NextButton: TButton;
     PreviousButton: TButton;
     ModeButton: TButton;
@@ -44,6 +45,7 @@ type
     procedure PreviousClick(Sender: TObject);
     procedure NextClick(Sender: TObject);
     procedure CloseClick(Sender: TObject);
+    procedure SearchClick(Sender: TObject);
   private
     FViewer: TFileViewer;
     FLanguage: IUiLanguage;
@@ -118,6 +120,7 @@ begin
   CloseButton.Text := UiText(FLanguage, 'viewer.close', 'Close');
   PreviousButton.Text := UiText(FLanguage, 'viewer.previous', 'Previous');
   NextButton.Text := UiText(FLanguage, 'viewer.next', 'Next');
+  SearchButton.Text := UiText(FLanguage, 'viewer.search.button', 'Search');
   FillEncodingItems;
   if Assigned(FViewer) then
   begin
@@ -159,6 +162,7 @@ begin
   EncodingCombo.Visible := FKind = vfkText;
   PreviousButton.Visible := FKind in [vfkText, vfkPdf, vfkDjVu];
   NextButton.Visible := FKind in [vfkText, vfkPdf, vfkDjVu];
+  SearchButton.Visible := FKind = vfkText;
   try
     case FKind of
       vfkText:
@@ -509,6 +513,11 @@ end;
 procedure TViewerForm.CloseClick(Sender: TObject);
 begin
   Close;
+end;
+
+procedure TViewerForm.SearchClick(Sender: TObject);
+begin
+  OpenSearchDialog;
 end;
 
 procedure TViewerForm.ViewerClose(Sender: TObject; var Action: TCloseAction);
