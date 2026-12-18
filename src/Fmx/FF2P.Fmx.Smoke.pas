@@ -12,6 +12,7 @@ uses
   FMX.ComboEdit,
   FMX.Menus,
   FMX.Graphics,
+  FMX.Surfaces,
   FMX.Objects,
   FMX.Grid,
   System.Rtti,
@@ -4292,8 +4293,12 @@ end;
 
 procedure RunViewerFormSmoke(AForm: TWorkspaceForm; const ASmokeRoot: string);
 var
-  Root, Path: string;
+  Root, Path, ImagePath: string;
   Viewer: TViewerForm;
+  Bitmap: FMX.Graphics.TBitmap;
+  Surface: TBitmapSurface;
+  Stream: TMemoryStream;
+  Bytes: TBytes;
 begin
   Root := TPath.Combine(ASmokeRoot, 'viewer form');
   TDirectory.CreateDirectory(Root);
@@ -4321,7 +4326,35 @@ begin
   finally
     Viewer.Free;
   end;
-  WriteSmokeLine('Internal Viewer FMX Tests Found: 5; Passed: 5');
+  ImagePath := TPath.Combine(Root, 'sample.png');
+  Bitmap := FMX.Graphics.TBitmap.Create(4, 4);
+  Surface := TBitmapSurface.Create;
+  Stream := TMemoryStream.Create;
+  try
+    Bitmap.Clear(TAlphaColors.Red);
+    Surface.Assign(Bitmap);
+    if not TBitmapCodecManager.SaveToStream(Stream, Surface, '.png') then
+      raise Exception.Create('FAIL: could not encode viewer image fixture');
+    SetLength(Bytes, Stream.Size);
+    Stream.Position := 0;
+    if Length(Bytes) > 0 then
+      Stream.ReadBuffer(Bytes[0], Length(Bytes));
+    TFile.WriteAllBytes(ImagePath, Bytes);
+  finally
+    Stream.Free;
+    Surface.Free;
+    Bitmap.Free;
+  end;
+  Viewer := TViewerForm.Create(Application);
+  try
+    Check(Viewer.Attach(nil, ImagePath, ImagePath) and
+      Viewer.ContentImage.Visible and not Viewer.ContentMemo.Visible and
+      (Viewer.ContentImage.Bitmap.Width = 4),
+      'internal viewer shows PNG images');
+  finally
+    Viewer.Free;
+  end;
+  WriteSmokeLine('Internal Viewer FMX Tests Found: 6; Passed: 6');
 end;
 
 procedure TToolbarDialogProbe.Respond(Sender: TObject);

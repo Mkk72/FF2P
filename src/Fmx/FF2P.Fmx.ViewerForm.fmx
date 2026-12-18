@@ -100,4 +100,16 @@ object ViewerForm: TViewerForm
     ReadOnly = True
     Text = ''
   end
+  object ContentImage: TImage
+    Align = Client
+    Margins.Left = 4.000000000000000000
+    Margins.Top = 4.000000000000000000
+    Margins.Right = 4.000000000000000000
+    Margins.Bottom = 4.000000000000000000
+    Size.Width = 900.000000000000000000
+    Size.Height = 588.000000000000000000
+    Size.PlatformDefault = False
+    WrapMode = Fit
+    Visible = False
+  end
 end

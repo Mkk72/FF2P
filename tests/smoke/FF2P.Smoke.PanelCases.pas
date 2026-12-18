@@ -2801,7 +2801,8 @@ begin
       Viewer.Free;
     end;
     Check(IsInternalViewerSupported('sample.txt') and
-      not IsInternalViewerSupported('photo.png') and
+      IsInternalViewerSupported('photo.png') and
+      IsInternalViewerSupported('document.pdf') and
       not IsInternalViewerSupported('tool.exe'),
       'internal viewer selects only supported formats');
     TFile.WriteAllText(TPath.Combine(Root, 'README'), 'readme', TEncoding.ASCII);

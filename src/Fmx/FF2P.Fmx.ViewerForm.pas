@@ -16,7 +16,9 @@ uses
   FMX.ListBox,
   FMX.Memo,
   FMX.Graphics,
+  FMX.Objects,
   FF2P.Core.Lister,
+  FF2P.Windows.Pdfium,
   FF2P.Presentation.Language;
 
 type
@@ -30,6 +32,7 @@ type
     FileLabel: TLabel;
     StatusLabel: TLabel;
     ContentMemo: TMemo;
+    ContentImage: TImage;
     procedure ViewerClose(Sender: TObject; var Action: TCloseAction);
     procedure ViewerKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar; Shift: TShiftState);
     procedure ModeButtonClick(Sender: TObject);
@@ -43,8 +46,12 @@ type
     FDisplayPath: string;
     FOffset, FNextOffset: Int64;
     FErrorText: string;
+    FKind: TViewerFileKind;
+    FPdf: TWindowsPdfiumDocument;
+    FPdfPage: Integer;
     procedure ApplyLanguage;
     procedure LoadPage(AOffset: Int64);
+    procedure RenderPdfPage(AIndex: Integer);
     procedure FillEncodingItems;
   public
     constructor Create(AOwner: TComponent); override;
@@ -68,6 +75,7 @@ end;
 destructor TViewerForm.Destroy;
 begin
   FViewer.Free;
+  FPdf.Free;
   inherited;
 end;
 
@@ -113,24 +121,102 @@ begin
   FLanguage := ALanguage;
   FDisplayPath := ADisplayPath;
   FViewer.Free;
-  FViewer := TFileViewer.Create(AFilePath);
+  FViewer := nil;
+  FPdf.Free;
+  FPdf := nil;
+  FPdfPage := 0;
+  FKind := ViewerFileKind(AFilePath);
   FileLabel.Text := ADisplayPath;
   EncodingCombo.ItemIndex := 0;
+  ContentMemo.Text := '';
+  ContentImage.Bitmap.SetSize(0, 0);
   ApplyLanguage;
-  EncodingCombo.ItemIndex := ViewerEncodingIndex(veAuto);
-  ContentMemo.TextSettings.Font.Family := 'Consolas';
+  ModeButton.Visible := FKind = vfkText;
+  EncodingCombo.Visible := FKind = vfkText;
+  PreviousButton.Visible := FKind in [vfkText, vfkPdf];
+  NextButton.Visible := FKind in [vfkText, vfkPdf];
   try
-    LoadPage(0);
-    Result := FErrorText = '';
+    case FKind of
+      vfkText:
+        begin
+          FViewer := TFileViewer.Create(AFilePath);
+          EncodingCombo.ItemIndex := ViewerEncodingIndex(veAuto);
+          ContentMemo.TextSettings.Font.Family := 'Consolas';
+          ContentMemo.Visible := True;
+          ContentImage.Visible := False;
+          LoadPage(0);
+          Result := FErrorText = '';
+        end;
+      vfkImage:
+        begin
+          ContentImage.Bitmap.LoadFromFile(AFilePath);
+          ContentImage.WrapMode := TImageWrapMode.Fit;
+          ContentImage.Visible := True;
+          ContentMemo.Visible := False;
+          PreviousButton.Enabled := False;
+          NextButton.Enabled := False;
+          StatusLabel.Text := Format(UiText(FLanguage, 'viewer.image.status',
+            'Image %d x %d'), [ContentImage.Bitmap.Width, ContentImage.Bitmap.Height]);
+          Result := True;
+        end;
+      vfkPdf:
+        begin
+          FPdf := TWindowsPdfiumDocument.Create(AFilePath);
+          ContentImage.Visible := True;
+          ContentMemo.Visible := False;
+          RenderPdfPage(0);
+          Result := FErrorText = '';
+        end;
+    else
+      FErrorText := UiText(FLanguage, 'viewer.unsupported', 'Unsupported format');
+    end;
   except
     on Error: Exception do
     begin
       FErrorText := Error.Message;
       StatusLabel.Text := FErrorText;
+      Result := False;
     end;
   end;
-  if not Result then
-    FileLabel.Text := ADisplayPath;
+  FileLabel.Text := ADisplayPath;
+end;
+
+procedure TViewerForm.RenderPdfPage(AIndex: Integer);
+var
+  Data: TBitmapData;
+  Rendered: TPdfRenderResult;
+  MaxWidth, MaxHeight, Row: Integer;
+begin
+  FErrorText := '';
+  if not Assigned(FPdf) then
+    Exit;
+  MaxWidth := Round(ContentImage.Width);
+  MaxHeight := Round(ContentImage.Height);
+  if MaxWidth < 32 then
+    MaxWidth := 1600;
+  if MaxHeight < 32 then
+    MaxHeight := 1200;
+  if not FPdf.RenderPage(AIndex, MaxWidth, MaxHeight, Rendered) then
+  begin
+    FErrorText := UiText(FLanguage, 'viewer.pdf.render_failed',
+      'Could not render PDF page');
+    StatusLabel.Text := FErrorText;
+    Exit;
+  end;
+  ContentImage.Bitmap.SetSize(Rendered.Width, Rendered.Height);
+  if ContentImage.Bitmap.Map(TMapAccess.Write, Data) then
+    try
+      for Row := 0 to Rendered.Height - 1 do
+        Move(Rendered.Pixels[Row * Rendered.Width * 4],
+          Data.GetScanline(Row)^, Rendered.Width * 4);
+    finally
+      ContentImage.Bitmap.Unmap(Data);
+    end;
+  FPdfPage := AIndex;
+  PreviousButton.Enabled := FPdfPage > 0;
+  NextButton.Enabled := FPdfPage + 1 < FPdf.PageCount;
+  StatusLabel.Text := Format(UiText(FLanguage, 'viewer.pdf.status',
+    'Page %d of %d'), [FPdfPage + 1, FPdf.PageCount]);
 end;
 
 procedure TViewerForm.LoadPage(AOffset: Int64);
@@ -165,7 +251,7 @@ end;
 
 procedure TViewerForm.ModeButtonClick(Sender: TObject);
 begin
-  if not Assigned(FViewer) then
+  if (FKind <> vfkText) or not Assigned(FViewer) then
     Exit;
   if FViewer.Mode = vmText then
     FViewer.Mode := vmHex
@@ -180,7 +266,7 @@ end;
 
 procedure TViewerForm.EncodingChange(Sender: TObject);
 begin
-  if not Assigned(FViewer) or (EncodingCombo.ItemIndex < 0) then
+  if (FKind <> vfkText) or not Assigned(FViewer) or (EncodingCombo.ItemIndex < 0) then
     Exit;
   FViewer.Encoding := ViewerEncodingFromIndex(EncodingCombo.ItemIndex);
   LoadPage(0);
@@ -188,12 +274,24 @@ end;
 
 procedure TViewerForm.PreviousClick(Sender: TObject);
 begin
+  if FKind = vfkPdf then
+  begin
+    if Assigned(FPdf) and (FPdfPage > 0) then
+      RenderPdfPage(FPdfPage - 1);
+    Exit;
+  end;
   if Assigned(FViewer) and (FOffset > 0) then
     LoadPage(Max(0, FOffset - FViewer.PageSize));
 end;
 
 procedure TViewerForm.NextClick(Sender: TObject);
 begin
+  if FKind = vfkPdf then
+  begin
+    if Assigned(FPdf) and (FPdfPage + 1 < FPdf.PageCount) then
+      RenderPdfPage(FPdfPage + 1);
+    Exit;
+  end;
   if Assigned(FViewer) and (FNextOffset > FOffset) then
     LoadPage(FNextOffset);
 end;

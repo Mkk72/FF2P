@@ -9,6 +9,7 @@ uses
 type
   TViewerMode = (vmText, vmHex);
   TViewerEncoding = (veAuto, veUtf8, veAnsi, veUtf16Le, veUtf16Be);
+  TViewerFileKind = (vfkText, vfkImage, vfkPdf, vfkUnsupported);
 
   TViewerPage = record
     Content: string;
@@ -41,6 +42,7 @@ function ViewerEncodingFromIndex(AIndex: Integer): TViewerEncoding;
 function ViewerEncodingIndex(AEncoding: TViewerEncoding): Integer;
 function ViewerModeFromIndex(AIndex: Integer): TViewerMode;
 function ViewerModeIndex(AMode: TViewerMode): Integer;
+function ViewerFileKind(const AFileName: string): TViewerFileKind;
 function IsInternalViewerSupported(const AFileName: string): Boolean;
 
 implementation
@@ -60,6 +62,9 @@ const
     '.docx|.xls|.xlsx|.ppt|.pptx|.zip|.rar|.7z|.tar|.gz|.bz2|.xz|.cab|' +
     '.iso|.exe|.dll|.sys|.com|.msi|.mp3|.wav|.ogg|.flac|.mp4|.avi|.mkv|' +
     '.mov|.wmv|.ttf|.otf|.woff|.woff2|';
+  ImageViewerExtensions =
+    '|.png|.jpg|.jpeg|.bmp|.gif|.tif|.tiff|.webp|.ico|';
+  PdfViewerExtensions = '|.pdf|';
 
 function ViewerEncodingFromIndex(AIndex: Integer): TViewerEncoding;
 begin
@@ -132,17 +137,32 @@ begin
 end;
 
 function IsInternalViewerSupported(const AFileName: string): Boolean;
+begin
+  Result := ViewerFileKind(AFileName) <> vfkUnsupported;
+end;
+
+function ViewerFileKind(const AFileName: string): TViewerFileKind;
 var
   Extension: string;
 begin
   Extension := LowerCase(ExtractFileExt(AFileName));
+  if Pos('|' + Extension + '|', ImageViewerExtensions) > 0 then
+    Exit(vfkImage);
+  if Pos('|' + Extension + '|', PdfViewerExtensions) > 0 then
+    Exit(vfkPdf);
   if Extension = '' then
-    Exit(IsLikelyTextFile(AFileName));
+  begin
+    if IsLikelyTextFile(AFileName) then
+      Exit(vfkText);
+    Exit(vfkUnsupported);
+  end;
   if Pos('|' + Extension + '|', TextViewerExtensions) > 0 then
-    Exit(True);
+    Exit(vfkText);
   if Pos('|' + Extension + '|', BinaryViewerExtensions) > 0 then
-    Exit(False);
-  Result := IsLikelyTextFile(AFileName);
+    Exit(vfkUnsupported);
+  if IsLikelyTextFile(AFileName) then
+    Exit(vfkText);
+  Result := vfkUnsupported;
 end;
 
 constructor TFileViewer.Create(const AFileName: string);

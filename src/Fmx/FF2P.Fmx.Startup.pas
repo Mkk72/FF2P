@@ -476,39 +476,47 @@ begin
         Viewer: TViewerForm;
         ViewerSettings: TExternalProgramSettings;
         LaunchOutcome: TOperationOutcome;
+        InternalError: string;
       begin
         AError := '';
         Viewer := nil;
-        try
-          ViewerSettings := LoadExternalProgramSettings(ASettingsName);
-          if (not ViewerSettings.InternalViewer) or
-            (not IsInternalViewerSupported(ALocalPath)) then
-          begin
-            LaunchOutcome := Launcher.Launch(ViewerSettings.Viewer,
-              LocalLocation(ALocalPath));
-            if LaunchOutcome.Status <> osSucceeded then
-              AError := LaunchOutcome.MessageText;
-            Exit(LaunchOutcome.Status = osSucceeded);
-          end;
-          Viewer := TViewerForm.Create(Application);
-          if not Viewer.Attach(ALanguage, ALocalPath, ADisplayPath) then
-          begin
-            AError := Viewer.ErrorText;
-            if AError = '' then
-              AError := UiText(ALanguage, 'viewer.cannot_open', 'Cannot open file');
+        InternalError := '';
+        ViewerSettings := LoadExternalProgramSettings(ASettingsName);
+        if ViewerSettings.InternalViewer and
+          IsInternalViewerSupported(ALocalPath) then
+        begin
+          try
+            Viewer := TViewerForm.Create(Application);
+            if Viewer.Attach(ALanguage, ALocalPath, ADisplayPath) then
+            begin
+              Viewer.Show;
+              Exit(True);
+            end;
+            InternalError := Viewer.ErrorText;
             Viewer.Free;
-            Exit(False);
-          end;
-          Viewer.Show;
-          Result := True;
-        except
-          on Error: Exception do
-          begin
-            Viewer.Free;
-            AError := Error.Message;
-            Result := False;
+            Viewer := nil;
+          except
+            on Error: Exception do
+            begin
+              Viewer.Free;
+              Viewer := nil;
+              InternalError := Error.Message;
+            end;
           end;
         end;
+        LaunchOutcome := Launcher.Launch(ViewerSettings.Viewer,
+          LocalLocation(ALocalPath));
+        if LaunchOutcome.Status = osSucceeded then
+          Exit(True);
+        AError := LaunchOutcome.MessageText;
+        if InternalError <> '' then
+        begin
+          if AError <> '' then
+            AError := InternalError + '; ' + AError
+          else
+            AError := InternalError;
+        end;
+        Result := False;
       end, MessageText));
   AActions.RegisterCommand(EditFileCommandId,
     TExternalProgramAction.CreateDynamic(AHost.TryCursorEntry, Launcher,

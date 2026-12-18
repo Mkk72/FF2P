@@ -22,6 +22,7 @@ uses
   FF2P.Core.Lister in 'src\Core\FF2P.Core.Lister.pas',
   FF2P.Windows.Archives in 'src\Platform\Windows\FF2P.Windows.Archives.pas',
   FF2P.Windows.ArchiveFileSystem in 'src\Platform\Windows\FF2P.Windows.ArchiveFileSystem.pas',
+  FF2P.Windows.Pdfium in 'src\Platform\Windows\FF2P.Windows.Pdfium.pas',
   FF2P.Windows.DirectoryWatch in 'src\Platform\Windows\FF2P.Windows.DirectoryWatch.pas',
   FF2P.Windows.FileCopy in 'src\Platform\Windows\FF2P.Windows.FileCopy.pas',
   FF2P.Windows.ShellContextMenu in 'src\Platform\Windows\FF2P.Windows.ShellContextMenu.pas',
