@@ -1766,10 +1766,15 @@ begin
       Applied.RowHeight := 28;
       Applied.ColumnsPaddingTop := 4;
       Applied.ColumnsPaddingBottom := 5;
+      Applied.CursorBorderColor := $FF445566;
+      Applied.CursorBorderWidth := 2;
       SaveFilePanelAppearance(FileName, Applied);
       Applied := LoadFilePanelAppearance(FileName);
       Check((Applied.RowHeight = 28) and (Applied.ColumnsPaddingTop = 4) and
-        (Applied.ColumnsPaddingBottom = 5) and (Applied.MarkColor = Initial.MarkColor),
+        (Applied.ColumnsPaddingBottom = 5) and
+        (Applied.MarkColor = Initial.MarkColor) and
+        (Applied.CursorBorderColor = $FF445566) and
+        (Applied.CursorBorderWidth = 2),
         'font spacing round-trips through ff2p.ini');
       ChangedFonts := InitialFonts;
       ChangedFonts.Main.Name := 'Consolas';

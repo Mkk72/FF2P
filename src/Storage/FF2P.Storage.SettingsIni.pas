@@ -704,6 +704,8 @@ begin
     EnsureSetting(Ini, FileSection, 'ColumnsPaddingBottom', IntToStr(Result.ColumnsPaddingBottom));
     EnsureSetting(Ini, FileSection, 'MarkColor', '#' + IntToHex(Result.MarkColor, 8));
     EnsureSetting(Ini, FileSection, 'CursorColor', '#' + IntToHex(Result.CursorColor, 8));
+    EnsureSetting(Ini, FileSection, 'CursorBorderColor', '#' + IntToHex(Result.CursorBorderColor, 8));
+    EnsureSetting(Ini, FileSection, 'CursorBorderWidth', IntToStr(Result.CursorBorderWidth));
     EnsureSetting(Ini, FileSection, 'SelectedTextColor', '#' + IntToHex(Result.SelectedTextColor, 8));
     EnsureSetting(Ini, FileSection, 'SelectedTextBold', BoolToStr(Result.SelectedTextBold, True));
     EnsureSetting(Ini, FileSection, 'HeaderActiveColor', '#' + IntToHex(Result.HeaderActiveColor, 8));
@@ -714,6 +716,10 @@ begin
     Result.ColumnsPaddingBottom := EnsureRange(Ini.ReadInteger(FileSection, 'ColumnsPaddingBottom', Result.ColumnsPaddingBottom), 0, 32);
     Result.MarkColor := ReadColor(Ini, FileSection, 'MarkColor', Result.MarkColor);
     Result.CursorColor := ReadColor(Ini, FileSection, 'CursorColor', Result.CursorColor);
+    Result.CursorBorderColor := ReadColor(Ini, FileSection, 'CursorBorderColor',
+      Result.CursorBorderColor);
+    Result.CursorBorderWidth := EnsureRange(Ini.ReadInteger(FileSection,
+      'CursorBorderWidth', Result.CursorBorderWidth), 0, 8);
     Result.SelectedTextColor := ReadColor(Ini, FileSection, 'SelectedTextColor', Result.SelectedTextColor);
     Result.SelectedTextBold := Ini.ReadBool(FileSection, 'SelectedTextBold', Result.SelectedTextBold);
     Result.HeaderActiveColor := ReadColor(Ini, FileSection, 'HeaderActiveColor', Result.HeaderActiveColor);
@@ -734,6 +740,10 @@ begin
     Ini.WriteInteger(FileSection, 'ColumnsPaddingBottom', AAppearance.ColumnsPaddingBottom);
     Ini.WriteString(FileSection, 'MarkColor', '#' + IntToHex(AAppearance.MarkColor, 8));
     Ini.WriteString(FileSection, 'CursorColor', '#' + IntToHex(AAppearance.CursorColor, 8));
+    Ini.WriteString(FileSection, 'CursorBorderColor', '#' +
+      IntToHex(AAppearance.CursorBorderColor, 8));
+    Ini.WriteInteger(FileSection, 'CursorBorderWidth',
+      EnsureRange(AAppearance.CursorBorderWidth, 0, 8));
     Ini.WriteString(FileSection, 'SelectedTextColor', '#' +
       IntToHex(AAppearance.SelectedTextColor, 8));
     Ini.WriteBool(FileSection, 'SelectedTextBold', AAppearance.SelectedTextBold);

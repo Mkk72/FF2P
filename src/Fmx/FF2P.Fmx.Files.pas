@@ -886,7 +886,10 @@ begin
   begin
     BaseBackground := FDetails[Row].Background;
     if (BaseBackground and $FF000000) = 0 then
-      BaseBackground := AppTheme.Surface;
+      if Odd(Row) then
+        BaseBackground := AppTheme.SubtleSurface
+      else
+        BaseBackground := AppTheme.Surface;
     Background := DimmedCursorColor(FAppearance.CursorColor, BaseBackground);
   end
   else
@@ -919,6 +922,31 @@ begin
     ACanvas.Font.Style := ACanvas.Font.Style - [TFontStyle.fsBold];
 end;
 
+procedure DrawCursorBorder(ACanvas: TCanvas; const AColumn: TColumn;
+  const ABounds: TRectF; const AAppearance: TFilePanelAppearance;
+  AColumnCount: Integer);
+var
+  Width: Integer;
+  Edge: TAlphaColor;
+begin
+  Width := AAppearance.CursorBorderWidth;
+  Edge := TAlphaColor(AAppearance.CursorBorderColor);
+  if (Width <= 0) or ((Edge and $FF000000) = 0) or (AColumn.Index < 0) then
+    Exit;
+  ACanvas.Fill.Kind := TBrushKind.Solid;
+  ACanvas.Fill.Color := Edge;
+  ACanvas.FillRect(RectF(ABounds.Left, ABounds.Top, ABounds.Right,
+    ABounds.Top + Width), 0, 0, [], 1);
+  ACanvas.FillRect(RectF(ABounds.Left, ABounds.Bottom - Width,
+    ABounds.Right, ABounds.Bottom), 0, 0, [], 1);
+  if AColumn.Index = 0 then
+    ACanvas.FillRect(RectF(ABounds.Left, ABounds.Top, ABounds.Left + Width,
+      ABounds.Bottom), 0, 0, [], 1);
+  if AColumn.Index >= AColumnCount - 1 then
+    ACanvas.FillRect(RectF(ABounds.Right - Width, ABounds.Top,
+      ABounds.Right, ABounds.Bottom), 0, 0, [], 1);
+end;
+
 procedure TFilePanelFrame.GridCellDraw(Sender: TObject; const Canvas: TCanvas; const Column: TColumn;
   const Bounds: TRectF; const Row: Integer; const Value: TValue; const State: TGridDrawStates);
 var
@@ -936,8 +964,6 @@ begin
   if (Row < 0) or (Row >= Length(FDetails)) then
     Exit;
   Marked := (Row < Length(FMarks)) and FMarks[Row];
-  CursorActive := (not Assigned(FPresenter)) or FPresenter.IsActive;
-  InactiveCursor := (Row = FCursor) and not CursorActive;
   Spec := FontSpecForFile(GetCurrentUiFonts, FDetails[Row].Extension,
     FDetails[Row].IsFolder);
   if Spec.Color <> 0 then
@@ -945,29 +971,41 @@ begin
   else
     TextColor := TAlphaColors.Black;
   Text := Value.ToString;
-  BaseBackground := FDetails[Row].Background;
-  if (BaseBackground and $FF000000) = 0 then
-    BaseBackground := AppTheme.Surface;
-  if InactiveCursor and not Marked then
-    Background := DimmedCursorColor(FAppearance.CursorColor, BaseBackground)
-  else
+  if Row = FCursor then
   begin
-    Background := FileRowBackground(FDetails[Row].Background, Marked,
-      (Row = FCursor) and CursorActive, FAppearance);
-    if Background = 0 then
-      if Odd(Row) then
-        Background := AppTheme.SubtleSurface
-      else
-        Background := AppTheme.Surface;
+    CursorActive := (not Assigned(FPresenter)) or FPresenter.IsActive;
+    InactiveCursor := not CursorActive;
+    BaseBackground := FDetails[Row].Background;
+    if (BaseBackground and $FF000000) = 0 then
+      BaseBackground := AppTheme.Surface;
+    if InactiveCursor and not Marked then
+      Background := DimmedCursorColor(FAppearance.CursorColor, BaseBackground)
+    else
+    begin
+      Background := FileRowBackground(FDetails[Row].Background, Marked,
+        CursorActive, FAppearance);
+      if Background = 0 then
+        if Odd(Row) then
+          Background := AppTheme.SubtleSurface
+        else
+          Background := AppTheme.Surface;
+    end;
+    FillBounds := Bounds;
+    if Row = FCursor then
+      FillBounds.Inflate(3, 3);
+    Saved := Canvas.SaveState;
+    try
+      Canvas.Fill.Kind := TBrushKind.Solid;
+      Canvas.Fill.Color := BaseBackground;
+      Canvas.FillRect(FillBounds, 0, 0, [], 1);
+      Canvas.Fill.Color := Background;
+      Canvas.FillRect(FillBounds, 0, 0, [], 1);
+    finally
+      Canvas.RestoreState(Saved);
+    end;
   end;
-  FillBounds := Bounds;
-  if InactiveCursor and not Marked then
-    FillBounds.Inflate(3, 3);
   Saved := Canvas.SaveState;
   try
-    Canvas.Fill.Kind := TBrushKind.Solid;
-    Canvas.Fill.Color := Background;
-    Canvas.FillRect(FillBounds, 0, 0, [], 1);
     if Text <> '' then
     begin
       if Marked then
@@ -990,6 +1028,9 @@ begin
   finally
     Canvas.RestoreState(Saved);
   end;
+  if Row = FCursor then
+    DrawCursorBorder(Canvas, Column, Bounds, FAppearance,
+      DetailGrid.ColumnCount);
   if Column <> NameColumn then
     Exit;
   if Marked then

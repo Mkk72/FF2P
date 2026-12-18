@@ -701,6 +701,15 @@ object SettingsForm: TSettingsForm
                   Text = 'Change font...'
                   OnClick = FontTargetChangeClick
                 end
+                object FontTargetColorBox: TComboColorBox
+                  Align = Left
+                  Size.Width = 140.000000000000000000
+                  Size.Height = 30.000000000000000000
+                  Size.PlatformDefault = False
+                  Margins.Left = 8.000000000000000000
+                  UseAlpha = True
+                  OnChange = FontTargetColorChange
+                end
               end
               object FontTargetPreview: TLabel
                 Align = Top
@@ -770,6 +779,30 @@ object SettingsForm: TSettingsForm
                   Size.PlatformDefault = False
                   Text = 'Remove'
                   OnClick = FontRuleRemoveClick
+                end
+              end
+              object FontRuleColorRow: TLayout
+                Align = Top
+                Size.Height = 34.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 4.000000000000000000
+                object FontRuleColorLabel: TLabel
+                  Align = Client
+                  StyledSettings = [Family, Style]
+                  TextSettings.Font.Size = 12.000000000000000000
+                  TextSettings.FontColor = xFF1F2D48
+                  TextSettings.VertAlign = Center
+                  Text = 'Rule font color'
+                end
+                object FontRuleColorBox: TComboColorBox
+                  Align = Right
+                  Size.Width = 160.000000000000000000
+                  Size.Height = 28.000000000000000000
+                  Size.PlatformDefault = False
+                  Margins.Top = 3.000000000000000000
+                  Margins.Bottom = 3.000000000000000000
+                  UseAlpha = True
+                  OnChange = FontRuleColorChange
                 end
               end
               object FontRuleHint: TLabel
@@ -1180,25 +1213,16 @@ object SettingsForm: TSettingsForm
                   TextSettings.VertAlign = Center
                   Text = 'Marked row background'
                 end
-                object MarkColorEdit: TEdit
+                object MarkColorBox: TComboColorBox
                   Align = Right
-                  Size.Width = 122.000000000000000000
+                  Size.Width = 160.000000000000000000
+                  Size.Height = 28.000000000000000000
                   Size.PlatformDefault = False
-                  Margins.Top = 3.000000000000000000
-                  Margins.Bottom = 3.000000000000000000
+                  Margins.Top = 5.000000000000000000
+                  Margins.Bottom = 5.000000000000000000
+                  Color = xFFD8EBFF
+                  UseAlpha = True
                   OnChange = ColorsChange
-                end
-                object MarkColorPreview: TRectangle
-                  Align = Right
-                  Size.Width = 26.000000000000000000
-                  Size.PlatformDefault = False
-                  Margins.Top = 7.000000000000000000
-                  Margins.Right = 8.000000000000000000
-                  Margins.Bottom = 7.000000000000000000
-                  XRadius = 4.000000000000000000
-                  YRadius = 4.000000000000000000
-                  Fill.Color = xFFD8EBFF
-                  Stroke.Color = xFFD0D8E2
                 end
               end
               object CursorRow: TLayout
@@ -1214,25 +1238,66 @@ object SettingsForm: TSettingsForm
                   TextSettings.VertAlign = Center
                   Text = 'Cursor row background'
                 end
-                object CursorColorEdit: TEdit
+                object CursorColorBox: TComboColorBox
+                  Align = Right
+                  Size.Width = 160.000000000000000000
+                  Size.Height = 28.000000000000000000
+                  Size.PlatformDefault = False
+                  Margins.Top = 5.000000000000000000
+                  Margins.Bottom = 5.000000000000000000
+                  Color = xFF9BCDF7
+                  UseAlpha = True
+                  OnChange = ColorsChange
+                end
+              end
+              object CursorBorderRow: TLayout
+                Align = Top
+                Size.Height = 38.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 4.000000000000000000
+                object ColorCursorBorderLabel: TLabel
+                  Align = Client
+                  StyledSettings = [Family, Style]
+                  TextSettings.Font.Size = 12.000000000000000000
+                  TextSettings.FontColor = xFF1F2D48
+                  TextSettings.VertAlign = Center
+                  Text = 'Cursor border color'
+                end
+                object CursorBorderColorBox: TComboColorBox
+                  Align = Right
+                  Size.Width = 160.000000000000000000
+                  Size.Height = 28.000000000000000000
+                  Size.PlatformDefault = False
+                  Margins.Top = 5.000000000000000000
+                  Margins.Bottom = 5.000000000000000000
+                  Color = xFFB9D2EE
+                  UseAlpha = True
+                  OnChange = ColorsChange
+                end
+              end
+              object CursorBorderWidthRow: TLayout
+                Align = Top
+                Size.Height = 38.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 4.000000000000000000
+                object ColorCursorBorderWidthLabel: TLabel
+                  Align = Client
+                  StyledSettings = [Family, Style]
+                  TextSettings.Font.Size = 12.000000000000000000
+                  TextSettings.FontColor = xFF1F2D48
+                  TextSettings.VertAlign = Center
+                  Text = 'Cursor border width (px)'
+                end
+                object CursorBorderWidthBox: TNumberBox
                   Align = Right
                   Size.Width = 122.000000000000000000
                   Size.PlatformDefault = False
-                  Margins.Top = 3.000000000000000000
-                  Margins.Bottom = 3.000000000000000000
+                  Margins.Top = 5.000000000000000000
+                  Margins.Bottom = 5.000000000000000000
+                  Min = 0
+                  Max = 8
+                  ValueType = Integer
                   OnChange = ColorsChange
-                end
-                object CursorColorPreview: TRectangle
-                  Align = Right
-                  Size.Width = 26.000000000000000000
-                  Size.PlatformDefault = False
-                  Margins.Top = 7.000000000000000000
-                  Margins.Right = 8.000000000000000000
-                  Margins.Bottom = 7.000000000000000000
-                  XRadius = 4.000000000000000000
-                  YRadius = 4.000000000000000000
-                  Fill.Color = xFF9BCDF7
-                  Stroke.Color = xFFD0D8E2
                 end
               end
               object SelectedRow: TLayout
@@ -1248,25 +1313,16 @@ object SettingsForm: TSettingsForm
                   TextSettings.VertAlign = Center
                   Text = 'Marked row text color'
                 end
-                object SelectedColorEdit: TEdit
+                object SelectedColorBox: TComboColorBox
                   Align = Right
-                  Size.Width = 122.000000000000000000
+                  Size.Width = 160.000000000000000000
+                  Size.Height = 28.000000000000000000
                   Size.PlatformDefault = False
-                  Margins.Top = 3.000000000000000000
-                  Margins.Bottom = 3.000000000000000000
+                  Margins.Top = 5.000000000000000000
+                  Margins.Bottom = 5.000000000000000000
+                  Color = xFFFF0000
+                  UseAlpha = True
                   OnChange = ColorsChange
-                end
-                object SelectedColorPreview: TRectangle
-                  Align = Right
-                  Size.Width = 26.000000000000000000
-                  Size.PlatformDefault = False
-                  Margins.Top = 7.000000000000000000
-                  Margins.Right = 8.000000000000000000
-                  Margins.Bottom = 7.000000000000000000
-                  XRadius = 4.000000000000000000
-                  YRadius = 4.000000000000000000
-                  Fill.Color = xFFFF0000
-                  Stroke.Color = xFFD0D8E2
                 end
               end
               object SelectedBoldCheck: TCheckBox
@@ -1291,25 +1347,16 @@ object SettingsForm: TSettingsForm
                   TextSettings.VertAlign = Center
                   Text = 'Active panel header color'
                 end
-                object HeaderColorEdit: TEdit
+                object HeaderColorBox: TComboColorBox
                   Align = Right
-                  Size.Width = 122.000000000000000000
+                  Size.Width = 160.000000000000000000
+                  Size.Height = 28.000000000000000000
                   Size.PlatformDefault = False
-                  Margins.Top = 3.000000000000000000
-                  Margins.Bottom = 3.000000000000000000
+                  Margins.Top = 5.000000000000000000
+                  Margins.Bottom = 5.000000000000000000
+                  Color = xFFB9D2EE
+                  UseAlpha = True
                   OnChange = ColorsChange
-                end
-                object HeaderColorPreview: TRectangle
-                  Align = Right
-                  Size.Width = 26.000000000000000000
-                  Size.PlatformDefault = False
-                  Margins.Top = 7.000000000000000000
-                  Margins.Right = 8.000000000000000000
-                  Margins.Bottom = 7.000000000000000000
-                  XRadius = 4.000000000000000000
-                  YRadius = 4.000000000000000000
-                  Fill.Color = xFFB9D2EE
-                  Stroke.Color = xFFD0D8E2
                 end
               end
               object ColorHint: TLabel
@@ -1321,10 +1368,9 @@ object SettingsForm: TSettingsForm
                 TextSettings.Font.Size = 11.000000000000000000
                 TextSettings.FontColor = xFF6B7788
                 TextSettings.WordWrap = True
-                Text = 'Colors use #AARRGGBB (or #RRGGBB). Changes apply immediately.'
+                Text = 'Click a color swatch to choose color and transparency. Changes apply immediately.'
               end
-            end
-            object LanguagePage: TLayout
+            end            object LanguagePage: TLayout
               Align = Client
               Visible = False
               object LanguageGroup: TLabel

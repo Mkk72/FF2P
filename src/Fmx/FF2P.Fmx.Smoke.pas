@@ -2951,13 +2951,16 @@ begin
       (AppliedView.IconMode = fimPrograms) and AppliedView.ShowHidden,
       'icons page applies the chosen icon mode and keeps other view settings');
     Dialog.SelectSectionIndex(4);
-    Dialog.MarkColorEdit.Text := '#FF112233';
-    Dialog.ColorsChange(Dialog.MarkColorEdit);
-    Dialog.MarkColorEdit.Text := 'bad';
-    Dialog.ColorsChange(Dialog.MarkColorEdit);
-    Check(Dialog.ColorsPage.Visible and (ColorChanges = 1) and
-      (AppliedAppearance.MarkColor = $FF112233),
-      'colors page applies valid colors and ignores invalid values');
+    Dialog.MarkColorBox.Color := TAlphaColor($FF112233);
+    Dialog.ColorsChange(Dialog.MarkColorBox);
+    Dialog.CursorBorderColorBox.Color := TAlphaColor($FF445566);
+    Dialog.CursorBorderWidthBox.Value := 2;
+    Dialog.ColorsChange(Dialog.CursorBorderWidthBox);
+    Check(Dialog.ColorsPage.Visible and (ColorChanges >= 1) and
+      (AppliedAppearance.MarkColor = $FF112233) and
+      (AppliedAppearance.CursorBorderColor = $FF445566) and
+      (AppliedAppearance.CursorBorderWidth = 2),
+      'colors page applies colors and cursor border settings');
     Dialog.SelectSectionIndex(3);
     Dialog.FontsRowHeightBox.Value := 26;
     Dialog.FontsChange(Dialog.FontsRowHeightBox);

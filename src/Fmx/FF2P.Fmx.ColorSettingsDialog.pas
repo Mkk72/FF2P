@@ -12,6 +12,8 @@ uses
   FMX.Layouts,
   FMX.StdCtrls,
   FMX.Edit,
+  FMX.Colors,
+  FMX.NumberBox,
   FF2P.Fmx.AppFonts,
   FF2P.Presentation.Language,
   FF2P.Presentation.FileView;
@@ -20,14 +22,18 @@ type
   TColorSettingsForm = class(TForm)
     HintLabel: TLabel;
     MarkLabel: TLabel;
-    MarkColorEdit: TEdit;
+    MarkColorBox: TComboColorBox;
     CursorLabel: TLabel;
-    CursorColorEdit: TEdit;
+    CursorColorBox: TComboColorBox;
+    CursorBorderLabel: TLabel;
+    CursorBorderColorBox: TComboColorBox;
+    CursorBorderWidthLabel: TLabel;
+    CursorBorderWidthBox: TNumberBox;
     SelectedLabel: TLabel;
-    SelectedColorEdit: TEdit;
+    SelectedColorBox: TComboColorBox;
     SelectedBoldCheck: TCheckBox;
     HeaderLabel: TLabel;
-    HeaderColorEdit: TEdit;
+    HeaderColorBox: TComboColorBox;
     Footer: TLayout;
     OkButton: TButton;
     CancelButton: TButton;
@@ -44,25 +50,18 @@ uses
 
 {$R *.fmx}
 
-function ParseHexColor(const AText: string; out AColor: Cardinal): Boolean;
-var
-  Text: string;
-begin
-  AColor := 0;
-  Text := Trim(AText);
-  if (Text <> '') and (Text[1] = '#') then
-    Delete(Text, 1, 1);
-  Result := (Text <> '') and TryStrToUInt('$' + Text, AColor);
-end;
-
 procedure TColorSettingsForm.Attach(const AAppearance: TFilePanelAppearance;
   const ALanguage: IUiLanguage);
 begin
   Caption := UiText(ALanguage, 'color.caption', 'Element colors');
   HintLabel.Text := UiText(ALanguage, 'color.hint',
-    'Colors are in #AARRGGBB format.');
+    'Click a color swatch to choose color and transparency.');
   MarkLabel.Text := UiText(ALanguage, 'color.mark', 'Marked row background:');
   CursorLabel.Text := UiText(ALanguage, 'color.cursor', 'Cursor row background:');
+  CursorBorderLabel.Text := UiText(ALanguage, 'settings.colors.cursor_border',
+    'Cursor border color:');
+  CursorBorderWidthLabel.Text := UiText(ALanguage,
+    'settings.colors.cursor_border_width', 'Cursor border width (px):');
   SelectedLabel.Text := UiText(ALanguage, 'color.selected',
     'Marked row text color:');
   SelectedBoldCheck.Text := UiText(ALanguage, 'color.bold',
@@ -71,21 +70,34 @@ begin
     'Active panel header color:');
   OkButton.Text := UiText(ALanguage, 'common.ok', 'OK');
   CancelButton.Text := UiText(ALanguage, 'common.cancel', 'Cancel');
-  MarkColorEdit.Text := '#' + IntToHex(AAppearance.MarkColor, 8);
-  CursorColorEdit.Text := '#' + IntToHex(AAppearance.CursorColor, 8);
-  SelectedColorEdit.Text := '#' + IntToHex(AAppearance.SelectedTextColor, 8);
+  MarkColorBox.Color := TAlphaColor(AAppearance.MarkColor);
+  CursorColorBox.Color := TAlphaColor(AAppearance.CursorColor);
+  CursorBorderColorBox.Color := TAlphaColor(AAppearance.CursorBorderColor);
+  CursorBorderWidthBox.Value := AAppearance.CursorBorderWidth;
+  SelectedColorBox.Color := TAlphaColor(AAppearance.SelectedTextColor);
   SelectedBoldCheck.IsChecked := AAppearance.SelectedTextBold;
-  HeaderColorEdit.Text := '#' + IntToHex(AAppearance.HeaderActiveColor, 8);
+  HeaderColorBox.Color := TAlphaColor(AAppearance.HeaderActiveColor);
   ApplyDialogFont(Self);
 end;
 
 function TColorSettingsForm.TryAppearance(out AAppearance: TFilePanelAppearance): Boolean;
+var
+  Width: Integer;
 begin
-  Result := ParseHexColor(MarkColorEdit.Text, AAppearance.MarkColor) and
-    ParseHexColor(CursorColorEdit.Text, AAppearance.CursorColor) and
-    ParseHexColor(SelectedColorEdit.Text, AAppearance.SelectedTextColor) and
-    ParseHexColor(HeaderColorEdit.Text, AAppearance.HeaderActiveColor);
+  AAppearance := DefaultFilePanelAppearance;
+  AAppearance.MarkColor := Cardinal(MarkColorBox.Color);
+  AAppearance.CursorColor := Cardinal(CursorColorBox.Color);
+  AAppearance.CursorBorderColor := Cardinal(CursorBorderColorBox.Color);
+  Width := Round(CursorBorderWidthBox.Value);
+  if Width < 0 then
+    Width := 0
+  else if Width > 8 then
+    Width := 8;
+  AAppearance.CursorBorderWidth := Width;
+  AAppearance.SelectedTextColor := Cardinal(SelectedColorBox.Color);
+  AAppearance.HeaderActiveColor := Cardinal(HeaderColorBox.Color);
   AAppearance.SelectedTextBold := SelectedBoldCheck.IsChecked;
+  Result := True;
 end;
 
 end.

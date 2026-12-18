@@ -36,6 +36,8 @@ type
   TFilePanelAppearance = record
     RowHeight, ColumnsPaddingTop, ColumnsPaddingBottom: Integer;
     MarkColor, CursorColor: Cardinal;
+    CursorBorderColor: Cardinal;
+    CursorBorderWidth: Integer;
     SelectedTextColor: Cardinal;
     SelectedTextBold: Boolean;
     HeaderActiveColor: Cardinal;
@@ -244,6 +246,8 @@ begin
   Result.ColumnsPaddingBottom := 1;
   Result.MarkColor := $FFD8EBFF;
   Result.CursorColor := $FF9BCDF7;
+  Result.CursorBorderColor := $FFB9D2EE;
+  Result.CursorBorderWidth := 1;
   Result.SelectedTextColor := $FFFF0000;
   Result.SelectedTextBold := True;
   Result.HeaderActiveColor := $FFB9D2EE;
@@ -293,7 +297,7 @@ begin
     DimPercent := 100
   else
     DimPercent := ADimPercent;
-  Result := (ABackground and $FF000000) or
+  Result := (ACursor and $FF000000) or
     (Cardinal(BlendColorChannel((ACursor shr 16) and $FF,
       (ABackground shr 16) and $FF, DimPercent)) shl 16) or
     (Cardinal(BlendColorChannel((ACursor shr 8) and $FF,

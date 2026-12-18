@@ -319,7 +319,7 @@ begin
   Choose.hwndOwner := GetActiveWindow;
   Choose.lpLogFont := @LogFont;
   Choose.rgbColors := AlphaToColorRef(ACurrent.Color);
-  Choose.Flags := CF_SCREENFONTS or CF_INITTOLOGFONTSTRUCT or CF_EFFECTS;
+  Choose.Flags := CF_SCREENFONTS or CF_INITTOLOGFONTSTRUCT;
   Result := ChooseFont(Choose);
   if not Result then
     Exit;

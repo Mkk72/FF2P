@@ -858,6 +858,8 @@ begin
     (ALeft.ColumnsPaddingBottom = ARight.ColumnsPaddingBottom) and
     (ALeft.MarkColor = ARight.MarkColor) and
     (ALeft.CursorColor = ARight.CursorColor) and
+    (ALeft.CursorBorderColor = ARight.CursorBorderColor) and
+    (ALeft.CursorBorderWidth = ARight.CursorBorderWidth) and
     (ALeft.SelectedTextColor = ARight.SelectedTextColor) and
     (ALeft.SelectedTextBold = ARight.SelectedTextBold) and
     (ALeft.HeaderActiveColor = ARight.HeaderActiveColor);
@@ -906,6 +908,8 @@ begin
   Updated := FState.Appearance;
   Updated.MarkColor := Defaults.MarkColor;
   Updated.CursorColor := Defaults.CursorColor;
+  Updated.CursorBorderColor := Defaults.CursorBorderColor;
+  Updated.CursorBorderWidth := Defaults.CursorBorderWidth;
   Updated.SelectedTextColor := Defaults.SelectedTextColor;
   Updated.SelectedTextBold := Defaults.SelectedTextBold;
   Updated.HeaderActiveColor := Defaults.HeaderActiveColor;

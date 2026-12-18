@@ -1,7 +1,7 @@
 object ColorSettingsForm: TColorSettingsForm
   Caption = 'Element colors'
-  ClientWidth = 380
-  ClientHeight = 300
+  ClientWidth = 400
+  ClientHeight = 380
   Position = OwnerFormCenter
   Padding.Left = 8.000000000000000000
   Padding.Top = 8.000000000000000000
@@ -11,7 +11,7 @@ object ColorSettingsForm: TColorSettingsForm
     Align = Top
     Size.Height = 20.000000000000000000
     Size.PlatformDefault = False
-    Text = 'Colors are in #AARRGGBB format.'
+    Text = 'Click a color swatch to choose color and transparency.'
   end
   object MarkLabel: TLabel
     Align = Top
@@ -19,32 +19,65 @@ object ColorSettingsForm: TColorSettingsForm
     Size.PlatformDefault = False
     Text = 'Marked row background:'
   end
-  object MarkColorEdit: TEdit
+  object MarkColorBox: TComboColorBox
     Align = Top
-    Size.Height = 24.000000000000000000
+    Size.Height = 28.000000000000000000
     Size.PlatformDefault = False
+    UseAlpha = True
   end
   object CursorLabel: TLabel
     Align = Top
     Size.Height = 18.000000000000000000
     Size.PlatformDefault = False
+    Margins.Top = 4.000000000000000000
     Text = 'Cursor row background:'
   end
-  object CursorColorEdit: TEdit
+  object CursorColorBox: TComboColorBox
     Align = Top
-    Size.Height = 24.000000000000000000
+    Size.Height = 28.000000000000000000
     Size.PlatformDefault = False
+    UseAlpha = True
+  end
+  object CursorBorderLabel: TLabel
+    Align = Top
+    Size.Height = 18.000000000000000000
+    Size.PlatformDefault = False
+    Margins.Top = 4.000000000000000000
+    Text = 'Cursor border color:'
+  end
+  object CursorBorderColorBox: TComboColorBox
+    Align = Top
+    Size.Height = 28.000000000000000000
+    Size.PlatformDefault = False
+    UseAlpha = True
+  end
+  object CursorBorderWidthLabel: TLabel
+    Align = Top
+    Size.Height = 18.000000000000000000
+    Size.PlatformDefault = False
+    Margins.Top = 4.000000000000000000
+    Text = 'Cursor border width (px):'
+  end
+  object CursorBorderWidthBox: TNumberBox
+    Align = Top
+    Size.Height = 28.000000000000000000
+    Size.PlatformDefault = False
+    Min = 0
+    Max = 8
+    ValueType = Integer
   end
   object SelectedLabel: TLabel
     Align = Top
     Size.Height = 18.000000000000000000
     Size.PlatformDefault = False
+    Margins.Top = 4.000000000000000000
     Text = 'Marked row text color:'
   end
-  object SelectedColorEdit: TEdit
+  object SelectedColorBox: TComboColorBox
     Align = Top
-    Size.Height = 24.000000000000000000
+    Size.Height = 28.000000000000000000
     Size.PlatformDefault = False
+    UseAlpha = True
   end
   object SelectedBoldCheck: TCheckBox
     Align = Top
@@ -56,12 +89,14 @@ object ColorSettingsForm: TColorSettingsForm
     Align = Top
     Size.Height = 18.000000000000000000
     Size.PlatformDefault = False
+    Margins.Top = 4.000000000000000000
     Text = 'Active panel header color:'
   end
-  object HeaderColorEdit: TEdit
+  object HeaderColorBox: TComboColorBox
     Align = Top
-    Size.Height = 24.000000000000000000
+    Size.Height = 28.000000000000000000
     Size.PlatformDefault = False
+    UseAlpha = True
   end
   object Footer: TLayout
     Align = Bottom

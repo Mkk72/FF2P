@@ -17,6 +17,7 @@ uses
   FMX.StdCtrls,
   FMX.Edit,
   FMX.Dialogs,
+  FMX.Colors,
   FMX.NumberBox,
   FF2P.Fmx.SettingsNavItem,
   FF2P.Fmx.SettingsNavGroup,
@@ -103,6 +104,7 @@ type
     FontTargetsList: TListBox;
     FontTargetsRow: TLayout;
     FontTargetChangeButton: TButton;
+    FontTargetColorBox: TComboColorBox;
     FontTargetPreview: TLabel;
     FontRulesGroup: TLabel;
     FontRulesDivider: TRectangle;
@@ -112,6 +114,9 @@ type
     FontRuleAddButton: TButton;
     FontRuleChangeButton: TButton;
     FontRuleRemoveButton: TButton;
+    FontRuleColorRow: TLayout;
+    FontRuleColorLabel: TLabel;
+    FontRuleColorBox: TComboColorBox;
     FontRuleHint: TLabel;
     FontsGroup: TLabel;
     FontsDivider: TRectangle;
@@ -290,21 +295,23 @@ type
     ColorsDivider: TRectangle;
     MarkRow: TLayout;
     ColorMarkLabel: TLabel;
-    MarkColorEdit: TEdit;
-    MarkColorPreview: TRectangle;
+    MarkColorBox: TComboColorBox;
     CursorRow: TLayout;
     ColorCursorLabel: TLabel;
-    CursorColorEdit: TEdit;
-    CursorColorPreview: TRectangle;
+    CursorColorBox: TComboColorBox;
+    CursorBorderRow: TLayout;
+    ColorCursorBorderLabel: TLabel;
+    CursorBorderColorBox: TComboColorBox;
+    CursorBorderWidthRow: TLayout;
+    ColorCursorBorderWidthLabel: TLabel;
+    CursorBorderWidthBox: TNumberBox;
     SelectedRow: TLayout;
     ColorSelectedLabel: TLabel;
-    SelectedColorEdit: TEdit;
-    SelectedColorPreview: TRectangle;
+    SelectedColorBox: TComboColorBox;
     SelectedBoldCheck: TCheckBox;
     HeaderRow: TLayout;
     ColorHeaderLabel: TLabel;
-    HeaderColorEdit: TEdit;
-    HeaderColorPreview: TRectangle;
+    HeaderColorBox: TComboColorBox;
     ColorHint: TLabel;
     LanguagePage: TLayout;
     LanguageGroup: TLabel;
@@ -340,10 +347,12 @@ type
     procedure FontsDpiCheckChange(Sender: TObject);
     procedure FontTargetsListChange(Sender: TObject);
     procedure FontTargetChangeClick(Sender: TObject);
+    procedure FontTargetColorChange(Sender: TObject);
     procedure FontRulesListChange(Sender: TObject);
     procedure FontRuleAddClick(Sender: TObject);
     procedure FontRuleChangeClick(Sender: TObject);
     procedure FontRuleRemoveClick(Sender: TObject);
+    procedure FontRuleColorChange(Sender: TObject);
     procedure FormatsChange(Sender: TObject);
     procedure IconsChange(Sender: TObject);
     procedure GeneralChange(Sender: TObject);
@@ -391,8 +400,6 @@ type
     function SameSections(const AItems: TSettingsSectionItems): Boolean;
     function PageLinks: TArray<TControl>;
     function PageIds: TArray<string>;
-    procedure UpdateColorPreviews;
-    procedure UpdateColorPreview(const AText: string; APreview: TRectangle);
     procedure UpdateFontPreview(const ASpec: TFontSpec; APreview: TLabel);
     procedure RefreshFontTargets;
     procedure RefreshFontRules;
@@ -584,6 +591,8 @@ begin
     'Change font');
   FontRuleRemoveButton.Text := UiText(FLanguage, 'settings.fonts.rule_remove',
     'Remove');
+  FontRuleColorLabel.Text := UiText(FLanguage, 'settings.fonts.rule_color',
+    'Rule font color');
   FontRuleHint.Text := UiText(FLanguage, 'settings.fonts.rule_hint',
     'Enter an extension, add a rule, then choose its font and color.');
   FormatsDateGroup.Text := UiText(FLanguage, 'settings.group.formats_date',
@@ -853,6 +862,10 @@ begin
   ColorsGroup.Text := UiText(FLanguage, 'settings.group.colors', 'Element colors');
   ColorMarkLabel.Text := UiText(FLanguage, 'settings.colors.mark', 'Marked row background');
   ColorCursorLabel.Text := UiText(FLanguage, 'settings.colors.cursor', 'Cursor row background');
+  ColorCursorBorderLabel.Text := UiText(FLanguage, 'settings.colors.cursor_border',
+    'Cursor border color');
+  ColorCursorBorderWidthLabel.Text := UiText(FLanguage,
+    'settings.colors.cursor_border_width', 'Cursor border width (px)');
   ColorSelectedLabel.Text := UiText(FLanguage, 'settings.colors.selected',
     'Marked row text color');
   SelectedBoldCheck.Text := UiText(FLanguage, 'settings.colors.bold',
@@ -860,7 +873,7 @@ begin
   ColorHeaderLabel.Text := UiText(FLanguage, 'settings.colors.header',
     'Active panel header color');
   ColorHint.Text := UiText(FLanguage, 'settings.colors.hint',
-    'Colors use #AARRGGBB (or #RRGGBB). Changes apply immediately.');
+    'Click a color swatch to choose color and transparency. Changes apply immediately.');
   LanguageGroup.Text := UiText(FLanguage, 'settings.group.language', 'Interface language');
   LanguageHint.Text := UiText(FLanguage, 'settings.language.hint',
     'The selected language is applied immediately.');
@@ -1013,6 +1026,8 @@ begin
     begin
       FontRulesList.ItemIndex := -1;
       FontRuleExtensionEdit.Text := '';
+      FontRuleColorBox.Color := TAlphaColor($FF000000);
+      FontRuleColorBox.Enabled := False;
     end
     else
     begin
@@ -1021,6 +1036,12 @@ begin
       FontRulesList.ItemIndex := Selected;
       FontRuleExtensionEdit.Text := '.' +
         NormalizeFontExtension(FUiFontsShown.FileTypeRules[Selected].Extension);
+      if FUiFontsShown.FileTypeRules[Selected].Font.Color <> 0 then
+        FontRuleColorBox.Color :=
+          TAlphaColor(FUiFontsShown.FileTypeRules[Selected].Font.Color)
+      else
+        FontRuleColorBox.Color := TAlphaColor($FF000000);
+      FontRuleColorBox.Enabled := True;
     end;
   finally
     FUpdatingPage := WasUpdating;
@@ -1028,12 +1049,25 @@ begin
 end;
 
 procedure TSettingsForm.UpdateSelectedFontPreview;
+var
+  WasUpdating: Boolean;
 begin
-  FSelectedFontTarget := FontTargetsList.ItemIndex;
-  if (FSelectedFontTarget < 0) or (FSelectedFontTarget >= FontTargetCount) then
-    FSelectedFontTarget := 0;
-  UpdateFontPreview(GetTargetFont(FUiFontsShown, FSelectedFontTarget),
-    FontTargetPreview);
+  WasUpdating := FUpdatingPage;
+  FUpdatingPage := True;
+  try
+    FSelectedFontTarget := FontTargetsList.ItemIndex;
+    if (FSelectedFontTarget < 0) or (FSelectedFontTarget >= FontTargetCount) then
+      FSelectedFontTarget := 0;
+    UpdateFontPreview(GetTargetFont(FUiFontsShown, FSelectedFontTarget),
+      FontTargetPreview);
+    if GetTargetFont(FUiFontsShown, FSelectedFontTarget).Color <> 0 then
+      FontTargetColorBox.Color := TAlphaColor(
+        GetTargetFont(FUiFontsShown, FSelectedFontTarget).Color)
+    else
+      FontTargetColorBox.Color := TAlphaColor($FF000000);
+  finally
+    FUpdatingPage := WasUpdating;
+  end;
 end;
 
 procedure TSettingsForm.FontTargetsListChange(Sender: TObject);
@@ -1059,18 +1093,51 @@ begin
   NotifyPageChanged;
 end;
 
-procedure TSettingsForm.FontRulesListChange(Sender: TObject);
+procedure TSettingsForm.FontTargetColorChange(Sender: TObject);
 var
-  Index: Integer;
+  Spec: TFontSpec;
 begin
   if FUpdatingPage then
     Exit;
-  Index := FontRulesList.ItemIndex;
-  if (Index >= 0) and (Index < Length(FUiFontsShown.FileTypeRules)) then
-    FontRuleExtensionEdit.Text := '.' +
-      NormalizeFontExtension(FUiFontsShown.FileTypeRules[Index].Extension)
-  else
-    FontRuleExtensionEdit.Text := '';
+  if (FSelectedFontTarget < 0) or (FSelectedFontTarget >= FontTargetCount) then
+    Exit;
+  Spec := GetTargetFont(FUiFontsShown, FSelectedFontTarget);
+  Spec.Color := Cardinal(FontTargetColorBox.Color);
+  SetTargetFont(FUiFontsShown, FSelectedFontTarget, Spec);
+  RefreshFontTargets;
+  NotifyPageChanged;
+end;
+
+procedure TSettingsForm.FontRulesListChange(Sender: TObject);
+var
+  Index: Integer;
+  WasUpdating: Boolean;
+begin
+  if FUpdatingPage then
+    Exit;
+  WasUpdating := FUpdatingPage;
+  FUpdatingPage := True;
+  try
+    Index := FontRulesList.ItemIndex;
+    if (Index >= 0) and (Index < Length(FUiFontsShown.FileTypeRules)) then
+    begin
+      FontRuleExtensionEdit.Text := '.' +
+        NormalizeFontExtension(FUiFontsShown.FileTypeRules[Index].Extension);
+      if FUiFontsShown.FileTypeRules[Index].Font.Color <> 0 then
+        FontRuleColorBox.Color :=
+          TAlphaColor(FUiFontsShown.FileTypeRules[Index].Font.Color)
+      else
+        FontRuleColorBox.Color := TAlphaColor($FF000000);
+      FontRuleColorBox.Enabled := True;
+    end
+    else
+    begin
+      FontRuleExtensionEdit.Text := '';
+      FontRuleColorBox.Enabled := False;
+    end;
+  finally
+    FUpdatingPage := WasUpdating;
+  end;
 end;
 
 procedure TSettingsForm.FontRuleAddClick(Sender: TObject);
@@ -1100,6 +1167,7 @@ begin
   RefreshFontRules;
   FontRulesList.ItemIndex := High(FUiFontsShown.FileTypeRules);
   FontRuleExtensionEdit.Text := '.' + Extension;
+  FontRulesListChange(FontRulesList);
   NotifyPageChanged;
 end;
 
@@ -1122,6 +1190,7 @@ begin
   FontRulesList.ItemIndex := Index;
   FontRuleExtensionEdit.Text := '.' +
     NormalizeFontExtension(FUiFontsShown.FileTypeRules[Index].Extension);
+  FontRulesListChange(FontRulesList);
   NotifyPageChanged;
 end;
 
@@ -1142,6 +1211,26 @@ begin
   RefreshFontRules;
   if NewIndex >= 0 then
     FontRulesList.ItemIndex := NewIndex;
+  FontRulesListChange(FontRulesList);
+  NotifyPageChanged;
+end;
+
+procedure TSettingsForm.FontRuleColorChange(Sender: TObject);
+var
+  Index: Integer;
+  Rules: TArray<TFileTypeFontRule>;
+begin
+  if FUpdatingPage then
+    Exit;
+  Index := FontRulesList.ItemIndex;
+  if (Index < 0) or (Index >= Length(FUiFontsShown.FileTypeRules)) then
+    Exit;
+  Rules := Copy(FUiFontsShown.FileTypeRules);
+  Rules[Index].Font.Color := Cardinal(FontRuleColorBox.Color);
+  FUiFontsShown.FileTypeRules := Rules;
+  RefreshFontRules;
+  FontRulesList.ItemIndex := Index;
+  FontRulesListChange(FontRulesList);
   NotifyPageChanged;
 end;
 
@@ -1238,7 +1327,6 @@ procedure TSettingsForm.ColorsChange(Sender: TObject);
 begin
   if FUpdatingPage then
     Exit;
-  UpdateColorPreviews;
   NotifyPageChanged;
 end;
 
@@ -1613,36 +1701,18 @@ begin
   Result := IgnoreMasksEdit.Text;
 end;
 
-procedure TSettingsForm.UpdateColorPreview(const AText: string; APreview: TRectangle);
-var
-  Color: Cardinal;
-begin
-  if TryParseHexColor(AText, Color) then
-    APreview.Fill.Color := TAlphaColor(Color);
-end;
-
-procedure TSettingsForm.UpdateColorPreviews;
-begin
-  UpdateColorPreview(MarkColorEdit.Text, MarkColorPreview);
-  UpdateColorPreview(CursorColorEdit.Text, CursorColorPreview);
-  UpdateColorPreview(SelectedColorEdit.Text, SelectedColorPreview);
-  UpdateColorPreview(HeaderColorEdit.Text, HeaderColorPreview);
-end;
-
 procedure TSettingsForm.ShowColors(const AAppearance: TFilePanelAppearance);
 begin
   FColorShown := AAppearance;
   FUpdatingPage := True;
   try
-    MarkColorEdit.Text := HexColorText(AAppearance.MarkColor);
-    CursorColorEdit.Text := HexColorText(AAppearance.CursorColor);
-    SelectedColorEdit.Text := HexColorText(AAppearance.SelectedTextColor);
-    HeaderColorEdit.Text := HexColorText(AAppearance.HeaderActiveColor);
+    MarkColorBox.Color := TAlphaColor(AAppearance.MarkColor);
+    CursorColorBox.Color := TAlphaColor(AAppearance.CursorColor);
+    SelectedColorBox.Color := TAlphaColor(AAppearance.SelectedTextColor);
+    HeaderColorBox.Color := TAlphaColor(AAppearance.HeaderActiveColor);
+    CursorBorderColorBox.Color := TAlphaColor(AAppearance.CursorBorderColor);
+    CursorBorderWidthBox.Value := AAppearance.CursorBorderWidth;
     SelectedBoldCheck.IsChecked := AAppearance.SelectedTextBold;
-    MarkColorPreview.Fill.Color := TAlphaColor(AAppearance.MarkColor);
-    CursorColorPreview.Fill.Color := TAlphaColor(AAppearance.CursorColor);
-    SelectedColorPreview.Fill.Color := TAlphaColor(AAppearance.SelectedTextColor);
-    HeaderColorPreview.Fill.Color := TAlphaColor(AAppearance.HeaderActiveColor);
   finally
     FUpdatingPage := False;
   end;
@@ -1650,22 +1720,20 @@ end;
 
 function TSettingsForm.TrySelectedColors(out AAppearance: TFilePanelAppearance): Boolean;
 var
-  MarkColor, CursorColor, SelectedColor, HeaderColor: Cardinal;
+  Width: Integer;
 begin
   AAppearance := FColorShown;
-  Result := False;
-  if not TryParseHexColor(MarkColorEdit.Text, MarkColor) then
-    Exit;
-  if not TryParseHexColor(CursorColorEdit.Text, CursorColor) then
-    Exit;
-  if not TryParseHexColor(SelectedColorEdit.Text, SelectedColor) then
-    Exit;
-  if not TryParseHexColor(HeaderColorEdit.Text, HeaderColor) then
-    Exit;
-  AAppearance.MarkColor := MarkColor;
-  AAppearance.CursorColor := CursorColor;
-  AAppearance.SelectedTextColor := SelectedColor;
-  AAppearance.HeaderActiveColor := HeaderColor;
+  AAppearance.MarkColor := Cardinal(MarkColorBox.Color);
+  AAppearance.CursorColor := Cardinal(CursorColorBox.Color);
+  AAppearance.SelectedTextColor := Cardinal(SelectedColorBox.Color);
+  AAppearance.HeaderActiveColor := Cardinal(HeaderColorBox.Color);
+  AAppearance.CursorBorderColor := Cardinal(CursorBorderColorBox.Color);
+  Width := Round(CursorBorderWidthBox.Value);
+  if Width < 0 then
+    Width := 0
+  else if Width > 8 then
+    Width := 8;
+  AAppearance.CursorBorderWidth := Width;
   AAppearance.SelectedTextBold := SelectedBoldCheck.IsChecked;
   Result := True;
 end;
