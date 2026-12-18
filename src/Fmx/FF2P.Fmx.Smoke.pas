@@ -4300,7 +4300,16 @@ begin
   finally
     Viewer.Free;
   end;
-  WriteSmokeLine('Internal Viewer FMX Tests Found: 3; Passed: 3');
+  TFile.WriteAllText(Path, #$041F#$0440#$0438#$0432#$0435#$0442, TEncoding.UTF8);
+  Viewer := TViewerForm.Create(Application);
+  try
+    Check(Viewer.Attach(nil, Path, Path) and
+      (Viewer.ContentMemo.Text = #$041F#$0440#$0438#$0432#$0435#$0442),
+      'internal viewer form shows Unicode text');
+  finally
+    Viewer.Free;
+  end;
+  WriteSmokeLine('Internal Viewer FMX Tests Found: 4; Passed: 4');
 end;
 
 procedure TToolbarDialogProbe.Respond(Sender: TObject);

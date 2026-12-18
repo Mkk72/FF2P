@@ -126,30 +126,49 @@ end;
 
 function TFileViewer.DecodeText(const ABytes: TBytes;
   AEncoding: TViewerEncoding): string;
+var
+  Index: Integer;
 begin
-  case AEncoding of
-    veUtf8:
+  try
+    case AEncoding of
+      veUtf8:
+        begin
+          Result := TEncoding.UTF8.GetString(ABytes);
+          if (Length(Result) > 0) and (Result[1] = #$FEFF) then
+            Delete(Result, 1, 1);
+        end;
+      veAnsi:
+        Result := TEncoding.Default.GetString(ABytes);
+      veUtf16Le:
+        begin
+          Result := TEncoding.Unicode.GetString(ABytes);
+          if (Length(Result) > 0) and (Result[1] = #$FEFF) then
+            Delete(Result, 1, 1);
+        end;
+      veUtf16Be:
+        begin
+          Result := TEncoding.BigEndianUnicode.GetString(ABytes);
+          if (Length(Result) > 0) and (Result[1] = #$FEFF) then
+            Delete(Result, 1, 1);
+        end;
+    else
       begin
         Result := TEncoding.UTF8.GetString(ABytes);
         if (Length(Result) > 0) and (Result[1] = #$FEFF) then
           Delete(Result, 1, 1);
       end;
-    veAnsi:
-      Result := TEncoding.Default.GetString(ABytes);
-    veUtf16Le:
-      begin
-        Result := TEncoding.Unicode.GetString(ABytes);
-        if (Length(Result) > 0) and (Result[1] = #$FEFF) then
-          Delete(Result, 1, 1);
+    end;
+  except
+    on Error: Exception do
+    begin
+      try
+        Result := TEncoding.Default.GetString(ABytes);
+      except
+        SetLength(Result, Length(ABytes));
+        for Index := 0 to High(ABytes) do
+          Result[Index + 1] := Char(ABytes[Index]);
       end;
-    veUtf16Be:
-      begin
-        Result := TEncoding.BigEndianUnicode.GetString(ABytes);
-        if (Length(Result) > 0) and (Result[1] = #$FEFF) then
-          Delete(Result, 1, 1);
-      end;
-  else
-    Result := TEncoding.UTF8.GetString(ABytes);
+    end;
   end;
 end;
 

@@ -2794,6 +2794,28 @@ begin
     finally
       Viewer.Free;
     end;
+    TFile.WriteAllBytes(FileName, [$C3, $28, $FF, $41]);
+    Viewer := TFileViewer.Create(FileName);
+    try
+      Viewer.Mode := vmText;
+      Viewer.Encoding := veUtf8;
+      Check(Viewer.ReadPage(0, Page) and (Length(Page.Content) > 0),
+        'viewer tolerates invalid text bytes');
+    finally
+      Viewer.Free;
+    end;
+    TFile.WriteAllText(FileName, #$041F#$0440#$0438#$0432#$0435#$0442,
+      TEncoding.UTF8);
+    Viewer := TFileViewer.Create(FileName);
+    try
+      Viewer.Mode := vmText;
+      Viewer.Encoding := veAuto;
+      Check(Viewer.ReadPage(0, Page) and
+        (Page.Content = #$041F#$0440#$0438#$0432#$0435#$0442),
+        'viewer decodes UTF-8 Cyrillic text');
+    finally
+      Viewer.Free;
+    end;
     LargeText := StringOfChar('A', 70000);
     TFile.WriteAllText(FileName, LargeText, TEncoding.ASCII);
     Viewer := TFileViewer.Create(FileName);
@@ -2814,7 +2836,7 @@ begin
   finally
     RemoveSmokeRoot(Root);
   end;
-  Writeln('File Viewer Tests Found: 5; Passed: 5');
+  Writeln('File Viewer Tests Found: 7; Passed: 7');
 end;
 
 procedure RunViewSmoke;
