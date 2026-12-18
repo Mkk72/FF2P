@@ -5,6 +5,7 @@ interface
 uses
   System.SysUtils,
   FF2P.Presentation.FileView,
+  FF2P.Presentation.Fonts,
   FF2P.Presentation.ExternalPrograms,
   FF2P.Presentation.PathHistory,
   FF2P.Core.Archives,
@@ -119,6 +120,8 @@ type
     procedure ShowFontSettings(const AAppearance: TFilePanelAppearance);
     function TrySelectedFontSettings(const ACurrent: TFilePanelAppearance;
       out AUpdated: TFilePanelAppearance): Boolean;
+    procedure ShowUiFonts(const ASettings: TUiFontSettings);
+    function SelectedUiFonts(const ACurrent: TUiFontSettings): TUiFontSettings;
   end;
 
   IFormatsSettingsView = interface
@@ -187,6 +190,7 @@ type
     Bars: TWorkspaceBars;
     FileView: TFileViewSettings;
     Appearance: TFilePanelAppearance;
+    UiFonts: TUiFontSettings;
     FileFormats: TFileFormatSettings;
     General: TGeneralSettings;
     ExternalPrograms: TExternalProgramSettings;
@@ -203,6 +207,7 @@ type
     OnBarsChanged: TProc<TWorkspaceBars>;
     OnFileViewChanged: TProc<TFileViewSettings>;
     OnAppearanceChanged: TProc<TFilePanelAppearance>;
+    OnUiFontsChanged: TProc<TUiFontSettings>;
     OnFileFormatsChanged: TProc<TFileFormatSettings>;
     OnGeneralChanged: TProc<TGeneralSettings>;
     OnExternalProgramsChanged: TProc<TExternalProgramSettings>;
@@ -310,12 +315,17 @@ type
   private
     FView: IFontsSettingsView;
     FState: TFilePanelAppearanceState;
+    FUiFonts: TUiFontSettings;
     FOnChanged: TProc<TFilePanelAppearance>;
+    FOnFontsChanged: TProc<TUiFontSettings>;
     procedure Store(const AAppearance: TFilePanelAppearance);
+    procedure StoreFonts(const ASettings: TUiFontSettings);
   public
     constructor Create(const AView: IFontsSettingsView;
       const AState: TFilePanelAppearanceState;
-      const AOnChanged: TProc<TFilePanelAppearance>);
+      const AOnChanged: TProc<TFilePanelAppearance>;
+      const AInitialFonts: TUiFontSettings;
+      const AOnFontsChanged: TProc<TUiFontSettings>);
     function SectionId: string;
     procedure Load;
     procedure Reset;
@@ -913,12 +923,16 @@ end;
 
 constructor TFontsSettingsPage.Create(const AView: IFontsSettingsView;
   const AState: TFilePanelAppearanceState;
-  const AOnChanged: TProc<TFilePanelAppearance>);
+  const AOnChanged: TProc<TFilePanelAppearance>;
+  const AInitialFonts: TUiFontSettings;
+  const AOnFontsChanged: TProc<TUiFontSettings>);
 begin
   inherited Create;
   FView := AView;
   FState := AState;
   FOnChanged := AOnChanged;
+  FUiFonts := AInitialFonts;
+  FOnFontsChanged := AOnFontsChanged;
 end;
 
 function TFontsSettingsPage.SectionId: string;
@@ -935,14 +949,25 @@ begin
     FOnChanged(FState.Appearance);
 end;
 
+procedure TFontsSettingsPage.StoreFonts(const ASettings: TUiFontSettings);
+begin
+  if SameUiFontSettings(FUiFonts, ASettings) then
+    Exit;
+  FUiFonts := ASettings;
+  if Assigned(FOnFontsChanged) then
+    FOnFontsChanged(FUiFonts);
+end;
+
 procedure TFontsSettingsPage.Load;
 begin
   FView.ShowFontSettings(FState.Appearance);
+  FView.ShowUiFonts(FUiFonts);
 end;
 
 procedure TFontsSettingsPage.Reset;
 var
   Defaults, Updated: TFilePanelAppearance;
+  FontDefaults: TUiFontSettings;
 begin
   Defaults := DefaultFilePanelAppearance;
   Updated := FState.Appearance;
@@ -951,15 +976,22 @@ begin
   Updated.ColumnsPaddingBottom := Defaults.ColumnsPaddingBottom;
   FView.ShowFontSettings(Updated);
   Store(Updated);
+  FontDefaults := DefaultUiFontSettings;
+  FView.ShowUiFonts(FontDefaults);
+  StoreFonts(FontDefaults);
 end;
 
 procedure TFontsSettingsPage.Changed;
 var
   Current, Updated: TFilePanelAppearance;
+  CurrentFonts, UpdatedFonts: TUiFontSettings;
 begin
   Current := FState.Appearance;
   if FView.TrySelectedFontSettings(Current, Updated) then
     Store(Updated);
+  CurrentFonts := FUiFonts;
+  UpdatedFonts := FView.SelectedUiFonts(CurrentFonts);
+  StoreFonts(UpdatedFonts);
 end;
 
 constructor TFormatsSettingsPage.Create(const AView: IFormatsSettingsView;

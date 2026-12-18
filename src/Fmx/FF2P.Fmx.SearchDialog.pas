@@ -23,6 +23,7 @@ uses
   FF2P.Presentation.Language,
   FF2P.Presentation.Search,
   FF2P.Presentation.Skin,
+  FF2P.Fmx.AppFonts,
   FF2P.Fmx.TemplatePicker;
 
 type
@@ -195,6 +196,7 @@ begin
     FTemplatePicker.Parent := TemplateSlot;
     FTemplatePicker.Attach(FPresenter.TemplatePicker(CaptureTemplate, ApplyTemplate), ALanguage);
   end;
+  ApplyDialogFont(Self);
 end;
 
 function TSearchForm.CaptureTemplate: TSearchTemplate;

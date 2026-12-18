@@ -7,6 +7,7 @@ uses
   FF2P.Presentation.FilePanel,
   FF2P.Presentation.Bookmarks,
   FF2P.Presentation.FileView,
+  FF2P.Presentation.Fonts,
   FF2P.Presentation.SplitRatio,
   FF2P.Presentation.ExternalPrograms,
   FF2P.Presentation.PathHistory,
@@ -114,6 +115,8 @@ procedure SaveDirectoryWatchSettings(const AFileName: string;
   const ASettings: TDirectoryWatchSettings);
 function LoadArchiveSettings(const AFileName: string): TArchiveSettings;
 procedure SaveArchiveSettings(const AFileName: string; const ASettings: TArchiveSettings);
+function LoadUiFontSettings(const AFileName: string): TUiFontSettings;
+procedure SaveUiFontSettings(const AFileName: string; const ASettings: TUiFontSettings);
 
 implementation
 
@@ -1139,6 +1142,65 @@ begin
       EnsureRange(ASettings.SevenZipCompression, 0, 9));
     Ini.WriteInteger('Archives', 'SevenZipThreads',
       EnsureRange(ASettings.SevenZipThreads, 0, 64));
+    Ini.UpdateFile;
+  finally
+    Ini.Free;
+  end;
+end;
+
+function LoadUiFontSettings(const AFileName: string): TUiFontSettings;
+var
+  Ini: TMemIniFile;
+begin
+  Result := DefaultUiFontSettings;
+  if not TFile.Exists(AFileName) then
+    Exit;
+  Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
+  try
+    Result.Panel.Name := Ini.ReadString('Fonts', 'PanelName',
+      Result.Panel.Name).Trim;
+    Result.Panel.Size := EnsureRange(Ini.ReadInteger('Fonts', 'PanelSize',
+      Result.Panel.Size), 6, 72);
+    Result.Panel.Bold := Ini.ReadBool('Fonts', 'PanelBold', Result.Panel.Bold);
+    Result.Main.Name := Ini.ReadString('Fonts', 'MainName',
+      Result.Main.Name).Trim;
+    Result.Main.Size := EnsureRange(Ini.ReadInteger('Fonts', 'MainSize',
+      Result.Main.Size), 6, 72);
+    Result.Main.Bold := Ini.ReadBool('Fonts', 'MainBold', Result.Main.Bold);
+    Result.Dialog.Name := Ini.ReadString('Fonts', 'DialogName',
+      Result.Dialog.Name).Trim;
+    Result.Dialog.Size := EnsureRange(Ini.ReadInteger('Fonts', 'DialogSize',
+      Result.Dialog.Size), 6, 72);
+    Result.Dialog.Bold := Ini.ReadBool('Fonts', 'DialogBold',
+      Result.Dialog.Bold);
+    Result.UseDpi := Ini.ReadBool('Fonts', 'UseDpi', Result.UseDpi);
+    Result.Dpi := EnsureRange(Ini.ReadInteger('Fonts', 'Dpi', Result.Dpi), 72, 480);
+    Result.FitDialogs := Ini.ReadBool('Fonts', 'FitDialogs',
+      Result.FitDialogs);
+  finally
+    Ini.Free;
+  end;
+end;
+
+procedure SaveUiFontSettings(const AFileName: string;
+  const ASettings: TUiFontSettings);
+var
+  Ini: TMemIniFile;
+begin
+  Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
+  try
+    Ini.WriteString('Fonts', 'PanelName', ASettings.Panel.Name);
+    Ini.WriteInteger('Fonts', 'PanelSize', EnsureRange(ASettings.Panel.Size, 6, 72));
+    Ini.WriteBool('Fonts', 'PanelBold', ASettings.Panel.Bold);
+    Ini.WriteString('Fonts', 'MainName', ASettings.Main.Name);
+    Ini.WriteInteger('Fonts', 'MainSize', EnsureRange(ASettings.Main.Size, 6, 72));
+    Ini.WriteBool('Fonts', 'MainBold', ASettings.Main.Bold);
+    Ini.WriteString('Fonts', 'DialogName', ASettings.Dialog.Name);
+    Ini.WriteInteger('Fonts', 'DialogSize', EnsureRange(ASettings.Dialog.Size, 6, 72));
+    Ini.WriteBool('Fonts', 'DialogBold', ASettings.Dialog.Bold);
+    Ini.WriteBool('Fonts', 'UseDpi', ASettings.UseDpi);
+    Ini.WriteInteger('Fonts', 'Dpi', EnsureRange(ASettings.Dpi, 72, 480));
+    Ini.WriteBool('Fonts', 'FitDialogs', ASettings.FitDialogs);
     Ini.UpdateFile;
   finally
     Ini.Free;

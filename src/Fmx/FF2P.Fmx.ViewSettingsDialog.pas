@@ -1,4 +1,4 @@
-﻿unit FF2P.Fmx.ViewSettingsDialog;
+unit FF2P.Fmx.ViewSettingsDialog;
 
 interface
 
@@ -12,6 +12,7 @@ uses
   FMX.Layouts,
   FMX.StdCtrls,
   FMX.Edit,
+  FF2P.Fmx.AppFonts,
   FF2P.Presentation.FileView,
   FF2P.Presentation.Language,
   FF2P.Presentation.Workspace;
@@ -71,6 +72,7 @@ begin
   FKeysCheck.Text := UiText(ALanguage, 'viewsettings.bar_fkeys', 'Function keys');
   OkButton.Text := UiText(ALanguage, 'common.ok', 'OK');
   CancelButton.Text := UiText(ALanguage, 'common.cancel', 'Cancel');
+  ApplyDialogFont(Self);
 end;
 
 procedure TViewSettingsForm.Attach(const ASettings: TFileViewSettings;

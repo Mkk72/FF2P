@@ -20,7 +20,9 @@ uses
   FMX.NumberBox,
   FF2P.Fmx.SettingsNavItem,
   FF2P.Fmx.SettingsNavGroup,
+  FF2P.Fmx.AppFonts,
   FF2P.Presentation.FileView,
+  FF2P.Presentation.Fonts,
   FF2P.Core.Archives,
   FF2P.Presentation.ExternalPrograms,
   FF2P.Presentation.PathHistory,
@@ -89,7 +91,31 @@ type
     IconsDivider: TRectangle;
     FileIconsCheck: TCheckBox;
     FolderIconsCheck: TCheckBox;
-    FontsPage: TLayout;
+    FontsPage: TVertScrollBox;
+    FontsScalingGroup: TLabel;
+    FontsScalingDivider: TRectangle;
+    FontsDpiRow: TLayout;
+    FontsDpiCheck: TCheckBox;
+    FontsDpiBox: TNumberBox;
+    FontsFitDialogsCheck: TCheckBox;
+    FontsPanelGroup: TLabel;
+    FontsPanelDivider: TRectangle;
+    FontsPanelRow: TLayout;
+    FontsPanelLabel: TLabel;
+    FontsPanelButton: TButton;
+    FontsPanelPreview: TLabel;
+    FontsMainGroup: TLabel;
+    FontsMainDivider: TRectangle;
+    FontsMainRow: TLayout;
+    FontsMainLabel: TLabel;
+    FontsMainButton: TButton;
+    FontsMainPreview: TLabel;
+    FontsDialogGroup: TLabel;
+    FontsDialogDivider: TRectangle;
+    FontsDialogRow: TLayout;
+    FontsDialogLabel: TLabel;
+    FontsDialogButton: TButton;
+    FontsDialogPreview: TLabel;
     FontsGroup: TLabel;
     FontsDivider: TRectangle;
     FontsRowHeightRow: TLayout;
@@ -102,14 +128,6 @@ type
     FontsColumnsBottomLabel: TLabel;
     FontsColumnsBottomBox: TNumberBox;
     FontsHint: TLabel;
-    FontsMissingGroup: TLabel;
-    FontsMissingDivider: TRectangle;
-    PanelFontCheck: TCheckBox;
-    MainFontCheck: TCheckBox;
-    DialogFontCheck: TCheckBox;
-    DpiScaleCheck: TCheckBox;
-    CtrlWheelCheck: TCheckBox;
-    FontsMissingHint: TLabel;
     IconsPage: TLayout;
     IconModeGroup: TLabel;
     IconModeDivider: TRectangle;
@@ -322,6 +340,10 @@ type
     procedure FilePanelsChange(Sender: TObject);
     procedure IgnoreChange(Sender: TObject);
     procedure FontsChange(Sender: TObject);
+    procedure FontsDpiCheckChange(Sender: TObject);
+    procedure PanelFontClick(Sender: TObject);
+    procedure MainFontClick(Sender: TObject);
+    procedure DialogFontClick(Sender: TObject);
     procedure FormatsChange(Sender: TObject);
     procedure IconsChange(Sender: TObject);
     procedure GeneralChange(Sender: TObject);
@@ -355,6 +377,7 @@ type
     FActiveSectionId: string;
     FFileViewShown: TFileViewSettings;
     FColorShown: TFilePanelAppearance;
+    FUiFontsShown: TUiFontSettings;
     FLanguageCodes: TArray<string>;
     FFileViewState: TFileViewSettingsState;
     FAppearanceState: TFilePanelAppearanceState;
@@ -369,6 +392,9 @@ type
     function PageIds: TArray<string>;
     procedure UpdateColorPreviews;
     procedure UpdateColorPreview(const AText: string; APreview: TRectangle);
+    procedure UpdateFontPreview(const ASpec: TFontSpec; APreview: TLabel);
+    procedure PickFont(var ASpec: TFontSpec; APreview: TLabel;
+      ALabel: TLabel);
     procedure NotifyPageChanged;
     procedure NotifyKeyBindingsChanged;
   public
@@ -396,6 +422,8 @@ type
     procedure ShowFontSettings(const AAppearance: TFilePanelAppearance);
     function TrySelectedFontSettings(const ACurrent: TFilePanelAppearance;
       out AUpdated: TFilePanelAppearance): Boolean;
+    procedure ShowUiFonts(const ASettings: TUiFontSettings);
+    function SelectedUiFonts(const ACurrent: TUiFontSettings): TUiFontSettings;
     procedure ShowFormats(const ASettings: TFileFormatSettings);
     function SelectedFormats: TFileFormatSettings;
     procedure ShowIcons(const ASettings: TFileViewSettings);
@@ -470,20 +498,24 @@ begin
     'Column padding bottom (px)');
   FontsHint.Text := UiText(FLanguage, 'settings.fonts.hint',
     'Row height and column padding apply immediately.');
-  FontsMissingGroup.Text := UiText(FLanguage, 'settings.fonts.missing_group',
-    'Fonts and scaling');
-  PanelFontCheck.Text := UiText(FLanguage, 'settings.fonts.missing_panel',
-    'Custom file panel font');
-  MainFontCheck.Text := UiText(FLanguage, 'settings.fonts.missing_main',
-    'Custom main window font');
-  DialogFontCheck.Text := UiText(FLanguage, 'settings.fonts.missing_dialog',
-    'Custom dialog font');
-  DpiScaleCheck.Text := UiText(FLanguage, 'settings.fonts.missing_dpi',
-    'Scale for display DPI');
-  CtrlWheelCheck.Text := UiText(FLanguage, 'settings.fonts.missing_ctrl_wheel',
-    'Ctrl+mouse wheel changes list scale');
-  FontsMissingHint.Text := UiText(FLanguage, 'settings.fonts.missing_hint',
-    'Fonts, DPI scaling and preview will appear with the feature.');
+  FontsScalingGroup.Text := UiText(FLanguage, 'settings.fonts.scaling_group',
+    'Dialog scaling (not applied to the main window)');
+  FontsDpiCheck.Text := UiText(FLanguage, 'settings.fonts.dpi',
+    'DPI (dots per inch):');
+  FontsFitDialogsCheck.Text := UiText(FLanguage, 'settings.fonts.fit_dialogs',
+    'Fit dialog sizes to large fonts');
+  FontsPanelGroup.Text := UiText(FLanguage, 'settings.fonts.panel',
+    'File panel font');
+  FontsPanelButton.Text := UiText(FLanguage, 'settings.fonts.change',
+    'Change font...');
+  FontsMainGroup.Text := UiText(FLanguage, 'settings.fonts.main',
+    'Main window font');
+  FontsMainButton.Text := UiText(FLanguage, 'settings.fonts.change',
+    'Change font...');
+  FontsDialogGroup.Text := UiText(FLanguage, 'settings.fonts.dialog',
+    'Dialog font');
+  FontsDialogButton.Text := UiText(FLanguage, 'settings.fonts.change',
+    'Change font...');
   FormatsDateGroup.Text := UiText(FLanguage, 'settings.group.formats_date',
     'Date and time');
   FormatsDateLabel.Text := UiText(FLanguage, 'settings.formats.date_order',
@@ -792,7 +824,8 @@ begin
   FPages[2] := TIgnoreListSettingsPage.Create(Self, FFileViewState,
     ABindings.OnFileViewChanged);
   FPages[3] := TFontsSettingsPage.Create(Self, FAppearanceState,
-    ABindings.OnAppearanceChanged);
+    ABindings.OnAppearanceChanged, ABindings.UiFonts,
+    ABindings.OnUiFontsChanged);
   FPages[4] := TColorsSettingsPage.Create(Self, FAppearanceState,
     ABindings.OnAppearanceChanged);
   FPages[5] := TLanguageSettingsPage.Create(Self, ABindings.LanguageOptions,
@@ -818,6 +851,7 @@ begin
     ABindings.OnArchiveChanged);
   FPresenter := TSettingsPresenter.Create(Self, FLanguage, FPages);
   FPresenter.Initialize;
+  ApplyDialogFont(Self);
 end;
 
 procedure TSettingsForm.SearchChange(Sender: TObject);
@@ -846,6 +880,48 @@ begin
   if FUpdatingPage then
     Exit;
   NotifyPageChanged;
+end;
+
+procedure TSettingsForm.FontsDpiCheckChange(Sender: TObject);
+begin
+  if FUpdatingPage then
+    Exit;
+  FontsDpiBox.Enabled := FontsDpiCheck.IsChecked;
+  NotifyPageChanged;
+end;
+
+procedure TSettingsForm.PickFont(var ASpec: TFontSpec; APreview: TLabel;
+  ALabel: TLabel);
+var
+  Selected: TFontSpec;
+begin
+  if PickUiFont(ASpec, Selected) then
+  begin
+    ASpec := Selected;
+    ALabel.Text := FontSpecText(ASpec);
+    UpdateFontPreview(ASpec, APreview);
+  end;
+end;
+
+procedure TSettingsForm.PanelFontClick(Sender: TObject);
+begin
+  PickFont(FUiFontsShown.Panel, FontsPanelPreview, FontsPanelLabel);
+  if not FUpdatingPage then
+    NotifyPageChanged;
+end;
+
+procedure TSettingsForm.MainFontClick(Sender: TObject);
+begin
+  PickFont(FUiFontsShown.Main, FontsMainPreview, FontsMainLabel);
+  if not FUpdatingPage then
+    NotifyPageChanged;
+end;
+
+procedure TSettingsForm.DialogFontClick(Sender: TObject);
+begin
+  PickFont(FUiFontsShown.Dialog, FontsDialogPreview, FontsDialogLabel);
+  if not FUpdatingPage then
+    NotifyPageChanged;
 end;
 
 procedure TSettingsForm.FormatsChange(Sender: TObject);
@@ -1383,6 +1459,55 @@ begin
   finally
     FUpdatingPage := False;
   end;
+end;
+
+procedure TSettingsForm.UpdateFontPreview(const ASpec: TFontSpec;
+  APreview: TLabel);
+begin
+  APreview.StyledSettings := [];
+  APreview.TextSettings.Font.Family := ASpec.Name;
+  APreview.TextSettings.Font.Size := ASpec.Size;
+  if ASpec.Bold then
+    APreview.TextSettings.Font.Style := [TFontStyle.fsBold]
+  else
+    APreview.TextSettings.Font.Style := [];
+  APreview.Text := 'ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz' +
+    sLineBreak + #$0434#$0449#$0439#$044C#$0438#$043A#$0430#$0441;
+end;
+
+procedure TSettingsForm.ShowUiFonts(const ASettings: TUiFontSettings);
+begin
+  FUpdatingPage := True;
+  try
+    FUiFontsShown := ASettings;
+    FontsDpiCheck.IsChecked := ASettings.UseDpi;
+    FontsDpiBox.Value := ASettings.Dpi;
+    FontsDpiBox.Enabled := ASettings.UseDpi;
+    FontsFitDialogsCheck.IsChecked := ASettings.FitDialogs;
+    FontsPanelLabel.Text := FontSpecText(ASettings.Panel);
+    FontsPanelButton.Text := UiText(FLanguage, 'settings.fonts.change',
+      'Change font...');
+    FontsMainLabel.Text := FontSpecText(ASettings.Main);
+    FontsMainButton.Text := UiText(FLanguage, 'settings.fonts.change',
+      'Change font...');
+    FontsDialogLabel.Text := FontSpecText(ASettings.Dialog);
+    FontsDialogButton.Text := UiText(FLanguage, 'settings.fonts.change',
+      'Change font...');
+    UpdateFontPreview(ASettings.Panel, FontsPanelPreview);
+    UpdateFontPreview(ASettings.Main, FontsMainPreview);
+    UpdateFontPreview(ASettings.Dialog, FontsDialogPreview);
+  finally
+    FUpdatingPage := False;
+  end;
+end;
+
+function TSettingsForm.SelectedUiFonts(
+  const ACurrent: TUiFontSettings): TUiFontSettings;
+begin
+  Result := FUiFontsShown;
+  Result.UseDpi := FontsDpiCheck.IsChecked;
+  Result.Dpi := Round(FontsDpiBox.Value);
+  Result.FitDialogs := FontsFitDialogsCheck.IsChecked;
 end;
 
 function TSettingsForm.TrySelectedFontSettings(const ACurrent: TFilePanelAppearance;

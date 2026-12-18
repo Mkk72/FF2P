@@ -14,6 +14,7 @@ uses
   FMX.Objects,
   FMX.StdCtrls,
   FMX.Edit,
+  FF2P.Fmx.AppFonts,
   FF2P.Presentation.Language,
   FF2P.Presentation.KeyBindings;
 
@@ -132,6 +133,7 @@ begin
   FPresenter := TKeyBindingsPresenter.Create(Self, AModel, ALanguage, AOnChanged);
   ApplyLanguage(ALanguage);
   FPresenter.Load;
+  ApplyDialogFont(Self);
 end;
 
 procedure TKeyBindingsForm.EndCapture;

@@ -9,6 +9,7 @@ uses
   FF2P.Presentation.Skin,
   FF2P.Presentation.Language,
   FF2P.Fmx.FrameHost,
+  FF2P.Fmx.AppFonts,
   FF2P.Fmx.BookmarkTree,
   FF2P.Fmx.BookmarkBar;
 
@@ -59,6 +60,7 @@ begin
     View.ApplyLanguage(FLanguage);
     View.Attach(TBookmarkPresenter.Create(ASpec.Id, View, FBookmarks, FNavigate,
       FLanguage));
+    ApplyMainWindowFont(View);
     Result.View := View;
   except
     View.Free;
@@ -90,6 +92,7 @@ begin
     View.Attach(TBookmarkPresenter.Create(ASpec.Id, View, FBookmarks, FNavigate,
       FLanguage));
     View.ConfigureEditor(FToggle, False);
+    ApplyMainWindowFont(View);
     Result.View := View;
     if ASpec.ActionOrientation = aoHorizontal then
       Result.BindStripHeight := View.BindStripHeight;

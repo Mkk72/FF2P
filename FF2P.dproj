@@ -108,6 +108,7 @@
       <Form>SettingsForm</Form>
       <FormType>fmx</FormType>
     </DCCReference>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.AppFonts.pas"/>
     <DCCReference Include="src\Fmx\FF2P.Fmx.MultiRenameDialog.pas">
       <Form>MultiRenameForm</Form>
       <FormType>fmx</FormType>
@@ -170,6 +171,7 @@
     <DCCReference Include="src\Storage\FF2P.Storage.MultiRenameTemplates.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.Language.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.Settings.pas"/>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.Fonts.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.KeyBindings.pas"/>
     <DCCReference Include="src\Storage\FF2P.Storage.KeyBindingsJson.pas"/>
     <DCCReference Include="src\Storage\FF2P.Storage.SettingsSchema.pas"/>

@@ -13,6 +13,7 @@ uses
   FMX.Layouts,
   FMX.Controls,
   FMX.Edit,
+  FF2P.Fmx.AppFonts,
   FF2P.Presentation.Language,
   FF2P.Presentation.TransferConflicts;
 
@@ -173,6 +174,7 @@ begin
     Dialog.RenameEdit.Text := SourceName;
     Dialog.RenameButton.Text := UiText(FLanguage, 'conflict.rename.button', 'Rename');
     Dialog.RenameErrorLabel.Text := '';
+    ApplyDialogFont(Dialog);
     Dialog.RenameEdit.OnChange := RenameChanged;
     Dialog.RenameButton.OnClick := RenameClick;
     Dialog.RenameEdit.OnKeyDown := RenameKeyDown;

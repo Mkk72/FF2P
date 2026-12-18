@@ -12,6 +12,7 @@ uses
   FMX.Layouts,
   FMX.ListBox,
   FMX.StdCtrls,
+  FF2P.Fmx.AppFonts,
   FF2P.Presentation.Language;
 
 type
@@ -65,6 +66,7 @@ begin
   if (HistoryList.ItemIndex < 0) and (Length(AItems) > 0) then
     HistoryList.ItemIndex := 0;
   OkButton.Enabled := HistoryList.ItemIndex >= 0;
+  ApplyDialogFont(Self);
 end;
 
 function TPathHistoryForm.GetSelected: string;

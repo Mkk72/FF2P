@@ -14,6 +14,7 @@ uses
   FMX.StdCtrls,
   FMX.Edit,
   FMX.ListBox,
+  FF2P.Fmx.AppFonts,
   FF2P.Core.FilePorts,
   FF2P.Core.FileCommands,
   FF2P.Core.Operations,
@@ -148,6 +149,7 @@ begin
     Dialog.QueueButton.Visible := False;
     Dialog.RunButton.Text := UiText(ALanguage, 'prompt.apply', 'Apply');
     Dialog.CancelButton.Text := UiText(ALanguage, 'common.cancel', 'Cancel');
+    ApplyDialogFont(Dialog);
     Result := Dialog.ShowModal = mrOk;
     if Result then
     begin
@@ -373,6 +375,7 @@ begin
   ADialog.ConflictCombo.Items.Add(UiText(FLanguage, 'conflict.replace', 'Replace'));
   ADialog.ConflictCombo.Items.Add(UiText(FLanguage, 'conflict.skip', 'Skip'));
   ADialog.ConflictCombo.Items.Add(UiText(FLanguage, 'conflict.replace_older', 'Replace older'));
+  ApplyDialogFont(ADialog);
 end;
 
 function TFileCommandPrompt.AskName(const ACaption, AInitial: string; out AName: string): Boolean;

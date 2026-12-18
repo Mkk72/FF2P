@@ -610,13 +610,208 @@ object SettingsForm: TSettingsForm
                 Text = 'Special icons, overlays, sizes and menu icons will appear with the feature.'
               end
             end
-            object FontsPage: TLayout
+            object FontsPage: TVertScrollBox
               Align = Client
               Visible = False
+              object FontsScalingGroup: TLabel
+                Align = Top
+                Size.Height = 26.000000000000000000
+                Size.PlatformDefault = False
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.Font.Style = [fsBold]
+                TextSettings.FontColor = xFF2563EB
+                TextSettings.VertAlign = Center
+                Text = 'Dialog scaling (not applied to the main window)'
+              end
+              object FontsScalingDivider: TRectangle
+                Align = Top
+                Size.Height = 1.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 2.000000000000000000
+                Margins.Bottom = 8.000000000000000000
+                Fill.Color = xFFE7ECF3
+                Stroke.Kind = None
+              end
+              object FontsDpiRow: TLayout
+                Align = Top
+                Size.Height = 32.000000000000000000
+                Size.PlatformDefault = False
+                object FontsDpiCheck: TCheckBox
+                  Align = Left
+                  Size.Width = 260.000000000000000000
+                  Size.Height = 28.000000000000000000
+                  Size.PlatformDefault = False
+                  Text = 'DPI (dots per inch):'
+                  OnChange = FontsDpiCheckChange
+                end
+                object FontsDpiBox: TNumberBox
+                  Align = Left
+                  Size.Width = 90.000000000000000000
+                  Size.Height = 28.000000000000000000
+                  Size.PlatformDefault = False
+                  Min = 72
+                  Max = 480
+                  ValueType = Integer
+                  OnChange = FontsChange
+                end
+              end
+              object FontsFitDialogsCheck: TCheckBox
+                Align = Top
+                Size.Height = 28.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Fit dialog sizes to large fonts'
+                IsChecked = True
+                OnChange = FontsChange
+              end
+              object FontsPanelGroup: TLabel
+                Align = Top
+                Size.Height = 26.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 10.000000000000000000
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.Font.Style = [fsBold]
+                TextSettings.FontColor = xFF2563EB
+                TextSettings.VertAlign = Center
+                Text = 'File panel font'
+              end
+              object FontsPanelDivider: TRectangle
+                Align = Top
+                Size.Height = 1.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 2.000000000000000000
+                Margins.Bottom = 8.000000000000000000
+                Fill.Color = xFFE7ECF3
+                Stroke.Kind = None
+              end
+              object FontsPanelRow: TLayout
+                Align = Top
+                Size.Height = 34.000000000000000000
+                Size.PlatformDefault = False
+                object FontsPanelLabel: TLabel
+                  Align = Left
+                  Size.Width = 300.000000000000000000
+                  Size.Height = 28.000000000000000000
+                  Size.PlatformDefault = False
+                  Text = 'Segoe UI,12'
+                end
+                object FontsPanelButton: TButton
+                  Align = Right
+                  Size.Width = 150.000000000000000000
+                  Size.Height = 28.000000000000000000
+                  Size.PlatformDefault = False
+                  Text = 'Change font...'
+                  OnClick = PanelFontClick
+                end
+              end
+              object FontsPanelPreview: TLabel
+                Align = Top
+                Size.Height = 44.000000000000000000
+                Size.PlatformDefault = False
+                Tag = 7777
+                StyledSettings = []
+                Text = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz'
+              end
+              object FontsMainGroup: TLabel
+                Align = Top
+                Size.Height = 26.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 10.000000000000000000
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.Font.Style = [fsBold]
+                TextSettings.FontColor = xFF2563EB
+                TextSettings.VertAlign = Center
+                Text = 'Main window font'
+              end
+              object FontsMainDivider: TRectangle
+                Align = Top
+                Size.Height = 1.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 2.000000000000000000
+                Margins.Bottom = 8.000000000000000000
+                Fill.Color = xFFE7ECF3
+                Stroke.Kind = None
+              end
+              object FontsMainRow: TLayout
+                Align = Top
+                Size.Height = 34.000000000000000000
+                Size.PlatformDefault = False
+                object FontsMainLabel: TLabel
+                  Align = Left
+                  Size.Width = 300.000000000000000000
+                  Size.Height = 28.000000000000000000
+                  Size.PlatformDefault = False
+                  Text = 'Segoe UI,11'
+                end
+                object FontsMainButton: TButton
+                  Align = Right
+                  Size.Width = 150.000000000000000000
+                  Size.Height = 28.000000000000000000
+                  Size.PlatformDefault = False
+                  Text = 'Change font...'
+                  OnClick = MainFontClick
+                end
+              end
+              object FontsMainPreview: TLabel
+                Align = Top
+                Size.Height = 44.000000000000000000
+                Size.PlatformDefault = False
+                Tag = 7777
+                StyledSettings = []
+                Text = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz'
+              end
+              object FontsDialogGroup: TLabel
+                Align = Top
+                Size.Height = 26.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 10.000000000000000000
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.Font.Style = [fsBold]
+                TextSettings.FontColor = xFF2563EB
+                TextSettings.VertAlign = Center
+                Text = 'Dialog font'
+              end
+              object FontsDialogDivider: TRectangle
+                Align = Top
+                Size.Height = 1.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 2.000000000000000000
+                Margins.Bottom = 8.000000000000000000
+                Fill.Color = xFFE7ECF3
+                Stroke.Kind = None
+              end
+              object FontsDialogRow: TLayout
+                Align = Top
+                Size.Height = 34.000000000000000000
+                Size.PlatformDefault = False
+                object FontsDialogLabel: TLabel
+                  Align = Left
+                  Size.Width = 300.000000000000000000
+                  Size.Height = 28.000000000000000000
+                  Size.PlatformDefault = False
+                  Text = 'Segoe UI,11'
+                end
+                object FontsDialogButton: TButton
+                  Align = Right
+                  Size.Width = 150.000000000000000000
+                  Size.Height = 28.000000000000000000
+                  Size.PlatformDefault = False
+                  Text = 'Change font...'
+                  OnClick = DialogFontClick
+                end
+              end
+              object FontsDialogPreview: TLabel
+                Align = Top
+                Size.Height = 44.000000000000000000
+                Size.PlatformDefault = False
+                Tag = 7777
+                StyledSettings = []
+                Text = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz'
+              end
               object FontsGroup: TLabel
                 Align = Top
                 Size.Height = 26.000000000000000000
                 Size.PlatformDefault = False
+                Margins.Top = 14.000000000000000000
                 StyledSettings = [Family, Style]
                 TextSettings.Font.Size = 11.000000000000000000
                 TextSettings.Font.Style = [fsBold]
@@ -701,71 +896,6 @@ object SettingsForm: TSettingsForm
                 TextSettings.Font.Size = 10.000000000000000000
                 TextSettings.FontColor = xFF5B687A
                 Text = 'Row height and column padding apply immediately.'
-              end
-              object FontsMissingGroup: TLabel
-                Align = Top
-                Size.Height = 26.000000000000000000
-                Size.PlatformDefault = False
-                Margins.Top = 14.000000000000000000
-                StyledSettings = [Family, Style]
-                TextSettings.Font.Size = 11.000000000000000000
-                TextSettings.Font.Style = [fsBold]
-                TextSettings.FontColor = xFF2563EB
-                TextSettings.VertAlign = Center
-                Text = 'Fonts and scaling'
-              end
-              object FontsMissingDivider: TRectangle
-                Align = Top
-                Size.Height = 1.000000000000000000
-                Size.PlatformDefault = False
-                Margins.Top = 2.000000000000000000
-                Margins.Bottom = 8.000000000000000000
-                Fill.Color = xFFE7ECF3
-                Stroke.Kind = None
-              end
-              object PanelFontCheck: TCheckBox
-                Align = Top
-                Size.Height = 28.000000000000000000
-                Size.PlatformDefault = False
-                Text = 'Custom file panel font'
-                Enabled = False
-              end
-              object MainFontCheck: TCheckBox
-                Align = Top
-                Size.Height = 28.000000000000000000
-                Size.PlatformDefault = False
-                Text = 'Custom main window font'
-                Enabled = False
-              end
-              object DialogFontCheck: TCheckBox
-                Align = Top
-                Size.Height = 28.000000000000000000
-                Size.PlatformDefault = False
-                Text = 'Custom dialog font'
-                Enabled = False
-              end
-              object DpiScaleCheck: TCheckBox
-                Align = Top
-                Size.Height = 28.000000000000000000
-                Size.PlatformDefault = False
-                Text = 'Scale for display DPI'
-                Enabled = False
-              end
-              object CtrlWheelCheck: TCheckBox
-                Align = Top
-                Size.Height = 28.000000000000000000
-                Size.PlatformDefault = False
-                Text = 'Ctrl+mouse wheel changes list scale'
-                Enabled = False
-              end
-              object FontsMissingHint: TLabel
-                Align = Top
-                Size.Height = 20.000000000000000000
-                Size.PlatformDefault = False
-                StyledSettings = [Family, Style]
-                TextSettings.Font.Size = 10.000000000000000000
-                TextSettings.FontColor = xFF5B687A
-                Text = 'Fonts, DPI scaling and preview will appear with the feature.'
               end
             end
             object FormatsPage: TLayout

@@ -21,6 +21,7 @@ uses
   FF2P.Core.Bookmarks,
   FF2P.Core.FileCommands,
   FF2P.Core.Archives,
+  FF2P.Presentation.Fonts,
   FF2P.Storage.SkinJson,
   FF2P.Storage.BookmarkJson,
   FF2P.Storage.SettingsIni,
@@ -586,6 +587,7 @@ var
   DirectoryHistory: TDirectoryHistorySettings;
   DirectoryWatch: TDirectoryWatchSettings;
   ArchiveSettings: TArchiveSettings;
+  UiFonts: TUiFontSettings;
   DriveTop, DriveBottom: Integer;
   SmokeDriver: TFileOperationModalDriver;
   ClipboardWriter: TProc<string>;
@@ -661,6 +663,7 @@ begin
   DirectoryHistory := DefaultDirectoryHistorySettings;
   DirectoryWatch := DefaultDirectoryWatchSettings;
   ArchiveSettings := DefaultArchiveSettings;
+  UiFonts := DefaultUiFontSettings;
   DriveTop := 1;
   DriveBottom := 1;
   if not ASmoke then
@@ -673,6 +676,7 @@ begin
       DirectoryHistory := LoadDirectoryHistorySettings(SettingsName);
       DirectoryWatch := LoadDirectoryWatchSettings(SettingsName);
       ArchiveSettings := LoadArchiveSettings(SettingsName);
+      UiFonts := LoadUiFontSettings(SettingsName);
       LoadDrivePadding(SettingsName, DriveTop, DriveBottom);
       Language := LoadUiLanguage(TPath.Combine(ExtractFilePath(ParamStr(0)), 'languages'),
         LoadUiLanguageCode(SettingsName));
@@ -691,6 +695,7 @@ begin
     DirectoryWatch.Enabled := False;
   WorkspaceForm.SetDirectoryWatchSettings(DirectoryWatch);
   WorkspaceForm.SetArchiveSettings(ArchiveSettings);
+  WorkspaceForm.SetUiFontSettings(UiFonts);
   SmokeDriver := nil;
   SelectionMaskDialogEnabled := not ASmoke;
   if ASmoke then
@@ -823,6 +828,7 @@ begin
   if WorkspaceForm.RestoreWorkspace(TPath.Combine(SkinDirectory, 'commander.json'), InitialSkin) and
     (BookmarkInitError <> '') then
     WorkspaceForm.ShowSkinError(BookmarkInitError);
+  WorkspaceForm.SetUiFontSettings(UiFonts);
   Application.Run;
 end;
 

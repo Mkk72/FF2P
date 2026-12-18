@@ -1,0 +1,270 @@
+unit FF2P.Fmx.AppFonts;
+
+interface
+
+uses
+  System.Classes,
+  System.SysUtils,
+  System.Rtti,
+  System.UITypes,
+  FMX.Types,
+  FMX.Graphics,
+  FMX.Controls,
+  FMX.Forms,
+  FMX.Grid,
+  FMX.Menus,
+  Winapi.CommDlg,
+  Winapi.Windows,
+  FF2P.Presentation.Fonts,
+  FF2P.Presentation.Theme;
+
+procedure SetCurrentUiFonts(const ASettings: TUiFontSettings);
+function GetCurrentUiFonts: TUiFontSettings;
+procedure ApplyMainWindowFont(ARoot: TFmxObject);
+procedure ApplyDialogFont(AForm: TCommonCustomForm);
+procedure ApplyDialogFontsToOpenForms(AMainForm: TCommonCustomForm);
+procedure ApplyGridFont(AGrid: TStringGrid; const ASpec: TFontSpec);
+function PickUiFont(const ACurrent: TFontSpec; out ASelected: TFontSpec): Boolean;
+
+implementation
+
+type
+  TUiFontsHolder = class
+  public
+    class var Settings: TUiFontSettings;
+    class var Loaded: Boolean;
+  end;
+
+procedure SetCurrentUiFonts(const ASettings: TUiFontSettings);
+begin
+  TUiFontsHolder.Settings := ASettings;
+  TUiFontsHolder.Loaded := True;
+end;
+
+function GetCurrentUiFonts: TUiFontSettings;
+begin
+  if not TUiFontsHolder.Loaded then
+  begin
+    TUiFontsHolder.Settings := DefaultUiFontSettings;
+    TUiFontsHolder.Loaded := True;
+  end;
+  Result := TUiFontsHolder.Settings;
+end;
+
+function TextSettingsObject(AObject: TObject): TObject;
+var
+  Context: TRttiContext;
+  Prop: TRttiProperty;
+  Value: TValue;
+begin
+  Result := nil;
+  if not Assigned(AObject) then
+    Exit;
+  Prop := Context.GetType(AObject.ClassType).GetProperty('TextSettings');
+  if not Assigned(Prop) then
+    Exit;
+  Value := Prop.GetValue(AObject);
+  if Value.IsObject then
+    Result := Value.AsObject;
+end;
+
+function FontObject(AObject: TObject): TFont;
+var
+  TextSettings: TObject;
+  Context: TRttiContext;
+  Prop: TRttiProperty;
+  Value: TValue;
+begin
+  Result := nil;
+  if AObject is TTextControl then
+  begin
+    Result := TTextControl(AObject).TextSettings.Font;
+    Exit;
+  end;
+  if AObject is TStringGrid then
+  begin
+    Result := TStringGrid(AObject).TextSettings.Font;
+    Exit;
+  end;
+  if AObject is TMenuItem then
+  begin
+    Result := TMenuItem(AObject).TextSettings.Font;
+    Exit;
+  end;
+  TextSettings := TextSettingsObject(AObject);
+  if not Assigned(TextSettings) then
+    Exit;
+  Prop := Context.GetType(TextSettings.ClassType).GetProperty('Font');
+  if not Assigned(Prop) then
+    Exit;
+  Value := Prop.GetValue(TextSettings);
+  if Value.IsObject then
+    Result := TFont(Value.AsObject);
+end;
+
+function IsIconFont(const AFont: TFont): Boolean;
+begin
+  Result := SameText(AFont.Family, 'Segoe MDL2 Assets') or
+    SameText(AFont.Family, 'Segoe Fluent Icons') or
+    SameText(AFont.Family, 'Segoe UI Symbol');
+end;
+
+procedure ApplyFontToObject(AObject: TObject; const ASpec: TFontSpec;
+  APreserveLarge: Boolean);
+var
+  Font: TFont;
+  Large: Boolean;
+  PreserveBold: Boolean;
+begin
+  if not Assigned(AObject) or (ASpec.Name = '') or (ASpec.Size <= 0) then
+    Exit;
+  if AObject is TTextControl then
+    TTextControl(AObject).StyledSettings :=
+      TTextControl(AObject).StyledSettings -
+      [TStyledSetting.Family, TStyledSetting.Style];
+  Font := FontObject(AObject);
+  if not Assigned(Font) or IsIconFont(Font) then
+    Exit;
+  Large := APreserveLarge and (Font.Size > 16);
+  PreserveBold := APreserveLarge and (TFontStyle.fsBold in Font.Style) and
+    (AObject is TTextControl) and
+    (TTextControl(AObject).TextSettings.FontColor = AppTheme.Accent);
+  Font.Family := ASpec.Name;
+  if Large then
+    Exit;
+  Font.Size := ASpec.Size;
+  if PreserveBold then
+    Exit;
+  if ASpec.Bold then
+    Font.Style := Font.Style + [TFontStyle.fsBold]
+  else
+    Font.Style := Font.Style - [TFontStyle.fsBold];
+end;
+
+procedure ApplyMenuItemFont(AItem: TMenuItem; const ASpec: TFontSpec;
+  APreserveLarge: Boolean);
+var
+  Index: Integer;
+begin
+  if not Assigned(AItem) then
+    Exit;
+  ApplyFontToObject(AItem, ASpec, APreserveLarge);
+  for Index := 0 to AItem.ItemsCount - 1 do
+    ApplyMenuItemFont(AItem.Items[Index], ASpec, APreserveLarge);
+end;
+
+procedure ApplyFontTree(AObject: TFmxObject; const ASpec: TFontSpec;
+  APreserveLarge: Boolean);
+var
+  Index: Integer;
+begin
+  if not Assigned(AObject) then
+    Exit;
+  if (AObject is TControl) and (TControl(AObject).Tag = 7777) then
+    Exit;
+  if AObject is TMenuBar then
+  begin
+    for Index := 0 to TMenuBar(AObject).ItemsCount - 1 do
+      ApplyMenuItemFont(TMenuBar(AObject).Items[Index], ASpec, APreserveLarge);
+  end;
+  if AObject is TMenuItem then
+    ApplyFontToObject(AObject, ASpec, APreserveLarge);
+  if AObject is TControl then
+    ApplyFontToObject(AObject, ASpec, APreserveLarge);
+  for Index := 0 to AObject.ChildrenCount - 1 do
+    ApplyFontTree(AObject.Children[Index], ASpec, APreserveLarge);
+end;
+
+procedure ApplyMainWindowFont(ARoot: TFmxObject);
+begin
+  if not Assigned(ARoot) then
+    Exit;
+  ApplyFontTree(ARoot, GetCurrentUiFonts.Main, True);
+end;
+
+procedure ApplyDialogFont(AForm: TCommonCustomForm);
+var
+  Fonts: TUiFontSettings;
+  DialogFont: TFontSpec;
+  Scale: Single;
+begin
+  if not Assigned(AForm) then
+    Exit;
+  Fonts := GetCurrentUiFonts;
+  DialogFont := Fonts.Dialog;
+  if Fonts.UseDpi and (Fonts.Dpi > 0) then
+  begin
+    Scale := Fonts.Dpi / 96.0;
+    DialogFont.Size := Round(DialogFont.Size * Scale);
+  end;
+  ApplyFontTree(AForm, DialogFont, True);
+end;
+
+procedure ApplyDialogFontsToOpenForms(AMainForm: TCommonCustomForm);
+var
+  Index: Integer;
+begin
+  for Index := 0 to Screen.FormCount - 1 do
+    if Screen.Forms[Index] <> AMainForm then
+      ApplyDialogFont(Screen.Forms[Index]);
+end;
+
+procedure ApplyGridFont(AGrid: TStringGrid; const ASpec: TFontSpec);
+begin
+  if not Assigned(AGrid) or (ASpec.Name = '') or (ASpec.Size <= 0) then
+    Exit;
+  AGrid.TextSettings.Font.Family := ASpec.Name;
+  AGrid.TextSettings.Font.Size := ASpec.Size;
+  if ASpec.Bold then
+    AGrid.TextSettings.Font.Style := AGrid.TextSettings.Font.Style +
+      [TFontStyle.fsBold]
+  else
+    AGrid.TextSettings.Font.Style := AGrid.TextSettings.Font.Style -
+      [TFontStyle.fsBold];
+end;
+
+function PickUiFont(const ACurrent: TFontSpec; out ASelected: TFontSpec): Boolean;
+var
+  LogFont: TLogFont;
+  Choose: TChooseFont;
+  DC: HDC;
+  PixelsPerInch: Integer;
+begin
+  ASelected := ACurrent;
+  PixelsPerInch := 96;
+  DC := GetDC(0);
+  if DC <> 0 then
+  try
+    if GetDeviceCaps(DC, LOGPIXELSY) > 0 then
+      PixelsPerInch := GetDeviceCaps(DC, LOGPIXELSY);
+  finally
+    ReleaseDC(0, DC);
+  end;
+  FillChar(LogFont, SizeOf(LogFont), 0);
+  LogFont.lfHeight := -MulDiv(ACurrent.Size, PixelsPerInch, 72);
+  if ACurrent.Bold then
+    LogFont.lfWeight := FW_BOLD
+  else
+    LogFont.lfWeight := FW_NORMAL;
+  LogFont.lfCharSet := DEFAULT_CHARSET;
+  LogFont.lfQuality := DEFAULT_QUALITY;
+  StrPLCopy(LogFont.lfFaceName, ACurrent.Name, LF_FACESIZE - 1);
+  FillChar(Choose, SizeOf(Choose), 0);
+  Choose.lStructSize := SizeOf(Choose);
+  Choose.hwndOwner := GetActiveWindow;
+  Choose.lpLogFont := @LogFont;
+  Choose.rgbColors := $000000;
+  Choose.Flags := CF_SCREENFONTS or CF_INITTOLOGFONTSTRUCT or CF_EFFECTS;
+  Result := ChooseFont(Choose);
+  if not Result then
+    Exit;
+  ASelected.Name := LogFont.lfFaceName;
+  ASelected.Size := MulDiv(-LogFont.lfHeight, 72, PixelsPerInch);
+  if ASelected.Size < 6 then
+    ASelected.Size := 6
+  else if ASelected.Size > 72 then
+    ASelected.Size := 72;
+  ASelected.Bold := LogFont.lfWeight >= FW_BOLD;
+end;
+
+end.

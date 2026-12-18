@@ -13,6 +13,7 @@ uses
   FMX.ListBox,
   FMX.StdCtrls,
   FMX.Edit,
+  FF2P.Fmx.AppFonts,
   FF2P.Core.Archives,
   FF2P.Presentation.Language;
 
@@ -117,6 +118,7 @@ begin
   PasswordEdit.Text := '';
   VolumeEdit.Text := '0';
   SfxCheck.IsChecked := False;
+  ApplyDialogFont(Self);
 end;
 
 function TArchivePackForm.GetArchiveFormat: TArchiveFormat;

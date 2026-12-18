@@ -12,6 +12,7 @@ uses
   FMX.Layouts,
   FMX.StdCtrls,
   FMX.Edit,
+  FF2P.Fmx.AppFonts,
   FF2P.Presentation.Language,
   FF2P.Presentation.FileView;
 
@@ -75,6 +76,7 @@ begin
   SelectedColorEdit.Text := '#' + IntToHex(AAppearance.SelectedTextColor, 8);
   SelectedBoldCheck.IsChecked := AAppearance.SelectedTextBold;
   HeaderColorEdit.Text := '#' + IntToHex(AAppearance.HeaderActiveColor, 8);
+  ApplyDialogFont(Self);
 end;
 
 function TColorSettingsForm.TryAppearance(out AAppearance: TFilePanelAppearance): Boolean;

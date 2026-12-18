@@ -13,6 +13,7 @@ uses
   FMX.ListBox,
   FMX.StdCtrls,
   FMX.Edit,
+  FF2P.Fmx.AppFonts,
   FF2P.Core.FileSelection,
   FF2P.Presentation.Language,
   FF2P.Presentation.Search,
@@ -84,6 +85,7 @@ begin
   finally
     TemplateList.Items.EndUpdate;
   end;
+  ApplyDialogFont(Self);
 end;
 
 function TSelectionMaskForm.GetSelectedMask: string;

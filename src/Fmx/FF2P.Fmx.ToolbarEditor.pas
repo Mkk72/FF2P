@@ -6,6 +6,7 @@ uses
   System.Classes, System.SysUtils, System.Rtti, System.Generics.Collections, System.Types,
   FMX.Types, FMX.Graphics, FMX.NumberBox, FMX.Controls, FMX.Forms, FMX.Layouts,
   FMX.StdCtrls, FMX.Edit, FMX.Memo, FMX.Objects, FMX.ListBox, FMX.Grid, FMX.Dialogs,
+  FF2P.Fmx.AppFonts,
   FF2P.Presentation.Toolbar, FF2P.Presentation.Language;
 
 type
@@ -135,6 +136,7 @@ begin
   try
     PanelCombo.ItemIndex := Ord(APage);
     OpenPage(APage);
+    ApplyDialogFont(Self);
     Result := ShowModal = mrOk;
     if Result then
     begin

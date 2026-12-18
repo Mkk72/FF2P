@@ -22,6 +22,7 @@ uses
   FF2P.Presentation.Language,
   FF2P.Presentation.Skin,
   FF2P.Fmx.FrameHost,
+  FF2P.Fmx.AppFonts,
   FF2P.Fmx.DriveButton,
   FF2P.Fmx.StripScroll;
 
@@ -281,6 +282,7 @@ begin
       TBookmarkManager.Create(FStore(ASpec.SkinId + '--' + ASpec.Id)), FNavigate,
       FLanguage));
     Result.View := Frame;
+    ApplyMainWindowFont(Frame);
     Result.BindStripHeight := Frame.BindStripHeight;
     Result.BindVisibility :=
       procedure(const AChanged: TProc<Boolean>)

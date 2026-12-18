@@ -21,6 +21,7 @@ uses
   FF2P.Fmx.FileConflictDialog,
   FF2P.Fmx.ViewSettingsDialog,
   FF2P.Fmx.SettingsDialog,
+  FF2P.Fmx.AppFonts,
   FF2P.Fmx.MultiRenameDialog,
   FF2P.Fmx.KeyBindingsDialog,
   FF2P.Fmx.QueuePanel,
@@ -78,6 +79,7 @@ uses
   FF2P.Core.FileSelection,
   FF2P.Presentation.FileView,
   FF2P.Presentation.Settings,
+  FF2P.Presentation.Fonts,
   FF2P.Presentation.KeyBindings,
   FF2P.Presentation.Theme,
   FF2P.Fmx.Shortcuts,
@@ -830,6 +832,10 @@ begin
   if not AForm.LoadSkin(TPath.Combine(ASkinDirectory, 'commander.json')) then
     raise Exception.Create(AForm.StatusLabel.Text);
   Check(AHost.FilePanelCount = 2, 'commander mounts two designed file frames');
+  Check((AHost.FileFrames[0].DetailGrid.TextSettings.Font.Size =
+    DefaultUiFontSettings.Panel.Size) and
+    (AForm.StatusLabel.TextSettings.Font.Size = DefaultUiFontSettings.Main.Size),
+    'workspace applies configured file panel and main window fonts');
   AHost.FileFrames[0].ApplyLanguage(LoadUiLanguage(
     TPath.Combine(ExtractFileDir(ParamStr(0)), 'languages'), 'ru'));
   Check((AHost.FileFrames[0].NameColumn.Header = #$0418#$043C#$044F) and
@@ -2741,6 +2747,7 @@ var
   AppliedDirectoryHistory: TDirectoryHistorySettings;
   AppliedDirectoryWatch: TDirectoryWatchSettings;
   AppliedArchive: TArchiveSettings;
+  AppliedUiFonts: TUiFontSettings;
   AppliedConfirmations: TConfirmationSettings;
   AppliedLanguage: string;
   MultiForm: TMultiRenameForm;
@@ -2749,8 +2756,9 @@ var
   KeyChar: WideChar;
   Changes, ViewChanges, ColorChanges, FormatChanges, GeneralChanges, ExternalChanges,
     DirectoryHistoryChanges, DirectoryWatchChanges, ArchiveChanges, LanguageChanges,
-    ConfirmationChanges: Integer;
+    ConfirmationChanges, UiFontChanges: Integer;
   Theme: TAppTheme;
+  CustomFonts: TUiFontSettings;
   PanelFrame: TFilePanelFrame;
   BookmarkButton: TBookmarkButtonFrame;
 begin
@@ -2768,6 +2776,7 @@ begin
   DirectoryHistoryChanges := 0;
   DirectoryWatchChanges := 0;
   ArchiveChanges := 0;
+  UiFontChanges := 0;
   LanguageChanges := 0;
   ConfirmationChanges := 0;
   AppliedLanguage := '';
@@ -2783,6 +2792,7 @@ begin
   Bindings.DirectoryHistory := DefaultDirectoryHistorySettings;
   Bindings.DirectoryWatch := DefaultDirectoryWatchSettings;
   Bindings.Archive := DefaultArchiveSettings;
+  Bindings.UiFonts := DefaultUiFontSettings;
   Bindings.LanguageCode := 'en';
   SetLength(Bindings.LanguageOptions, 2);
   Bindings.LanguageOptions[0].Code := 'en';
@@ -2806,6 +2816,12 @@ begin
     begin
       AppliedAppearance := ANewAppearance;
       Inc(ColorChanges);
+    end;
+  Bindings.OnUiFontsChanged :=
+    procedure(ASettings: TUiFontSettings)
+    begin
+      AppliedUiFonts := ASettings;
+      Inc(UiFontChanges);
     end;
   Bindings.OnFileFormatsChanged :=
     procedure(AFormats: TFileFormatSettings)
@@ -2859,6 +2875,17 @@ begin
   try
     Dialog.ApplyLanguage(nil);
     Dialog.Attach(Bindings);
+    CustomFonts := DefaultUiFontSettings;
+    CustomFonts.Main.Size := 15;
+    CustomFonts.Dialog.Size := 13;
+    AForm.SetUiFontSettings(CustomFonts);
+    ApplyDialogFont(Dialog);
+    Check(AForm.StatusLabel.TextSettings.Font.Size = 15,
+      'main window applies the configured main font');
+    Check(Dialog.FontsDpiCheck.TextSettings.Font.Size = 13,
+      'dialogs apply the configured dialog font');
+    AForm.SetUiFontSettings(DefaultUiFontSettings);
+    ApplyDialogFont(Dialog);
     Check(Dialog.SectionCount = 26,
       'settings dialog lists all Total Commander sections');
     Check((Dialog.HeaderLabel.Text = 'View window') and Dialog.ViewBarsPage.Visible and
@@ -2919,6 +2946,14 @@ begin
     Check(Dialog.FontsPage.Visible and (AppliedAppearance.RowHeight = 26) and
       (AppliedAppearance.MarkColor = $FF112233),
       'fonts page applies row height and keeps existing colors');
+    Check(Dialog.FontsPanelLabel.Text = FontSpecText(DefaultUiFontSettings.Panel),
+      'fonts page shows the current file panel font');
+    Dialog.FontsDpiBox.Value := 120;
+    Dialog.FontsDpiCheck.IsChecked := True;
+    Dialog.FontsDpiCheckChange(Dialog.FontsDpiCheck);
+    Check((UiFontChanges >= 1) and AppliedUiFonts.UseDpi and
+      (AppliedUiFonts.Dpi = 120) and Dialog.FontsDpiBox.Enabled,
+      'fonts page applies dialog DPI scaling');
     Dialog.ResetClick(Dialog.ResetButton);
     Check((AppliedAppearance.RowHeight = DefaultFilePanelAppearance.RowHeight) and
       (AppliedAppearance.MarkColor = $FF112233),

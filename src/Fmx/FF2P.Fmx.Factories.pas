@@ -17,6 +17,7 @@ uses
   FF2P.Presentation.Workspace,
   FF2P.Fmx.FrameHost,
   FF2P.Fmx.Files,
+  FF2P.Fmx.AppFonts,
   FF2P.Fmx.SplitHorizontal,
   FF2P.Fmx.SplitVertical;
 
@@ -105,6 +106,8 @@ begin
       FJobs, FNavigator, FOpener, FActivity, FSizeJobs, FBranchJobs, FLanguage);
     Frame.Attach(Result.FilePresenter);
     Frame.ApplyLanguage(FLanguage);
+    ApplyMainWindowFont(Frame);
+    ApplyGridFont(Frame.DetailGrid, GetCurrentUiFonts.Panel);
     Frame.ConfigureFileActions(FActions, ASpec.Id,
       UiText(FLanguage, 'menu.saveclipboard', 'Save clipboard to current folder'));
     Frame.ConfigureSystemContextMenu(FSystemContextMenu);

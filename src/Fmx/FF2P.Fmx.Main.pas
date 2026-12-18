@@ -9,6 +9,7 @@ uses
   FF2P.Fmx.Shortcuts,
   FF2P.Fmx.ModifierShortcuts,
   FF2P.Fmx.Files,
+  FF2P.Fmx.AppFonts,
   FMX.Types,
   FMX.Controls,
   FMX.Controls.Presentation,
@@ -21,6 +22,7 @@ uses
   FF2P.Presentation.Workspace,
   FF2P.Presentation.FilePanel,
   FF2P.Presentation.FileView,
+  FF2P.Presentation.Fonts,
   FF2P.Presentation.Settings,
   FF2P.Presentation.MultiRename,
   FF2P.Presentation.ExternalPrograms,
@@ -98,6 +100,7 @@ type
     FArchiveEngine: IArchiveEngine;
     FArchiveBusy: Boolean;
     FAppearance: TFilePanelAppearance;
+    FUiFontSettings: TUiFontSettings;
     FFormatSettings: TFileFormatSettings;
     FGeneralSettings: TGeneralSettings;
     FDirectoryHistory: TDirectoryHistorySettings;
@@ -166,6 +169,7 @@ type
     procedure SetDirectoryHistorySettings(const ASettings: TDirectoryHistorySettings);
     procedure SetDirectoryWatchSettings(const ASettings: TDirectoryWatchSettings);
     procedure SetArchiveSettings(const ASettings: TArchiveSettings);
+    procedure SetUiFontSettings(const ASettings: TUiFontSettings);
     procedure ConfigureMultiRename(const AExecutor: IMultiRenameExecutor;
       const ATemplates: TArray<TMultiRenameTemplate>);
     procedure ShowMultiRenameDialog;
@@ -343,6 +347,7 @@ begin
   FDirectoryHistory := DefaultDirectoryHistorySettings;
   FDirectoryWatch := DefaultDirectoryWatchSettings;
   FArchiveSettings := DefaultArchiveSettings;
+  FUiFontSettings := DefaultUiFontSettings;
   FBars := DefaultWorkspaceBars;
   FCommandBarHeight := 32;
   FPresenter := TWorkspacePresenter.Create(Self, ASource);
@@ -836,6 +841,19 @@ begin
   FArchiveEngine := nil;
 end;
 
+procedure TWorkspaceForm.SetUiFontSettings(const ASettings: TUiFontSettings);
+var
+  Frame: TFilePanelFrame;
+begin
+  FUiFontSettings := ASettings;
+  SetCurrentUiFonts(FUiFontSettings);
+  ApplyMainWindowFont(Self);
+  if Assigned(FHost) then
+    for Frame in FHost.FileFrames do
+      ApplyGridFont(Frame.DetailGrid, FUiFontSettings.Panel);
+  ApplyDialogFontsToOpenForms(Self);
+end;
+
 procedure TWorkspaceForm.ConfigureMultiRename(const AExecutor: IMultiRenameExecutor;
   const ATemplates: TArray<TMultiRenameTemplate>);
 begin
@@ -1023,6 +1041,7 @@ begin
   Bindings.DirectoryHistory := FDirectoryHistory;
   Bindings.DirectoryWatch := FDirectoryWatch;
   Bindings.Archive := FArchiveSettings;
+  Bindings.UiFonts := FUiFontSettings;
   if SettingsFile <> '' then
     Bindings.LanguageCode := LoadUiLanguageCode(SettingsFile)
   else
@@ -1139,6 +1158,13 @@ begin
       SetArchiveSettings(ASettings);
       if SettingsFile <> '' then
         SaveArchiveSettings(SettingsFile, FArchiveSettings);
+    end;
+  Bindings.OnUiFontsChanged :=
+    procedure(ASettings: TUiFontSettings)
+    begin
+      SetUiFontSettings(ASettings);
+      if SettingsFile <> '' then
+        SaveUiFontSettings(SettingsFile, FUiFontSettings);
     end;
   Dialog := TSettingsForm.Create(Self);
   try

@@ -30,6 +30,7 @@ uses
   FF2P.Presentation.Workspace,
   FF2P.Presentation.Language,
   FF2P.Presentation.Settings,
+  FF2P.Presentation.Fonts,
   FF2P.Presentation.KeyBindings,
   FF2P.Storage.KeyBindingsJson,
   FF2P.Presentation.Theme,
@@ -112,10 +113,14 @@ type
   TTestFontsView = class(TInterfacedObject, IFontsSettingsView)
   public
     Shown, Next: TFilePanelAppearance;
+    UiShown, UiNext: TUiFontSettings;
     HasSelection: Boolean;
+    UiHasSelection: Boolean;
     procedure ShowFontSettings(const AAppearance: TFilePanelAppearance);
     function TrySelectedFontSettings(const ACurrent: TFilePanelAppearance;
       out AUpdated: TFilePanelAppearance): Boolean;
+    procedure ShowUiFonts(const ASettings: TUiFontSettings);
+    function SelectedUiFonts(const ACurrent: TUiFontSettings): TUiFontSettings;
   end;
 
   TTestColorsView = class(TInterfacedObject, IColorsSettingsView)
@@ -1408,6 +1413,20 @@ begin
     AUpdated := Next;
 end;
 
+procedure TTestFontsView.ShowUiFonts(const ASettings: TUiFontSettings);
+begin
+  UiShown := ASettings;
+end;
+
+function TTestFontsView.SelectedUiFonts(
+  const ACurrent: TUiFontSettings): TUiFontSettings;
+begin
+  if UiHasSelection then
+    Result := UiNext
+  else
+    Result := ACurrent;
+end;
+
 procedure TTestColorsView.ShowColors(const AAppearance: TFilePanelAppearance);
 begin
   Shown := AAppearance;
@@ -1653,20 +1672,28 @@ var
   FontsPage: TFontsSettingsPage;
   ColorsPage: TColorsSettingsPage;
   Initial, Changed, Applied: TFilePanelAppearance;
-  Changes: Integer;
+  InitialFonts, ChangedFonts, AppliedFonts: TUiFontSettings;
+  Changes, FontChanges: Integer;
   Root, FileName: string;
 begin
   Initial := DefaultFilePanelAppearance;
+  InitialFonts := DefaultUiFontSettings;
   State := TFilePanelAppearanceState.Create(Initial);
   try
     FontsView := TTestFontsView.Create;
     ColorsView := TTestColorsView.Create;
     Changes := 0;
+    FontChanges := 0;
     FontsPage := TFontsSettingsPage.Create(FontsView, State,
       procedure(AAppearance: TFilePanelAppearance)
       begin
         Applied := AAppearance;
         Inc(Changes);
+      end, InitialFonts,
+      procedure(AFonts: TUiFontSettings)
+      begin
+        AppliedFonts := AFonts;
+        Inc(FontChanges);
       end);
     ColorsPage := TColorsSettingsPage.Create(ColorsView, State,
       procedure(AAppearance: TFilePanelAppearance)
@@ -1677,7 +1704,8 @@ begin
     FontsPage.Load;
     Check((FontsView.Shown.RowHeight = Initial.RowHeight) and
       (FontsView.Shown.ColumnsPaddingTop = Initial.ColumnsPaddingTop) and
-      (FontsView.Shown.ColumnsPaddingBottom = Initial.ColumnsPaddingBottom),
+      (FontsView.Shown.ColumnsPaddingBottom = Initial.ColumnsPaddingBottom) and
+      (FontsView.UiShown.Panel.Size = InitialFonts.Panel.Size),
       'fonts page shows current row height and column padding');
     Changed := State.Appearance;
     Changed.RowHeight := 26;
@@ -1691,6 +1719,15 @@ begin
       (State.Appearance.ColumnsPaddingBottom = 3) and
       (State.Appearance.MarkColor = Initial.MarkColor),
       'fonts page applies spacing and keeps colors');
+    ChangedFonts := InitialFonts;
+    ChangedFonts.Panel.Size := 14;
+    ChangedFonts.Dialog.Bold := True;
+    FontsView.UiNext := ChangedFonts;
+    FontsView.UiHasSelection := True;
+    FontsPage.Changed;
+    Check((FontChanges = 1) and (AppliedFonts.Panel.Size = 14) and
+      AppliedFonts.Dialog.Bold,
+      'fonts page applies font families, sizes and bold');
     ColorsPage.Load;
     Check((ColorsView.Shown.RowHeight = 26) and
       (ColorsView.Shown.ColumnsPaddingTop = 2) and
@@ -1710,6 +1747,9 @@ begin
       (State.Appearance.ColumnsPaddingBottom = Initial.ColumnsPaddingBottom) and
       (State.Appearance.MarkColor = $FF112233),
       'fonts reset restores spacing and keeps colors');
+    Check((FontChanges = 2) and
+      (AppliedFonts.Panel.Size = InitialFonts.Panel.Size),
+      'fonts reset restores font defaults');
     Changed := State.Appearance;
     Changed.RowHeight := 27;
     FontsView.Next := Changed;
@@ -1730,6 +1770,17 @@ begin
       Check((Applied.RowHeight = 28) and (Applied.ColumnsPaddingTop = 4) and
         (Applied.ColumnsPaddingBottom = 5) and (Applied.MarkColor = Initial.MarkColor),
         'font spacing round-trips through ff2p.ini');
+      ChangedFonts := InitialFonts;
+      ChangedFonts.Main.Name := 'Consolas';
+      ChangedFonts.Dialog.Size := 13;
+      ChangedFonts.Dpi := 120;
+      ChangedFonts.UseDpi := True;
+      SaveUiFontSettings(FileName, ChangedFonts);
+      AppliedFonts := LoadUiFontSettings(FileName);
+      Check((AppliedFonts.Main.Name = 'Consolas') and
+        (AppliedFonts.Dialog.Size = 13) and (AppliedFonts.Dpi = 120) and
+        AppliedFonts.UseDpi,
+        'ui font settings round-trip through ff2p.ini');
     finally
       RemoveSmokeRoot(Root);
     end;

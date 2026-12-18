@@ -16,6 +16,7 @@ uses
   FF2P.Presentation.Toolbar,
   FF2P.Presentation.Skin,
   FF2P.Fmx.FrameHost,
+  FF2P.Fmx.AppFonts,
   FF2P.Fmx.ToolbarTile;
 
 type
@@ -265,6 +266,7 @@ begin
   try
     View.Attach(TActionBarPresenter.Create(View, FDispatch, FBindings, ASpec, FStore, FRun, FDefaults),
       FGetChoices, FLanguage);
+    ApplyMainWindowFont(View);
     Result.View := View;
     Result.BindStripHeight := View.BindStripHeight;
   except

@@ -21,6 +21,7 @@ uses
   FF2P.Presentation.Language,
   FF2P.Presentation.Skin,
   FF2P.Fmx.FrameHost,
+  FF2P.Fmx.AppFonts,
   FF2P.Fmx.DriveButton,
   FF2P.Fmx.ToolbarIcons,
   FF2P.Fmx.StripScroll;
@@ -244,6 +245,7 @@ begin
     View.TagString := ASpec.Id;
     View.Attach(TDriveBarPresenter.Create(ASpec.Id, View, FReader, FOpenLocation),
       FPaddingTop, FPaddingBottom);
+    ApplyMainWindowFont(View);
     Result.View := View;
     Result.BindStripHeight := View.BindStripHeight;
   except
