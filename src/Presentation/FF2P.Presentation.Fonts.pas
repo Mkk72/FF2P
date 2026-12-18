@@ -10,6 +10,7 @@ type
     Name: string;
     Size: Integer;
     Bold: Boolean;
+    Color: Cardinal;
   end;
 
   TUiFontSettings = record
@@ -34,6 +35,7 @@ begin
   Result.Name := AName;
   Result.Size := ASize;
   Result.Bold := ABold;
+  Result.Color := 0;
 end;
 
 function DefaultUiFontSettings: TUiFontSettings;
@@ -49,7 +51,7 @@ end;
 function SameFontSpec(const ALeft, ARight: TFontSpec): Boolean;
 begin
   Result := SameText(ALeft.Name, ARight.Name) and (ALeft.Size = ARight.Size) and
-    (ALeft.Bold = ARight.Bold);
+    (ALeft.Bold = ARight.Bold) and (ALeft.Color = ARight.Color);
 end;
 
 function SameUiFontSettings(const ALeft, ARight: TUiFontSettings): Boolean;

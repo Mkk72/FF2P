@@ -1776,11 +1776,12 @@ begin
       ChangedFonts.Dialog.Size := 13;
       ChangedFonts.Dpi := 120;
       ChangedFonts.UseDpi := True;
+      ChangedFonts.Panel.Color := $FF112233;
       SaveUiFontSettings(FileName, ChangedFonts);
       AppliedFonts := LoadUiFontSettings(FileName);
       Check((AppliedFonts.Main.Name = 'Consolas') and
         (AppliedFonts.Dialog.Size = 13) and (AppliedFonts.Dpi = 120) and
-        AppliedFonts.UseDpi,
+        AppliedFonts.UseDpi and (AppliedFonts.Panel.Color = $FF112233),
         'ui font settings round-trip through ff2p.ini');
       LegacyName := TPath.Combine(Root, 'legacy-fonts.ini');
       TFile.WriteAllText(LegacyName,

@@ -3106,6 +3106,10 @@ begin
     ApplyMainWindowFont(PanelFrame);
     Check(PanelFrame.RefreshButton.TextSettings.Font.Size = 15,
       'file panel buttons apply the configured main font');
+    CustomFonts.Panel.Color := $FF112233;
+    ApplyGridFont(PanelFrame.DetailGrid, CustomFonts.Panel);
+    Check(PanelFrame.DetailGrid.TextSettings.FontColor = $FF112233,
+      'file panel font color applies to the list');
     Check(PanelFrame.AddressBackground.Fill.Color = Theme.Chrome,
       'file panel address bar uses shared chrome color');
   finally

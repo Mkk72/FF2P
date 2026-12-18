@@ -1172,17 +1172,21 @@ begin
     Result.Panel.Size := EnsureRange(Ini.ReadInteger('Fonts', 'PanelSize',
       Result.Panel.Size), 6, 72);
     Result.Panel.Bold := Ini.ReadBool('Fonts', 'PanelBold', Result.Panel.Bold);
+    Result.Panel.Color := ReadColor(Ini, 'Fonts', 'PanelColor', Result.Panel.Color);
     Result.Main.Name := Ini.ReadString('Fonts', 'MainName',
       Result.Main.Name).Trim;
     Result.Main.Size := EnsureRange(Ini.ReadInteger('Fonts', 'MainSize',
       Result.Main.Size), 6, 72);
     Result.Main.Bold := Ini.ReadBool('Fonts', 'MainBold', Result.Main.Bold);
+    Result.Main.Color := ReadColor(Ini, 'Fonts', 'MainColor', Result.Main.Color);
     Result.Dialog.Name := Ini.ReadString('Fonts', 'DialogName',
       Result.Dialog.Name).Trim;
     Result.Dialog.Size := EnsureRange(Ini.ReadInteger('Fonts', 'DialogSize',
       Result.Dialog.Size), 6, 72);
     Result.Dialog.Bold := Ini.ReadBool('Fonts', 'DialogBold',
       Result.Dialog.Bold);
+    Result.Dialog.Color := ReadColor(Ini, 'Fonts', 'DialogColor',
+      Result.Dialog.Color);
     Result.UseDpi := Ini.ReadBool('Fonts', 'UseDpi', Result.UseDpi);
     Result.Dpi := EnsureRange(Ini.ReadInteger('Fonts', 'Dpi', Result.Dpi), 72, 480);
     Result.FitDialogs := Ini.ReadBool('Fonts', 'FitDialogs',
@@ -1206,12 +1210,15 @@ begin
     Ini.WriteString('Fonts', 'PanelName', ASettings.Panel.Name);
     Ini.WriteInteger('Fonts', 'PanelSize', EnsureRange(ASettings.Panel.Size, 6, 72));
     Ini.WriteBool('Fonts', 'PanelBold', ASettings.Panel.Bold);
+    Ini.WriteString('Fonts', 'PanelColor', '#' + IntToHex(ASettings.Panel.Color, 8));
     Ini.WriteString('Fonts', 'MainName', ASettings.Main.Name);
     Ini.WriteInteger('Fonts', 'MainSize', EnsureRange(ASettings.Main.Size, 6, 72));
     Ini.WriteBool('Fonts', 'MainBold', ASettings.Main.Bold);
+    Ini.WriteString('Fonts', 'MainColor', '#' + IntToHex(ASettings.Main.Color, 8));
     Ini.WriteString('Fonts', 'DialogName', ASettings.Dialog.Name);
     Ini.WriteInteger('Fonts', 'DialogSize', EnsureRange(ASettings.Dialog.Size, 6, 72));
     Ini.WriteBool('Fonts', 'DialogBold', ASettings.Dialog.Bold);
+    Ini.WriteString('Fonts', 'DialogColor', '#' + IntToHex(ASettings.Dialog.Color, 8));
     Ini.WriteBool('Fonts', 'UseDpi', ASettings.UseDpi);
     Ini.WriteInteger('Fonts', 'Dpi', EnsureRange(ASettings.Dpi, 72, 480));
     Ini.WriteBool('Fonts', 'FitDialogs', ASettings.FitDialogs);

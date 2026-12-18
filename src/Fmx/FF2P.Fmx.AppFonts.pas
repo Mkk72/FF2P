@@ -132,6 +132,19 @@ begin
     (AObject is TTextControl) and
     (TTextControl(AObject).TextSettings.FontColor = AppTheme.Accent);
   Font.Family := ASpec.Name;
+  if ASpec.Color <> 0 then
+  begin
+    if AObject is TTextControl then
+    begin
+      TTextControl(AObject).StyledSettings :=
+        TTextControl(AObject).StyledSettings - [TStyledSetting.FontColor];
+      TTextControl(AObject).TextSettings.FontColor := ASpec.Color;
+    end
+    else if AObject is TMenuItem then
+      TMenuItem(AObject).FontColor := ASpec.Color
+    else if AObject is TStringGrid then
+      TStringGrid(AObject).TextSettings.FontColor := ASpec.Color;
+  end;
   if Large then
     Exit;
   Font.Size := ASpec.Size;
@@ -245,6 +258,27 @@ begin
   else
     AGrid.TextSettings.Font.Style := AGrid.TextSettings.Font.Style -
       [TFontStyle.fsBold];
+  if ASpec.Color <> 0 then
+    AGrid.TextSettings.FontColor := ASpec.Color
+  else
+    AGrid.TextSettings.FontColor := TAlphaColors.Black;
+  AGrid.Repaint;
+end;
+
+function AlphaToColorRef(AColor: Cardinal): COLORREF;
+begin
+  if AColor = 0 then
+    Result := 0
+  else
+    Result := COLORREF(((AColor and $FF) shl 16) or
+      (((AColor shr 8) and $FF) shl 8) or ((AColor shr 16) and $FF));
+end;
+
+function ColorRefToAlpha(AColor: COLORREF): Cardinal;
+begin
+  Result := $FF000000 or (Cardinal(AColor and $FF) shl 16) or
+    (Cardinal((AColor shr 8) and $FF) shl 8) or
+    Cardinal((AColor shr 16) and $FF);
 end;
 
 function PickUiFont(const ACurrent: TFontSpec; out ASelected: TFontSpec): Boolean;
@@ -277,7 +311,7 @@ begin
   Choose.lStructSize := SizeOf(Choose);
   Choose.hwndOwner := GetActiveWindow;
   Choose.lpLogFont := @LogFont;
-  Choose.rgbColors := $000000;
+  Choose.rgbColors := AlphaToColorRef(ACurrent.Color);
   Choose.Flags := CF_SCREENFONTS or CF_INITTOLOGFONTSTRUCT or CF_EFFECTS;
   Result := ChooseFont(Choose);
   if not Result then
@@ -289,6 +323,10 @@ begin
   else if ASelected.Size > 72 then
     ASelected.Size := 72;
   ASelected.Bold := LogFont.lfWeight >= FW_BOLD;
+  if (ACurrent.Color = 0) and (Choose.rgbColors = 0) then
+    ASelected.Color := 0
+  else
+    ASelected.Color := ColorRefToAlpha(Choose.rgbColors);
 end;
 
 end.

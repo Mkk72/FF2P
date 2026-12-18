@@ -1471,6 +1471,10 @@ begin
     APreview.TextSettings.Font.Style := [TFontStyle.fsBold]
   else
     APreview.TextSettings.Font.Style := [];
+  if ASpec.Color <> 0 then
+    APreview.TextSettings.FontColor := ASpec.Color
+  else
+    APreview.TextSettings.FontColor := TAlphaColor($FF000000);
   APreview.Text := 'ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz' +
     sLineBreak + #$0434#$0449#$0439#$044C#$0438#$043A#$0430#$0441;
 end;
