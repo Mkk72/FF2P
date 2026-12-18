@@ -685,7 +685,7 @@ object SettingsForm: TSettingsForm
               end
               object FontTargetsList: TListBox
                 Align = Top
-                Size.Height = 300.000000000000000000
+                Size.Height = 190.000000000000000000
                 Size.PlatformDefault = False
                 OnChange = FontTargetsListChange
               end

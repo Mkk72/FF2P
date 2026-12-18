@@ -3024,13 +3024,9 @@ begin
     Check(Dialog.FontsPage.Visible and (AppliedAppearance.RowHeight = 26) and
       (AppliedAppearance.MarkColor = $FF112233),
       'fonts page applies row height and keeps existing colors');
-    Check((Dialog.FontTargetsList.Items.Count = 16) and
+    Check((Dialog.FontTargetsList.Items.Count = 9) and
       (Dialog.FontTargetsList.Items[0] =
-        'Top menu: Microsoft Sans Serif,8,b') and
-      (Dialog.FontTargetsList.Items[6] =
-        'Folder name: Microsoft Sans Serif,8,b') and
-      (Dialog.FontTargetsList.Items[10] =
-        'File name: Microsoft Sans Serif,8,b'),
+        'Top menu: Microsoft Sans Serif,8,b'),
       'fonts page shows all interface font targets');
     Dialog.FontRuleExtensionEdit.Text := '.log';
     Dialog.FontRuleAddClick(Dialog);

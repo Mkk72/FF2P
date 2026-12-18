@@ -516,7 +516,7 @@ uses
 {$R *.fmx}
 
 const
-  FontTargetCount = 16;
+  FontTargetCount = 9;
   FontTargetKeys: array[0..FontTargetCount - 1] of string = (
     'settings.fonts.target.menu',
     'settings.fonts.target.action_bar',
@@ -524,14 +524,7 @@ const
     'settings.fonts.target.bookmarks',
     'settings.fonts.target.quick',
     'settings.fonts.target.folders',
-    'settings.fonts.target.folder_name',
-    'settings.fonts.target.folder_size',
-    'settings.fonts.target.folder_date',
     'settings.fonts.target.files',
-    'settings.fonts.target.file_name',
-    'settings.fonts.target.file_type',
-    'settings.fonts.target.file_size',
-    'settings.fonts.target.file_date',
     'settings.fonts.target.main',
     'settings.fonts.target.dialog');
   FontTargetDefaults: array[0..FontTargetCount - 1] of string = (
@@ -541,14 +534,7 @@ const
     'Bookmarks',
     'Quick folders',
     'Folder font',
-    'Folder name',
-    'Folder size',
-    'Folder date',
     'File font',
-    'File name',
-    'File type',
-    'File size',
-    'File date',
     'Main window',
     'Dialogs');
 
@@ -560,56 +546,6 @@ begin
     FontTargetDefaults[AIndex]);
 end;
 
-function EffectiveColumnFont(const AOverride, ABase: TFontSpec;
-  AStyleSet: Boolean): TFontSpec;
-begin
-  if (AOverride.Name = '') or (AOverride.Size <= 0) then
-  begin
-    Result := ABase;
-    if AOverride.Color <> 0 then
-      Result.Color := AOverride.Color;
-    Exit;
-  end;
-  Result := AOverride;
-  if not AStyleSet then
-  begin
-    Result.Bold := ABase.Bold;
-    Result.Italic := ABase.Italic;
-  end;
-  if Result.Color = 0 then
-    Result.Color := ABase.Color;
-end;
-
-function GetTargetStyleSet(const ASettings: TUiFontSettings;
-  AIndex: Integer): Boolean;
-begin
-  case AIndex of
-    6: Result := ASettings.FolderNameStyleSet;
-    7: Result := ASettings.FolderSizeStyleSet;
-    8: Result := ASettings.FolderDateStyleSet;
-    10: Result := ASettings.FileNameStyleSet;
-    11: Result := ASettings.FileTypeStyleSet;
-    12: Result := ASettings.FileSizeStyleSet;
-    13: Result := ASettings.FileDateStyleSet;
-  else
-    Result := True;
-  end;
-end;
-
-procedure SetTargetStyleSet(var ASettings: TUiFontSettings; AIndex: Integer;
-  AValue: Boolean);
-begin
-  case AIndex of
-    6: ASettings.FolderNameStyleSet := AValue;
-    7: ASettings.FolderSizeStyleSet := AValue;
-    8: ASettings.FolderDateStyleSet := AValue;
-    10: ASettings.FileNameStyleSet := AValue;
-    11: ASettings.FileTypeStyleSet := AValue;
-    12: ASettings.FileSizeStyleSet := AValue;
-    13: ASettings.FileDateStyleSet := AValue;
-  end;
-end;
-
 function GetTargetFont(const ASettings: TUiFontSettings; AIndex: Integer): TFontSpec;
 begin
   case AIndex of
@@ -619,23 +555,9 @@ begin
     3: Result := ASettings.Bookmarks;
     4: Result := ASettings.QuickFolders;
     5: Result := ASettings.Folders;
-    6: Result := EffectiveColumnFont(ASettings.FolderName, ASettings.Folders,
-         ASettings.FolderNameStyleSet);
-    7: Result := EffectiveColumnFont(ASettings.FolderSize, ASettings.Folders,
-         ASettings.FolderSizeStyleSet);
-    8: Result := EffectiveColumnFont(ASettings.FolderDate, ASettings.Folders,
-         ASettings.FolderDateStyleSet);
-    9: Result := ASettings.Files;
-    10: Result := EffectiveColumnFont(ASettings.FileName, ASettings.Files,
-          ASettings.FileNameStyleSet);
-    11: Result := EffectiveColumnFont(ASettings.FileType, ASettings.Files,
-          ASettings.FileTypeStyleSet);
-    12: Result := EffectiveColumnFont(ASettings.FileSize, ASettings.Files,
-          ASettings.FileSizeStyleSet);
-    13: Result := EffectiveColumnFont(ASettings.FileDate, ASettings.Files,
-          ASettings.FileDateStyleSet);
-    14: Result := ASettings.Main;
-    15: Result := ASettings.Dialog;
+    6: Result := ASettings.Files;
+    7: Result := ASettings.Main;
+    8: Result := ASettings.Dialog;
   else
     Result := ASettings.Files;
   end;
@@ -651,16 +573,9 @@ begin
     3: ASettings.Bookmarks := ASpec;
     4: ASettings.QuickFolders := ASpec;
     5: ASettings.Folders := ASpec;
-    6: ASettings.FolderName := ASpec;
-    7: ASettings.FolderSize := ASpec;
-    8: ASettings.FolderDate := ASpec;
-    9: ASettings.Files := ASpec;
-    10: ASettings.FileName := ASpec;
-    11: ASettings.FileType := ASpec;
-    12: ASettings.FileSize := ASpec;
-    13: ASettings.FileDate := ASpec;
-    14: ASettings.Main := ASpec;
-    15: ASettings.Dialog := ASpec;
+    6: ASettings.Files := ASpec;
+    7: ASettings.Main := ASpec;
+    8: ASettings.Dialog := ASpec;
   end;
 end;
 
@@ -1310,7 +1225,6 @@ begin
   if not PickUiFont(Current, Selected) then
     Exit;
   SetTargetFont(FUiFontsShown, FSelectedFontTarget, Selected);
-  SetTargetStyleSet(FUiFontsShown, FSelectedFontTarget, True);
   RefreshFontTargets;
   NotifyPageChanged;
 end;

@@ -987,8 +987,8 @@ begin
   if (Row < 0) or (Row >= Length(FDetails)) then
     Exit;
   Marked := (Row < Length(FMarks)) and FMarks[Row];
-  Spec := FontSpecForFileColumn(GetCurrentUiFonts, FDetails[Row].Extension,
-    FDetails[Row].IsFolder, Column.Index);
+  Spec := FontSpecForFile(GetCurrentUiFonts, FDetails[Row].Extension,
+    FDetails[Row].IsFolder);
   if Spec.Color <> 0 then
     TextColor := Spec.Color
   else
