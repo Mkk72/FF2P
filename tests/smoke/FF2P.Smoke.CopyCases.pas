@@ -71,6 +71,7 @@ type
     LastWarningKey: string;
     Mode: TTransferMode;
     Policy: TConflictPolicy;
+    AskOnConflict: Boolean;
     Last: TFileConfirmation;
     Destination: string;
     function Confirm(const ARequest: TFileConfirmation): TFileDecision;
@@ -121,6 +122,7 @@ begin
   Last := ARequest;
   Result.Mode := Mode;
   Result.ConflictPolicy := Policy;
+  Result.AskOnConflict := AskOnConflict;
   Result.Value := ARequest.InitialValue;
   if (ARequest.Kind = fpTransfer) and (Destination <> '') then
     Result.Value := Destination;
@@ -381,10 +383,37 @@ begin
       (Jobs.Request.ItemPolicies[0] = cpKeepBoth),
       'foreground custom rename forwards the chosen target name');
     Jobs.Completion(TOperationOutcome.Create(osSucceeded));
+    Prompt.Mode := tmQueue;
+    Prompt.Policy := cpKeepBoth;
+    Prompt.AskOnConflict := True;
+    ConflictPrompt.Decision.Action := caRename;
+    ConflictPrompt.Decision.NewName := '';
+    ConflictPrompt.Decision.ApplyToAll := True;
+    Presenter.Invoke(Binding);
+    Check((Jobs.Submissions = 6) and (ConflictPrompt.Calls = 4) and
+      (Length(Jobs.Request.ItemPolicies) = 1) and
+      (Jobs.Request.ItemPolicies[0] = cpKeepBoth),
+      'queued copy with ask-on-conflict prompts and stores the chosen item policy');
+    Jobs.Completion(TOperationOutcome.Create(osSucceeded));
+    Prompt.Mode := tmQueue;
+    Prompt.Policy := cpSkip;
+    Prompt.AskOnConflict := False;
+    Presenter.Invoke(Binding);
+    Prompt.AskOnConflict := True;
+    ConflictPrompt.Decision.Action := caReplace;
+    ConflictPrompt.Decision.NewName := '';
+    ConflictPrompt.Decision.ApplyToAll := True;
+    Presenter.Invoke(Binding);
+    Check((Jobs.Submissions = 7) and (ConflictPrompt.Calls = 4),
+      'a queued ask-on-conflict job does not prompt until it becomes active');
+    Jobs.Completion(TOperationOutcome.Create(osSucceeded));
+    Check((Jobs.Submissions = 8) and (ConflictPrompt.Calls = 5),
+      'a queued ask-on-conflict job prompts when it starts');
+    Jobs.Completion(TOperationOutcome.Create(osSucceeded));
   finally
     Presenter.Free;
   end;
-  Writeln('Conflict Policy Forwarding Tests Found: 5; Passed: 5');
+  Writeln('Conflict Policy Forwarding Tests Found: 8; Passed: 8');
 end;
 
 procedure CheckBackgroundJobs;

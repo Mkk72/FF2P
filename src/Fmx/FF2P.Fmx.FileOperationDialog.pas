@@ -30,6 +30,7 @@ type
     SummaryLabel: TLabel;
     ConflictLabel: TLabel;
     ConflictCombo: TComboBox;
+    AskConflictCheck: TCheckBox;
     DeclineButton: TButton;
     NameEdit: TEdit;
     AddressEdit: TEdit;
@@ -56,6 +57,7 @@ type
     procedure NowButtonClick(Sender: TObject);
     procedure LoadSourceClick(Sender: TObject);
     procedure LoadTargetClick(Sender: TObject);
+    procedure ConflictPolicyChanged(Sender: TObject);
   private
     FInitialFocusSet: Boolean;
     FCursorEntry: TAttributeEntrySource;
@@ -279,6 +281,12 @@ begin
     ACheck.Opacity := 1;
 end;
 
+procedure TFileOperationForm.ConflictPolicyChanged(Sender: TObject);
+begin
+  if not FLoading then
+    AskConflictCheck.IsChecked := False;
+end;
+
 procedure TFileOperationForm.AttributeCheckClick(Sender: TObject);
 var
   Check: TCheckBox;
@@ -371,10 +379,12 @@ begin
     'in target panel (2)');
   ADialog.ConflictLabel.Text := UiText(FLanguage, 'conflict.policy', 'On conflict:');
   ADialog.ConflictCombo.Items.Clear;
-  ADialog.ConflictCombo.Items.Add(UiText(FLanguage, 'conflict.keep_both', 'Keep both'));
+  ADialog.ConflictCombo.Items.Add(UiText(FLanguage, 'conflict.rename_new',
+    'Rename new (auto)'));
   ADialog.ConflictCombo.Items.Add(UiText(FLanguage, 'conflict.replace', 'Replace'));
   ADialog.ConflictCombo.Items.Add(UiText(FLanguage, 'conflict.skip', 'Skip'));
   ADialog.ConflictCombo.Items.Add(UiText(FLanguage, 'conflict.replace_older', 'Replace older'));
+  ADialog.AskConflictCheck.Text := UiText(FLanguage, 'conflict.ask', 'Ask for each file');
   ApplyDialogFont(ADialog);
 end;
 
@@ -432,6 +442,8 @@ begin
     Dialog.ConflictLabel.Visible := IsTransfer;
     Dialog.ConflictCombo.Visible := IsTransfer;
     Dialog.ConflictCombo.ItemIndex := 0;
+    Dialog.AskConflictCheck.Visible := IsTransfer;
+    Dialog.AskConflictCheck.IsChecked := IsTransfer;
     Dialog.DeclineButton.Visible := IsDelete;
     Dialog.RunButton.Default := not IsDelete;
     Dialog.DeclineButton.Default := IsDelete;
@@ -526,6 +538,7 @@ begin
       mrRetry: Result.Mode := tmQueue;
     end;
     Result.Value := Dialog.NameEdit.Text;
+    Result.AskOnConflict := IsTransfer and Dialog.AskConflictCheck.IsChecked;
     if IsTransfer and (Dialog.ConflictCombo.ItemIndex >= 0) and
       (Dialog.ConflictCombo.ItemIndex <= Ord(High(TConflictPolicy))) then
       Result.ConflictPolicy := TConflictPolicy(Dialog.ConflictCombo.ItemIndex)

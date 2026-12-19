@@ -2128,7 +2128,8 @@ begin
       Transfer := Dialog.NameEdit.Visible and (Dialog.NameEdit.Text = 'D:\original') and
         Dialog.QueueButton.Visible and
         Dialog.ConflictLabel.Visible and Dialog.ConflictCombo.Visible and
-        (Dialog.ConflictCombo.Items.Count = 4) and (Dialog.ConflictCombo.ItemIndex = 0);
+        (Dialog.ConflictCombo.Items.Count = 4) and (Dialog.ConflictCombo.ItemIndex = 0) and
+        Dialog.AskConflictCheck.Visible and Dialog.AskConflictCheck.IsChecked;
       DefaultDecline := Dialog.DeclineButton.Visible and Dialog.DeclineButton.Default and
         not Dialog.RunButton.Default and not Dialog.NameEdit.Visible and
         not Dialog.QueueButton.Visible and
@@ -2151,12 +2152,12 @@ begin
 
   Decision := Prompt.Confirm(Request);
   Check(Transfer and (Decision.Mode = tmForeground) and (Decision.Value = 'D:\edited path') and
-    (Decision.ConflictPolicy = cpKeepBoth),
+    (Decision.ConflictPolicy = cpKeepBoth) and Decision.AskOnConflict,
     'copy confirmation starts with the peer path and returns the edited destination');
   Response := mrRetry;
   Decision := Prompt.Confirm(Request);
   Check((Decision.Mode = tmQueue) and (Decision.Value = 'D:\edited path') and
-    (Decision.ConflictPolicy = cpKeepBoth),
+    (Decision.ConflictPolicy = cpKeepBoth) and Decision.AskOnConflict,
     'the queue button and F2 queue the transfer with the edited destination');
   Response := mrCancel;
   Decision := Prompt.Confirm(Request);

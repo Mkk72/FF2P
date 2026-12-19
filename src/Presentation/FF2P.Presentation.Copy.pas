@@ -65,6 +65,7 @@ type
     SetModified: Boolean;
     ModifiedAt: TDateTime;
     ConflictPolicy: TConflictPolicy;
+    AskOnConflict: Boolean;
   end;
 
   IFileNamePrompt = interface
@@ -92,6 +93,7 @@ type
     SourceSizes: TArray<Int64>;
     SourceIsDirectories: TArray<Boolean>;
     SourceRowIds: TArray<Integer>;
+    AskOnConflict: Boolean;
   end;
 
   TFileProgressSnapshot = record
@@ -154,6 +156,7 @@ type
     function BatchSummary: string;
     procedure PrepareJobSources(var AJob: TFileJob; const AEntries: TArray<TFileEntry>);
     procedure Start(const AJob: TFileJob);
+    function ResolveQueuedConflicts(var AJob: TFileJob): Boolean;
     procedure Complete(const AOutcome: TOperationOutcome; const AJob: TFileJob);
   public
     constructor Create(const AView: IWorkspaceCopyView; const APanels: IWorkspaceCopyPanels;
@@ -528,6 +531,7 @@ var
   Destination, SourceLocation: TFileLocation;
   ItemName: string;
 begin
+  Job := Default(TFileJob);
   if not TryFileCommand(ABinding.CommandId, Job.Spec) then
     Exit;
 
@@ -726,6 +730,7 @@ begin
     Name, Decision.Mode <> tmForeground, ReplaceConfirmed,
     RenameConfirmed, Decision.Attributes);
   Job.Request.ConfigureConflicts(Decision.ConflictPolicy, ItemPolicies);
+  Job.AskOnConflict := (Decision.Mode = tmQueue) and Decision.AskOnConflict;
   Job.Request.ConfigureItemNames(KeptNames);
   if Job.Spec.Id = SetAttributesCommandId then
     Job.Request.ConfigureAttributes(Decision.AttributeChanges, Decision.Recursive,
@@ -755,6 +760,17 @@ var
   Lifetime: ICancellationSource;
 begin
   Job := AJob;
+  if Job.AskOnConflict and Assigned(FConflictPrompt) and Assigned(FMetadata) then
+  begin
+    if not ResolveQueuedConflicts(Job) then
+    begin
+      FActiveJobId := Job.Id;
+      FActiveJob := Job;
+      Complete(TOperationOutcome.Create(osCancelled), Job);
+      Exit;
+    end;
+    Job.AskOnConflict := False;
+  end;
   FActiveJobId := Job.Id;
   FActiveJob := Job;
   Lifetime := FLifetime;
@@ -778,6 +794,113 @@ begin
     on Error: Exception do
       Complete(TOperationOutcome.Create(osFailed, Error.Message), Job);
   end;
+end;
+
+function TWorkspaceCopyPresenter.ResolveQueuedConflicts(var AJob: TFileJob): Boolean;
+var
+  Sources, Kept: TArray<TFileLocation>;
+  KeptPolicies: TArray<TConflictPolicy>;
+  KeptNames: TArray<string>;
+  KeptSizes: TArray<Int64>;
+  KeptDirectories: TArray<Boolean>;
+  KeptRowIds: TArray<Integer>;
+  ApplyAll: Boolean;
+  SavedAction, ConflictAction: TConflictAction;
+  ConflictDecision: TConflictDecision;
+  Conflict: TTransferConflict;
+  Destination, SourceLocation: TFileLocation;
+  ItemName: string;
+  Index: Integer;
+
+  procedure KeepSource(const ASourceLocation: TFileLocation;
+    APolicy: TConflictPolicy; const AName: string);
+  begin
+    Kept := Kept + [ASourceLocation];
+    KeptPolicies := KeptPolicies + [APolicy];
+    KeptNames := KeptNames + [AName];
+    if Index < Length(AJob.SourceSizes) then
+      KeptSizes := KeptSizes + [AJob.SourceSizes[Index]]
+    else
+      KeptSizes := KeptSizes + [-1];
+    if Index < Length(AJob.SourceIsDirectories) then
+      KeptDirectories := KeptDirectories + [AJob.SourceIsDirectories[Index]]
+    else
+      KeptDirectories := KeptDirectories + [False];
+    if Index < Length(AJob.SourceRowIds) then
+      KeptRowIds := KeptRowIds + [AJob.SourceRowIds[Index]]
+    else
+      KeptRowIds := KeptRowIds + [0];
+  end;
+
+begin
+  Result := True;
+  Sources := AJob.Request.CopyRequest.Sources;
+  Kept := nil;
+  KeptPolicies := nil;
+  KeptNames := nil;
+  KeptSizes := nil;
+  KeptDirectories := nil;
+  KeptRowIds := nil;
+  ApplyAll := False;
+  SavedAction := caCancel;
+  for Index := 0 to High(Sources) do
+  begin
+    SourceLocation := Sources[Index];
+    Destination := SourceLocation;
+    Destination.Path := TPath.Combine(AJob.Request.DestinationDirectory.Path,
+      ExtractFileName(ExcludeTrailingPathDelimiter(SourceLocation.Path)));
+    if not FMetadata.TryDescribe(SourceLocation, Destination, Conflict) then
+    begin
+      KeepSource(SourceLocation, AJob.Request.ConflictPolicy, '');
+      Continue;
+    end;
+    if FConfirmations.ConfirmReadOnly and
+      ([fatReadOnly] * Conflict.DestinationAttributes <> []) then
+      if not FPrompt.ConfirmWarning(AJob.Spec.Id, AJob.Spec.Caption,
+        'confirmation.readonly.overwrite',
+        'The destination file is read-only. Overwrite it?') then
+        Continue;
+    if FConfirmations.ConfirmHiddenSystem and
+      ([fatHidden, fatSystem] * Conflict.DestinationAttributes <> []) then
+      if not FPrompt.ConfirmWarning(AJob.Spec.Id, AJob.Spec.Caption,
+        'confirmation.hidden_system.overwrite',
+        'The destination file is hidden or system. Overwrite it?') then
+        Continue;
+    ItemName := '';
+    if not FConfirmations.ConfirmOverwrite then
+      ConflictAction := caReplace
+    else if ApplyAll then
+      ConflictAction := SavedAction
+    else
+    begin
+      ConflictDecision := FConflictPrompt.Resolve(Conflict);
+      ConflictAction := ConflictDecision.Action;
+      if ConflictAction = caRename then
+        ItemName := ConflictDecision.NewName;
+      if ConflictDecision.ApplyToAll and (ItemName = '') then
+      begin
+        ApplyAll := True;
+        SavedAction := ConflictAction;
+      end;
+    end;
+    if ConflictAction = caCancel then
+      Exit(False);
+    if ConflictAction = caSkip then
+      Continue;
+    KeepSource(SourceLocation, ConflictActionToPolicy(ConflictAction), ItemName);
+  end;
+  if Length(Kept) = 0 then
+  begin
+    FView.ShowCopyStatus(UiText(FLanguage, 'copy.nothing',
+      'Nothing to transfer: every source was skipped'));
+    Exit(False);
+  end;
+  AJob.Request.ConfigureSources(Kept);
+  AJob.Request.ConfigureConflicts(AJob.Request.ConflictPolicy, KeptPolicies);
+  AJob.Request.ConfigureItemNames(KeptNames);
+  AJob.SourceSizes := KeptSizes;
+  AJob.SourceIsDirectories := KeptDirectories;
+  AJob.SourceRowIds := KeptRowIds;
 end;
 
 function TWorkspaceCopyPresenter.BatchSummary: string;
@@ -1247,6 +1370,7 @@ var
 begin
   if Length(ARequest.Sources) = 0 then
     Exit;
+  Job := Default(TFileJob);
   if Assigned(FRequest) then
   begin
   FView.ShowCopyStatus(UiText(FLanguage, 'copy.busy',

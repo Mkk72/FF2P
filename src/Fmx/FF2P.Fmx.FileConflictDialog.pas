@@ -159,7 +159,8 @@ begin
     Dialog.ReplaceButton.Text := UiText(FLanguage, 'conflict.replace', 'Replace');
     Dialog.ReplaceOlderButton.Text := UiText(FLanguage, 'conflict.replace_older', 'Replace older');
     Dialog.SkipButton.Text := UiText(FLanguage, 'conflict.skip', 'Skip');
-    Dialog.KeepBothButton.Text := UiText(FLanguage, 'conflict.keep_both', 'Keep both');
+    Dialog.KeepBothButton.Text := UiText(FLanguage, 'conflict.rename_new',
+      'Rename new (auto)');
     Dialog.CancelButton.Text := UiText(FLanguage, 'common.cancel', 'Cancel');
     Dialog.ApplyAllCheck.Text := UiText(FLanguage, 'conflict.apply_all', 'Apply to all');
     Dialog.DetailLabel.Text :=
