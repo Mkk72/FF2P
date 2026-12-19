@@ -78,6 +78,7 @@ type
     ShowIconOverlays: Boolean;
     IconSize: Integer;
     SpecialFolderIcons: Boolean;
+    HideNetworkIcons: Boolean;
     IconMode: TFileIconMode;
     ShowHidden, ShowSystem, IgnoreEnabled: Boolean;
     IgnoreMasks: TArray<string>;

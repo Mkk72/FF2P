@@ -76,6 +76,7 @@ type
 
 var
   DriveIconsVisible: Boolean;
+  NetworkIconsVisible: Boolean;
 
 implementation
 
@@ -173,6 +174,8 @@ begin
           end;
         end;
         if not DriveIconsVisible then
+          HasIcon := False;
+        if AItems[Index].IsNetwork and not NetworkIconsVisible then
           HasIcon := False;
         if HasIcon and (AItems[Index].IconStock = 7) then
           MarkUsbIcon(Button.DriveIcon.Bitmap);
@@ -330,4 +333,5 @@ end;
 
 initialization
   DriveIconsVisible := True;
+  NetworkIconsVisible := True;
 end.

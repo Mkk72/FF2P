@@ -15,6 +15,7 @@ type
     IconPath: string;
     IconStock: Integer;
     Title: string;
+    IsNetwork: Boolean;
   end;
 
   IDriveBarView = interface
@@ -120,6 +121,7 @@ begin
   Result.IconPath := '';
   Result.IconStock := NetworkStockIcon;
   Result.Title := '\';
+  Result.IsNetwork := True;
 end;
 
 procedure TDriveBarPresenter.Refresh;

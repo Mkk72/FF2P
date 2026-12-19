@@ -2394,6 +2394,7 @@ begin
     IconsFileCheck.IsChecked := not ASettings.HideFileIcons;
     IconsFolderCheck.IsChecked := not ASettings.HideFolderIcons;
     IconsDriveCheck.IsChecked := not ASettings.HideDriveIcons;
+    IconsNetworkCheck.IsChecked := not ASettings.HideNetworkIcons;
     IconsOverlayCheck.IsChecked := ASettings.ShowIconOverlays;
     IconsSizeBox.Value := ASettings.IconSize;
     IconsSpecialFolderCheck.IsChecked := ASettings.SpecialFolderIcons;
@@ -2408,6 +2409,7 @@ begin
   Result.HideFileIcons := not IconsFileCheck.IsChecked;
   Result.HideFolderIcons := not IconsFolderCheck.IsChecked;
   Result.HideDriveIcons := not IconsDriveCheck.IsChecked;
+  Result.HideNetworkIcons := not IconsNetworkCheck.IsChecked;
   Result.ShowIconOverlays := IconsOverlayCheck.IsChecked;
   Result.IconSize := Round(IconsSizeBox.Value);
   Result.SpecialFolderIcons := IconsSpecialFolderCheck.IsChecked;

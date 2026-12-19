@@ -216,6 +216,7 @@ begin
     if (Result.IconSize < 12) or (Result.IconSize > 32) then
       Result.IconSize := 16;
     Result.SpecialFolderIcons := Data.GetValue<Boolean>('specialFolderIcons', True);
+    Result.HideNetworkIcons := Data.GetValue<Boolean>('hideNetworkIcons', False);
     if SameText(Data.GetValue<string>('iconMode', 'all'), 'programs') then
       Result.IconMode := fimPrograms
     else if SameText(Data.GetValue<string>('iconMode', 'all'), 'standard') then
@@ -259,6 +260,7 @@ begin
     Data.AddPair('showIconOverlays', TJSONBool.Create(ASettings.ShowIconOverlays));
     Data.AddPair('iconSize', TJSONNumber.Create(ASettings.IconSize));
     Data.AddPair('specialFolderIcons', TJSONBool.Create(ASettings.SpecialFolderIcons));
+    Data.AddPair('hideNetworkIcons', TJSONBool.Create(ASettings.HideNetworkIcons));
     case ASettings.IconMode of
       fimPrograms: Data.AddPair('iconMode', 'programs');
       fimStandard: Data.AddPair('iconMode', 'standard');

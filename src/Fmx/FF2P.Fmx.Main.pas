@@ -1233,6 +1233,7 @@ begin
     Updated.ShowIconOverlays := ASettings.ShowIconOverlays;
     Updated.IconSize := ASettings.IconSize;
     Updated.SpecialFolderIcons := ASettings.SpecialFolderIcons;
+    Updated.HideNetworkIcons := ASettings.HideNetworkIcons;
     Updated.IconMode := ASettings.IconMode;
     Updated.IgnoreEnabled := ASettings.IgnoreEnabled;
     Updated.IgnoreMasks := Copy(ASettings.IgnoreMasks);
@@ -1240,6 +1241,7 @@ begin
     Panel.ChangeView(Updated);
   end;
   DriveIconsVisible := not ASettings.HideDriveIcons;
+  NetworkIconsVisible := not ASettings.HideNetworkIcons;
   UpdateDriveBars;
 end;
 
