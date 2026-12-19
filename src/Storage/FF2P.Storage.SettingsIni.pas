@@ -1150,6 +1150,8 @@ begin
       Result.SingleClickOpen);
     Result.DriveRootOnChange := Ini.ReadBool('General', 'DriveRootOnChange',
       Result.DriveRootOnChange);
+    Result.SingleInstance := Ini.ReadBool('General', 'SingleInstance',
+      Result.SingleInstance);
   finally
     Ini.Free;
   end;
@@ -1166,6 +1168,7 @@ begin
     Ini.WriteBool('General', 'AltSearchEnabled', ASettings.AltSearchEnabled);
     Ini.WriteBool('General', 'SingleClickOpen', ASettings.SingleClickOpen);
     Ini.WriteBool('General', 'DriveRootOnChange', ASettings.DriveRootOnChange);
+    Ini.WriteBool('General', 'SingleInstance', ASettings.SingleInstance);
     Ini.WriteInteger(SharedHistorySection, 'Limit',
       EnsureRange(ASettings.HistoryLimit, 0, 1000));
     Ini.UpdateFile;

@@ -8,6 +8,7 @@ uses
   System.StrUtils,
   System.UITypes,
   System.IOUtils,
+  Winapi.Windows,
   System.Rtti,
   FMX.Forms,
   FMX.DialogService,
@@ -772,8 +773,28 @@ var
   CommandLauncher: TCommandLauncher;
   ShellSettings: TShellSettings;
   SystemContextMenu: ISystemContextMenu;
+  Existing: HWND;
   CommandShell, SmokeCommand, SmokeCommandDirectory: string;
 begin
+  if not ASmoke then
+  begin
+    GeneralSettings := LoadGeneralSettings(TPath.Combine(
+      ApplicationProfileDirectory, 'ff2p.ini'));
+    if GeneralSettings.SingleInstance then
+    begin
+      if CreateMutex(nil, False, 'Local\FF2P-SingleInstance') <> 0 then
+        if GetLastError = ERROR_ALREADY_EXISTS then
+        begin
+          Existing := Winapi.Windows.FindWindow(nil, 'FF2P');
+          if Existing <> 0 then
+          begin
+            ShowWindow(Existing, SW_RESTORE);
+            SetForegroundWindow(Existing);
+          end;
+          Exit;
+        end;
+    end;
+  end;
   Application.Initialize;
   Application.CreateForm(TWorkspaceForm, WorkspaceForm);
   Application.RealCreateForms;

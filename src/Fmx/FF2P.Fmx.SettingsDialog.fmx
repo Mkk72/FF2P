@@ -1904,7 +1904,7 @@ object SettingsForm: TSettingsForm
                 Size.Height = 24.000000000000000000
                 Size.PlatformDefault = False
                 Text = 'Prevent multiple instances'
-                Enabled = False
+                OnChange = GeneralChange
               end
               object GeneralTrayCheck: TCheckBox
                 Align = Top

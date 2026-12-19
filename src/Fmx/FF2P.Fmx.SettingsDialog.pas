@@ -817,7 +817,7 @@ begin
     'General changes apply immediately.');
   GeneralMissingGroup.Text := UiText(FLanguage, 'settings.general.missing_group',
     'Other Total Commander options');
-  GeneralMultiInstanceCheck.Text := UiText(FLanguage, 'settings.general.missing_multi',
+  GeneralMultiInstanceCheck.Text := UiText(FLanguage, 'settings.general.single_instance',
     'Prevent multiple instances');
   GeneralTrayCheck.Text := UiText(FLanguage, 'settings.general.missing_tray',
     'Minimize to tray');
@@ -2380,6 +2380,7 @@ begin
     GeneralHistoryBox.Value := ASettings.HistoryLimit;
     GeneralSingleClickCheck.IsChecked := ASettings.SingleClickOpen;
     GeneralDriveRootCheck.IsChecked := ASettings.DriveRootOnChange;
+    GeneralMultiInstanceCheck.IsChecked := ASettings.SingleInstance;
   finally
     FUpdatingPage := False;
   end;
@@ -2516,6 +2517,7 @@ begin
   Result.HistoryLimit := Limit;
   Result.SingleClickOpen := GeneralSingleClickCheck.IsChecked;
   Result.DriveRootOnChange := GeneralDriveRootCheck.IsChecked;
+  Result.SingleInstance := GeneralMultiInstanceCheck.IsChecked;
 end;
 
 procedure TSettingsForm.ShowLanguage(const AOptions: TLanguageOptions;
