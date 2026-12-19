@@ -2146,11 +2146,12 @@ begin
   Next.AltSearchEnabled := False;
   Next.HistoryLimit := 10;
   Next.SingleClickOpen := True;
+  Next.DriveRootOnChange := True;
   View.Next := Next;
   Page.Changed;
   Check((Changes = 1) and not Applied.SaveSessionOnExit and
     not Applied.AltSearchEnabled and (Applied.HistoryLimit = 10) and
-    Applied.SingleClickOpen,
+    Applied.SingleClickOpen and Applied.DriveRootOnChange,
     'general page applies all options through the callback');
   Page.Reset;
   Check((Changes = 2) and View.Shown.SaveSessionOnExit and
@@ -2163,7 +2164,8 @@ begin
     SaveGeneralSettings(FileName, Next);
     Loaded := LoadGeneralSettings(FileName);
     Check(not Loaded.SaveSessionOnExit and not Loaded.AltSearchEnabled and
-      (Loaded.HistoryLimit = 2) and Loaded.SingleClickOpen,
+      (Loaded.HistoryLimit = 2) and Loaded.SingleClickOpen and
+      Loaded.DriveRootOnChange,
       'general settings round-trip through ff2p.ini');
     History := TCommandLineHistoryIni.Create(FileName);
     History.Remember('one');

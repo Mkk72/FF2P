@@ -848,6 +848,7 @@ procedure TWorkspaceForm.SetGeneralSettings(const ASettings: TGeneralSettings);
 begin
   FGeneralSettings := ASettings;
   SingleClickOpen := ASettings.SingleClickOpen;
+  DriveChangeToRoot := ASettings.DriveRootOnChange;
   if not FGeneralSettings.AltSearchEnabled then
     ResetAltSearch;
 end;

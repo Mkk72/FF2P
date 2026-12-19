@@ -50,6 +50,7 @@ type
     AltSearchEnabled: Boolean;
     HistoryLimit: Integer;
     SingleClickOpen: Boolean;
+    DriveRootOnChange: Boolean;
   end;
 
   TFtpSettings = record
@@ -1185,7 +1186,8 @@ begin
   if (FSettings.SaveSessionOnExit = ASettings.SaveSessionOnExit) and
     (FSettings.AltSearchEnabled = ASettings.AltSearchEnabled) and
     (FSettings.HistoryLimit = ASettings.HistoryLimit) and
-    (FSettings.SingleClickOpen = ASettings.SingleClickOpen) then
+    (FSettings.SingleClickOpen = ASettings.SingleClickOpen) and
+    (FSettings.DriveRootOnChange = ASettings.DriveRootOnChange) then
     Exit;
   FSettings := ASettings;
   if Assigned(FOnChanged) then
@@ -1714,6 +1716,7 @@ begin
   Result.AltSearchEnabled := True;
   Result.HistoryLimit := 25;
   Result.SingleClickOpen := False;
+  Result.DriveRootOnChange := False;
 end;
 
 function DefaultDirectoryWatchSettings: TDirectoryWatchSettings;

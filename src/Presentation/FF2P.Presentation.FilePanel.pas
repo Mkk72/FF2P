@@ -215,6 +215,9 @@ type
     property SelectionPresenter: TSelectionPresenter read FSelectionPresenter;
   end;
 
+var
+  DriveChangeToRoot: Boolean = False;
+
 implementation
 
 function VolumeKey(const APath: string): string;
@@ -418,6 +421,11 @@ var
   Volume, Path, Remembered: string;
   Candidates: TList<string>;
 begin
+  if DriveChangeToRoot then
+  begin
+    TryFallback([ARoot]);
+    Exit;
+  end;
   Volume := VolumeKey(ARoot);
   Candidates := TList<string>.Create;
   try

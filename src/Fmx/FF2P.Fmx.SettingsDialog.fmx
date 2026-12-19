@@ -1918,7 +1918,6 @@ object SettingsForm: TSettingsForm
                 Size.Height = 24.000000000000000000
                 Size.PlatformDefault = False
                 Text = 'Go to drive root on drive change'
-                Enabled = False
               end
               object GeneralSingleClickCheck: TCheckBox
                 Align = Top

@@ -821,7 +821,7 @@ begin
     'Prevent multiple instances');
   GeneralTrayCheck.Text := UiText(FLanguage, 'settings.general.missing_tray',
     'Minimize to tray');
-  GeneralDriveRootCheck.Text := UiText(FLanguage, 'settings.general.missing_drive_root',
+  GeneralDriveRootCheck.Text := UiText(FLanguage, 'settings.general.drive_root',
     'Go to drive root on drive change');
   GeneralSingleClickCheck.Text := UiText(FLanguage, 'settings.general.single_click',
     'Single-click launch');
@@ -2379,6 +2379,7 @@ begin
     GeneralAltSearchCheck.IsChecked := ASettings.AltSearchEnabled;
     GeneralHistoryBox.Value := ASettings.HistoryLimit;
     GeneralSingleClickCheck.IsChecked := ASettings.SingleClickOpen;
+    GeneralDriveRootCheck.IsChecked := ASettings.DriveRootOnChange;
   finally
     FUpdatingPage := False;
   end;
@@ -2510,6 +2511,7 @@ begin
     Limit := 1000;
   Result.HistoryLimit := Limit;
   Result.SingleClickOpen := GeneralSingleClickCheck.IsChecked;
+  Result.DriveRootOnChange := GeneralDriveRootCheck.IsChecked;
 end;
 
 procedure TSettingsForm.ShowLanguage(const AOptions: TLanguageOptions;
