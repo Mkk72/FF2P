@@ -259,6 +259,7 @@ var
   DirectoryWatchNotification: Boolean = False;
   SingleClickOpen: Boolean = False;
   AddressAutoCompleteEnabled: Boolean = True;
+  FileFormatAlignValues: Boolean = False;
 
 implementation
 
@@ -1136,8 +1137,12 @@ begin
         Canvas.Fill.Color := TextColor;
         ApplyCanvasFont(Canvas, Spec);
       end;
-      Canvas.FillText(Bounds, Text, False, 1, [], TTextAlign.Leading,
-        TTextAlign.Center);
+      if FileFormatAlignValues and (Column <> NameColumn) then
+        Canvas.FillText(Bounds, Text, False, 1, [], TTextAlign.Trailing,
+          TTextAlign.Center)
+      else
+        Canvas.FillText(Bounds, Text, False, 1, [], TTextAlign.Leading,
+          TTextAlign.Center);
     end;
   finally
     Canvas.RestoreState(Saved);

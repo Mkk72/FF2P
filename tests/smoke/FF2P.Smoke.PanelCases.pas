@@ -2051,6 +2051,7 @@ begin
     Format.DecimalSeparator := fdsComma;
     Format.PanelSize := fsmAuto;
     Format.StatusSize := fsmBytes;
+    Format.AlignValues := True;
     SaveFileFormats(FileName, Format);
     Loaded := LoadFileFormats(FileName);
     Check(SameFileFormatSettings(Loaded, Format),
@@ -2115,6 +2116,7 @@ begin
   Changed := Initial;
   Changed.DateOrder := fdfYearMonthDay;
   Changed.PanelSize := fsmAuto;
+  Changed.AlignValues := True;
   View.Next := Changed;
   Page.Changed;
   Check((Changes = 1) and SameFileFormatSettings(Applied, Changed),

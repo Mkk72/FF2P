@@ -980,6 +980,7 @@ var
   Panel: TFilePanelPresenter;
 begin
   FFormatSettings := AFormat;
+  FileFormatAlignValues := AFormat.AlignValues;
   if not Assigned(FHost) then
     Exit;
   for Id in FHost.FilePanelIds do

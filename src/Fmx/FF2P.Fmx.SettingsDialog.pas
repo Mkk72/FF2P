@@ -2333,6 +2333,7 @@ begin
     FormatsDecimalCombo.ItemIndex := Ord(ASettings.DecimalSeparator);
     FormatsPanelSizeCombo.ItemIndex := Ord(ASettings.PanelSize);
     FormatsStatusSizeCombo.ItemIndex := Ord(ASettings.StatusSize);
+    FormatsAlignCheck.IsChecked := ASettings.AlignValues;
   finally
     FUpdatingPage := False;
   end;
@@ -2359,6 +2360,7 @@ begin
   if (FormatsStatusSizeCombo.ItemIndex >= 0) and
     (FormatsStatusSizeCombo.ItemIndex <= Ord(High(TFileSizeMode))) then
     Result.StatusSize := TFileSizeMode(FormatsStatusSizeCombo.ItemIndex);
+  Result.AlignValues := FormatsAlignCheck.IsChecked;
 end;
 
 procedure TSettingsForm.ShowIcons(const ASettings: TFileViewSettings);

@@ -1126,7 +1126,7 @@ object SettingsForm: TSettingsForm
                 Size.Height = 24.000000000000000000
                 Size.PlatformDefault = False
                 Text = 'Align values by width'
-                Enabled = False
+                OnChange = FormatsChange
               end
               object FormatsMissingHint: TLabel
                 Align = Top

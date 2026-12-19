@@ -62,6 +62,7 @@ type
     DecimalSeparator: TFileDecimalSeparator;
     PanelSize: TFileSizeMode;
     StatusSize: TFileSizeMode;
+    AlignValues: Boolean;
   end;
 
   TFileViewSettings = record
@@ -689,6 +690,7 @@ begin
   Result.DecimalSeparator := fdsDot;
   Result.PanelSize := fsmBytes;
   Result.StatusSize := fsmKilo;
+  Result.AlignValues := False;
 end;
 
 function SameFileFormatSettings(const ALeft, ARight: TFileFormatSettings): Boolean;
@@ -698,7 +700,8 @@ begin
     (ALeft.ThousandSeparator = ARight.ThousandSeparator) and
     (ALeft.DecimalSeparator = ARight.DecimalSeparator) and
     (ALeft.PanelSize = ARight.PanelSize) and
-    (ALeft.StatusSize = ARight.StatusSize);
+    (ALeft.StatusSize = ARight.StatusSize) and
+    (ALeft.AlignValues = ARight.AlignValues);
 end;
 
 function ThousandSeparatorChar(const AFormat: TFileFormatSettings): Char;

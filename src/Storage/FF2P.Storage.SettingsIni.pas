@@ -911,6 +911,8 @@ begin
       Result.StatusSize := fsmBytes
     else if SameText(Text, 'Auto') then
       Result.StatusSize := fsmAuto;
+    Result.AlignValues := Ini.ReadBool(FormatsSection, 'AlignValues',
+      Result.AlignValues);
   finally
     Ini.Free;
   end;
@@ -936,6 +938,7 @@ begin
       Ini.WriteString(FormatsSection, 'DecimalSeparator', 'Dot');
     Ini.WriteString(FormatsSection, 'PanelSize', FileSizeModeKey(AFormat.PanelSize));
     Ini.WriteString(FormatsSection, 'StatusSize', FileSizeModeKey(AFormat.StatusSize));
+    Ini.WriteBool(FormatsSection, 'AlignValues', AFormat.AlignValues);
     Ini.UpdateFile;
   finally
     Ini.Free;
