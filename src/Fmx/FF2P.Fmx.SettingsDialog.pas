@@ -13,6 +13,7 @@ uses
   FMX.Forms,
   FMX.Layouts,
   FMX.ListBox,
+  FMX.Memo,
   FMX.Objects,
   FMX.StdCtrls,
   FMX.Edit,
@@ -31,7 +32,8 @@ uses
   FF2P.Presentation.KeyBindings,
   FF2P.Presentation.Language,
   FF2P.Presentation.Settings,
-  FF2P.Presentation.Workspace;
+  FF2P.Presentation.Workspace,
+  FF2P.Windows.PluginHost;
 
 type
   TSettingsForm = class(TForm, ISettingsView, IBarsSettingsView,
@@ -263,6 +265,8 @@ type
     ZipUnicodeCheck: TCheckBox;
     ZipMissingHint: TLabel;
     SevenZipPage: TLayout;
+    PluginsPage: TLayout;
+    PluginsMemo: TMemo;
     SevenZipGroup: TLabel;
     SevenZipDivider: TRectangle;
     SevenZipPathRow: TLayout;
@@ -456,6 +460,7 @@ type
     procedure RefreshRowColorsList;
     procedure NotifyPageChanged;
     procedure NotifyKeyBindingsChanged;
+    procedure RefreshPluginList;
   public
     destructor Destroy; override;
     function SectionCount: Integer;
@@ -1587,7 +1592,8 @@ function TSettingsForm.PageLinks: TArray<TControl>;
 begin
   Result := [ViewBarsPage, FilePanelsPage, IconsPage, FontsPage, IgnoreListPage,
     ColorsPage, LanguagePage, MiscPage, FormatsPage, GeneralPage, ViewerEditorPage,
-    QuickSearchPage, DirectoryHistoryPage, AutoRefreshPage, ZipPage, SevenZipPage];
+    QuickSearchPage, DirectoryHistoryPage, AutoRefreshPage, ZipPage, SevenZipPage,
+    PluginsPage];
 end;
 
 function TSettingsForm.PageIds: TArray<string>;
@@ -1597,7 +1603,8 @@ begin
     SettingsColorsSectionId, SettingsLanguageSectionId, SettingsMiscSectionId,
     SettingsFormatsSectionId, SettingsGeneralSectionId, SettingsViewerEditorSectionId,
     SettingsQuickSearchSectionId, SettingsDirectoryHistorySectionId,
-    SettingsAutoRefreshSectionId, SettingsZipSectionId, SettingsSevenZipSectionId];
+    SettingsAutoRefreshSectionId, SettingsZipSectionId, SettingsSevenZipSectionId,
+    SettingsPluginsSectionId];
 end;
 
 procedure TSettingsForm.ShowSections(const AItems: TSettingsSectionItems;
@@ -1680,11 +1687,46 @@ begin
         Break;
       end;
   PlaceholderLabel.Visible := not Found;
+  if FActiveSectionId = SettingsPluginsSectionId then
+    RefreshPluginList;
 end;
 
 procedure TSettingsForm.SetResetEnabled(AEnabled: Boolean);
 begin
   ResetButton.Enabled := AEnabled;
+end;
+
+procedure TSettingsForm.RefreshPluginList;
+var
+  Host: TPluginHost;
+  Lines: TStringList;
+  WCX: TWCXPlugin;
+  WDX: TWDXPlugin;
+  WFX: TWFXPlugin;
+  WLX: TWLXPlugin;
+begin
+  if not Assigned(PluginsMemo) then
+    Exit;
+  Lines := TStringList.Create;
+  try
+    Host := GlobalPluginHost;
+    if not Assigned(Host) then
+      Lines.Add('Plugin host is not initialized')
+    else
+    begin
+      for WCX in Host.WCXPlugins do
+        Lines.Add('WCX  ' + WCX.Name + '  ' + WCX.FileName);
+      for WDX in Host.WDXPlugins do
+        Lines.Add('WDX  ' + WDX.Name + '  ' + WDX.FileName);
+      for WFX in Host.WFXPlugins do
+        Lines.Add('WFX  ' + WFX.Name + '  ' + WFX.FileName);
+      for WLX in Host.WLXPlugins do
+        Lines.Add('WLX  ' + WLX.Name + '  ' + WLX.FileName);
+    end;
+    PluginsMemo.Text := Lines.Text;
+  finally
+    Lines.Free;
+  end;
 end;
 
 procedure TSettingsForm.ShowBars(const ABars: TWorkspaceBars);

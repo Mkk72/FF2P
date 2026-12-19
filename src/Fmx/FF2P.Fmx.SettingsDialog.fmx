@@ -2592,6 +2592,18 @@ object SettingsForm: TSettingsForm
                 Text = 'These options will appear with the feature.'
               end
             end
+            object PluginsPage: TLayout
+              Align = Client
+              Visible = False
+              object PluginsMemo: TMemo
+                Align = Client
+                Size.Width = 600.000000000000000000
+                Size.Height = 400.000000000000000000
+                Size.PlatformDefault = False
+                ReadOnly = True
+                Text = ''
+              end
+            end
             object MiscPage: TLayout
               Align = Client
               Visible = False

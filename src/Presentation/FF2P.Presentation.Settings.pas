@@ -29,6 +29,7 @@ const
   SettingsAutoRefreshSectionId = 'auto-refresh';
   SettingsZipSectionId = 'zip';
   SettingsSevenZipSectionId = '7zip';
+  SettingsPluginsSectionId = 'plugins';
   SettingsColorsSectionId = 'colors';
   SettingsLanguageSectionId = 'language';
   SettingsMiscSectionId = 'misc';
@@ -580,7 +581,7 @@ begin
       'settings.section.quicksearch.desc', 'Keyboard search in the current folder.'),
     MakeSection('ftp', 'settings.section.ftp.title', 'FTP',
       'settings.section.ftp.desc', 'FTP connection and transfer options.'),
-    MakeSection('plugins', 'settings.section.plugins.title', 'Plugins',
+    MakeSection(SettingsPluginsSectionId, 'settings.section.plugins.title', 'Plugins',
       'settings.section.plugins.desc', 'Archive, file system, viewer and information plugins.'),
     MakeSection('thumbnails', 'settings.section.thumbnails.title', 'Thumbnails',
       'settings.section.thumbnails.desc', 'Thumbnail cache, size and sources.'),
