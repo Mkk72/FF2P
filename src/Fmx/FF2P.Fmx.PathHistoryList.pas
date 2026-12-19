@@ -1,4 +1,4 @@
-﻿unit FF2P.Fmx.PathHistoryList;
+unit FF2P.Fmx.PathHistoryList;
 
 interface
 
@@ -12,6 +12,7 @@ uses
   FMX.Forms,
   FMX.ListBox,
   FMX.Objects,
+  FF2P.Fmx.ToolbarIcons,
   FF2P.Presentation.PathHistory;
 
 type
@@ -28,7 +29,8 @@ type
     FOnCancel: TProc;
     procedure PickSelected;
   public
-    procedure Attach(const AItems: TArray<string>; const AInitial: string);
+    procedure Attach(const AItems: TArray<string>; const AInitial: string;
+      AShowIcons: Boolean = True);
     property OnPick: TPathHistoryPickEvent read FOnPick write FOnPick;
     property OnCancel: TProc read FOnCancel write FOnCancel;
   end;
@@ -38,15 +40,25 @@ implementation
 {$R *.fmx}
 
 procedure TPathHistoryListFrame.Attach(const AItems: TArray<string>;
-  const AInitial: string);
+  const AInitial: string; AShowIcons: Boolean);
 var
   Index: Integer;
+  Item: TListBoxItem;
 begin
   HistoryList.Items.BeginUpdate;
   try
     HistoryList.Items.Clear;
     for Index := 0 to High(AItems) do
-      HistoryList.Items.Add(AItems[Index]);
+    begin
+      Item := TListBoxItem.Create(HistoryList);
+      Item.Text := AItems[Index];
+      if AShowIcons then
+      begin
+        Item.StyleLookup := 'listboxitemleftdetail';
+        LoadDriveIcon(AItems[Index], Item.ItemData.Bitmap);
+      end;
+      HistoryList.AddObject(Item);
+    end;
   finally
     HistoryList.Items.EndUpdate;
   end;

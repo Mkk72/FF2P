@@ -19,6 +19,7 @@ type
   TDirectoryHistorySettings = record
     RecentLimit: Integer;
     PopupWidth: Integer;
+    ShowIcons: Boolean;
   end;
 
 function DefaultDirectoryHistorySettings: TDirectoryHistorySettings;
@@ -32,6 +33,7 @@ function DefaultDirectoryHistorySettings: TDirectoryHistorySettings;
 begin
   Result.RecentLimit := DefaultDirectoryHistoryLimit;
   Result.PopupWidth := DefaultDirectoryHistoryWidth;
+  Result.ShowIcons := True;
 end;
 
 function PathHistoryInitialIndex(const AItems: TArray<string>;

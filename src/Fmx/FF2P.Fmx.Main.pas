@@ -1023,6 +1023,7 @@ begin
     begin
       Frame.SetAddressHistoryLimit(FDirectoryHistory.RecentLimit);
       Frame.SetAddressHistoryWidth(FDirectoryHistory.PopupWidth);
+      Frame.SetAddressHistoryIcons(FDirectoryHistory.ShowIcons);
     end;
 end;
 

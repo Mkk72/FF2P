@@ -2243,7 +2243,8 @@ object SettingsForm: TSettingsForm
                 Size.Height = 24.000000000000000000
                 Size.PlatformDefault = False
                 Text = 'Icons and font in the history list'
-                Enabled = False
+                IsChecked = True
+                OnChange = DirectoryHistoryChange
               end
               object DirectoryHistoryWidthLabel: TLabel
                 Align = Top

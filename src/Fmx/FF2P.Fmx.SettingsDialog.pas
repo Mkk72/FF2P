@@ -2465,6 +2465,7 @@ begin
   try
     DirectoryHistoryBox.Value := ASettings.RecentLimit;
     DirectoryHistoryWidthBox.Value := ASettings.PopupWidth;
+    DirectoryHistoryIconsCheck.IsChecked := ASettings.ShowIcons;
   finally
     FUpdatingPage := False;
   end;
@@ -2475,6 +2476,7 @@ begin
   Result := DefaultDirectoryHistorySettings;
   Result.RecentLimit := Round(DirectoryHistoryBox.Value);
   Result.PopupWidth := Round(DirectoryHistoryWidthBox.Value);
+  Result.ShowIcons := DirectoryHistoryIconsCheck.IsChecked;
 end;
 
 procedure TSettingsForm.ShowDirectoryWatch(const ASettings: TDirectoryWatchSettings);

@@ -180,6 +180,7 @@ type
     FAddressHistory: TStringList;
     FAddressHistoryLimit: Integer;
     FAddressHistoryWidth: Integer;
+    FAddressHistoryIcons: Boolean;
     FAddressHistoryList: TPathHistoryListFrame;
     FOnOpenPlace: TPlaceChosenEvent;
     FOnPermissions: TFilePermissionsEvent;
@@ -222,6 +223,7 @@ type
     procedure ConfigureFileActions(const AActions: IActionDispatcher; const APanelId, AClipboardCaption: string);
     procedure SetAddressHistoryLimit(ALimit: Integer);
     procedure SetAddressHistoryWidth(AWidth: Integer);
+    procedure SetAddressHistoryIcons(AIcons: Boolean);
     procedure ApplyDirectoryWatch;
     procedure ApplyLanguage(const ALanguage: IUiLanguage);
     procedure ApplyContextMenuItem(AItem: TMenuItem; const ALanguage: IUiLanguage);
@@ -299,6 +301,7 @@ begin
   FAddressHistory := TStringList.Create;
   FAddressHistoryLimit := DefaultDirectoryHistoryLimit;
   FAddressHistoryWidth := DefaultDirectoryHistoryWidth;
+  FAddressHistoryIcons := True;
   FRightHold := TRightHoldDetector.Create(1000, 4);
   FSettings := DefaultFileViewSettings;
   FDetailedNameWidth := NameColumn.Width;
@@ -449,6 +452,11 @@ begin
     FAddressHistoryWidth := AWidth;
 end;
 
+procedure TFilePanelFrame.SetAddressHistoryIcons(AIcons: Boolean);
+begin
+  FAddressHistoryIcons := AIcons;
+end;
+
 procedure TFilePanelFrame.ShowHistoryList;
 var
   Dialog: TPathHistoryForm;
@@ -516,7 +524,7 @@ begin
   for Index := 0 to FAddressHistory.Count - 1 do
     Items[Index] := FAddressHistory[Index];
   List := EnsureAddressHistoryList;
-  List.Attach(Items, FLastShownPath);
+  List.Attach(Items, FLastShownPath, FAddressHistoryIcons);
   AddressHistoryPopup.PlacementTarget := AddressScroll;
   if FAddressHistoryWidth > 0 then
     PopupWidth := FAddressHistoryWidth
