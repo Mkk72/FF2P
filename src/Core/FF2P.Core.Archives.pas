@@ -17,6 +17,8 @@ type
     ZipCompression: Integer;
     SevenZipCompression: Integer;
     SevenZipThreads: Integer;
+    SevenZipSolid: Boolean;
+    SevenZipEncryptNames: Boolean;
   end;
 
   TArchivePackRequest = record
@@ -95,6 +97,8 @@ begin
   Result.ZipCompression := 9;
   Result.SevenZipCompression := 9;
   Result.SevenZipThreads := 0;
+  Result.SevenZipSolid := True;
+  Result.SevenZipEncryptNames := False;
 end;
 
 function ArchiveFormatNames: TArray<string>;

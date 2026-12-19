@@ -2399,6 +2399,8 @@ begin
   Next.SevenZipPath := 'tools\7z.exe';
   Next.SevenZipCompression := 7;
   Next.SevenZipThreads := 4;
+  Next.SevenZipSolid := False;
+  Next.SevenZipEncryptNames := True;
   View.Next := Next;
   SevenZipPage.Changed;
   Check((Changes = 2) and (Applied.SevenZipPath = 'tools\7z.exe') and
@@ -2417,7 +2419,8 @@ begin
     Loaded := LoadArchiveSettings(FileName);
     Check((Loaded.SevenZipPath = 'tools\7z.exe') and
       (Loaded.ZipCompression = 5) and (Loaded.SevenZipCompression = 7) and
-      (Loaded.SevenZipThreads = 4),
+      (Loaded.SevenZipThreads = 4) and not Loaded.SevenZipSolid and
+      Loaded.SevenZipEncryptNames,
       'archive settings round-trip through ff2p.ini');
   finally
     RemoveSmokeRoot(Root);

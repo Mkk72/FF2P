@@ -1322,6 +1322,10 @@ begin
       'SevenZipCompression', Result.SevenZipCompression), 0, 9);
     Result.SevenZipThreads := EnsureRange(Ini.ReadInteger('Archives',
       'SevenZipThreads', Result.SevenZipThreads), 0, 64);
+    Result.SevenZipSolid := Ini.ReadBool('Archives', 'SevenZipSolid',
+      Result.SevenZipSolid);
+    Result.SevenZipEncryptNames := Ini.ReadBool('Archives',
+      'SevenZipEncryptNames', Result.SevenZipEncryptNames);
   finally
     Ini.Free;
   end;
@@ -1340,6 +1344,9 @@ begin
       EnsureRange(ASettings.SevenZipCompression, 0, 9));
     Ini.WriteInteger('Archives', 'SevenZipThreads',
       EnsureRange(ASettings.SevenZipThreads, 0, 64));
+    Ini.WriteBool('Archives', 'SevenZipSolid', ASettings.SevenZipSolid);
+    Ini.WriteBool('Archives', 'SevenZipEncryptNames',
+      ASettings.SevenZipEncryptNames);
     Ini.UpdateFile;
   finally
     Ini.Free;

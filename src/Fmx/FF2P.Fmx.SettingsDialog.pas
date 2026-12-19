@@ -2509,6 +2509,8 @@ begin
       SevenZipPathEdit.Text := ASettings.SevenZipPath;
       SevenZipLevelBox.Value := ASettings.SevenZipCompression;
       SevenZipThreadsBox.Value := ASettings.SevenZipThreads;
+      SevenZipSolidCheck.IsChecked := ASettings.SevenZipSolid;
+      SevenZipEncryptNamesCheck.IsChecked := ASettings.SevenZipEncryptNames;
     end;
   finally
     FUpdatingPage := False;
@@ -2526,6 +2528,8 @@ begin
     Result.SevenZipPath := SevenZipPathEdit.Text;
     Result.SevenZipCompression := Round(SevenZipLevelBox.Value);
     Result.SevenZipThreads := Round(SevenZipThreadsBox.Value);
+    Result.SevenZipSolid := SevenZipSolidCheck.IsChecked;
+    Result.SevenZipEncryptNames := SevenZipEncryptNamesCheck.IsChecked;
   end;
 end;
 

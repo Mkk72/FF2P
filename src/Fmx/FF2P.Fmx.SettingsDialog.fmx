@@ -2703,14 +2703,15 @@ object SettingsForm: TSettingsForm
                 Size.Height = 24.000000000000000000
                 Size.PlatformDefault = False
                 Text = 'Solid block'
-                Enabled = False
+                IsChecked = True
+                OnChange = SevenZipChange
               end
               object SevenZipEncryptNamesCheck: TCheckBox
                 Align = Top
                 Size.Height = 24.000000000000000000
                 Size.PlatformDefault = False
                 Text = 'Encrypt file names'
-                Enabled = False
+                OnChange = SevenZipChange
               end
               object SevenZipMemoryLabel: TLabel
                 Align = Top

@@ -1535,7 +1535,9 @@ begin
   if (FState.Settings.SevenZipPath = ASettings.SevenZipPath) and
     (FState.Settings.ZipCompression = ASettings.ZipCompression) and
     (FState.Settings.SevenZipCompression = ASettings.SevenZipCompression) and
-    (FState.Settings.SevenZipThreads = ASettings.SevenZipThreads) then
+    (FState.Settings.SevenZipThreads = ASettings.SevenZipThreads) and
+    (FState.Settings.SevenZipSolid = ASettings.SevenZipSolid) and
+    (FState.Settings.SevenZipEncryptNames = ASettings.SevenZipEncryptNames) then
     Exit;
   FState.Settings := ASettings;
   if Assigned(FOnChanged) then
@@ -1560,6 +1562,8 @@ begin
     Updated.SevenZipPath := Defaults.SevenZipPath;
     Updated.SevenZipCompression := Defaults.SevenZipCompression;
     Updated.SevenZipThreads := Defaults.SevenZipThreads;
+    Updated.SevenZipSolid := Defaults.SevenZipSolid;
+    Updated.SevenZipEncryptNames := Defaults.SevenZipEncryptNames;
   end;
   FView.ShowArchiveSettings(Updated, FKind);
   Store(Updated);

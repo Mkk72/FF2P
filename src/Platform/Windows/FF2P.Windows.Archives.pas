@@ -289,6 +289,11 @@ begin
             Params := Params + '-bsp1 ';
           if FSettings.SevenZipThreads > 0 then
             Params := Params + '-mmt=' + IntToStr(FSettings.SevenZipThreads) + ' ';
+          if (ARequest.Format = af7z) and not FSettings.SevenZipSolid then
+            Params := Params + '-ms=off ';
+          if (ARequest.Format = af7z) and FSettings.SevenZipEncryptNames and
+            (ARequest.Password <> '') then
+            Params := Params + '-mhe=on ';
           if (ARequest.Format = af7z) and ARequest.Sfx then
             Params := Params + '-sfx"' + ExtractFilePath(Tool) + '7z.sfx" ';
           if ARequest.Password <> '' then
