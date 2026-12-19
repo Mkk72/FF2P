@@ -18,6 +18,7 @@ function ConnectNetworkDrive(const ALocalName, ARemoteName, AUserName,
 function DisconnectNetworkDrive(const ALocalName: string;
   AForce: Boolean): TOperationOutcome;
 function OpenDiskManagement: TOperationOutcome;
+function OpenMapNetworkDriveDialog: TOperationOutcome;
 
 implementation
 
@@ -176,6 +177,29 @@ begin
   else
     Result := TOperationOutcome.Create(osFailed,
       'Could not start Windows Disk Management');
+end;
+
+function OpenMapNetworkDriveDialog: TOperationOutcome;
+var
+  Info: TShellExecuteInfoW;
+begin
+  FillChar(Info, SizeOf(Info), 0);
+  Info.cbSize := SizeOf(Info);
+  Info.fMask := SEE_MASK_NOCLOSEPROCESS;
+  Info.lpVerb := 'open';
+  Info.lpFile := 'rundll32.exe';
+  Info.lpParameters := 'shell32.dll,SHHelpShortcuts_RunDLL Connect';
+  Info.nShow := SW_SHOWNORMAL;
+  if not ShellExecuteExW(@Info) then
+    Exit(TOperationOutcome.Create(osFailed, SysErrorMessage(GetLastError)));
+  try
+    if Info.hProcess <> 0 then
+      WaitForSingleObject(Info.hProcess, INFINITE);
+  finally
+    if Info.hProcess <> 0 then
+      CloseHandle(Info.hProcess);
+  end;
+  Result := TOperationOutcome.Create(osSucceeded);
 end;
 
 end.

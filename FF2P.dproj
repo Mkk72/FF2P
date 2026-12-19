@@ -136,11 +136,6 @@
       <FormType>fmx</FormType>
       <DesignClass>TForm</DesignClass>
     </DCCReference>
-    <DCCReference Include="src\Fmx\FF2P.Fmx.NetworkDriveForm.pas">
-      <Form>NetworkDriveForm</Form>
-      <FormType>fmx</FormType>
-      <DesignClass>TForm</DesignClass>
-    </DCCReference>
     <DCCReference Include="src\Fmx\FF2P.Fmx.NetworkConnectionsForm.pas">
       <Form>NetworkConnectionsForm</Form>
       <FormType>fmx</FormType>

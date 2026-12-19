@@ -41,7 +41,6 @@ type
 implementation
 
 uses
-  FF2P.Fmx.NetworkDriveForm,
   FF2P.Fmx.WinScpConnectionForm,
   FF2P.Windows.PluginHost,
   FF2P.Presentation.Drives;
@@ -54,7 +53,8 @@ begin
   FLanguage := ALanguage;
   FOpenPath := AOpenPath;
   Caption := UiText(ALanguage, 'network.connections', 'Network connections');
-  ConnectButton.Text := UiText(ALanguage, 'network.connect_drive', 'Connect...');
+  ConnectButton.Text := UiText(ALanguage, 'network.map_drive',
+    'Map network drive...');
   FtpButton.Text := UiText(ALanguage, 'network.ftp_connect', 'FTP/SFTP...');
   DisconnectButton.Text := UiText(ALanguage, 'network.disconnect', 'Disconnect');
   DiskManagementButton.Text := UiText(ALanguage, 'network.disk_management',
@@ -100,19 +100,16 @@ end;
 
 procedure TNetworkConnectionsForm.ConnectClick(Sender: TObject);
 var
-  Dialog: TNetworkDriveForm;
+  Outcome: TOperationOutcome;
 begin
-  Dialog := TNetworkDriveForm.Create(Self);
-  try
-    Dialog.Attach(FLanguage);
-    if Dialog.ShowModal = mrOk then
-    begin
-      RefreshConnections;
-      RefreshDriveBars;
-    end;
-  finally
-    Dialog.Free;
-  end;
+  Outcome := OpenMapNetworkDriveDialog;
+  if Outcome.Status = osSucceeded then
+  begin
+    RefreshConnections;
+    RefreshDriveBars;
+  end
+  else
+    StatusLabel.Text := Outcome.MessageText;
 end;
 
 procedure TNetworkConnectionsForm.FtpConnectClick(Sender: TObject);
