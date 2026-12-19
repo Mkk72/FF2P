@@ -60,6 +60,12 @@ end;
 
 function TWindowsLocationNavigator.FromText(const AText: string): TFileLocation;
 begin
+  if LowerCase(AText.Trim).StartsWith('wfx:') then
+  begin
+    Result.ProviderId := 'wfx';
+    Result.Path := AText.Trim;
+    Exit;
+  end;
   Result := LocalLocation(ResolveWindowsAlias(AText.Trim, FAliases));
 end;
 
@@ -67,10 +73,21 @@ function TWindowsLocationNavigator.TryParent(const ALocation: TFileLocation;
   out AParent: TFileLocation): Boolean;
 var
   Path, Root, Parent: string;
+  Position: Integer;
 begin
   AParent := Default(TFileLocation);
   if ALocation.Path = '' then
     Exit(False);
+  if LowerCase(ALocation.Path).StartsWith('wfx:') then
+  begin
+    Path := ExcludeTrailingPathDelimiter(ALocation.Path);
+    Position := LastDelimiter('\', Path);
+    if Position <= Length('wfx:') then
+      Exit(False);
+    AParent.ProviderId := 'wfx';
+    AParent.Path := Copy(Path, 1, Position - 1);
+    Exit(True);
+  end;
   Path := ExcludeTrailingPathDelimiter(ALocation.Path);
   Root := ExtractFileDrive(ALocation.Path);
   if SameText(Path, Root) then

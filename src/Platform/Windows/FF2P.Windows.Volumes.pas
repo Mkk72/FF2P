@@ -21,7 +21,8 @@ uses
   Winapi.Windows,
   FF2P.Core.FilePorts,
   FF2P.Core.Operations,
-  FF2P.Windows.FileSources;
+  FF2P.Windows.FileSources,
+  FF2P.Windows.PluginHost;
 
 function EnumerateDrives(out ADrives: TArray<TDriveEntry>): Boolean;
 var
@@ -33,6 +34,9 @@ var
   LabelBuffer: array[0..MAX_PATH] of WideChar;
   FreeAvailable, Total: Int64;
   MaxComponentLength, FileSystemFlags: DWORD;
+  Host: TPluginHost;
+  Plugin: TWFXPlugin;
+  Plugins: TArray<TWFXPlugin>;
 begin
   ADrives := nil;
   Reader := TWindowsVolumeReader.Create;
@@ -56,6 +60,20 @@ begin
       ADrives[Index].FreeBytes := FreeAvailable;
       ADrives[Index].TotalBytes := Total;
     end;
+  end;
+  Host := GlobalPluginHost;
+  if Assigned(Host) then
+  begin
+    Plugins := Host.WFXPlugins;
+    for Plugin in Plugins do
+      if Plugin.Load then
+      begin
+        Root := 'wfx:' + Plugin.Name + '\';
+        SetLength(ADrives, Length(ADrives) + 1);
+        ADrives[High(ADrives)] := Default(TDriveEntry);
+        ADrives[High(ADrives)].Root := Root;
+        ADrives[High(ADrives)].LabelText := Plugin.RootName + ' (WFX)';
+      end;
   end;
   Result := True;
 end;

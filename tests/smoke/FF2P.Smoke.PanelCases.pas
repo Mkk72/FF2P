@@ -3026,6 +3026,10 @@ var
   Plugin: TWCXPlugin;
   WDX: TArray<TWDXPlugin>;
   WDXFields: TArray<TWDXField>;
+  WFX: TArray<TWFXPlugin>;
+  WFXPlugin: TWFXPlugin;
+  WFXEntries: TArray<TFileEntry>;
+  WFXReader: IDirectoryReader;
   Engine: IArchiveEngine;
   Catalog: IArchiveCatalog;
   Entries: TArray<TArchiveEntry>;
@@ -3082,11 +3086,23 @@ begin
         Break;
       end;
     Check(Length(WDXFields) > 0, 'WDX plugin exposes content fields');
+    WFX := Host.WFXPlugins;
+    Check(Length(WFX) > 0, 'plugin host discovers WFX file system plugins');
+    WFXPlugin := Host.WFXForName('Registry');
+    if Assigned(WFXPlugin) then
+    begin
+      Outcome := WFXPlugin.List('\', WFXEntries);
+      Check(Outcome.Status = osSucceeded, 'WFX plugin lists its root');
+      WFXReader := TWFXDirectoryReader.Create(nil, Host);
+      Outcome := WFXReader.List(LocalLocation('wfx:Registry\'),
+        Default(TOperationContext), WFXEntries);
+      Check(Outcome.Status = osSucceeded, 'WFX directory reader exposes plugin paths');
+    end;
     Host.Free;
   finally
     RemoveSmokeRoot(Root);
   end;
-  Writeln('Plugin Host Tests Found: 7; Passed: 7');
+  Writeln('Plugin Host Tests Found: 10; Passed: 10');
 end;
 
 procedure CheckFileViewerCore;

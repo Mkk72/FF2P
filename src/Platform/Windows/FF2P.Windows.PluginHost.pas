@@ -158,6 +158,22 @@ type
       AWholeArchive: Boolean; out ALocalPath: string): TOperationOutcome;
   end;
 
+  TWFXDirectoryReader = class(TInterfacedObject, IDirectoryReader)
+  private
+    FInner: IDirectoryReader;
+    FHost: TPluginHost;
+  public
+    constructor Create(const AInner: IDirectoryReader; const AHost: TPluginHost);
+    function List(const ADirectory: TFileLocation; const AContext: TOperationContext;
+      out AEntries: TArray<TFileEntry>): TOperationOutcome;
+  end;
+
+function IsWFXPath(const APath: string): Boolean;
+function ParseWFXPath(const APath: string;
+  out APluginName, ARemotePath: string): Boolean;
+procedure RegisterGlobalPluginHost(const AHost: TPluginHost);
+function GlobalPluginHost: TPluginHost;
+
 implementation
 
 uses
@@ -166,6 +182,9 @@ uses
   System.IOUtils,
   System.SysUtils,
   FF2P.Windows.Paths;
+
+var
+  GlobalHost: TPluginHost;
 
 function ContinueProcess(FileName: PWideChar; Size: Longint): Longint; stdcall;
 begin
@@ -720,7 +739,7 @@ begin
   Handle := FFsFindFirstW(PWideChar(Path), FindData);
   if (Handle = 0) or (Handle = High(TPluginHandle)) then
     Exit(TOperationOutcome.Create(osFailed, 'WFX FsFindFirst failed'));
-  RootNameValue := RootName;
+  RootNameValue := Name;
   try
     repeat
       Entry := Default(TFileEntry);
@@ -748,6 +767,73 @@ begin
   finally
     FFsFindClose(Handle);
   end;
+end;
+
+function IsWFXPath(const APath: string): Boolean;
+begin
+  Result := LowerCase(APath).StartsWith('wfx:');
+end;
+
+function ParseWFXPath(const APath: string;
+  out APluginName, ARemotePath: string): Boolean;
+var
+  Remainder: string;
+  Position: Integer;
+begin
+  Result := False;
+  APluginName := '';
+  ARemotePath := '';
+  if not IsWFXPath(APath) then
+    Exit;
+  Remainder := Copy(APath, 5, MaxInt);
+  Position := Pos('\', Remainder);
+  if Position > 0 then
+  begin
+    APluginName := Copy(Remainder, 1, Position - 1);
+    ARemotePath := Copy(Remainder, Position, MaxInt);
+  end
+  else
+    APluginName := Remainder;
+  if ARemotePath = '' then
+    ARemotePath := '\';
+  Result := APluginName <> '';
+end;
+
+procedure RegisterGlobalPluginHost(const AHost: TPluginHost);
+begin
+  GlobalHost := AHost;
+end;
+
+function GlobalPluginHost: TPluginHost;
+begin
+  Result := GlobalHost;
+end;
+
+constructor TWFXDirectoryReader.Create(const AInner: IDirectoryReader;
+  const AHost: TPluginHost);
+begin
+  inherited Create;
+  FInner := AInner;
+  FHost := AHost;
+end;
+
+function TWFXDirectoryReader.List(const ADirectory: TFileLocation;
+  const AContext: TOperationContext; out AEntries: TArray<TFileEntry>): TOperationOutcome;
+var
+  PluginName, RemotePath: string;
+  Plugin: TWFXPlugin;
+begin
+  AEntries := nil;
+  if not IsWFXPath(ADirectory.Path) then
+    Exit(FInner.List(ADirectory, AContext, AEntries));
+  if not ParseWFXPath(ADirectory.Path, PluginName, RemotePath) then
+    Exit(TOperationOutcome.Create(osFailed, 'Invalid WFX path'));
+  if not Assigned(FHost) then
+    Exit(TOperationOutcome.Create(osFailed, 'WFX host is unavailable'));
+  Plugin := FHost.WFXForName(PluginName);
+  if not Assigned(Plugin) then
+    Exit(TOperationOutcome.Create(osFailed, 'WFX plugin is not loaded: ' + PluginName));
+  Result := Plugin.List(RemotePath, AEntries);
 end;
 
 function TWFXPlugin.GetFile(const ARemotePath, ALocalPath: string): Integer;

@@ -69,6 +69,7 @@ uses
   FF2P.Windows.ArchiveWrite,
   FF2P.Windows.Archives,
   FF2P.Windows.PluginHost,
+  FF2P.Windows.PluginFiles,
   FF2P.Windows.Everything,
   FF2P.Windows.Navigation,
   FF2P.Windows.ShellFiles,
@@ -119,7 +120,7 @@ procedure RegisterFactories(AHost: TFrameHost; const AActivity: IPanelActivity;
   const AColumnWidthStore: IFileColumnWidthStore; const AMaskHistory: IFileMaskHistory;
   const AFilterPresets: IFileFilterPresetStore; const AToolbarStore: IToolbarStore;
   const AToolbarDefaults: TToolbarDefaults; const AContextMenu: ISystemContextMenu;
-  const AArchiveCatalog: IArchiveCatalog);
+  const AArchiveCatalog: IArchiveCatalog; APluginHost: TPluginHost);
 var
   Settings: TShellSettings;
   ToolbarRuns: array[TToolbarKind] of TToolbarRun;
@@ -129,11 +130,13 @@ var
 begin
   Settings := Default(TShellSettings);
   Settings.UiMode := suInteractive;
-  Reader := TArchiveAwareDirectoryReader.Create(TWindowsDirectoryReader.Create,
-    AArchiveCatalog);
+  Reader := TWFXDirectoryReader.Create(
+    TArchiveAwareDirectoryReader.Create(TWindowsDirectoryReader.Create,
+      AArchiveCatalog), APluginHost);
   Navigate := TOpenLocation.Create(Reader);
-  Opener := TArchiveAwareFileOpener.Create(TShellFileOpener.Create(Settings),
-    AArchiveCatalog);
+  Opener := TWFXFileOpener.Create(
+    TArchiveAwareFileOpener.Create(TShellFileOpener.Create(Settings),
+      AArchiveCatalog), APluginHost);
   AHost.RegisterFrameType('files', TFilePanelFactory.Create(TDirectoryJobs.Create(Navigate),
     TWindowsLocationNavigator.Create(AAliases), Opener, AActivity, TPath.GetHomePath, AViewStore,
     TFolderSizeJobs.Create(TMeasureFolder.Create(Reader)), AAppearance, ALanguage, ANavigationStore,
@@ -263,7 +266,8 @@ end;
 procedure ConfigureCopy(AForm: TWorkspaceForm; AHost: TFrameHost; AActivity: TWorkspaceActivity;
   ASmoke: Boolean; const ASmokeRoot: string; const ALanguage: IUiLanguage;
   AActions: TCommandRegistry<TSkinBinding, TNoOutput>;
-  ASmokeDriver: TFileOperationModalDriver; const AArchiveCatalog: IArchiveCatalog);
+  ASmokeDriver: TFileOperationModalDriver; const AArchiveCatalog: IArchiveCatalog;
+  APluginHost: TPluginHost);
 var
   Settings: TShellSettings;
   MultiSettings: TShellSettings;
@@ -279,6 +283,8 @@ var
   Templates: TArray<TMultiRenameTemplate>;
   VerbLauncher: IFileVerbLauncher;
   ArchiveWriter: TArchiveWriter;
+  WFXCopy: TWFXFileCopy;
+  WFXDelete: TWFXFileDelete;
 begin
   Settings := Default(TShellSettings);
   Settings.MutationRoot := ASmokeRoot;
@@ -294,16 +300,23 @@ begin
   Dispatcher := Registry;
   ArchiveWriter := TArchiveWriter.Create(
     TWindowsArchiveEngine.Create(ExtractFilePath(ParamStr(0))), AArchiveCatalog);
-  Registry.RegisterCommand(CopyFilesCommandId, TCopyFiles.Create(
-    TArchiveWriteFileCopy.Create(TArchiveAwareFileCopy.Create(
+  WFXCopy := TWFXFileCopy.Create(TArchiveWriteFileCopy.Create(
+    TArchiveAwareFileCopy.Create(
       TFileCopyRouter.Create(TShellFileOperations.Create(Settings),
-        TCopyFileEx.Create(Settings)), AArchiveCatalog), ArchiveWriter)));
+        TCopyFileEx.Create(Settings)), AArchiveCatalog), ArchiveWriter), APluginHost);
+  WFXDelete := TWFXFileDelete.Create(
+    TArchiveWriteFileDelete.Create(TShellFileOperations.Create(Settings),
+      ArchiveWriter), APluginHost);
+  Registry.RegisterCommand(CopyFilesCommandId, TCopyFiles.Create(WFXCopy));
   Registry.RegisterCommand(MoveFilesCommandId, TMoveFiles.Create(
-    TArchiveWriteFileMove.Create(TShellFileOperations.Create(Settings), ArchiveWriter)));
-  Registry.RegisterCommand(DeleteFilesCommandId, TDeleteFiles.Create(
-    TArchiveWriteFileDelete.Create(TShellFileOperations.Create(Settings), ArchiveWriter)));
+    TWFXFileMove.Create(TArchiveWriteFileMove.Create(
+      TShellFileOperations.Create(Settings), ArchiveWriter), APluginHost,
+      WFXCopy, WFXDelete)));
+  Registry.RegisterCommand(DeleteFilesCommandId, TDeleteFiles.Create(WFXDelete));
   Registry.RegisterCommand(DeletePermanentCommandId, TDeleteFiles.Create(
-    TArchiveWriteFileDelete.Create(TShellFileOperations.Create(Settings), ArchiveWriter), ddPermanent));
+    TWFXFileDelete.Create(TArchiveWriteFileDelete.Create(
+      TShellFileOperations.Create(Settings), ArchiveWriter), APluginHost),
+    ddPermanent));
   Registry.RegisterCommand(RenameFileCommandId, TRenameFile.Create(TShellFileOperations.Create(Settings)));
   Registry.RegisterCommand(CreateDirectoryCommandId, TCreateDirectory.Create(TShellFileOperations.Create(Settings)));
   Registry.RegisterCommand(CreateTextFileCommandId, TCreateTextFile.Create(TShellFileOperations.Create(Settings)));
@@ -860,6 +873,7 @@ begin
     ArchiveSettings);
   PluginHost := TPluginHost.Create(ExtractFilePath(ParamStr(0)));
   PluginHost.Discover;
+  RegisterGlobalPluginHost(PluginHost);
   for ArchiveExtension in PluginHost.ArchiveExtensions do
     RegisterArchiveExtension(ArchiveExtension);
   ArchiveCatalog := TPluginArchiveCatalog.Create(PluginHost, ArchiveCatalog);
@@ -877,7 +891,7 @@ begin
     SystemContextMenu := TWindowsShellContextMenu.Create(ShellSettings);
   end;
   ConfigureCopy(WorkspaceForm, Host, ActivityObject, ASmoke, ASmokeRoot, Language,
-    Actions, SmokeDriver, ArchiveCatalog);
+    Actions, SmokeDriver, ArchiveCatalog, PluginHost);
   ToggleEditor :=
     procedure
     begin
@@ -903,7 +917,7 @@ begin
       Result := nil;
       if not ASmoke then
         Result := ReadCommanderToolbars(TPath.Combine(GetEnvironmentVariable('ProgramFiles(x86)'), 'Total Commander'));
-    end, SystemContextMenu, ArchiveCatalog);
+    end, SystemContextMenu, ArchiveCatalog, PluginHost);
   ConfigureSearch(WorkspaceForm, Host, ActivityObject, Aliases, Language, ProfileDirectory,
     SettingsName, ArchiveCatalog, PluginHost);
   ConfigureExternalPrograms(WorkspaceForm, Host, Actions, SettingsName, Language,
