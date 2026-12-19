@@ -157,7 +157,8 @@ var
 begin
   if ALocalName.Trim = '' then
     Exit(TOperationOutcome.Create(osFailed, 'A network drive is required'));
-  Code := WNetCancelConnection2W(PWideChar(ALocalName.Trim), 0, AForce);
+  Code := WNetCancelConnection2W(PWideChar(ALocalName.Trim),
+    CONNECT_UPDATE_PROFILE, AForce);
   if Code = NO_ERROR then
     Result := TOperationOutcome.Create(osSucceeded)
   else

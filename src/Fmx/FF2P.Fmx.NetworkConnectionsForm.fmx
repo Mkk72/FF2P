@@ -3,7 +3,7 @@ object NetworkConnectionsForm: TNetworkConnectionsForm
   Top = 0
   Caption = 'Network connections'
   ClientWidth = 620
-  ClientHeight = 420
+  ClientHeight = 450
   Position = ScreenCenter
   FormFactor.Width = 320
   FormFactor.Height = 480
@@ -60,5 +60,14 @@ object NetworkConnectionsForm: TNetworkConnectionsForm
     Size.PlatformDefault = False
     Text = 'Close'
     ModalResult = 2
+  end
+  object FtpButton: TButton
+    Position.X = 12.000000000000000000
+    Position.Y = 396.000000000000000000
+    Size.Width = 130.000000000000000000
+    Size.Height = 32.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'FTP/SFTP...'
+    OnClick = FtpConnectClick
   end
 end

@@ -13,38 +13,49 @@ uses
   FF2P.Windows.NetworkDrives;
 
 type
+  TNetworkOpenPath = reference to procedure(const APath: string);
+
   TNetworkConnectionsForm = class(TForm)
     ConnectionsList: TListBox;
     ConnectButton: TButton;
+    FtpButton: TButton;
     DisconnectButton: TButton;
     DiskManagementButton: TButton;
     CancelButton: TButton;
     StatusLabel: TLabel;
     procedure FormShow(Sender: TObject);
     procedure ConnectClick(Sender: TObject);
+    procedure FtpConnectClick(Sender: TObject);
     procedure DisconnectClick(Sender: TObject);
     procedure DiskManagementClick(Sender: TObject);
   private
     FConnections: TArray<TNetworkConnection>;
     FLanguage: IUiLanguage;
+    FOpenPath: TNetworkOpenPath;
     procedure RefreshConnections;
   public
-    procedure Attach(const ALanguage: IUiLanguage);
+    procedure Attach(const ALanguage: IUiLanguage;
+      const AOpenPath: TNetworkOpenPath = nil);
   end;
 
 implementation
 
 uses
   FF2P.Fmx.NetworkDriveForm,
+  FF2P.Fmx.WinScpConnectionForm,
+  FF2P.Windows.PluginHost,
   FF2P.Presentation.Drives;
 
 {$R *.fmx}
 
-procedure TNetworkConnectionsForm.Attach(const ALanguage: IUiLanguage);
+procedure TNetworkConnectionsForm.Attach(const ALanguage: IUiLanguage;
+  const AOpenPath: TNetworkOpenPath);
 begin
   FLanguage := ALanguage;
+  FOpenPath := AOpenPath;
   Caption := UiText(ALanguage, 'network.connections', 'Network connections');
   ConnectButton.Text := UiText(ALanguage, 'network.connect_drive', 'Connect...');
+  FtpButton.Text := UiText(ALanguage, 'network.ftp_connect', 'FTP/SFTP...');
   DisconnectButton.Text := UiText(ALanguage, 'network.disconnect', 'Disconnect');
   DiskManagementButton.Text := UiText(ALanguage, 'network.disk_management',
     'Disk management');
@@ -98,6 +109,24 @@ begin
     begin
       RefreshConnections;
       RefreshDriveBars;
+    end;
+  finally
+    Dialog.Free;
+  end;
+end;
+
+procedure TNetworkConnectionsForm.FtpConnectClick(Sender: TObject);
+var
+  Dialog: TWinScpConnectionForm;
+begin
+  Dialog := TWinScpConnectionForm.Create(Self);
+  try
+    Dialog.Attach(FLanguage, GlobalPluginHost);
+    if Dialog.ShowModal = mrOk then
+    begin
+      if Assigned(FOpenPath) then
+        FOpenPath(Dialog.ResultPath);
+      ModalResult := mrOk;
     end;
   finally
     Dialog.Free;

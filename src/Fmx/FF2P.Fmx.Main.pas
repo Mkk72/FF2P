@@ -2176,7 +2176,18 @@ begin
     Exit;
   Dialog := TNetworkConnectionsForm.Create(Self);
   try
-    Dialog.Attach(FMenuLanguage);
+    Dialog.Attach(FMenuLanguage,
+      procedure(const APath: string)
+      var
+        Panel: TFilePanelPresenter;
+      begin
+        Panel := ActiveFilePanel;
+        if Assigned(Panel) then
+        begin
+          Panel.ReturnToFiles;
+          Panel.Navigate(APath);
+        end;
+      end);
     Dialog.ShowModal;
   finally
     Dialog.Free;

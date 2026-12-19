@@ -129,15 +129,15 @@ type
     FInitialized: Boolean;
   public
     constructor Create(const AName, AFileName: string);
-    function Load: Boolean; reintroduce;
-    function RootName: string;
+    function Load: Boolean; reintroduce; virtual;
+    function RootName: string; virtual;
     function List(const ARemotePath: string;
-      out AEntries: TArray<TFileEntry>): TOperationOutcome;
-    function GetFile(const ARemotePath, ALocalPath: string): Integer;
-    function PutFile(const ALocalPath, ARemotePath: string): Integer;
-    function DeleteFile(const ARemotePath: string): Boolean;
-    function RemoveDir(const ARemotePath: string): Boolean;
-    function MkDir(const ARemotePath: string): Boolean;
+      out AEntries: TArray<TFileEntry>): TOperationOutcome; virtual;
+    function GetFile(const ARemotePath, ALocalPath: string): Integer; virtual;
+    function PutFile(const ALocalPath, ARemotePath: string): Integer; virtual;
+    function DeleteFile(const ARemotePath: string): Boolean; virtual;
+    function RemoveDir(const ARemotePath: string): Boolean; virtual;
+    function MkDir(const ARemotePath: string): Boolean; virtual;
   end;
 
   TPluginHost = class
@@ -158,6 +158,7 @@ type
     constructor Create(const ABaseDirectory: string);
     destructor Destroy; override;
     procedure Discover;
+    procedure RegisterWFXPlugin(const APlugin: TWFXPlugin);
     function WCXForFile(const AArchivePath: string): TWCXPlugin;
     function WLXForFile(const AFileName: string): TWLXPlugin;
     function WFXForName(const AName: string): TWFXPlugin;
@@ -1400,6 +1401,12 @@ begin
     ScanKind(TPath.Combine(FPluginsRoot, 'wlx'), '.wlx', pkWLX);
   end;
   LoadWLXMap;
+end;
+
+procedure TPluginHost.RegisterWFXPlugin(const APlugin: TWFXPlugin);
+begin
+  if Assigned(APlugin) then
+    FWFXPlugins.Add(APlugin);
 end;
 
 function TPluginHost.WCXForFile(const AArchivePath: string): TWCXPlugin;

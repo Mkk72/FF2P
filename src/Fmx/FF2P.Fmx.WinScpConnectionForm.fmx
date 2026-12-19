@@ -1,0 +1,84 @@
+object WinScpConnectionForm: TWinScpConnectionForm
+  Left = 0
+  Top = 0
+  Caption = 'Connect FTP/FTPS/SFTP'
+  ClientWidth = 540
+  ClientHeight = 320
+  Position = ScreenCenter
+  FormFactor.Width = 320
+  FormFactor.Height = 480
+  FormFactor.Devices = [Desktop]
+  DesignerMasterStyle = 0
+  object ProtocolCombo: TComboBox
+    Position.X = 12.000000000000000000
+    Position.Y = 18.000000000000000000
+    Size.Width = 140.000000000000000000
+    Size.Height = 28.000000000000000000
+    Size.PlatformDefault = False
+    OnChange = ProtocolChanged
+  end
+  object HostEdit: TEdit
+    Position.X = 164.000000000000000000
+    Position.Y = 18.000000000000000000
+    Size.Width = 260.000000000000000000
+    Size.Height = 28.000000000000000000
+    Size.PlatformDefault = False
+  end
+  object PortEdit: TEdit
+    Position.X = 436.000000000000000000
+    Position.Y = 18.000000000000000000
+    Size.Width = 88.000000000000000000
+    Size.Height = 28.000000000000000000
+    Size.PlatformDefault = False
+  end
+  object UserNameEdit: TEdit
+    Position.X = 12.000000000000000000
+    Position.Y = 62.000000000000000000
+    Size.Width = 250.000000000000000000
+    Size.Height = 28.000000000000000000
+    Size.PlatformDefault = False
+  end
+  object PasswordEdit: TEdit
+    Position.X = 274.000000000000000000
+    Position.Y = 62.000000000000000000
+    Size.Width = 250.000000000000000000
+    Size.Height = 28.000000000000000000
+    Size.PlatformDefault = False
+    Password = True
+  end
+  object RemotePathEdit: TEdit
+    Position.X = 12.000000000000000000
+    Position.Y = 106.000000000000000000
+    Size.Width = 512.000000000000000000
+    Size.Height = 28.000000000000000000
+    Size.PlatformDefault = False
+  end
+  object StatusLabel: TLabel
+    Position.X = 12.000000000000000000
+    Position.Y = 148.000000000000000000
+    Size.Width = 512.000000000000000000
+    Size.Height = 50.000000000000000000
+    Size.PlatformDefault = False
+    TextSettings.WordWrap = True
+  end
+  object ConnectButton: TButton
+    Position.X = 12.000000000000000000
+    Position.Y = 236.000000000000000000
+    Size.Width = 120.000000000000000000
+    Size.Height = 32.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Connect'
+    ModalResult = 1
+    OnClick = ConnectClick
+    Default = True
+  end
+  object CancelButton: TButton
+    Position.X = 144.000000000000000000
+    Position.Y = 236.000000000000000000
+    Size.Width = 110.000000000000000000
+    Size.Height = 32.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Cancel'
+    ModalResult = 2
+  end
+end
