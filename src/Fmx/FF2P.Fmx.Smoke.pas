@@ -2802,6 +2802,8 @@ var
   ActionFrame: TActionBarFrame;
   DriveFrame: TDriveBarFrame;
   BookmarkButton: TBookmarkButtonFrame;
+  Bar: TBookmarkBarFrame;
+  DarkChrome, DarkBand: TAlphaColor;
 begin
   Item := TMenuItem(AForm.FindComponent('MenuSettings'));
   Check(Assigned(Item) and Assigned(Item.OnClick),
@@ -2828,6 +2830,8 @@ begin
   Bindings.FileView := DefaultFileViewSettings;
   Bindings.FileView.IgnoreMasks := ['*.log'];
   Bindings.Appearance := DefaultFilePanelAppearance;
+  Bindings.AppearanceLight := DefaultFilePanelAppearance;
+  Bindings.AppearanceDark := DarkFilePanelAppearance;
   Bindings.FileFormats := DefaultFileFormatSettings;
   Bindings.General := DefaultGeneralSettings;
   Bindings.ExternalPrograms := DefaultExternalProgramSettings;
@@ -3267,7 +3271,20 @@ begin
   finally
     BookmarkButton.Free;
   end;
-  WriteSmokeLine('Settings FMX Tests Found: 42; Passed: 42');
+  Bar := TBookmarkBarFrame(FindFrameOfType(AForm.WorkspaceArea, TBookmarkBarFrame));
+  if Assigned(Bar) then
+  begin
+    SetAppThemeMode(atmDark);
+    DarkChrome := AppTheme.Chrome;
+    Bar.ApplyTheme;
+    DarkBand := Bar.Background.Fill.Color;
+    SetAppThemeMode(atmLight);
+    Bar.ApplyTheme;
+    Check((DarkBand = DarkChrome) and
+      (Bar.Background.Fill.Color = AppTheme.Chrome),
+      'bookmark bar follows the active theme chrome');
+  end;
+  WriteSmokeLine('Settings FMX Tests Found: 43; Passed: 43');
 end;
 
 procedure CheckSelectionSkin(AForm: TWorkspaceForm; AHost: TFrameHost; AActivity: TWorkspaceActivity;

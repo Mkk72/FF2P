@@ -1766,10 +1766,12 @@ var
   FontsView: TTestFontsView;
   ColorsView: TTestColorsView;
   State: TFilePanelAppearanceState;
+  ThemeState: TFilePanelAppearanceState;
   ViewState: TFileViewSettingsState;
   FontsPage: TFontsSettingsPage;
   ColorsPage: TColorsSettingsPage;
   Initial, Changed, Applied: TFilePanelAppearance;
+  Dark: TFilePanelAppearance;
   AppliedBookmarks: TBookmarkMenuSettings;
   InitialFonts, ChangedFonts, AppliedFonts: TUiFontSettings;
   Changes, FontChanges: Integer;
@@ -1777,6 +1779,21 @@ var
   Root, FileName, LegacyName: string;
 begin
   Initial := DefaultFilePanelAppearance;
+  Dark := DarkFilePanelAppearance;
+  Dark.TextColor := $FFE1E2E3;
+  ThemeState := TFilePanelAppearanceState.CreateWithThemes(Initial, Dark, False);
+  try
+    ThemeState.Appearance := ThemeState.AppearanceFor(True);
+    Check(ThemeState.Appearance.DarkTheme and
+      (ThemeState.Appearance.TextColor = $FFE1E2E3),
+      'theme color sets switch to the dark set');
+    ThemeState.Appearance := ThemeState.AppearanceFor(False);
+    Check((not ThemeState.Appearance.DarkTheme) and
+      (ThemeState.Appearance.TextColor = Initial.TextColor),
+      'theme color sets switch back to the light set');
+  finally
+    ThemeState.Free;
+  end;
   InitialFonts := DefaultUiFontSettings;
   State := TFilePanelAppearanceState.Create(Initial);
   ViewState := TFileViewSettingsState.Create(DefaultFileViewSettings);
@@ -1928,6 +1945,21 @@ begin
         (not Applied.InverseCursor) and
         (not Applied.InverseSelection) and Applied.UseSystemCursor,
         'font spacing round-trips through ff2p.ini');
+      Applied := DarkFilePanelAppearance;
+      Applied.RowHeight := 28;
+      Applied.BackgroundColor := $FF1A1B1C;
+      Applied.TextColor := $FFE1E2E3;
+      SaveFilePanelAppearance(FileName, Applied);
+      Changed := LoadFilePanelAppearance(FileName);
+      Check(Changed.DarkTheme and (Changed.RowHeight = 28) and
+        (Changed.BackgroundColor = $FF1A1B1C) and
+        (Changed.TextColor = $FFE1E2E3),
+        'dark appearance colors round-trip in their own set');
+      Changed := LoadFilePanelAppearanceFor(FileName, False);
+      Check((not Changed.DarkTheme) and (Changed.RowHeight = 28) and
+        (Changed.TextColor = $FF123456) and
+        (Changed.BackgroundColor = $FFF0F1F2),
+        'light appearance colors survive a dark theme save');
       AppliedBookmarks := DefaultBookmarkMenuSettings;
       AppliedBookmarks.PanelGlowColor := $FF234567;
       AppliedBookmarks.ButtonGlowColor := $FF765432;

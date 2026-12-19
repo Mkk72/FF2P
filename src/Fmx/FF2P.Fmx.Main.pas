@@ -110,6 +110,7 @@ type
     FArchiveEngine: IArchiveEngine;
     FArchiveBusy: Boolean;
     FAppearance: TFilePanelAppearance;
+    FAppearanceLight, FAppearanceDark: TFilePanelAppearance;
     FUiFontSettings: TUiFontSettings;
     FFormatSettings: TFileFormatSettings;
     FGeneralSettings: TGeneralSettings;
@@ -183,7 +184,8 @@ type
     procedure ShowCommandHistory(const AValues: TArray<string>);
     procedure ShowCommandStatus(const AText: string);
     procedure RepaintPanels;
-    procedure SetAppearance(const AAppearance: TFilePanelAppearance);
+    procedure SetAppearances(const ALight, ADark: TFilePanelAppearance;
+      ADarkMode: Boolean);
     procedure SetBookmarkMenuSettings(const ASettings: TBookmarkMenuSettings);
     procedure SetFormatSettings(const AFormat: TFileFormatSettings);
     procedure SetGeneralSettings(const ASettings: TGeneralSettings);
@@ -466,6 +468,20 @@ end;
 procedure TWorkspaceForm.ApplyTheme;
 var
   Theme: TAppTheme;
+  procedure Visit(AObject: TFmxObject);
+  var
+    Index: Integer;
+    Child: TFmxObject;
+  begin
+    if AObject is TBookmarkBarFrame then
+      TBookmarkBarFrame(AObject).ApplyTheme;
+    for Index := 0 to AObject.ChildrenCount - 1 do
+    begin
+      Child := AObject.Children[Index];
+      if Assigned(Child) then
+        Visit(Child);
+    end;
+  end;
 begin
   Theme := AppTheme;
   Background.Fill.Color := Theme.Canvas;
@@ -482,6 +498,7 @@ begin
   StatusLabel.TextSettings.Font.Size := Theme.FontSmall;
   StatusLabel.TextSettings.FontColor := Theme.TextSecondary;
   StatusLabel.TextSettings.VertAlign := TTextAlign.Center;
+  Visit(Self);
 end;
 
 procedure TWorkspaceForm.Configure(AHost: TFrameHost; const ASource: ISkinSource);
@@ -947,19 +964,27 @@ begin
     Frame.DetailGrid.Repaint;
 end;
 
-procedure TWorkspaceForm.SetAppearance(const AAppearance: TFilePanelAppearance);
+procedure TWorkspaceForm.SetAppearances(const ALight,
+  ADark: TFilePanelAppearance; ADarkMode: Boolean);
 var
   WasDark: Boolean;
 begin
-  FAppearance := AAppearance;
+  FAppearanceLight := ALight;
+  FAppearanceLight.DarkTheme := False;
+  FAppearanceDark := ADark;
+  FAppearanceDark.DarkTheme := True;
+  if ADarkMode then
+    FAppearance := FAppearanceDark
+  else
+    FAppearance := FAppearanceLight;
   WasDark := AppThemeMode = atmDark;
-  if AAppearance.DarkTheme then
+  if ADarkMode then
     SetAppThemeMode(atmDark)
   else
     SetAppThemeMode(atmLight);
-  if WasDark <> AAppearance.DarkTheme then
+  if WasDark <> ADarkMode then
   begin
-    if AAppearance.DarkTheme then
+    if ADarkMode then
       ApplyDarkFMXStyle
     else
       ApplyLightFMXStyle;
@@ -1251,6 +1276,10 @@ var
   WasDark: Boolean;
 begin
   FAppearance := AAppearance;
+  if AAppearance.DarkTheme then
+    FAppearanceDark := AAppearance
+  else
+    FAppearanceLight := AAppearance;
   WasDark := AppThemeMode = atmDark;
   if AAppearance.DarkTheme then
     SetAppThemeMode(atmDark)
@@ -1314,6 +1343,8 @@ begin
   else
     Bindings.FileView := DefaultFileViewSettings;
   Bindings.Appearance := FAppearance;
+  Bindings.AppearanceLight := FAppearanceLight;
+  Bindings.AppearanceDark := FAppearanceDark;
   Bindings.FileFormats := FFormatSettings;
   Bindings.General := FGeneralSettings;
   Bindings.Ftp := FFtpSettings;

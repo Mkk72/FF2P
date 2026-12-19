@@ -36,6 +36,7 @@ type
   end;
 
   TBookmarkBarFrame = class(TFrame, IBookmarksView)
+    Background: TRectangle;
     TopScroll: THorzScrollBox;
     VerticalScroll: TVertScrollBox;
     TopButtons: TFlowLayout;
@@ -116,6 +117,7 @@ type
     destructor Destroy; override;
     procedure ConfigureMenus(const ASettings: TBookmarkMenuSettings; AOrientation: TActionOrientation);
     procedure ApplyMenuSettings(const ASettings: TBookmarkMenuSettings);
+    procedure ApplyTheme;
     procedure Attach(APresenter: TBookmarkPresenter);
     procedure BindStripHeight(const AChanged: TProc<Single>);
     procedure ConfigureEditor(const AToggle: TProc; AEditing: Boolean);
@@ -133,7 +135,8 @@ uses
   System.Math,
   FMX.TextLayout,
   FF2P.Fmx.FileOperationDialog,
-  FF2P.Fmx.ToolbarIcons;
+  FF2P.Fmx.ToolbarIcons,
+  FF2P.Presentation.Theme;
 
 const
   BookmarkFolderStockIcon = 3;
@@ -196,6 +199,29 @@ begin
   if not Assigned(FMenus) then
     Exit;
   ShowBookmarks(FItems);
+end;
+
+procedure TBookmarkBarFrame.ApplyTheme;
+  procedure Visit(AObject: TFmxObject);
+  var
+    Index: Integer;
+    Child: TFmxObject;
+  begin
+    if AObject is TBookmarkButtonFrame then
+      TBookmarkButtonFrame(AObject).ApplyTheme;
+    for Index := 0 to AObject.ChildrenCount - 1 do
+    begin
+      Child := AObject.Children[Index];
+      if Assigned(Child) then
+        Visit(Child);
+    end;
+  end;
+begin
+  Background.Fill.Color := AppTheme.Chrome;
+  StatusText.StyledSettings := StatusText.StyledSettings -
+    [TStyledSetting.FontColor];
+  StatusText.TextSettings.FontColor := AppTheme.TextSecondary;
+  Visit(Self);
 end;
 
 procedure TBookmarkBarFrame.OpenBookmarkContext(Sender: TObject; Button: TMouseButton;
@@ -469,6 +495,7 @@ begin
         Entry := Entries[Index];
         Frame := TBookmarkButtonFrame.Create(nil);
         Frame.Parent := AHost;
+        Frame.ApplyTheme;
         Frame.Caption.Text := BookmarkCaption(Entry);
         if Entry.Kind = bkFolder then
           HasIcon := LoadStockIcon(BookmarkFolderStockIcon, Frame.Icon.Bitmap)

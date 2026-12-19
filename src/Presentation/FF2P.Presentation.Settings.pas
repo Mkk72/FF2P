@@ -209,16 +209,25 @@ type
 
   TFilePanelAppearanceState = class
   private
-    FAppearance: TFilePanelAppearance;
+    FLight, FDark: TFilePanelAppearance;
+    FActiveDark: Boolean;
+    function GetAppearance: TFilePanelAppearance;
+    procedure SetAppearance(const AValue: TFilePanelAppearance);
   public
     constructor Create(const AInitial: TFilePanelAppearance);
-    property Appearance: TFilePanelAppearance read FAppearance write FAppearance;
+    constructor CreateWithThemes(const ALight, ADark: TFilePanelAppearance;
+      ADarkMode: Boolean);
+    property Appearance: TFilePanelAppearance read GetAppearance write SetAppearance;
+    property Light: TFilePanelAppearance read FLight;
+    property Dark: TFilePanelAppearance read FDark;
+    function AppearanceFor(ADark: Boolean): TFilePanelAppearance;
   end;
 
   TSettingsBindings = record
     Bars: TWorkspaceBars;
     FileView: TFileViewSettings;
     Appearance: TFilePanelAppearance;
+    AppearanceLight, AppearanceDark: TFilePanelAppearance;
     UiFonts: TUiFontSettings;
     FileFormats: TFileFormatSettings;
     General: TGeneralSettings;
@@ -971,7 +980,71 @@ end;
 constructor TFilePanelAppearanceState.Create(const AInitial: TFilePanelAppearance);
 begin
   inherited Create;
-  FAppearance := AInitial;
+  if AInitial.DarkTheme then
+  begin
+    FLight := DefaultFilePanelAppearance;
+    FDark := AInitial;
+    FActiveDark := True;
+  end
+  else
+  begin
+    FLight := AInitial;
+    FDark := DarkFilePanelAppearance;
+    FActiveDark := False;
+  end;
+  FLight.DarkTheme := False;
+  FDark.DarkTheme := True;
+end;
+
+constructor TFilePanelAppearanceState.CreateWithThemes(
+  const ALight, ADark: TFilePanelAppearance; ADarkMode: Boolean);
+begin
+  inherited Create;
+  FLight := ALight;
+  FDark := ADark;
+  FLight.DarkTheme := False;
+  FDark.DarkTheme := True;
+  FActiveDark := ADarkMode;
+end;
+
+function TFilePanelAppearanceState.GetAppearance: TFilePanelAppearance;
+begin
+  if FActiveDark then
+    Result := FDark
+  else
+    Result := FLight;
+end;
+
+procedure TFilePanelAppearanceState.SetAppearance(
+  const AValue: TFilePanelAppearance);
+begin
+  if AValue.DarkTheme then
+  begin
+    FActiveDark := True;
+    FDark := AValue;
+    FDark.DarkTheme := True;
+    FLight.RowHeight := AValue.RowHeight;
+    FLight.ColumnsPaddingTop := AValue.ColumnsPaddingTop;
+    FLight.ColumnsPaddingBottom := AValue.ColumnsPaddingBottom;
+  end
+  else
+  begin
+    FActiveDark := False;
+    FLight := AValue;
+    FLight.DarkTheme := False;
+    FDark.RowHeight := AValue.RowHeight;
+    FDark.ColumnsPaddingTop := AValue.ColumnsPaddingTop;
+    FDark.ColumnsPaddingBottom := AValue.ColumnsPaddingBottom;
+  end;
+end;
+
+function TFilePanelAppearanceState.AppearanceFor(
+  ADark: Boolean): TFilePanelAppearance;
+begin
+  if ADark then
+    Result := FDark
+  else
+    Result := FLight;
 end;
 
 constructor TColorsSettingsPage.Create(const AView: IColorsSettingsView;
@@ -1044,7 +1117,10 @@ var
   Defaults, Updated: TFilePanelAppearance;
   UpdatedBookmarks: TBookmarkMenuSettings;
 begin
-  Defaults := DefaultFilePanelAppearance;
+  if FState.Appearance.DarkTheme then
+    Defaults := DarkFilePanelAppearance
+  else
+    Defaults := DefaultFilePanelAppearance;
   Updated := FState.Appearance;
   Updated.MarkColor := Defaults.MarkColor;
   Updated.CursorColor := Defaults.CursorColor;

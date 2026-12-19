@@ -22,6 +22,7 @@ type
     procedure ActivateKey(Sender: TObject; var Key: Word; var KeyChar: WideChar; Shift: TShiftState);
   public
     constructor Create(AOwner: TComponent); override;
+    procedure ApplyTheme;
     procedure ShowOutline(AVisible: Boolean);
     procedure ShowHover(AHovered: Boolean);
   end;
@@ -39,6 +40,12 @@ begin
   Button.CanFocus := True;
   Button.TabStop := True;
   Button.OnKeyDown := ActivateKey;
+end;
+
+procedure TBookmarkButtonFrame.ApplyTheme;
+begin
+  Caption.TextSettings.FontColor := AppTheme.TextPrimary;
+  Button.Stroke.Color := AppTheme.Accent;
 end;
 
 procedure TBookmarkButtonFrame.ActivateKey(Sender: TObject; var Key: Word; var KeyChar: WideChar;

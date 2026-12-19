@@ -754,6 +754,7 @@ var
   SplitRatios: ISplitRatioStore;
   Language: IUiLanguage;
   Appearance: TFilePanelAppearance;
+  AppearanceLight, AppearanceDark: TFilePanelAppearance;
   FileFormats: TFileFormatSettings;
   GeneralSettings: TGeneralSettings;
   FtpSettings: TFtpSettings;
@@ -855,6 +856,8 @@ begin
     end;
   MenuSettings := DefaultBookmarkMenuSettings;
   Appearance := DefaultFilePanelAppearance;
+  AppearanceLight := DefaultFilePanelAppearance;
+  AppearanceDark := DarkFilePanelAppearance;
   FileFormats := DefaultFileFormatSettings;
   GeneralSettings := DefaultGeneralSettings;
   FtpSettings := DefaultFtpSettings;
@@ -869,6 +872,8 @@ begin
     try
       MenuSettings := LoadBookmarkMenuSettings(SettingsName);
       Appearance := LoadFilePanelAppearance(SettingsName);
+      AppearanceLight := LoadFilePanelAppearanceFor(SettingsName, False);
+      AppearanceDark := LoadFilePanelAppearanceFor(SettingsName, True);
       FileFormats := LoadFileFormats(SettingsName);
       GeneralSettings := LoadGeneralSettings(SettingsName);
       FtpSettings := LoadFtpSettings(SettingsName);
@@ -887,7 +892,8 @@ begin
   end;
   WorkspaceForm.ApplyLanguage(Language);
   WorkspaceForm.SetBookmarkMenuSettings(MenuSettings);
-  WorkspaceForm.SetAppearance(Appearance);
+  WorkspaceForm.SetAppearances(AppearanceLight, AppearanceDark,
+    Appearance.DarkTheme);
   WorkspaceForm.SetFormatSettings(FileFormats);
   WorkspaceForm.SetGeneralSettings(GeneralSettings);
   WorkspaceForm.SetFtpSettings(FtpSettings);

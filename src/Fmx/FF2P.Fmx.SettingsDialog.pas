@@ -1092,7 +1092,9 @@ begin
   FreeAndNil(FAppearanceState);
   FFileViewState := TFileViewSettingsState.Create(ABindings.FileView);
   FGeneralSettingsState := TGeneralSettingsState.Create(ABindings.General);
-  FAppearanceState := TFilePanelAppearanceState.Create(ABindings.Appearance);
+  FAppearanceState := TFilePanelAppearanceState.CreateWithThemes(
+    ABindings.AppearanceLight, ABindings.AppearanceDark,
+    ABindings.Appearance.DarkTheme);
   FArchiveState := TArchiveSettingsState.Create(ABindings.Archive);
   FKeyBindingModel := TKeyBindingsModel.Create(ABindings.KeyBindings,
     ABindings.KeyBindingOverrides);
@@ -1598,7 +1600,9 @@ procedure TSettingsForm.DarkThemeChange(Sender: TObject);
 begin
   if FUpdatingPage then
     Exit;
-  if DarkThemeCheck.IsChecked then
+  if Assigned(FAppearanceState) then
+    ShowColors(FAppearanceState.AppearanceFor(DarkThemeCheck.IsChecked))
+  else if DarkThemeCheck.IsChecked then
     ShowColors(DarkFilePanelAppearance)
   else
     ShowColors(DefaultFilePanelAppearance);

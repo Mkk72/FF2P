@@ -94,6 +94,9 @@ function LoadBookmarkMenuSettings(const AFileName: string): TBookmarkMenuSetting
 procedure SaveBookmarkMenuSettings(const AFileName: string;
   const ASettings: TBookmarkMenuSettings);
 function LoadFilePanelAppearance(const AFileName: string): TFilePanelAppearance;
+function LoadLightFilePanelAppearance(const AFileName: string): TFilePanelAppearance;
+function LoadFilePanelAppearanceFor(const AFileName: string;
+  ADark: Boolean): TFilePanelAppearance;
 procedure SaveFilePanelAppearance(const AFileName: string;
   const AAppearance: TFilePanelAppearance);
 function LoadFileFormats(const AFileName: string): TFileFormatSettings;
@@ -141,6 +144,7 @@ const
   BarsSection = 'Bars';
   ConfirmationSection = 'Confirmations';
   FormatsSection = 'FileFormats';
+  DarkFileSection = 'FilePanelsDark';
   UiFontsVersion = '5';
 
 function LegacyUiFontDefaults: TUiFontSettings;
@@ -735,7 +739,7 @@ begin
     AIni.WriteString(ASection, AKey, AValue);
 end;
 
-function LoadFilePanelAppearance(const AFileName: string): TFilePanelAppearance;
+function LoadLightFilePanelAppearance(const AFileName: string): TFilePanelAppearance;
 var
   Ini: TMemIniFile;
 begin
@@ -802,6 +806,125 @@ begin
   end;
 end;
 
+procedure ReadAppearanceColors(AIni: TMemIniFile; const ASection: string;
+  var AAppearance: TFilePanelAppearance);
+begin
+  AAppearance.MarkColor := ReadColor(AIni, ASection, 'MarkColor',
+    AAppearance.MarkColor);
+  AAppearance.CursorColor := ReadColor(AIni, ASection, 'CursorColor',
+    AAppearance.CursorColor);
+  AAppearance.CursorInactiveColor := ReadColor(AIni, ASection,
+    'CursorInactiveColor', AAppearance.CursorInactiveColor);
+  AAppearance.CursorBorderColor := ReadColor(AIni, ASection,
+    'CursorBorderColor', AAppearance.CursorBorderColor);
+  AAppearance.CursorInactiveBorderColor := ReadColor(AIni, ASection,
+    'CursorInactiveBorderColor', AAppearance.CursorInactiveBorderColor);
+  AAppearance.CursorBorderWidth := EnsureRange(AIni.ReadInteger(ASection,
+    'CursorBorderWidth', AAppearance.CursorBorderWidth), 0, 8);
+  AAppearance.SelectedTextColor := ReadColor(AIni, ASection,
+    'SelectedTextColor', AAppearance.SelectedTextColor);
+  AAppearance.SelectedTextBold := AIni.ReadBool(ASection,
+    'SelectedTextBold', AAppearance.SelectedTextBold);
+  AAppearance.InverseCursor := AIni.ReadBool(ASection, 'InverseCursor',
+    AAppearance.InverseCursor);
+  AAppearance.InverseSelection := AIni.ReadBool(ASection, 'InverseSelection',
+    AAppearance.InverseSelection);
+  AAppearance.UseSystemCursor := AIni.ReadBool(ASection, 'UseSystemCursor',
+    AAppearance.UseSystemCursor);
+  AAppearance.HeaderActiveColor := ReadColor(AIni, ASection,
+    'HeaderActiveColor', AAppearance.HeaderActiveColor);
+  AAppearance.BackgroundColor := ReadColor(AIni, ASection, 'BackgroundColor',
+    AAppearance.BackgroundColor);
+  AAppearance.AlternateBackgroundColor := ReadColor(AIni, ASection,
+    'AlternateBackgroundColor', AAppearance.AlternateBackgroundColor);
+  AAppearance.TextColor := ReadColor(AIni, ASection, 'TextColor',
+    AAppearance.TextColor);
+  AAppearance.CursorTextColor := ReadColor(AIni, ASection, 'CursorTextColor',
+    AAppearance.CursorTextColor);
+  AAppearance.HeaderTextColor := ReadColor(AIni, ASection, 'HeaderTextColor',
+    AAppearance.HeaderTextColor);
+end;
+
+procedure WriteAppearanceColors(AIni: TMemIniFile; const ASection: string;
+  const AAppearance: TFilePanelAppearance);
+begin
+  AIni.WriteString(ASection, 'MarkColor', '#' + IntToHex(AAppearance.MarkColor, 8));
+  AIni.WriteString(ASection, 'CursorColor', '#' + IntToHex(AAppearance.CursorColor, 8));
+  AIni.WriteString(ASection, 'CursorInactiveColor', '#' +
+    IntToHex(AAppearance.CursorInactiveColor, 8));
+  AIni.WriteString(ASection, 'CursorBorderColor', '#' +
+    IntToHex(AAppearance.CursorBorderColor, 8));
+  AIni.WriteString(ASection, 'CursorInactiveBorderColor', '#' +
+    IntToHex(AAppearance.CursorInactiveBorderColor, 8));
+  AIni.WriteInteger(ASection, 'CursorBorderWidth',
+    EnsureRange(AAppearance.CursorBorderWidth, 0, 8));
+  AIni.WriteString(ASection, 'SelectedTextColor', '#' +
+    IntToHex(AAppearance.SelectedTextColor, 8));
+  AIni.WriteBool(ASection, 'SelectedTextBold', AAppearance.SelectedTextBold);
+  AIni.WriteBool(ASection, 'InverseCursor', AAppearance.InverseCursor);
+  AIni.WriteBool(ASection, 'InverseSelection', AAppearance.InverseSelection);
+  AIni.WriteBool(ASection, 'UseSystemCursor', AAppearance.UseSystemCursor);
+  AIni.WriteString(ASection, 'HeaderActiveColor', '#' +
+    IntToHex(AAppearance.HeaderActiveColor, 8));
+  AIni.WriteString(ASection, 'BackgroundColor', '#' +
+    IntToHex(AAppearance.BackgroundColor, 8));
+  AIni.WriteString(ASection, 'AlternateBackgroundColor', '#' +
+    IntToHex(AAppearance.AlternateBackgroundColor, 8));
+  AIni.WriteString(ASection, 'TextColor', '#' +
+    IntToHex(AAppearance.TextColor, 8));
+  AIni.WriteString(ASection, 'CursorTextColor', '#' +
+    IntToHex(AAppearance.CursorTextColor, 8));
+  AIni.WriteString(ASection, 'HeaderTextColor', '#' +
+    IntToHex(AAppearance.HeaderTextColor, 8));
+end;
+
+function LoadFilePanelAppearanceFor(const AFileName: string;
+  ADark: Boolean): TFilePanelAppearance;
+var
+  Ini: TMemIniFile;
+  Light: TFilePanelAppearance;
+begin
+  Light := LoadLightFilePanelAppearance(AFileName);
+  if not ADark then
+  begin
+    Result := Light;
+    Result.DarkTheme := False;
+    Exit;
+  end;
+  Result := DarkFilePanelAppearance;
+  Result.RowHeight := Light.RowHeight;
+  Result.ColumnsPaddingTop := Light.ColumnsPaddingTop;
+  Result.ColumnsPaddingBottom := Light.ColumnsPaddingBottom;
+  if TFile.Exists(AFileName) then
+  begin
+    Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
+    try
+      ReadAppearanceColors(Ini, DarkFileSection, Result);
+    finally
+      Ini.Free;
+    end;
+  end;
+  Result.DarkTheme := True;
+end;
+
+function LoadFilePanelAppearance(const AFileName: string): TFilePanelAppearance;
+var
+  Ini: TMemIniFile;
+  DarkMode: Boolean;
+begin
+  DarkMode := False;
+  if TFile.Exists(AFileName) then
+  begin
+    Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
+    try
+      DarkMode := Ini.ReadBool(FileSection, 'DarkTheme', False);
+    finally
+      Ini.Free;
+    end;
+  end;
+  Result := LoadFilePanelAppearanceFor(AFileName, DarkMode);
+end;
+
 procedure SaveFilePanelAppearance(const AFileName: string;
   const AAppearance: TFilePanelAppearance);
 var
@@ -812,35 +935,11 @@ begin
     Ini.WriteInteger(FileSection, 'RowHeight', AAppearance.RowHeight);
     Ini.WriteInteger(FileSection, 'ColumnsPaddingTop', AAppearance.ColumnsPaddingTop);
     Ini.WriteInteger(FileSection, 'ColumnsPaddingBottom', AAppearance.ColumnsPaddingBottom);
-    Ini.WriteString(FileSection, 'MarkColor', '#' + IntToHex(AAppearance.MarkColor, 8));
-    Ini.WriteString(FileSection, 'CursorColor', '#' + IntToHex(AAppearance.CursorColor, 8));
-    Ini.WriteString(FileSection, 'CursorInactiveColor', '#' +
-      IntToHex(AAppearance.CursorInactiveColor, 8));
-    Ini.WriteString(FileSection, 'CursorBorderColor', '#' +
-      IntToHex(AAppearance.CursorBorderColor, 8));
-    Ini.WriteString(FileSection, 'CursorInactiveBorderColor', '#' +
-      IntToHex(AAppearance.CursorInactiveBorderColor, 8));
-    Ini.WriteInteger(FileSection, 'CursorBorderWidth',
-      EnsureRange(AAppearance.CursorBorderWidth, 0, 8));
-    Ini.WriteString(FileSection, 'SelectedTextColor', '#' +
-      IntToHex(AAppearance.SelectedTextColor, 8));
-    Ini.WriteBool(FileSection, 'SelectedTextBold', AAppearance.SelectedTextBold);
-    Ini.WriteBool(FileSection, 'InverseCursor', AAppearance.InverseCursor);
-    Ini.WriteBool(FileSection, 'InverseSelection', AAppearance.InverseSelection);
-    Ini.WriteBool(FileSection, 'UseSystemCursor', AAppearance.UseSystemCursor);
     Ini.WriteBool(FileSection, 'DarkTheme', AAppearance.DarkTheme);
-    Ini.WriteString(FileSection, 'HeaderActiveColor', '#' +
-      IntToHex(AAppearance.HeaderActiveColor, 8));
-    Ini.WriteString(FileSection, 'BackgroundColor', '#' +
-      IntToHex(AAppearance.BackgroundColor, 8));
-    Ini.WriteString(FileSection, 'AlternateBackgroundColor', '#' +
-      IntToHex(AAppearance.AlternateBackgroundColor, 8));
-    Ini.WriteString(FileSection, 'TextColor', '#' +
-      IntToHex(AAppearance.TextColor, 8));
-    Ini.WriteString(FileSection, 'CursorTextColor', '#' +
-      IntToHex(AAppearance.CursorTextColor, 8));
-    Ini.WriteString(FileSection, 'HeaderTextColor', '#' +
-      IntToHex(AAppearance.HeaderTextColor, 8));
+    if AAppearance.DarkTheme then
+      WriteAppearanceColors(Ini, DarkFileSection, AAppearance)
+    else
+      WriteAppearanceColors(Ini, FileSection, AAppearance);
     Ini.UpdateFile;
   finally
     Ini.Free;
