@@ -2334,6 +2334,7 @@ begin
     FormatsPanelSizeCombo.ItemIndex := Ord(ASettings.PanelSize);
     FormatsStatusSizeCombo.ItemIndex := Ord(ASettings.StatusSize);
     FormatsAlignCheck.IsChecked := ASettings.AlignValues;
+    FormatsSeparatorsCheck.IsChecked := ASettings.ColumnSeparators;
   finally
     FUpdatingPage := False;
   end;
@@ -2361,6 +2362,7 @@ begin
     (FormatsStatusSizeCombo.ItemIndex <= Ord(High(TFileSizeMode))) then
     Result.StatusSize := TFileSizeMode(FormatsStatusSizeCombo.ItemIndex);
   Result.AlignValues := FormatsAlignCheck.IsChecked;
+  Result.ColumnSeparators := FormatsSeparatorsCheck.IsChecked;
 end;
 
 procedure TSettingsForm.ShowIcons(const ASettings: TFileViewSettings);

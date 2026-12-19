@@ -981,6 +981,7 @@ var
 begin
   FFormatSettings := AFormat;
   FileFormatAlignValues := AFormat.AlignValues;
+  FileFormatColumnSeparators := AFormat.ColumnSeparators;
   if not Assigned(FHost) then
     Exit;
   for Id in FHost.FilePanelIds do

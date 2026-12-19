@@ -262,6 +262,7 @@ var
   SingleClickOpen: Boolean = False;
   AddressAutoCompleteEnabled: Boolean = True;
   FileFormatAlignValues: Boolean = False;
+  FileFormatColumnSeparators: Boolean = False;
 
 implementation
 
@@ -971,6 +972,13 @@ var
 begin
   if (Row < 0) or (Row >= Length(FDetails)) then
     Exit;
+  if FileFormatColumnSeparators then
+  begin
+    Canvas.Stroke.Color := AppTheme.Divider;
+    Canvas.Stroke.Thickness := 1;
+    Canvas.DrawLine(PointF(Bounds.Right - 0.5, Bounds.Top),
+      PointF(Bounds.Right - 0.5, Bounds.Bottom), 1);
+  end;
   Marked := (Row < Length(FMarks)) and FMarks[Row];
   CursorActive := (not Assigned(FPresenter)) or FPresenter.IsActive;
   InactiveCursor := (Row = FCursor) and not CursorActive;

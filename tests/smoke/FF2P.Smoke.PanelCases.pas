@@ -2052,6 +2052,7 @@ begin
     Format.PanelSize := fsmAuto;
     Format.StatusSize := fsmBytes;
     Format.AlignValues := True;
+    Format.ColumnSeparators := True;
     SaveFileFormats(FileName, Format);
     Loaded := LoadFileFormats(FileName);
     Check(SameFileFormatSettings(Loaded, Format),
@@ -2117,6 +2118,7 @@ begin
   Changed.DateOrder := fdfYearMonthDay;
   Changed.PanelSize := fsmAuto;
   Changed.AlignValues := True;
+  Changed.ColumnSeparators := True;
   View.Next := Changed;
   Page.Changed;
   Check((Changes = 1) and SameFileFormatSettings(Applied, Changed),

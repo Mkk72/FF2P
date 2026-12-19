@@ -63,6 +63,7 @@ type
     PanelSize: TFileSizeMode;
     StatusSize: TFileSizeMode;
     AlignValues: Boolean;
+    ColumnSeparators: Boolean;
   end;
 
   TFileViewSettings = record
@@ -691,6 +692,7 @@ begin
   Result.PanelSize := fsmBytes;
   Result.StatusSize := fsmKilo;
   Result.AlignValues := False;
+  Result.ColumnSeparators := False;
 end;
 
 function SameFileFormatSettings(const ALeft, ARight: TFileFormatSettings): Boolean;
@@ -701,7 +703,8 @@ begin
     (ALeft.DecimalSeparator = ARight.DecimalSeparator) and
     (ALeft.PanelSize = ARight.PanelSize) and
     (ALeft.StatusSize = ARight.StatusSize) and
-    (ALeft.AlignValues = ARight.AlignValues);
+    (ALeft.AlignValues = ARight.AlignValues) and
+    (ALeft.ColumnSeparators = ARight.ColumnSeparators);
 end;
 
 function ThousandSeparatorChar(const AFormat: TFileFormatSettings): Char;

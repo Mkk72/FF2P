@@ -1119,7 +1119,7 @@ object SettingsForm: TSettingsForm
                 Size.Height = 24.000000000000000000
                 Size.PlatformDefault = False
                 Text = 'Position column separators'
-                Enabled = False
+                OnChange = FormatsChange
               end
               object FormatsAlignCheck: TCheckBox
                 Align = Top
