@@ -254,6 +254,7 @@ var
   DirectoryWatchEnabled: Boolean = True;
   DirectoryWatchDelayMs: Integer = 200;
   DirectoryWatchNetwork: Boolean = True;
+  DirectoryWatchNotification: Boolean = False;
   SingleClickOpen: Boolean = False;
 
 implementation
@@ -592,7 +593,12 @@ begin
         procedure
         begin
           if Assigned(FPresenter) and not (csDestroying in ComponentState) then
+          begin
             FPresenter.Refresh;
+            if DirectoryWatchNotification then
+              ShowStatus(UiText(FLanguage, 'panel.refreshed',
+                'Folder updated'));
+          end;
         end);
     end);
 end;

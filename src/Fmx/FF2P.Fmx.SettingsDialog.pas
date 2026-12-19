@@ -901,7 +901,7 @@ begin
     'Other refresh options');
   AutoRefreshNetworkCheck.Text := UiText(FLanguage, 'settings.auto_refresh.network',
     'Watch network drives');
-  AutoRefreshNotificationCheck.Text := UiText(FLanguage, 'settings.auto_refresh.missing_notification',
+  AutoRefreshNotificationCheck.Text := UiText(FLanguage, 'settings.auto_refresh.notification',
     'Show refresh notification');
   AutoRefreshDelayLabel.Text := UiText(FLanguage,
     'settings.auto_refresh.delay_label', 'Refresh delay (ms)');
@@ -2454,6 +2454,7 @@ begin
     AutoRefreshEnabledCheck.IsChecked := ASettings.Enabled;
     AutoRefreshDelayBox.Value := ASettings.DelayMs;
     AutoRefreshNetworkCheck.IsChecked := ASettings.WatchNetwork;
+    AutoRefreshNotificationCheck.IsChecked := ASettings.ShowNotification;
   finally
     FUpdatingPage := False;
   end;
@@ -2465,6 +2466,7 @@ begin
   Result.Enabled := AutoRefreshEnabledCheck.IsChecked;
   Result.DelayMs := Round(AutoRefreshDelayBox.Value);
   Result.WatchNetwork := AutoRefreshNetworkCheck.IsChecked;
+  Result.ShowNotification := AutoRefreshNotificationCheck.IsChecked;
 end;
 
 procedure TSettingsForm.ShowArchiveSettings(const ASettings: TArchiveSettings;

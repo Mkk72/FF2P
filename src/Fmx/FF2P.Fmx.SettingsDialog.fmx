@@ -2330,7 +2330,7 @@ object SettingsForm: TSettingsForm
                 Size.Height = 24.000000000000000000
                 Size.PlatformDefault = False
                 Text = 'Show refresh notification'
-                Enabled = False
+                OnChange = DirectoryWatchChange
               end
               object AutoRefreshDelayLabel: TLabel
                 Align = Top

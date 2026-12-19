@@ -62,6 +62,7 @@ type
     Enabled: Boolean;
     DelayMs: Integer;
     WatchNetwork: Boolean;
+    ShowNotification: Boolean;
   end;
 
   TArchiveSettingsKind = (askZip, askSevenZip);
@@ -1390,7 +1391,8 @@ procedure TDirectoryWatchSettingsPage.Store(
 begin
   if (FSettings.Enabled = ASettings.Enabled) and
     (FSettings.DelayMs = ASettings.DelayMs) and
-    (FSettings.WatchNetwork = ASettings.WatchNetwork) then
+    (FSettings.WatchNetwork = ASettings.WatchNetwork) and
+    (FSettings.ShowNotification = ASettings.ShowNotification) then
     Exit;
   FSettings := ASettings;
   if Assigned(FOnChanged) then
@@ -1726,6 +1728,7 @@ begin
   Result.Enabled := True;
   Result.DelayMs := 200;
   Result.WatchNetwork := True;
+  Result.ShowNotification := False;
 end;
 
 function DefaultFtpSettings: TFtpSettings;
