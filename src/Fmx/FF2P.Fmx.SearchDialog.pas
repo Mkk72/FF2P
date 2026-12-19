@@ -24,9 +24,15 @@ uses
   FF2P.Presentation.Search,
   FF2P.Presentation.Skin,
   FF2P.Fmx.AppFonts,
-  FF2P.Fmx.TemplatePicker;
+  FF2P.Fmx.TemplatePicker,
+  FF2P.Windows.PluginHost;
 
 type
+  TWDXSelection = record
+    Plugin: TWDXPlugin;
+    Field: TWDXField;
+  end;
+
   TSearchForm = class(TForm, ISearchView)
     SearchTabs: TTabControl;
     GeneralTab: TTabItem;
@@ -88,6 +94,10 @@ type
     PluginsTab: TTabItem;
     PluginsLayout: TLayout;
     PluginsHintLabel: TLabel;
+    PluginsFieldLabel: TLabel;
+    PluginsFieldCombo: TComboBox;
+    PluginsValueLabel: TLabel;
+    PluginsValueEdit: TEdit;
 
     RecursiveBox: TCheckBox;
     CaseBox: TCheckBox;
@@ -119,11 +129,14 @@ type
     FTemplatePicker: TTemplatePickerFrame;
     FHistoryWarning: string;
     FSelectedPaths: TArray<string>;
+    FPluginHost: TPluginHost;
+    FPluginFields: TArray<TWDXSelection>;
     FUpdatingModes: Boolean;
     FPreviewHandler: TSearchPreviewHandler;
     FPreviewAction, FEditAction: IOperation<TSkinBinding, TNoOutput>;
     procedure InvokeResultAction(const AAction: IOperation<TSkinBinding, TNoOutput>);
     procedure LoadHistory;
+    procedure LoadPluginFields;
     procedure ApplyTemplate(ATemplate: TSearchTemplate);
     function CaptureTemplate: TSearchTemplate;
     function CriteriaInput: TSearchCriteriaInput;
@@ -138,7 +151,7 @@ type
     procedure Attach(const ARoot: string; const ANavigator: ILocationNavigator;
       const AJobs: ISearchJobs; const ALanguage: IUiLanguage;
       const ATemplates: ISearchTemplateStore = nil; const AHistory: ISearchHistoryStore = nil;
-      AEverythingAvailable: Boolean = False);
+      AEverythingAvailable: Boolean = False; APluginHost: TPluginHost = nil);
     procedure ConfigureResultActions(const APreview, AEdit: IOperation<TSkinBinding, TNoOutput>);
     procedure SetPreviewHandler(const AHandler: TSearchPreviewHandler);
     procedure GetSearchContext(out AText: string;
@@ -158,6 +171,47 @@ uses
 
 {$R *.fmx}
 
+type
+  TWDXSearchFilter = class(TInterfacedObject, ISearchFilePredicate)
+  private
+    FPlugin: TWDXPlugin;
+    FFieldIndex: Integer;
+    FQuery: string;
+    FMatchCase: Boolean;
+  public
+    constructor Create(const APlugin: TWDXPlugin; AFieldIndex: Integer;
+      const AQuery: string; AMatchCase: Boolean);
+    function Matches(const AFile: TFileLocation; AIsDirectory: Boolean): Boolean;
+  end;
+
+constructor TWDXSearchFilter.Create(const APlugin: TWDXPlugin; AFieldIndex: Integer;
+  const AQuery: string; AMatchCase: Boolean);
+begin
+  inherited Create;
+  FPlugin := APlugin;
+  FFieldIndex := AFieldIndex;
+  FQuery := AQuery;
+  FMatchCase := AMatchCase;
+end;
+
+function TWDXSearchFilter.Matches(const AFile: TFileLocation;
+  AIsDirectory: Boolean): Boolean;
+var
+  Value: string;
+  FieldType: Integer;
+begin
+  if not Assigned(FPlugin) then
+    Exit(True);
+  if not FPlugin.GetValue(AFile.Path, FFieldIndex, 0, Value, FieldType) then
+    Exit(False);
+  if FQuery = '' then
+    Exit(Value <> '');
+  if FMatchCase then
+    Result := Pos(FQuery, Value) > 0
+  else
+    Result := Pos(LowerCase(FQuery), LowerCase(Value)) > 0;
+end;
+
 destructor TSearchForm.Destroy;
 begin
 
@@ -168,10 +222,12 @@ end;
 
 procedure TSearchForm.Attach(const ARoot: string; const ANavigator: ILocationNavigator;
   const AJobs: ISearchJobs; const ALanguage: IUiLanguage; const ATemplates: ISearchTemplateStore;
-  const AHistory: ISearchHistoryStore; AEverythingAvailable: Boolean);
+  const AHistory: ISearchHistoryStore; AEverythingAvailable: Boolean;
+  APluginHost: TPluginHost);
 begin
   FNavigator := ANavigator;
   FLanguage := ALanguage;
+  FPluginHost := APluginHost;
   FPresenter := TSearchPresenter.Create(Self, AJobs, ATemplates, AHistory);
   PathEdit.Text := ARoot;
   Caption := UiText(ALanguage, 'search.title', 'Find files');
@@ -227,7 +283,11 @@ begin
   DuplicateContentBox.Text := UiText(ALanguage, 'search.dup_content', 'by content');
   PluginsTab.Text := UiText(ALanguage, 'search.plugins_tab', 'Plugins');
   PluginsHintLabel.Text := UiText(ALanguage, 'search.plugins_hint',
-    'Plugins are not connected yet.');
+    'Filter files by a content plugin field.');
+  PluginsFieldLabel.Text := UiText(ALanguage, 'search.plugin_field', 'Field:');
+  PluginsValueLabel.Text := UiText(ALanguage, 'search.plugin_value', 'Value:');
+  PluginsValueEdit.TextPrompt := UiText(ALanguage, 'search.plugin_value', 'Value');
+  LoadPluginFields;
   ContentModeChanged(ContentBox);
   LoadHistory;
   RecursiveBox.Text := UiText(ALanguage, 'search.recursive', 'Search subdirectories');
@@ -253,6 +313,39 @@ begin
   DateModeChanged(DateBetweenBox);
   DuplicateModeChanged(DuplicateSearchBox);
   SetSelectedPaths(nil);
+end;
+
+procedure TSearchForm.LoadPluginFields;
+var
+  Plugin: TWDXPlugin;
+  Field: TWDXField;
+  Selection: TWDXSelection;
+begin
+  FPluginFields := nil;
+  PluginsFieldCombo.Items.Clear;
+  if Assigned(FPluginHost) then
+    for Plugin in FPluginHost.WDXPlugins do
+      for Field in Plugin.Fields do
+      begin
+        Selection.Plugin := Plugin;
+        Selection.Field := Field;
+        FPluginFields := FPluginFields + [Selection];
+        PluginsFieldCombo.Items.Add(Plugin.Name + ': ' + Field.Name);
+      end;
+  PluginsBox.Enabled := Length(FPluginFields) > 0;
+  if not PluginsBox.Enabled then
+  begin
+    PluginsBox.IsChecked := False;
+    PluginsHintLabel.Text := UiText(FLanguage, 'search.plugins_empty',
+      'No content plugins found');
+  end
+  else
+  begin
+    PluginsFieldCombo.ItemIndex := 0;
+    PluginsHintLabel.Text := UiText(FLanguage, 'search.plugins_hint',
+      'Filter files by a content plugin field.');
+    PluginsBox.Hint := PluginsHintLabel.Text;
+  end;
 end;
 
 function TSearchForm.CaptureTemplate: TSearchTemplate;
@@ -416,6 +509,21 @@ begin
   Query.ContentOptions := ContentOptionsInput;
   Query.SearchArchives := ArchivesBox.IsChecked;
   Query.UseEverything := EverythingBox.IsChecked;
+  if PluginsBox.IsChecked then
+  begin
+    if (PluginsFieldCombo.ItemIndex < 0) or
+      (PluginsFieldCombo.ItemIndex >= Length(FPluginFields)) then
+    begin
+      SearchTabs.ActiveTab := PluginsTab;
+      StatusText.Text := UiText(FLanguage, 'search.plugin_field_required',
+        'Select a plugin field');
+      Exit;
+    end;
+    Query.PluginFilter := TWDXSearchFilter.Create(
+      FPluginFields[PluginsFieldCombo.ItemIndex].Plugin,
+      FPluginFields[PluginsFieldCombo.ItemIndex].Field.Index,
+      PluginsValueEdit.Text, CaseBox.IsChecked);
+  end;
   Query.OnlySelected := (Length(FSelectedPaths) > 0) or OnlySelectedBox.IsChecked;
   if Query.OnlySelected then
     Query.SelectedPaths := Copy(FSelectedPaths);

@@ -517,6 +517,29 @@ object SearchForm: TSearchForm
             Text = 'Plugins are not connected yet.'
             TextSettings.WordWrap = True
           end
+          object PluginsFieldLabel: TLabel
+            Align = Top
+            Size.Height = 22.000000000000000000
+            Size.PlatformDefault = False
+            Text = 'Field:'
+          end
+          object PluginsFieldCombo: TComboBox
+            Align = Top
+            Size.Height = 28.000000000000000000
+            Size.PlatformDefault = False
+          end
+          object PluginsValueLabel: TLabel
+            Align = Top
+            Size.Height = 22.000000000000000000
+            Size.PlatformDefault = False
+            Text = 'Value:'
+          end
+          object PluginsValueEdit: TEdit
+            Align = Top
+            Size.Height = 28.000000000000000000
+            Size.PlatformDefault = False
+            TextPrompt = 'Value'
+          end
         end
       end
       object TemplatesTab: TTabItem

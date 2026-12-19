@@ -62,6 +62,7 @@ function BuildExtractRequest(const AArchivePath, ADestination: string;
   AOverwrite: TArchiveOverwrite; AEachToOwnFolder: Boolean;
   const AMask: string = ''; const APassword: string = ''): TArchiveExtractRequest;
 function IsArchiveFile(const AFileName: string): Boolean;
+procedure RegisterArchiveExtension(const AExtension: string);
 function DefaultArchiveSettings: TArchiveSettings;
 
 implementation
@@ -69,6 +70,24 @@ implementation
 const
   FormatNames: array[TArchiveFormat] of string = ('ZIP', 'RAR', 'TAR', '7ZIP', 'TGZ');
   FormatExtensions: array[TArchiveFormat] of string = ('zip', 'rar', 'tar', '7z', 'tgz');
+var
+  ExtraArchiveExtensions: TArray<string>;
+
+procedure RegisterArchiveExtension(const AExtension: string);
+var
+  Extension: string;
+  Index: Integer;
+begin
+  Extension := LowerCase(AExtension.Trim);
+  if Extension.StartsWith('.') then
+    Delete(Extension, 1, 1);
+  if Extension = '' then
+    Exit;
+  for Index := 0 to High(ExtraArchiveExtensions) do
+    if SameText(ExtraArchiveExtensions[Index], Extension) then
+      Exit;
+  ExtraArchiveExtensions := ExtraArchiveExtensions + [Extension];
+end;
 
 function DefaultArchiveSettings: TArchiveSettings;
 begin
@@ -112,12 +131,21 @@ end;
 function IsArchiveFile(const AFileName: string): Boolean;
 var
   Extension: string;
+  Index: Integer;
 begin
   Extension := LowerCase(ExtractFileExt(AFileName));
   Result := (Extension = '.zip') or (Extension = '.rar') or (Extension = '.7z') or
     (Extension = '.tar') or (Extension = '.gz') or (Extension = '.tgz') or
     (Extension = '.bz2') or (Extension = '.xz') or (Extension = '.cab') or
     (Extension = '.iso');
+  if Result then
+    Exit;
+  for Index := 0 to High(ExtraArchiveExtensions) do
+    if Extension = '.' + ExtraArchiveExtensions[Index] then
+    begin
+      Result := True;
+      Exit;
+    end;
 end;
 
 function ArchiveBaseName(const ANames: TArray<string>): string;

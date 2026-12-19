@@ -30,6 +30,10 @@ type
     procedure Match(const AEntry: TFileEntry);
   end;
 
+  ISearchFilePredicate = interface
+    function Matches(const AFile: TFileLocation; AIsDirectory: Boolean): Boolean;
+  end;
+
   TFileSearchRequest = record
     Progress: ISearchProgress;
     Root: TFileLocation;
@@ -42,6 +46,7 @@ type
     SelectedPaths: TArray<string>;
     SearchArchives: Boolean;
     UseEverything: Boolean;
+    PluginFilter: ISearchFilePredicate;
     DuplicateByName, DuplicateBySize, DuplicateByContent: Boolean;
   end;
 
@@ -289,6 +294,9 @@ begin
           if not SelectedAllows(Entry) or not NameMatches(Entry.Name) or
             not MatchesCriteria(Entry, AInput.Criteria) then
             Continue;
+          if Assigned(AInput.PluginFilter) and
+            not AInput.PluginFilter.Matches(Entry.Location, Entry.IsDirectory) then
+            Continue;
           try
             if (AInput.Content = '') or ContentMatches(Entry) then
             begin
@@ -376,6 +384,9 @@ begin
           end;
           if not SelectedAllows(Entry) or not NameMatches(Entry.Name) or
             not MatchesCriteria(Entry, AInput.Criteria) then
+            Continue;
+          if Assigned(AInput.PluginFilter) and
+            not AInput.PluginFilter.Matches(Entry.Location, Entry.IsDirectory) then
             Continue;
           try
             if (AInput.Content = '') or ContentMatches(Entry) then

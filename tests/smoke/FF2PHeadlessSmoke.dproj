@@ -29,6 +29,8 @@
     <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.ArchiveFileSystem.pas"/>
     <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.Archives.pas"/>
     <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.Everything.pas"/>
+    <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.PluginApi.pas"/>
+    <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.PluginHost.pas"/>
     <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.Djvu.pas"/>
     <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.ShellProgress.pas"/>
     <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.ShellSession.pas"/>

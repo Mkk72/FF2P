@@ -68,6 +68,7 @@ uses
   FF2P.Windows.ArchiveSearch,
   FF2P.Windows.ArchiveWrite,
   FF2P.Windows.Archives,
+  FF2P.Windows.PluginHost,
   FF2P.Windows.Everything,
   FF2P.Windows.Navigation,
   FF2P.Windows.ShellFiles,
@@ -572,7 +573,8 @@ end;
 
 procedure ConfigureSearch(AForm: TWorkspaceForm; AHost: TFrameHost; AActivity: TWorkspaceActivity;
   const AAliases: IAliasTargets; const ALanguage: IUiLanguage; const AProfileDirectory,
-  ASettingsName: string; const AArchiveCatalog: IArchiveCatalog);
+  ASettingsName: string; const AArchiveCatalog: IArchiveCatalog;
+  APluginHost: TPluginHost);
 var
   Navigator: ILocationNavigator;
   Jobs: ISearchJobs;
@@ -627,7 +629,7 @@ begin
       Dialog := TSearchForm.Create(AForm);
       try
         Dialog.Attach(Source.CurrentLocation.Path, Navigator, Jobs, Language, Templates,
-          History, EverythingSearchAvailable);
+          History, EverythingSearchAvailable, APluginHost);
         SelectedEntries := Source.SelectedEntries;
         if Length(SelectedEntries) > 0 then
         begin
@@ -720,6 +722,8 @@ var
   DriveTop, DriveBottom: Integer;
   SmokeDriver: TFileOperationModalDriver;
   ArchiveCatalog: IArchiveCatalog;
+  PluginHost: TPluginHost;
+  ArchiveExtension: string;
   ClipboardWriter: TProc<string>;
   ClipboardReader: IClipboardSaveReader;
   ClipboardFixture: TClipboardSmokeReader;
@@ -829,6 +833,11 @@ begin
   WorkspaceForm.SetArchiveSettings(ArchiveSettings);
   ArchiveCatalog := TWindowsArchiveCatalog.Create(ExtractFilePath(ParamStr(0)),
     ArchiveSettings);
+  PluginHost := TPluginHost.Create(ExtractFilePath(ParamStr(0)));
+  PluginHost.Discover;
+  for ArchiveExtension in PluginHost.ArchiveExtensions do
+    RegisterArchiveExtension(ArchiveExtension);
+  ArchiveCatalog := TPluginArchiveCatalog.Create(PluginHost, ArchiveCatalog);
   WorkspaceForm.SetUiFontSettings(UiFonts);
   SmokeDriver := nil;
   SelectionMaskDialogEnabled := not ASmoke;
@@ -871,7 +880,7 @@ begin
         Result := ReadCommanderToolbars(TPath.Combine(GetEnvironmentVariable('ProgramFiles(x86)'), 'Total Commander'));
     end, SystemContextMenu, ArchiveCatalog);
   ConfigureSearch(WorkspaceForm, Host, ActivityObject, Aliases, Language, ProfileDirectory,
-    SettingsName, ArchiveCatalog);
+    SettingsName, ArchiveCatalog, PluginHost);
   ConfigureExternalPrograms(WorkspaceForm, Host, Actions, SettingsName, Language,
     ArchiveCatalog);
   if ASmoke then

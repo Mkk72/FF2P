@@ -36,6 +36,8 @@ uses
   FF2P.Windows.Archives,
   FF2P.Windows.ArchiveSearch,
   FF2P.Windows.ArchiveWrite,
+  FF2P.Windows.PluginApi,
+  FF2P.Windows.PluginHost,
   FF2P.Core.FileCompare,
   FF2P.Windows.Djvu,
   FF2P.Core.Operations,
@@ -3017,6 +3019,76 @@ begin
   Writeln('Nested Archive Tests Found: 5; Passed: 5');
 end;
 
+procedure CheckPluginHost;
+var
+  Base, Root, SourceRoot, ArchivePath, LocalPath: string;
+  Host: TPluginHost;
+  Plugin: TWCXPlugin;
+  WDX: TArray<TWDXPlugin>;
+  WDXFields: TArray<TWDXField>;
+  Engine: IArchiveEngine;
+  Catalog: IArchiveCatalog;
+  Entries: TArray<TArchiveEntry>;
+  Outcome: TOperationOutcome;
+  Found: Boolean;
+  Index: Integer;
+begin
+  Base := ExtractFilePath(ParamStr(0));
+  if not TDirectory.Exists(TPath.Combine(Base, 'Modules\Plugins')) then
+    Exit;
+  if not FileExists(TPath.Combine(Base, 'Modules\Total7zip\64\7z.exe')) then
+    Exit;
+  Root := CreateSmokeRoot('PluginHost');
+  try
+    SourceRoot := TPath.Combine(Root, 'source');
+    TDirectory.CreateDirectory(SourceRoot);
+    TFile.WriteAllText(TPath.Combine(SourceRoot, 'a.txt'), 'plugin alpha',
+      TEncoding.ASCII);
+    ArchivePath := TPath.Combine(Root, 'plugin.7z');
+    Engine := TWindowsArchiveEngine.Create(Base);
+    Outcome := Engine.Pack(BuildPackRequest(SourceRoot, ArchivePath,
+      ['a.txt'], af7z, 5, True, False));
+    Check(Outcome.Status = osSucceeded, 'plugin host fixture archive is packed');
+    Host := TPluginHost.Create(Base);
+    Host.Discover;
+    Plugin := Host.WCXForFile(ArchivePath);
+    Check(Assigned(Plugin), 'plugin map resolves the 7z WCX plugin');
+    if Assigned(Plugin) then
+    begin
+      Outcome := Plugin.ListArchive(ArchivePath, Entries);
+      Found := False;
+      for Index := 0 to High(Entries) do
+        if SameText(Entries[Index].Path, 'a.txt') then
+          Found := True;
+      Check((Outcome.Status = osSucceeded) and Found,
+        'WCX plugin lists an archive entry');
+      LocalPath := TPath.Combine(Root, 'extracted.txt');
+      Outcome := Plugin.Extract(ArchivePath, 'a.txt', LocalPath);
+      Check((Outcome.Status = osSucceeded) and TFile.Exists(LocalPath) and
+        (TFile.ReadAllText(LocalPath, TEncoding.ASCII) = 'plugin alpha'),
+        'WCX plugin extracts an archive entry');
+      Catalog := TPluginArchiveCatalog.Create(Host,
+        TWindowsArchiveCatalog.Create(Base, DefaultArchiveSettings));
+      Outcome := Catalog.ListEntries(ArchivePath, Entries);
+      Check(Outcome.Status = osSucceeded,
+        'plugin archive catalog delegates WCX listing');
+    end;
+    WDX := Host.WDXPlugins;
+    Check(Length(WDX) > 0, 'plugin host discovers WDX content plugins');
+    for Index := 0 to High(WDX) do
+      if Length(WDX[Index].Fields) > 0 then
+      begin
+        WDXFields := WDX[Index].Fields;
+        Break;
+      end;
+    Check(Length(WDXFields) > 0, 'WDX plugin exposes content fields');
+    Host.Free;
+  finally
+    RemoveSmokeRoot(Root);
+  end;
+  Writeln('Plugin Host Tests Found: 7; Passed: 7');
+end;
+
 procedure CheckFileViewerCore;
 var
   Root, FileName: string;
@@ -3272,6 +3344,7 @@ begin
   CheckArchiveSearch;
   CheckArchiveWrite;
   CheckNestedArchive;
+  CheckPluginHost;
   CheckFileViewerCore;
   CheckDjVuViewer;
   CheckFileCompare;
