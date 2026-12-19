@@ -339,6 +339,10 @@ object FilePanelFrame: TFilePanelFrame
       Text = 'Attributes (Alt+Shift+A)'
       OnClick = ContextAttributesClick
     end
+    object ContextPermissionsItem: TMenuItem
+      Text = 'NTFS permissions...'
+      OnClick = ContextPermissionsClick
+    end
   end
   object DropMenu: TPopupMenu
     object DropCopyItem: TMenuItem

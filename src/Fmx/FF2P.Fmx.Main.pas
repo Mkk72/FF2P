@@ -36,6 +36,7 @@ uses
   FF2P.Storage.MultiRenameTemplates,
   FF2P.Core.Archives,
   FF2P.Core.FileCompare,
+  FF2P.Core.FilePorts,
   FF2P.Core.Operations,
   FF2P.Presentation.CommandLine,
   FF2P.Presentation.Copy,
@@ -154,6 +155,7 @@ type
     procedure RunSelectionCommand(const ACommandId: string);
     procedure ShowDriveList(const ASource: string);
     procedure ShowNetworkConnections;
+    procedure ShowNtfsPermissions(const ALocations: TArray<TFileLocation>);
     procedure MoveDrive(ADelta: Integer);
     function SearchWithAlt(AKey: Word; AKeyData: NativeInt): Boolean;
     procedure ResetAltSearch;
@@ -240,6 +242,7 @@ uses
   FF2P.Fmx.ViewSettingsDialog,
   FF2P.Fmx.SettingsDialog,
   FF2P.Fmx.NetworkConnectionsForm,
+  FF2P.Fmx.NtfsPermissionsForm,
   FF2P.Storage.KeyBindingsJson,
   FF2P.Presentation.Theme,
   FF2P.Storage.LanguageIni,
@@ -247,8 +250,7 @@ uses
   FF2P.Windows.Archives,
   FF2P.Windows.PluginHost,
   FF2P.Presentation.Drives,
-  FF2P.Windows.Volumes,
-  FF2P.Core.FilePorts;
+  FF2P.Windows.Volumes;
 
 {$R *.fmx}
 
@@ -534,6 +536,11 @@ begin
       procedure(const APlace: string)
       begin
         OpenPlace(APlace);
+      end;
+    Frame.OnPermissions :=
+      procedure(const ALocations: TArray<TFileLocation>)
+      begin
+        ShowNtfsPermissions(ALocations);
       end;
   end;
   FCommandBar.ApplySkin(FHost.Bindings);
@@ -2188,6 +2195,27 @@ begin
           Panel.Navigate(APath);
         end;
       end);
+    Dialog.ShowModal;
+  finally
+    Dialog.Free;
+  end;
+end;
+
+procedure TWorkspaceForm.ShowNtfsPermissions(const ALocations: TArray<TFileLocation>);
+var
+  Dialog: TNtfsPermissionsForm;
+begin
+  if (Length(ALocations) = 0) or not Assigned(FHost) then
+    Exit;
+  if ALocations[0].ProviderId <> 'local' then
+  begin
+    ShowCopyStatus(UiText(FMenuLanguage, 'ntfs.local_only',
+      'NTFS permissions are available for local files only'));
+    Exit;
+  end;
+  Dialog := TNtfsPermissionsForm.Create(Self);
+  try
+    Dialog.Attach(ALocations[0].Path, FMenuLanguage);
     Dialog.ShowModal;
   finally
     Dialog.Free;

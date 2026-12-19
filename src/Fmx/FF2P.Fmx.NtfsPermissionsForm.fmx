@@ -1,0 +1,77 @@
+object NtfsPermissionsForm: TNtfsPermissionsForm
+  Left = 0
+  Top = 0
+  Caption = 'NTFS permissions'
+  ClientWidth = 680
+  ClientHeight = 430
+  Position = ScreenCenter
+  FormFactor.Width = 320
+  FormFactor.Height = 480
+  FormFactor.Devices = [Desktop]
+  DesignerMasterStyle = 0
+  OnShow = FormShow
+  object PermissionsList: TListBox
+    Position.X = 12.000000000000000000
+    Position.Y = 12.000000000000000000
+    Size.Width = 656.000000000000000000
+    Size.Height = 230.000000000000000000
+    Size.PlatformDefault = False
+  end
+  object TrusteeEdit: TEdit
+    Position.X = 12.000000000000000000
+    Position.Y = 258.000000000000000000
+    Size.Width = 260.000000000000000000
+    Size.Height = 28.000000000000000000
+    Size.PlatformDefault = False
+  end
+  object RightsCombo: TComboBox
+    Position.X = 284.000000000000000000
+    Position.Y = 258.000000000000000000
+    Size.Width = 190.000000000000000000
+    Size.Height = 28.000000000000000000
+    Size.PlatformDefault = False
+  end
+  object InheritCheck: TCheckBox
+    Position.X = 484.000000000000000000
+    Position.Y = 260.000000000000000000
+    Size.Width = 184.000000000000000000
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Apply to subfolders and files'
+  end
+  object StatusLabel: TLabel
+    Position.X = 12.000000000000000000
+    Position.Y = 296.000000000000000000
+    Size.Width = 656.000000000000000000
+    Size.Height = 42.000000000000000000
+    Size.PlatformDefault = False
+    TextSettings.WordWrap = True
+  end
+  object GrantButton: TButton
+    Position.X = 12.000000000000000000
+    Position.Y = 350.000000000000000000
+    Size.Width = 110.000000000000000000
+    Size.Height = 32.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Grant'
+    OnClick = GrantClick
+  end
+  object RemoveButton: TButton
+    Position.X = 134.000000000000000000
+    Position.Y = 350.000000000000000000
+    Size.Width = 110.000000000000000000
+    Size.Height = 32.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Remove'
+    OnClick = RemoveClick
+  end
+  object CloseButton: TButton
+    Position.X = 568.000000000000000000
+    Position.Y = 350.000000000000000000
+    Size.Width = 100.000000000000000000
+    Size.Height = 32.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Close'
+    ModalResult = 2
+  end
+end

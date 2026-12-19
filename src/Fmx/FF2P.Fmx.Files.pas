@@ -54,6 +54,7 @@ type
     const ATargetPanelId: string; const ADestination: TFileLocation);
   TDirectoryChangedEvent = reference to procedure(const APath: string);
   TPlaceChosenEvent = reference to procedure(const APlace: string);
+  TFilePermissionsEvent = reference to procedure(const ALocations: TArray<TFileLocation>);
 
   TFilePanelFrame = class(TFrame, IFilePanelView, ISelectionView, IFileDetailsView,
     ISearchResultsView, IFileColumnWidthView)
@@ -84,6 +85,7 @@ type
     ContextRunAsUserItem: TMenuItem;
     ContextPropertiesItem: TMenuItem;
     ContextAttributesItem: TMenuItem;
+    ContextPermissionsItem: TMenuItem;
     DropMenu: TPopupMenu;
     DropCopyItem: TMenuItem;
     DropMoveItem: TMenuItem;
@@ -105,6 +107,7 @@ type
     procedure ContextRunAsUserClick(Sender: TObject);
     procedure ContextPropertiesClick(Sender: TObject);
     procedure ContextAttributesClick(Sender: TObject);
+    procedure ContextPermissionsClick(Sender: TObject);
     procedure ContextUncClick(Sender: TObject);
     procedure ContextPlaceClick(Sender: TObject);
     procedure InvokeContextCommand(const ACommandId: string);
@@ -178,6 +181,7 @@ type
     FAddressHistoryLimit: Integer;
     FAddressHistoryList: TPathHistoryListFrame;
     FOnOpenPlace: TPlaceChosenEvent;
+    FOnPermissions: TFilePermissionsEvent;
     FLastEscapeTick: Cardinal;
     FDropRequest: TFileDragRequest;
     FDropDestination: TFileLocation;
@@ -239,6 +243,7 @@ type
     property OnDropFiles: TFileDropEvent read FOnDropFiles write FOnDropFiles;
     property OnDirectoryChanged: TDirectoryChangedEvent read FOnDirectoryChanged write FOnDirectoryChanged;
     property OnOpenPlace: TPlaceChosenEvent read FOnOpenPlace write FOnOpenPlace;
+    property OnPermissions: TFilePermissionsEvent read FOnPermissions write FOnPermissions;
     property AddressHistoryList: TPathHistoryListFrame read FAddressHistoryList;
   end;
 
@@ -1418,6 +1423,12 @@ end;
 procedure TFilePanelFrame.ContextAttributesClick(Sender: TObject);
 begin
   InvokeContextCommand(SetAttributesCommandId);
+end;
+
+procedure TFilePanelFrame.ContextPermissionsClick(Sender: TObject);
+begin
+  if Assigned(FOnPermissions) and Assigned(FPresenter) then
+    FOnPermissions(FPresenter.SelectedLocations);
 end;
 
 procedure TFilePanelFrame.ContextUncClick(Sender: TObject);
