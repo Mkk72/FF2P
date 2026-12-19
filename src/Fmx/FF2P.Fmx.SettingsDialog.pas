@@ -467,6 +467,7 @@ type
     FSelectedFontTarget: Integer;
     FLanguageCodes: TArray<string>;
     FFileViewState: TFileViewSettingsState;
+    FGeneralSettingsState: TGeneralSettingsState;
     FAppearanceState: TFilePanelAppearanceState;
     FArchiveState: TArchiveSettingsState;
     FKeyBindingModel: TKeyBindingsModel;
@@ -618,6 +619,7 @@ begin
   FreeAndNil(FKeyBindingModel);
   FreeAndNil(FPresenter);
   FreeAndNil(FFileViewState);
+  FreeAndNil(FGeneralSettingsState);
   FreeAndNil(FAppearanceState);
   FreeAndNil(FArchiveState);
   inherited;
@@ -1083,9 +1085,11 @@ procedure TSettingsForm.Attach(const ABindings: TSettingsBindings);
 begin
   FreeAndNil(FPresenter);
   FreeAndNil(FFileViewState);
+  FreeAndNil(FGeneralSettingsState);
   FreeAndNil(FKeyBindingModel);
   FreeAndNil(FAppearanceState);
   FFileViewState := TFileViewSettingsState.Create(ABindings.FileView);
+  FGeneralSettingsState := TGeneralSettingsState.Create(ABindings.General);
   FAppearanceState := TFilePanelAppearanceState.Create(ABindings.Appearance);
   FArchiveState := TArchiveSettingsState.Create(ABindings.Archive);
   FKeyBindingModel := TKeyBindingsModel.Create(ABindings.KeyBindings,
@@ -1120,11 +1124,12 @@ begin
     ABindings.OnFileFormatsChanged);
   FPages[8] := TIconsSettingsPage.Create(Self, FFileViewState,
     ABindings.OnFileViewChanged);
-  FPages[9] := TGeneralSettingsPage.Create(Self, ABindings.General,
+  FPages[9] := TGeneralSettingsPage.CreateShared(Self, FGeneralSettingsState,
     ABindings.OnGeneralChanged);
   FPages[10] := TExternalProgramsSettingsPage.Create(Self, ABindings.ExternalPrograms,
     ABindings.OnExternalProgramsChanged);
-  FPages[11] := TQuickSearchSettingsPage.Create;
+  FPages[11] := TQuickSearchSettingsPage.Create(Self, FGeneralSettingsState,
+    ABindings.OnGeneralChanged);
   FPages[12] := TDirectoryHistorySettingsPage.Create(Self, ABindings.DirectoryHistory,
     ABindings.OnDirectoryHistoryChanged);
   FPages[13] := TDirectoryWatchSettingsPage.Create(Self, ABindings.DirectoryWatch,
@@ -2394,6 +2399,8 @@ begin
     GeneralAutoCompleteCheck.IsChecked := ASettings.AutoCompletePath;
     GeneralNtfsCheck.IsChecked := ASettings.NtfsTimeCorrection;
     GeneralTrayCheck.IsChecked := ASettings.MinimizeToTray;
+    QuickSearchAltFilesCheck.IsChecked := ASettings.AltSearchFiles;
+    QuickSearchAltFoldersCheck.IsChecked := ASettings.AltSearchFolders;
   finally
     FUpdatingPage := False;
   end;
@@ -2536,6 +2543,8 @@ begin
   Result.AutoCompletePath := GeneralAutoCompleteCheck.IsChecked;
   Result.NtfsTimeCorrection := GeneralNtfsCheck.IsChecked;
   Result.MinimizeToTray := GeneralTrayCheck.IsChecked;
+  Result.AltSearchFiles := QuickSearchAltFilesCheck.IsChecked;
+  Result.AltSearchFolders := QuickSearchAltFoldersCheck.IsChecked;
 end;
 
 procedure TSettingsForm.ShowLanguage(const AOptions: TLanguageOptions;

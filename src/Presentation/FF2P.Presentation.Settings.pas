@@ -55,6 +55,7 @@ type
     AutoCompletePath: Boolean;
     NtfsTimeCorrection: Boolean;
     MinimizeToTray: Boolean;
+    AltSearchFiles, AltSearchFolders: Boolean;
   end;
 
   TFtpSettings = record
@@ -283,6 +284,14 @@ type
     property Settings: TFileViewSettings read FSettings write FSettings;
   end;
 
+  TGeneralSettingsState = class
+  private
+    FSettings: TGeneralSettings;
+  public
+    constructor Create(const AInitial: TGeneralSettings);
+    property Settings: TGeneralSettings read FSettings write FSettings;
+  end;
+
   TFilePanelsSettingsPage = class(TInterfacedObject, ISettingsPage)
   private
     FView: IFilePanelsSettingsView;
@@ -394,13 +403,18 @@ type
   TGeneralSettingsPage = class(TInterfacedObject, ISettingsPage)
   private
     FView: IGeneralSettingsView;
-    FSettings: TGeneralSettings;
+    FState: TGeneralSettingsState;
     FOnChanged: TProc<TGeneralSettings>;
+    FOwnsState: Boolean;
     procedure Store(const ASettings: TGeneralSettings);
   public
     constructor Create(const AView: IGeneralSettingsView;
       const AInitial: TGeneralSettings;
       const AOnChanged: TProc<TGeneralSettings>);
+    constructor CreateShared(const AView: IGeneralSettingsView;
+      const AState: TGeneralSettingsState;
+      const AOnChanged: TProc<TGeneralSettings>);
+    destructor Destroy; override;
     function SectionId: string;
     procedure Load;
     procedure Reset;
@@ -439,7 +453,15 @@ type
   end;
 
   TQuickSearchSettingsPage = class(TInterfacedObject, ISettingsPage)
+  private
+    FView: IGeneralSettingsView;
+    FState: TGeneralSettingsState;
+    FOnChanged: TProc<TGeneralSettings>;
+    procedure Store(const ASettings: TGeneralSettings);
   public
+    constructor Create(const AView: IGeneralSettingsView;
+      const AState: TGeneralSettingsState;
+      const AOnChanged: TProc<TGeneralSettings>);
     function SectionId: string;
     procedure Load;
     procedure Reset;
@@ -746,6 +768,12 @@ begin
 end;
 
 constructor TFileViewSettingsState.Create(const AInitial: TFileViewSettings);
+begin
+  inherited Create;
+  FSettings := AInitial;
+end;
+
+constructor TGeneralSettingsState.Create(const AInitial: TGeneralSettings);
 begin
   inherited Create;
   FSettings := AInitial;
@@ -1181,8 +1209,27 @@ constructor TGeneralSettingsPage.Create(const AView: IGeneralSettingsView;
 begin
   inherited Create;
   FView := AView;
-  FSettings := AInitial;
+  FState := TGeneralSettingsState.Create(AInitial);
+  FOwnsState := True;
   FOnChanged := AOnChanged;
+end;
+
+constructor TGeneralSettingsPage.CreateShared(const AView: IGeneralSettingsView;
+  const AState: TGeneralSettingsState;
+  const AOnChanged: TProc<TGeneralSettings>);
+begin
+  inherited Create;
+  FView := AView;
+  FState := AState;
+  FOwnsState := False;
+  FOnChanged := AOnChanged;
+end;
+
+destructor TGeneralSettingsPage.Destroy;
+begin
+  if FOwnsState then
+    FState.Free;
+  inherited;
 end;
 
 function TGeneralSettingsPage.SectionId: string;
@@ -1192,24 +1239,26 @@ end;
 
 procedure TGeneralSettingsPage.Store(const ASettings: TGeneralSettings);
 begin
-  if (FSettings.SaveSessionOnExit = ASettings.SaveSessionOnExit) and
-    (FSettings.AltSearchEnabled = ASettings.AltSearchEnabled) and
-    (FSettings.HistoryLimit = ASettings.HistoryLimit) and
-    (FSettings.SingleClickOpen = ASettings.SingleClickOpen) and
-    (FSettings.DriveRootOnChange = ASettings.DriveRootOnChange) and
-    (FSettings.SingleInstance = ASettings.SingleInstance) and
-    (FSettings.AutoCompletePath = ASettings.AutoCompletePath) and
-    (FSettings.NtfsTimeCorrection = ASettings.NtfsTimeCorrection) and
-    (FSettings.MinimizeToTray = ASettings.MinimizeToTray) then
+  if (FState.Settings.SaveSessionOnExit = ASettings.SaveSessionOnExit) and
+    (FState.Settings.AltSearchEnabled = ASettings.AltSearchEnabled) and
+    (FState.Settings.HistoryLimit = ASettings.HistoryLimit) and
+    (FState.Settings.SingleClickOpen = ASettings.SingleClickOpen) and
+    (FState.Settings.DriveRootOnChange = ASettings.DriveRootOnChange) and
+    (FState.Settings.SingleInstance = ASettings.SingleInstance) and
+    (FState.Settings.AutoCompletePath = ASettings.AutoCompletePath) and
+    (FState.Settings.NtfsTimeCorrection = ASettings.NtfsTimeCorrection) and
+    (FState.Settings.MinimizeToTray = ASettings.MinimizeToTray) and
+    (FState.Settings.AltSearchFiles = ASettings.AltSearchFiles) and
+    (FState.Settings.AltSearchFolders = ASettings.AltSearchFolders) then
     Exit;
-  FSettings := ASettings;
+  FState.Settings := ASettings;
   if Assigned(FOnChanged) then
-    FOnChanged(FSettings);
+    FOnChanged(FState.Settings);
 end;
 
 procedure TGeneralSettingsPage.Load;
 begin
-  FView.ShowGeneralSettings(FSettings);
+  FView.ShowGeneralSettings(FState.Settings);
 end;
 
 procedure TGeneralSettingsPage.Reset;
@@ -1316,24 +1365,48 @@ begin
   Store(FView.SelectedFtpSettings);
 end;
 
+constructor TQuickSearchSettingsPage.Create(const AView: IGeneralSettingsView;
+  const AState: TGeneralSettingsState;
+  const AOnChanged: TProc<TGeneralSettings>);
+begin
+  inherited Create;
+  FView := AView;
+  FState := AState;
+  FOnChanged := AOnChanged;
+end;
+
 function TQuickSearchSettingsPage.SectionId: string;
 begin
   Result := SettingsQuickSearchSectionId;
 end;
 
+procedure TQuickSearchSettingsPage.Store(const ASettings: TGeneralSettings);
+begin
+  if (FState.Settings.AltSearchFiles = ASettings.AltSearchFiles) and
+    (FState.Settings.AltSearchFolders = ASettings.AltSearchFolders) then
+    Exit;
+  FState.Settings := ASettings;
+  if Assigned(FOnChanged) then
+    FOnChanged(FState.Settings);
+end;
+
 procedure TQuickSearchSettingsPage.Load;
 begin
-  // Quick search behavior is fixed for now; the page is a gray placeholder.
+  FView.ShowGeneralSettings(FState.Settings);
 end;
 
 procedure TQuickSearchSettingsPage.Reset;
+var
+  Defaults: TGeneralSettings;
 begin
-  // Nothing to reset while the behavior is fixed.
+  Defaults := DefaultGeneralSettings;
+  FView.ShowGeneralSettings(Defaults);
+  Store(Defaults);
 end;
 
 procedure TQuickSearchSettingsPage.Changed;
 begin
-  // No editable controls on this page.
+  Store(FView.SelectedGeneralSettings);
 end;
 
 constructor TDirectoryHistorySettingsPage.Create(
@@ -1730,6 +1803,8 @@ function DefaultGeneralSettings: TGeneralSettings;
 begin
   Result.SaveSessionOnExit := True;
   Result.AltSearchEnabled := True;
+  Result.AltSearchFiles := True;
+  Result.AltSearchFolders := True;
   Result.HistoryLimit := 25;
   Result.SingleClickOpen := False;
   Result.DriveRootOnChange := False;

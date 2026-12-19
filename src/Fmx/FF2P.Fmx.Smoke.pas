@@ -3131,11 +3131,17 @@ begin
       'internal viewer switch re-enables the built-in viewer immediately');
     Dialog.SelectSectionIndex(15);
     Check(Dialog.QuickSearchPage.Visible and
-      not Dialog.QuickSearchAltFilesCheck.Enabled and
-      not Dialog.QuickSearchAltFoldersCheck.Enabled and
+      Dialog.QuickSearchAltFilesCheck.Enabled and
+      Dialog.QuickSearchAltFoldersCheck.Enabled and
       Dialog.QuickSearchAltFilesCheck.Text.StartsWith('Alt+letter') and
       Dialog.QuickSearchAltFoldersCheck.Text.StartsWith('Alt+Shift+letter'),
-      'quick search section shows the fixed behavior as a gray placeholder');
+      'quick search section exposes the Alt+letter switches');
+    Dialog.QuickSearchAltFilesCheck.IsChecked := False;
+    Dialog.QuickSearchAltFoldersCheck.IsChecked := False;
+    Dialog.GeneralChange(Dialog.QuickSearchAltFilesCheck);
+    Check((GeneralChanges >= 4) and not AppliedGeneral.AltSearchFiles and
+      not AppliedGeneral.AltSearchFolders,
+      'quick search section applies the Alt+letter switches');
     Dialog.SelectSectionIndex(21);
     Check(Dialog.DirectoryHistoryPage.Visible and
       (Round(Dialog.DirectoryHistoryBox.Value) = DefaultDirectoryHistoryLimit) and

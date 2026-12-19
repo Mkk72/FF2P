@@ -2153,6 +2153,8 @@ begin
   Next := Initial;
   Next.SaveSessionOnExit := False;
   Next.AltSearchEnabled := False;
+  Next.AltSearchFiles := False;
+  Next.AltSearchFolders := False;
   Next.HistoryLimit := 10;
   Next.SingleClickOpen := True;
   Next.DriveRootOnChange := True;
@@ -2164,6 +2166,7 @@ begin
   Page.Changed;
   Check((Changes = 1) and not Applied.SaveSessionOnExit and
     not Applied.AltSearchEnabled and (Applied.HistoryLimit = 10) and
+    not Applied.AltSearchFiles and not Applied.AltSearchFolders and
     Applied.SingleClickOpen and Applied.DriveRootOnChange and
     Applied.SingleInstance and not Applied.AutoCompletePath and
     Applied.NtfsTimeCorrection and Applied.MinimizeToTray,
@@ -2179,6 +2182,7 @@ begin
     SaveGeneralSettings(FileName, Next);
     Loaded := LoadGeneralSettings(FileName);
     Check(not Loaded.SaveSessionOnExit and not Loaded.AltSearchEnabled and
+      not Loaded.AltSearchFiles and not Loaded.AltSearchFolders and
       (Loaded.HistoryLimit = 2) and Loaded.SingleClickOpen and
       Loaded.DriveRootOnChange and Loaded.SingleInstance and
       not Loaded.AutoCompletePath and Loaded.NtfsTimeCorrection and

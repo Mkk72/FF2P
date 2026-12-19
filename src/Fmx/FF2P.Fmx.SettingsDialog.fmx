@@ -2124,7 +2124,7 @@ object SettingsForm: TSettingsForm
                 Size.PlatformDefault = False
                 Text = 'Alt+letter - files by name prefix'
                 IsChecked = True
-                Enabled = False
+                OnChange = GeneralChange
               end
               object QuickSearchAltFoldersCheck: TCheckBox
                 Align = Top
@@ -2132,7 +2132,7 @@ object SettingsForm: TSettingsForm
                 Size.PlatformDefault = False
                 Text = 'Alt+Shift+letter - folders by name prefix'
                 IsChecked = True
-                Enabled = False
+                OnChange = GeneralChange
               end
               object QuickSearchHint: TLabel
                 Align = Top

@@ -1158,6 +1158,10 @@ begin
       Result.NtfsTimeCorrection);
     Result.MinimizeToTray := Ini.ReadBool('General', 'MinimizeToTray',
       Result.MinimizeToTray);
+    Result.AltSearchFiles := Ini.ReadBool('General', 'AltSearchFiles',
+      Result.AltSearchFiles);
+    Result.AltSearchFolders := Ini.ReadBool('General', 'AltSearchFolders',
+      Result.AltSearchFolders);
   finally
     Ini.Free;
   end;
@@ -1179,6 +1183,8 @@ begin
     Ini.WriteBool('General', 'NtfsTimeCorrection',
       ASettings.NtfsTimeCorrection);
     Ini.WriteBool('General', 'MinimizeToTray', ASettings.MinimizeToTray);
+    Ini.WriteBool('General', 'AltSearchFiles', ASettings.AltSearchFiles);
+    Ini.WriteBool('General', 'AltSearchFolders', ASettings.AltSearchFolders);
     Ini.WriteInteger(SharedHistorySection, 'Limit',
       EnsureRange(ASettings.HistoryLimit, 0, 1000));
     Ini.UpdateFile;

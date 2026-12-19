@@ -728,6 +728,16 @@ begin
       ResetAltSearch;
       Exit;
     end;
+  if (ssShift in Shift) and not FGeneralSettings.AltSearchFolders then
+  begin
+    ResetAltSearch;
+    Exit;
+  end;
+  if (not (ssShift in Shift)) and not FGeneralSettings.AltSearchFiles then
+  begin
+    ResetAltSearch;
+    Exit;
+  end;
   if FAltSearchDirectories <> (ssShift in Shift) then
     ResetAltSearch;
   FAltSearchList := List;
