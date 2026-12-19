@@ -243,6 +243,7 @@ uses
   FF2P.Storage.LanguageIni,
   FF2P.Storage.SettingsIni,
   FF2P.Windows.Archives,
+  FF2P.Windows.PluginHost,
   FF2P.Presentation.Drives,
   FF2P.Windows.Volumes,
   FF2P.Core.FilePorts;
@@ -1467,8 +1468,13 @@ end;
 function TWorkspaceForm.EnsureArchiveEngine: IArchiveEngine;
 begin
   if not Assigned(FArchiveEngine) then
+  begin
     FArchiveEngine := TWindowsArchiveEngine.Create(ExtractFilePath(ParamStr(0)),
       FArchiveSettings);
+    if GlobalPluginHost <> nil then
+      FArchiveEngine := TPluginArchiveEngine.Create(GlobalPluginHost,
+        FArchiveEngine);
+  end;
   Result := FArchiveEngine;
 end;
 

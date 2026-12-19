@@ -177,6 +177,9 @@ type
   TWcxSetProcessDataProcW = procedure(AHandle: TArcHandle;
     AProc: TProcessDataProcW); stdcall;
   TWcxGetPackerCaps = function: Integer; stdcall;
+  TWcxPackFilesW = function(APackedFile, ASubPath, ASrcPath,
+    AAddList: PWideChar; AFlags: Integer): Integer; stdcall;
+  TWcxDeleteFilesW = function(APackedFile, ADeleteList: PWideChar): Integer; stdcall;
 
   TContentDefaultParamStruct = record
     Size, PluginInterfaceVersionLow, PluginInterfaceVersionHi: Longint;

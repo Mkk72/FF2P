@@ -3030,6 +3030,8 @@ var
   WFXPlugin: TWFXPlugin;
   WFXEntries: TArray<TFileEntry>;
   WFXReader: IDirectoryReader;
+  PackedArchive: string;
+  PluginEngine: IArchiveEngine;
   Engine: IArchiveEngine;
   Catalog: IArchiveCatalog;
   Entries: TArray<TArchiveEntry>;
@@ -3076,6 +3078,21 @@ begin
       Outcome := Catalog.ListEntries(ArchivePath, Entries);
       Check(Outcome.Status = osSucceeded,
         'plugin archive catalog delegates WCX listing');
+      TFile.WriteAllText(TPath.Combine(SourceRoot, 'b.txt'), 'beta',
+        TEncoding.ASCII);
+      PackedArchive := TPath.Combine(Root, 'packed.7z');
+      Outcome := Plugin.Pack(PackedArchive, '', SourceRoot,
+        ['a.txt', 'b.txt'], PK_PACK_SAVE_PATHS);
+      Check((Outcome.Status = osSucceeded) and TFile.Exists(PackedArchive),
+        'WCX plugin creates an archive');
+      Outcome := Plugin.TestArchive(PackedArchive);
+      Check(Outcome.Status = osSucceeded, 'WCX plugin tests an archive');
+      Outcome := Plugin.DeleteFiles(PackedArchive, ['a.txt']);
+      Check(Outcome.Status = osSucceeded, 'WCX plugin deletes an archive entry');
+      PluginEngine := TPluginArchiveEngine.Create(Host,
+        TWindowsArchiveEngine.Create(Base));
+      Outcome := PluginEngine.Test(PackedArchive, '');
+      Check(Outcome.Status = osSucceeded, 'plugin archive engine delegates WCX test');
     end;
     WDX := Host.WDXPlugins;
     Check(Length(WDX) > 0, 'plugin host discovers WDX content plugins');
@@ -3102,7 +3119,7 @@ begin
   finally
     RemoveSmokeRoot(Root);
   end;
-  Writeln('Plugin Host Tests Found: 10; Passed: 10');
+  Writeln('Plugin Host Tests Found: 14; Passed: 14');
 end;
 
 procedure CheckFileViewerCore;

@@ -5,6 +5,7 @@ interface
 uses
   System.Generics.Collections,
   FF2P.Core.ArchiveFileSystem,
+  FF2P.Core.Archives,
   FF2P.Core.FilePorts,
   FF2P.Core.Operations,
   FF2P.Windows.PluginApi,
@@ -40,6 +41,8 @@ type
     FCloseArchive: TWcxCloseArchive;
     FSetProcessDataProcW: TWcxSetProcessDataProcW;
     FGetPackerCaps: TWcxGetPackerCaps;
+    FPackFilesW: TWcxPackFilesW;
+    FDeleteFilesW: TWcxDeleteFilesW;
   public
     function Load: Boolean; reintroduce;
     function Caps: Integer;
@@ -47,6 +50,11 @@ type
       out AEntries: TArray<TArchiveEntry>): TOperationOutcome;
     function Extract(const AArchivePath, AInternalPath,
       ALocalPath: string): TOperationOutcome;
+    function Pack(const AArchivePath, ASubPath, ASrcPath: string;
+      const AItems: TArray<string>; AFlags: Integer): TOperationOutcome;
+    function DeleteFiles(const AArchivePath: string;
+      const AItems: TArray<string>): TOperationOutcome;
+    function TestArchive(const AArchivePath: string): TOperationOutcome;
     class function IsDirectoryEntry(const AEntry: THeaderDataExW): Boolean;
     class function EntryModified(const AEntry: THeaderDataExW): TDateTime;
   end;
@@ -158,6 +166,18 @@ type
       AWholeArchive: Boolean; out ALocalPath: string): TOperationOutcome;
   end;
 
+  TPluginArchiveEngine = class(TInterfacedObject, IArchiveEngine)
+  private
+    FHost: TPluginHost;
+    FInner: IArchiveEngine;
+  public
+    constructor Create(const AHost: TPluginHost; const AInner: IArchiveEngine);
+    function Pack(const ARequest: TArchivePackRequest): TOperationOutcome;
+    function Extract(const ARequest: TArchiveExtractRequest): TOperationOutcome;
+    function Test(const AArchivePath, APassword: string): TOperationOutcome;
+    procedure SetProgressHandler(const AHandler: TArchiveProgressHandler);
+  end;
+
   TWFXDirectoryReader = class(TInterfacedObject, IDirectoryReader)
   private
     FInner: IDirectoryReader;
@@ -180,6 +200,7 @@ uses
   System.Classes,
   System.IniFiles,
   System.IOUtils,
+  System.Masks,
   System.SysUtils,
   FF2P.Windows.Paths;
 
@@ -248,6 +269,8 @@ begin
   FSetProcessDataProcW := TWcxSetProcessDataProcW(GetProcAddress(Handle,
     'SetProcessDataProcW'));
   FGetPackerCaps := TWcxGetPackerCaps(GetProcAddress(Handle, 'GetPackerCaps'));
+  FPackFilesW := TWcxPackFilesW(GetProcAddress(Handle, 'PackFilesW'));
+  FDeleteFilesW := TWcxDeleteFilesW(GetProcAddress(Handle, 'DeleteFilesW'));
   if not Assigned(FOpenArchiveW) or not Assigned(FReadHeaderExW) or
     not Assigned(FProcessFileW) or not Assigned(FCloseArchive) then
   begin
@@ -256,6 +279,106 @@ begin
     Exit(False);
   end;
   Result := True;
+end;
+
+function BuildWideList(const AItems: TArray<string>): string;
+var
+  Index: Integer;
+begin
+  Result := '';
+  for Index := 0 to High(AItems) do
+    Result := Result + AItems[Index] + #0;
+  Result := Result + #0;
+end;
+
+function TWCXPlugin.Pack(const AArchivePath, ASubPath, ASrcPath: string;
+  const AItems: TArray<string>; AFlags: Integer): TOperationOutcome;
+var
+  ArchiveName, SubPath, SourcePath, AddList: string;
+  Code: Integer;
+begin
+  if not Load then
+    Exit(TOperationOutcome.Create(osFailed, 'Cannot load WCX plugin: ' + LoadError));
+  if not Assigned(FPackFilesW) then
+    Exit(TOperationOutcome.Create(osFailed, 'WCX PackFilesW is not supported'));
+  if Assigned(FSetProcessDataProcW) then
+    FSetProcessDataProcW(High(TArcHandle), ContinueProcess);
+  ArchiveName := AArchivePath;
+  SubPath := ASubPath;
+  SourcePath := ASrcPath;
+  AddList := BuildWideList(AItems);
+  Code := FPackFilesW(PWideChar(ArchiveName),
+    PWideChar(SubPath), PWideChar(SourcePath), PWideChar(AddList), AFlags);
+  if Code <> E_SUCCESS then
+    Exit(TOperationOutcome.Create(osFailed,
+      Format('WCX PackFiles failed (%d)', [Code])));
+  Result := TOperationOutcome.Create(osSucceeded);
+end;
+
+function TWCXPlugin.DeleteFiles(const AArchivePath: string;
+  const AItems: TArray<string>): TOperationOutcome;
+var
+  ArchiveName, DeleteList: string;
+  Code: Integer;
+begin
+  if not Load then
+    Exit(TOperationOutcome.Create(osFailed, 'Cannot load WCX plugin: ' + LoadError));
+  if not Assigned(FDeleteFilesW) then
+    Exit(TOperationOutcome.Create(osFailed, 'WCX DeleteFilesW is not supported'));
+  if Assigned(FSetProcessDataProcW) then
+    FSetProcessDataProcW(High(TArcHandle), ContinueProcess);
+  ArchiveName := AArchivePath;
+  DeleteList := BuildWideList(AItems);
+  Code := FDeleteFilesW(PWideChar(ArchiveName), PWideChar(DeleteList));
+  if Code <> E_SUCCESS then
+    Exit(TOperationOutcome.Create(osFailed,
+      Format('WCX DeleteFiles failed (%d)', [Code])));
+  Result := TOperationOutcome.Create(osSucceeded);
+end;
+
+function TWCXPlugin.TestArchive(const AArchivePath: string): TOperationOutcome;
+var
+  OpenData: TOpenArchiveDataW;
+  Header: THeaderDataExW;
+  Handle: TArcHandle;
+  Code: Integer;
+  ArchiveName: string;
+begin
+  if not Load then
+    Exit(TOperationOutcome.Create(osFailed, 'Cannot load WCX plugin: ' + LoadError));
+  ArchiveName := AArchivePath;
+  OpenData := Default(TOpenArchiveDataW);
+  OpenData.ArcName := PWideChar(ArchiveName);
+  OpenData.OpenMode := PK_OM_EXTRACT;
+  Handle := FOpenArchiveW(OpenData);
+  if (Handle = 0) or (Handle = High(TArcHandle)) then
+    Exit(TOperationOutcome.Create(osFailed, 'WCX OpenArchive failed'));
+  try
+    if Assigned(FSetProcessDataProcW) then
+      FSetProcessDataProcW(Handle, ContinueProcess);
+    repeat
+      Header := Default(THeaderDataExW);
+      Code := FReadHeaderExW(Handle, Header);
+      if Code = E_END_ARCHIVE then
+        Break;
+      if Code <> E_SUCCESS then
+        Exit(TOperationOutcome.Create(osFailed,
+          Format('WCX ReadHeaderEx failed (%d)', [Code])));
+      if not IsDirectoryEntry(Header) then
+      begin
+        Code := FProcessFileW(Handle, PK_TEST, nil, Header.FileName);
+        if Code <> E_SUCCESS then
+          Exit(TOperationOutcome.Create(osFailed,
+            Format('WCX ProcessFile test failed (%d)', [Code])));
+      end;
+    until False;
+    Result := TOperationOutcome.Create(osSucceeded);
+  finally
+    try
+      FCloseArchive(Handle);
+    except
+    end;
+  end;
 end;
 
 function TWCXPlugin.Caps: Integer;
@@ -1216,6 +1339,134 @@ begin
   Result := Plugin.Extract(AArchivePath, Internal, Target);
   if Result.Status = osSucceeded then
     ALocalPath := Target;
+end;
+
+function UniqueArchiveTarget(const APath: string): string;
+var
+  Directory, Stem, Extension: string;
+  Index: Integer;
+begin
+  Directory := ExtractFileDir(APath);
+  Extension := ExtractFileExt(APath);
+  Stem := ChangeFileExt(ExtractFileName(APath), '');
+  Index := 2;
+  repeat
+    Result := TPath.Combine(Directory,
+      Stem + ' (' + IntToStr(Index) + ')' + Extension);
+    Inc(Index);
+  until not TFile.Exists(Result) and not TDirectory.Exists(Result);
+end;
+
+constructor TPluginArchiveEngine.Create(const AHost: TPluginHost;
+  const AInner: IArchiveEngine);
+begin
+  inherited Create;
+  FHost := AHost;
+  FInner := AInner;
+end;
+
+function TPluginArchiveEngine.Pack(const ARequest: TArchivePackRequest): TOperationOutcome;
+var
+  Plugin: TWCXPlugin;
+  Flags: Integer;
+begin
+  if Assigned(FHost) then
+  begin
+    Plugin := FHost.WCXForFile(ARequest.ArchivePath);
+    if Assigned(Plugin) then
+    begin
+      Flags := PK_PACK_SAVE_PATHS;
+      if ARequest.DeleteSources then
+        Flags := Flags or PK_PACK_MOVE_FILES;
+      Exit(Plugin.Pack(ARequest.ArchivePath, '', ARequest.BaseDirectory,
+        ARequest.Items, Flags));
+    end;
+  end;
+  Result := FInner.Pack(ARequest);
+end;
+
+function TPluginArchiveEngine.Extract(const ARequest: TArchiveExtractRequest): TOperationOutcome;
+var
+  Plugin: TWCXPlugin;
+  Entries: TArray<TArchiveEntry>;
+  Destination, Target: string;
+  Mask: TMask;
+  Index: Integer;
+  ArchiveName: string;
+begin
+  if Assigned(FHost) then
+  begin
+    Plugin := FHost.WCXForFile(ARequest.ArchivePath);
+    if Assigned(Plugin) then
+    begin
+      Result := Plugin.ListArchive(ARequest.ArchivePath, Entries);
+      if Result.Status <> osSucceeded then
+        Exit;
+      Destination := ExcludeTrailingPathDelimiter(ARequest.Destination);
+      if ARequest.EachToOwnFolder then
+      begin
+        ArchiveName := ExtractFileName(ARequest.ArchivePath);
+        Destination := TPath.Combine(Destination,
+          ChangeFileExt(ArchiveName, ''));
+      end;
+      TDirectory.CreateDirectory(Destination);
+      Mask := nil;
+      if (ARequest.Mask <> '') and (ARequest.Mask <> '*.*') then
+        Mask := TMask.Create(ARequest.Mask);
+      try
+        for Index := 0 to High(Entries) do
+        begin
+          if Assigned(Mask) and
+            not (Mask.Matches(Entries[Index].Path) or
+              Mask.Matches(ExtractFileName(Entries[Index].Path))) then
+            Continue;
+          Target := TPath.Combine(Destination, Entries[Index].Path);
+          if Entries[Index].IsDirectory then
+          begin
+            TDirectory.CreateDirectory(Target);
+            Continue;
+          end;
+          TDirectory.CreateDirectory(ExtractFileDir(Target));
+          if TFile.Exists(Target) then
+          begin
+            if ARequest.Overwrite = aoSkip then
+              Continue;
+            if ARequest.Overwrite = aoRename then
+              Target := UniqueArchiveTarget(Target)
+            else
+              TFile.Delete(Target);
+          end;
+          Result := Plugin.Extract(ARequest.ArchivePath, Entries[Index].Path, Target);
+          if Result.Status <> osSucceeded then
+            Exit;
+        end;
+        Result := TOperationOutcome.Create(osSucceeded);
+      finally
+        Mask.Free;
+      end;
+      Exit;
+    end;
+  end;
+  Result := FInner.Extract(ARequest);
+end;
+
+function TPluginArchiveEngine.Test(const AArchivePath, APassword: string): TOperationOutcome;
+var
+  Plugin: TWCXPlugin;
+begin
+  if Assigned(FHost) then
+  begin
+    Plugin := FHost.WCXForFile(AArchivePath);
+    if Assigned(Plugin) then
+      Exit(Plugin.TestArchive(AArchivePath));
+  end;
+  Result := FInner.Test(AArchivePath, APassword);
+end;
+
+procedure TPluginArchiveEngine.SetProgressHandler(const AHandler: TArchiveProgressHandler);
+begin
+  if Assigned(FInner) then
+    FInner.SetProgressHandler(AHandler);
 end;
 
 end.
