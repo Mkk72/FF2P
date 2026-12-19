@@ -27,6 +27,7 @@ uses
   FF2P.Windows.Everything in '..\..\src\Platform\Windows\FF2P.Windows.Everything.pas',
   FF2P.Windows.PluginApi in '..\..\src\Platform\Windows\FF2P.Windows.PluginApi.pas',
   FF2P.Windows.PluginHost in '..\..\src\Platform\Windows\FF2P.Windows.PluginHost.pas',
+  FF2P.Windows.NtfsPermissions in '..\..\src\Platform\Windows\FF2P.Windows.NtfsPermissions.pas',
   FF2P.Windows.Djvu in '..\..\src\Platform\Windows\FF2P.Windows.Djvu.pas',
   FF2P.Windows.ShellProgress in '..\..\src\Platform\Windows\FF2P.Windows.ShellProgress.pas',
   FF2P.Windows.ShellSession in '..\..\src\Platform\Windows\FF2P.Windows.ShellSession.pas',

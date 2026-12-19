@@ -38,6 +38,7 @@ uses
   FF2P.Windows.ArchiveWrite,
   FF2P.Windows.PluginApi,
   FF2P.Windows.PluginHost,
+  FF2P.Windows.NtfsPermissions,
   FF2P.Core.FileCompare,
   FF2P.Windows.Djvu,
   FF2P.Core.Operations,
@@ -3072,6 +3073,36 @@ begin
   Writeln('Nested Archive Tests Found: 13; Passed: 13');
 end;
 
+procedure CheckNtfsPermissions;
+var
+  Root, FileName, UserName: string;
+  Entries: TArray<TFilePermission>;
+  Outcome: TOperationOutcome;
+begin
+  Root := CreateSmokeRoot('NtfsPermissions');
+  try
+    FileName := TPath.Combine(Root, 'acl.txt');
+    TFile.WriteAllText(FileName, 'acl', TEncoding.ASCII);
+    Outcome := GetNtfsPermissions(FileName, Entries);
+    Check((Outcome.Status = osSucceeded) and (Length(Entries) > 0),
+      'NTFS permissions can be read from a local file');
+    UserName := GetEnvironmentVariable('USERDOMAIN');
+    if UserName <> '' then
+      UserName := UserName + '\';
+    UserName := UserName + GetEnvironmentVariable('USERNAME');
+    if UserName <> '' then
+    begin
+      Outcome := GrantNtfsPermission(FileName, UserName, 'R', False);
+      Check(Outcome.Status = osSucceeded, 'NTFS permissions can be granted');
+      Outcome := RemoveNtfsPermission(FileName, UserName);
+      Check(Outcome.Status = osSucceeded, 'NTFS permissions can be removed');
+    end;
+  finally
+    RemoveSmokeRoot(Root);
+  end;
+  Writeln('NTFS Permission Tests Found: 3; Passed: 3');
+end;
+
 procedure CheckPluginHost;
 var
   Base, Root, SourceRoot, ArchivePath, LocalPath: string;
@@ -3446,6 +3477,7 @@ begin
   CheckArchiveWrite;
   CheckNestedArchive;
   CheckPluginHost;
+  CheckNtfsPermissions;
   CheckFileViewerCore;
   CheckDjVuViewer;
   CheckFileCompare;
