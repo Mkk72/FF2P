@@ -472,6 +472,7 @@ type
     FAppearanceState: TFilePanelAppearanceState;
     FArchiveState: TArchiveSettingsState;
     FKeyBindingModel: TKeyBindingsModel;
+    FOnFileViewChanged: TProc<TFileViewSettings>;
     FOnKeyBindingsChanged: TProc<TKeyBindingOverrides>;
     procedure SectionItemClick(Sender: TObject);
     procedure ClearNavItems;
@@ -1096,6 +1097,7 @@ begin
   FKeyBindingModel := TKeyBindingsModel.Create(ABindings.KeyBindings,
     ABindings.KeyBindingOverrides);
   FOnKeyBindingsChanged := ABindings.OnKeyBindingsChanged;
+  FOnFileViewChanged := ABindings.OnFileViewChanged;
   FIgnoreSelection := Copy(ABindings.SelectedPaths);
   ViewerEdit.OnChange := ExternalProgramsChange;
   EditorEdit.OnChange := ExternalProgramsChange;
@@ -1462,9 +1464,25 @@ begin
 end;
 
 procedure TSettingsForm.FormatsChange(Sender: TObject);
+var
+  Updated: TFileViewSettings;
 begin
   if FUpdatingPage then
     Exit;
+  if (Sender = FormatsExtensionCheck) and Assigned(FFileViewState) then
+  begin
+    Updated := FFileViewState.Settings;
+    if FormatsExtensionCheck.IsChecked then
+      Exclude(Updated.Hidden, dcExtension)
+    else
+      Include(Updated.Hidden, dcExtension);
+    if Updated.Hidden = FFileViewState.Settings.Hidden then
+      Exit;
+    FFileViewState.Settings := Updated;
+    if Assigned(FOnFileViewChanged) then
+      FOnFileViewChanged(Updated);
+    Exit;
+  end;
   NotifyPageChanged;
 end;
 
@@ -2335,6 +2353,9 @@ begin
     FormatsStatusSizeCombo.ItemIndex := Ord(ASettings.StatusSize);
     FormatsAlignCheck.IsChecked := ASettings.AlignValues;
     FormatsSeparatorsCheck.IsChecked := ASettings.ColumnSeparators;
+    if Assigned(FFileViewState) then
+      FormatsExtensionCheck.IsChecked :=
+        not (dcExtension in FFileViewState.Settings.Hidden);
   finally
     FUpdatingPage := False;
   end;
