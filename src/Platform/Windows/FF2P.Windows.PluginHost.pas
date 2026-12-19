@@ -79,6 +79,8 @@ type
     function Fields: TArray<TWDXField>;
     function GetValue(const AFileName: string; AFieldIndex, AUnitIndex: Integer;
       out AValue: string; out AFieldType: Integer): Boolean;
+    function MatchesValue(const AFileName: string; AFieldIndex: Integer;
+      const AQuery: string; AMatchCase: Boolean): Boolean;
   end;
 
   TWLXPlugin = class(TPluginEntry)
@@ -685,6 +687,22 @@ begin
   else
     Result := False;
   end;
+end;
+
+function TWDXPlugin.MatchesValue(const AFileName: string; AFieldIndex: Integer;
+  const AQuery: string; AMatchCase: Boolean): Boolean;
+var
+  Value: string;
+  FieldType: Integer;
+begin
+  if not GetValue(AFileName, AFieldIndex, 0, Value, FieldType) then
+    Exit(False);
+  if AQuery = '' then
+    Exit(Value <> '');
+  if AMatchCase then
+    Result := Pos(AQuery, Value) > 0
+  else
+    Result := Pos(LowerCase(AQuery), LowerCase(Value)) > 0;
 end;
 
 constructor TWLXPlugin.Create(const AName, AFileName: string);

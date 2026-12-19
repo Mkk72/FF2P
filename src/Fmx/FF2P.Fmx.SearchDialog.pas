@@ -196,20 +196,10 @@ end;
 
 function TWDXSearchFilter.Matches(const AFile: TFileLocation;
   AIsDirectory: Boolean): Boolean;
-var
-  Value: string;
-  FieldType: Integer;
 begin
   if not Assigned(FPlugin) then
     Exit(True);
-  if not FPlugin.GetValue(AFile.Path, FFieldIndex, 0, Value, FieldType) then
-    Exit(False);
-  if FQuery = '' then
-    Exit(Value <> '');
-  if FMatchCase then
-    Result := Pos(FQuery, Value) > 0
-  else
-    Result := Pos(LowerCase(FQuery), LowerCase(Value)) > 0;
+  Result := FPlugin.MatchesValue(AFile.Path, FFieldIndex, FQuery, FMatchCase);
 end;
 
 destructor TSearchForm.Destroy;

@@ -2946,6 +2946,10 @@ var
   Reader: IDirectoryReader;
   Entries: TArray<TFileEntry>;
   Search: TFileSearch;
+  Writer: TArchiveWriter;
+  MovePort: IFileMove;
+  ArchiveMove: TArchiveWriteFileMove;
+  NewFile, EmptySource, EmptyArchive, OutDir: string;
   Query: TFileSearchRequest;
   Outcome: TOperationOutcome;
   Found: Boolean;
@@ -3013,10 +3017,59 @@ begin
         Found := True;
     Check((Outcome.Status = osSucceeded) and Found,
       'search finds content inside nested archives');
+    Writer := TArchiveWriter.Create(Engine, Catalog);
+    NewFile := TPath.Combine(Root, 'new.txt');
+    TFile.WriteAllText(NewFile, 'new content', TEncoding.ASCII);
+    Outcome := Writer.AddFiles(OuterPath, 'inner.zip\sub',
+      [LocalLocation(NewFile)], '', Default(TOperationContext));
+    Check(Outcome.Status = osSucceeded,
+      'nested archive edit adds a file to an inner archive');
+    Outcome := MaterializeArchiveLocation(Catalog,
+      OuterPath + '\inner.zip\sub\new.txt', False, LocalPath);
+    Check((Outcome.Status = osSucceeded) and
+      (TFile.ReadAllText(LocalPath, TEncoding.ASCII) = 'new content'),
+      'nested archive edit keeps the added content');
+    Outcome := Writer.DeleteItems(OuterPath, ['inner.zip\sub\b.txt'],
+      Default(TOperationContext));
+    Check(Outcome.Status = osSucceeded,
+      'nested archive edit deletes an inner entry');
+    Outcome := MaterializeArchiveLocation(Catalog,
+      OuterPath + '\inner.zip\sub\b.txt', False, LocalPath);
+    Check(Outcome.Status <> osSucceeded,
+      'deleted nested entry is no longer materialized');
+    OutDir := TPath.Combine(Root, 'out');
+    TDirectory.CreateDirectory(OutDir);
+    MovePort := TTestMovePort.Create;
+    ArchiveMove := TArchiveWriteFileMove.Create(MovePort, Writer);
+    Outcome := ArchiveMove.Move(
+      [LocalLocation(OuterPath + '\inner.zip\sub\new.txt')],
+      LocalLocation(OutDir), Default(TOperationContext));
+    Check((Outcome.Status = osSucceeded) and
+      TFile.Exists(TPath.Combine(OutDir, 'new.txt')) and
+      (TFile.ReadAllText(TPath.Combine(OutDir, 'new.txt'), TEncoding.ASCII) =
+        'new content'),
+      'F6 moves a file out of a nested archive');
+    Outcome := MaterializeArchiveLocation(Catalog,
+      OuterPath + '\inner.zip\sub\new.txt', False, LocalPath);
+    Check(Outcome.Status <> osSucceeded,
+      'deleted nested source is removed after F6 move');
+    EmptySource := TPath.Combine(Root, 'empty-source');
+    TDirectory.CreateDirectory(EmptySource);
+    TFile.WriteAllText(TPath.Combine(EmptySource, 'one.txt'), 'one',
+      TEncoding.ASCII);
+    EmptyArchive := TPath.Combine(Root, 'empty.zip');
+    Outcome := Engine.Pack(BuildPackRequest(EmptySource, EmptyArchive,
+      ['one.txt'], afZip, 5, True, False));
+    Outcome := Writer.DeleteItems(EmptyArchive, ['one.txt'],
+      Default(TOperationContext));
+    Check((Outcome.Status = osSucceeded) and not TFile.Exists(EmptyArchive),
+      'deleting the last archive entry removes the empty archive');
+    ArchiveMove.Free;
+    Writer.Free;
   finally
     RemoveSmokeRoot(Root);
   end;
-  Writeln('Nested Archive Tests Found: 5; Passed: 5');
+  Writeln('Nested Archive Tests Found: 13; Passed: 13');
 end;
 
 procedure CheckPluginHost;
@@ -3026,6 +3079,7 @@ var
   Plugin: TWCXPlugin;
   WDX: TArray<TWDXPlugin>;
   WDXFields: TArray<TWDXField>;
+  WDXField: TWDXField;
   WFX: TArray<TWFXPlugin>;
   WFXPlugin: TWFXPlugin;
   WFXEntries: TArray<TFileEntry>;
@@ -3033,6 +3087,7 @@ var
   PackedArchive: string;
   PluginEngine: IArchiveEngine;
   WLXPlugin: TWLXPlugin;
+  WDXMatch: Boolean;
   Engine: IArchiveEngine;
   Catalog: IArchiveCatalog;
   Entries: TArray<TArchiveEntry>;
@@ -3104,6 +3159,13 @@ begin
         Break;
       end;
     Check(Length(WDXFields) > 0, 'WDX plugin exposes content fields');
+    WDXMatch := False;
+    for Index := 0 to High(WDX) do
+      for WDXField in WDX[Index].Fields do
+        if WDX[Index].MatchesValue(TPath.Combine(SourceRoot, 'a.txt'),
+          WDXField.Index, '', False) then
+          WDXMatch := True;
+    Check(WDXMatch, 'WDX field values can be queried for search');
     WFX := Host.WFXPlugins;
     Check(Length(WFX) > 0, 'plugin host discovers WFX file system plugins');
     WFXPlugin := Host.WFXForName('Registry');
@@ -3125,7 +3187,7 @@ begin
   finally
     RemoveSmokeRoot(Root);
   end;
-  Writeln('Plugin Host Tests Found: 15; Passed: 15');
+  Writeln('Plugin Host Tests Found: 16; Passed: 16');
 end;
 
 procedure CheckFileViewerCore;

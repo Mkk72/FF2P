@@ -199,7 +199,16 @@ begin
   for Item in TDirectory.GetFileSystemEntries(AStaging) do
     Items := Items + [ExtractFileName(Item)];
   if Length(Items) = 0 then
-    Exit(TOperationOutcome.Create(osFailed, 'Cannot leave an archive empty'));
+  begin
+    try
+      if TFile.Exists(AArchivePath) then
+        TFile.Delete(AArchivePath);
+      Exit(TOperationOutcome.Create(osSucceeded));
+    except
+      on E: Exception do
+        Exit(TOperationOutcome.Create(osFailed, E.Message));
+    end;
+  end;
   Result := AEngine.Pack(BuildPackRequest(AStaging, TempArchive, Items, Format,
     9, True, False));
   if Result.Status <> osSucceeded then
@@ -234,19 +243,13 @@ var
   Skipped, AnyChanged: Boolean;
   CopyOutcome: TOperationOutcome;
   CurrentArchive, Remaining, InternalPrefix: string;
+  Internal, FirstSegment, RestInternal, NestedPath: string;
+  NestedPaths: TArray<string>;
+  Position: Integer;
 begin
   Result := TOperationOutcome.Create(osSucceeded);
   if not TFile.Exists(AArchivePath) then
     Exit(TOperationOutcome.Create(osFailed, 'Archive not found: ' + AArchivePath));
-  if AInternalDirectory <> '' then
-  begin
-    ResolveArchiveLocation(FCatalog,
-      BuildArchiveLocationPath(AArchivePath, AInternalDirectory), CurrentArchive,
-      Remaining, InternalPrefix);
-    if InternalPrefix <> '' then
-      Exit(TOperationOutcome.Create(osFailed,
-        'Nested archive modification is not supported'));
-  end;
   Staging := TPath.Combine(TPath.GetTempPath,
     'ff2p-archive-edit-' + IntToHex(Random(MaxInt), 8));
   TDirectory.CreateDirectory(Staging);
@@ -255,6 +258,32 @@ begin
       aoOverwrite, False));
     if Result.Status <> osSucceeded then
       Exit;
+    Internal := NormalizeArchiveInternalPath(AInternalDirectory);
+    Position := Pos('\', Internal);
+    if Position > 0 then
+    begin
+      FirstSegment := Copy(Internal, 1, Position - 1);
+      RestInternal := Copy(Internal, Position + 1, MaxInt);
+    end
+    else
+    begin
+      FirstSegment := Internal;
+      RestInternal := '';
+    end;
+    if (FirstSegment <> '') and IsArchiveFile(FirstSegment) then
+    begin
+      NestedPath := TPath.Combine(Staging, FirstSegment);
+      if TFile.Exists(NestedPath) then
+      begin
+        Result := ModifyArchive(NestedPath, RestInternal, ASources,
+          ARequestName, AAdd, AContext);
+        if Result.Status <> osSucceeded then
+          Exit;
+        Result := Repack(FEngine, Staging, AArchivePath, AAdd, not AAdd,
+          Skipped);
+        Exit;
+      end;
+    end;
     TargetDirectory := Staging;
     if AInternalDirectory <> '' then
       TargetDirectory := TPath.Combine(Staging,
@@ -271,11 +300,32 @@ begin
         if not ParseArchiveLocation(Source.Path, Location) or
           not Location.IsArchive or (Location.InternalPath = '') then
           Continue;
-        ResolveArchiveLocation(FCatalog, Source.Path, CurrentArchive, Remaining,
-          InternalPrefix);
-        if InternalPrefix <> '' then
-          Exit(TOperationOutcome.Create(osFailed,
-            'Nested archive modification is not supported'));
+        Internal := NormalizeArchiveInternalPath(Location.InternalPath);
+        Position := Pos('\', Internal);
+        if Position > 0 then
+        begin
+          FirstSegment := Copy(Internal, 1, Position - 1);
+          RestInternal := Copy(Internal, Position + 1, MaxInt);
+        end
+        else
+        begin
+          FirstSegment := Internal;
+          RestInternal := '';
+        end;
+        if (FirstSegment <> '') and (RestInternal <> '') and
+          IsArchiveFile(FirstSegment) then
+        begin
+          NestedPath := TPath.Combine(Staging, FirstSegment);
+          if TFile.Exists(NestedPath) then
+          begin
+            NestedPaths := [RestInternal];
+            Result := DeleteItems(NestedPath, NestedPaths, AContext);
+            if Result.Status <> osSucceeded then
+              Exit;
+            AnyChanged := True;
+            Continue;
+          end;
+        end;
         TargetPath := TPath.Combine(Staging,
           NormalizeArchiveInternalPath(Location.InternalPath));
         if TDirectory.Exists(TargetPath) then
