@@ -73,6 +73,7 @@ type
     DirectoriesFirst: Boolean;
     Hidden: TDetailColumns;
     HideFileIcons, HideFolderIcons, HideDriveIcons: Boolean;
+    ShowIconOverlays: Boolean;
     IconMode: TFileIconMode;
     ShowHidden, ShowSystem, IgnoreEnabled: Boolean;
     IgnoreMasks: TArray<string>;
@@ -437,6 +438,7 @@ begin
   Result.DirectoriesFirst := True;
   Result.IgnoreEnabled := True;
   Result.IconMode := fimAll;
+  Result.ShowIconOverlays := True;
 end;
 
 function ChangeShowHiddenFiles(const ASettings: TFileViewSettings): TFileViewSettings;

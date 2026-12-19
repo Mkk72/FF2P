@@ -1217,6 +1217,7 @@ begin
     Updated.HideFileIcons := ASettings.HideFileIcons;
     Updated.HideFolderIcons := ASettings.HideFolderIcons;
     Updated.HideDriveIcons := ASettings.HideDriveIcons;
+    Updated.ShowIconOverlays := ASettings.ShowIconOverlays;
     Updated.IconMode := ASettings.IconMode;
     Updated.IgnoreEnabled := ASettings.IgnoreEnabled;
     Updated.IgnoreMasks := Copy(ASettings.IgnoreMasks);

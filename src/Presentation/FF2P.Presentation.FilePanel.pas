@@ -1127,6 +1127,7 @@ begin
   begin
     Details[Index] := FileDetail(FVisible[Index], FDisplay.RowColors, FFormat,
       FLanguage);
+    Details[Index].Warning := Details[Index].Warning and FDisplay.ShowIconOverlays;
     Details[Index].Icon := FileRowIcon(FVisible[Index], FDisplay);
     if FVisible[Index].IsDirectory and FFolderSizes.TryGetValue(FVisible[Index].Location.Path, FolderSize) then
       Details[Index].SizeText := FileSizeText(FolderSize, FFormat);

@@ -585,7 +585,8 @@ object SettingsForm: TSettingsForm
                 Size.Height = 24.000000000000000000
                 Size.PlatformDefault = False
                 Text = 'Icon overlays'
-                Enabled = False
+                IsChecked = True
+                OnChange = IconsChange
               end
               object IconsSizeCheck: TCheckBox
                 Align = Top
