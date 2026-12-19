@@ -1082,7 +1082,8 @@ begin
   Marked := (Row < Length(FMarks)) and FMarks[Row];
   Spec := FontSpecForFile(GetCurrentUiFonts, FDetails[Row].Extension,
     FDetails[Row].IsFolder);
-  if Spec.Color <> 0 then
+  if (Spec.Color <> 0) and
+    (not FAppearance.DarkTheme or not IsDarkFontColor(Spec.Color)) then
     TextColor := Spec.Color
   else
     TextColor := FAppearance.TextColor;

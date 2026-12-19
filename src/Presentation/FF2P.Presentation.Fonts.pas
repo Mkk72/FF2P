@@ -38,6 +38,7 @@ function FontSpecText(const ASpec: TFontSpec): string;
 function NormalizeFontExtension(const AExtension: string): string;
 function FontSpecForFile(const ASettings: TUiFontSettings;
   const AExtension: string; AIsFolder: Boolean): TFontSpec;
+function IsDarkFontColor(AColor: Cardinal): Boolean;
 
 implementation
 
@@ -134,6 +135,16 @@ begin
       (Rule.Font.Name <> '') and (Rule.Font.Size > 0) then
       Exit(Rule.Font);
   Result := ASettings.Files;
+end;
+
+function IsDarkFontColor(AColor: Cardinal): Boolean;
+var
+  R, G, B: Integer;
+begin
+  R := (AColor shr 16) and $FF;
+  G := (AColor shr 8) and $FF;
+  B := AColor and $FF;
+  Result := (R * 299 + G * 587 + B * 114) div 1000 < 128;
 end;
 
 end.
