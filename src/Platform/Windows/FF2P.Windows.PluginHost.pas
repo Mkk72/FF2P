@@ -93,11 +93,13 @@ type
     FListSearchText: TWlxListSearchText;
     FListSendCommand: TWlxListSendCommand;
     FDetectString: string;
+    FDetectOverride: string;
     FDetectLoaded: Boolean;
   public
     constructor Create(const AName, AFileName: string);
     function Load: Boolean; reintroduce;
     function DetectString: string;
+    procedure SetDetectOverride(const AValue: string);
     function MatchesFile(const AFileName: string): Boolean;
     function LoadView(AOwnerWindow: HWND; const AFileName: string;
       AShowFlags: Integer): NativeUInt;
@@ -143,11 +145,13 @@ type
     FWDXPlugins: TObjectList<TWDXPlugin>;
     FWFXPlugins: TObjectList<TWFXPlugin>;
     FWLXPlugins: TObjectList<TWLXPlugin>;
+    FWLXPriority: TList<TWLXPlugin>;
     FArchiveExtensions: TDictionary<string, TWCXPlugin>;
     function SelectBinary(const APath: string): string;
     procedure ScanKind(const AFolder: string; AExtension: string;
       AKind: TPluginKind);
     procedure LoadWCXMap;
+    procedure LoadWLXMap;
   public
     constructor Create(const ABaseDirectory: string);
     destructor Destroy; override;
@@ -721,6 +725,11 @@ function TWLXPlugin.DetectString: string;
 var
   Buffer: array[0..4095] of AnsiChar;
 begin
+  if FDetectOverride <> '' then
+  begin
+    FDetectLoaded := True;
+    Exit(FDetectOverride);
+  end;
   if FDetectLoaded then
     Exit(FDetectString);
   FDetectString := '';
@@ -732,6 +741,13 @@ begin
     FDetectString := string(AnsiString(Buffer));
   end;
   Result := FDetectString;
+end;
+
+procedure TWLXPlugin.SetDetectOverride(const AValue: string);
+begin
+  FDetectOverride := AValue;
+  FDetectLoaded := True;
+  FDetectString := AValue;
 end;
 
 function TWLXPlugin.MatchesFile(const AFileName: string): Boolean;
@@ -1124,6 +1140,7 @@ begin
   FWDXPlugins := TObjectList<TWDXPlugin>.Create;
   FWFXPlugins := TObjectList<TWFXPlugin>.Create;
   FWLXPlugins := TObjectList<TWLXPlugin>.Create;
+  FWLXPriority := TList<TWLXPlugin>.Create;
   FArchiveExtensions := TDictionary<string, TWCXPlugin>.Create;
 end;
 
@@ -1131,6 +1148,7 @@ destructor TPluginHost.Destroy;
 begin
   FArchiveExtensions.Free;
   FWLXPlugins.Free;
+  FWLXPriority.Free;
   FWFXPlugins.Free;
   FWDXPlugins.Free;
   FWCXPlugins.Free;
@@ -1279,6 +1297,75 @@ begin
   end;
 end;
 
+procedure TPluginHost.LoadWLXMap;
+var
+  Ini: TMemIniFile;
+  Names: TStringList;
+  Section, Name, Value, Path, DetectText: string;
+  Index, Number: Integer;
+  Plugin, Existing: TWLXPlugin;
+  HasEntries: Boolean;
+begin
+  if not TFile.Exists(TPath.Combine(FPluginsRoot, 'plugin-map.ini')) then
+    Exit;
+  Ini := TMemIniFile.Create(TPath.Combine(FPluginsRoot, 'plugin-map.ini'));
+  Names := TStringList.Create;
+  try
+    Section := 'ListerPlugins64';
+    Ini.ReadSection(Section, Names);
+    HasEntries := False;
+    for Index := 0 to Names.Count - 1 do
+      if TryStrToInt(Names[Index], Number) then
+      begin
+        HasEntries := True;
+        Break;
+      end;
+    if not HasEntries then
+    begin
+      Section := 'ListerPlugins';
+      Names.Clear;
+      Ini.ReadSection(Section, Names);
+    end;
+    for Index := 0 to Names.Count - 1 do
+    begin
+      Name := Names[Index];
+      if not TryStrToInt(Name, Number) then
+        Continue;
+      Value := Ini.ReadString(Section, Name, '');
+      if Value = '' then
+        Continue;
+      Path := StringReplace(Value, '%COMMANDER_PATH%\Plugins\', '',
+        [rfIgnoreCase]);
+      if not TFile.Exists(Path) then
+        Path := TPath.Combine(FPluginsRoot, Path);
+      Path := SelectBinary(Path);
+      if Path = '' then
+        Continue;
+      Plugin := nil;
+      for Existing in FWLXPlugins do
+        if SameText(Existing.FileName, Path) then
+        begin
+          Plugin := Existing;
+          Break;
+        end;
+      if not Assigned(Plugin) then
+      begin
+        Plugin := TWLXPlugin.Create(ChangeFileExt(ExtractFileName(Path), ''),
+          Path);
+        FWLXPlugins.Add(Plugin);
+      end;
+      DetectText := Ini.ReadString(Section, Name + '_detect', '');
+      if DetectText <> '' then
+        Plugin.SetDetectOverride(DetectText);
+      if FWLXPriority.IndexOf(Plugin) < 0 then
+        FWLXPriority.Add(Plugin);
+    end;
+  finally
+    Names.Free;
+    Ini.Free;
+  end;
+end;
+
 procedure TPluginHost.Discover;
 begin
   LoadWCXMap;
@@ -1294,6 +1381,7 @@ begin
     ScanKind(TPath.Combine(FPluginsRoot, 'wfx'), '.wfx', pkWFX);
     ScanKind(TPath.Combine(FPluginsRoot, 'wlx'), '.wlx', pkWLX);
   end;
+  LoadWLXMap;
 end;
 
 function TPluginHost.WCXForFile(const AArchivePath: string): TWCXPlugin;
@@ -1311,6 +1399,9 @@ function TPluginHost.WLXForFile(const AFileName: string): TWLXPlugin;
 var
   Plugin: TWLXPlugin;
 begin
+  for Plugin in FWLXPriority do
+    if Plugin.MatchesFile(AFileName) then
+      Exit(Plugin);
   for Plugin in FWLXPlugins do
     if Plugin.MatchesFile(AFileName) then
       Exit(Plugin);
