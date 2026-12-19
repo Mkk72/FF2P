@@ -4,6 +4,9 @@ interface
 
 uses
   System.SysUtils,
+  System.Classes,
+  System.IniFiles,
+  System.IOUtils,
   System.UITypes,
   FMX.Forms,
   FMX.StdCtrls,
@@ -14,6 +17,8 @@ uses
 
 type
   TWinScpConnectionForm = class(TForm)
+    SavedCombo: TComboBox;
+    RememberCheck: TCheckBox;
     ProtocolCombo: TComboBox;
     HostEdit: TEdit;
     PortEdit: TEdit;
@@ -24,11 +29,18 @@ type
     ConnectButton: TButton;
     CancelButton: TButton;
     procedure ProtocolChanged(Sender: TObject);
+    procedure SavedChanged(Sender: TObject);
     procedure ConnectClick(Sender: TObject);
   private
     FLanguage: IUiLanguage;
     FHost: TPluginHost;
     FResultPath: string;
+    FSessionNames: TArray<string>;
+    FLoading: Boolean;
+    function SessionFile: string;
+    procedure LoadSessions;
+    procedure SaveSession(const AProtocol, AHost: string; APort: Integer;
+      const AUser, ARemote: string);
   public
     procedure Attach(const ALanguage: IUiLanguage; const AHost: TPluginHost);
     property ResultPath: string read FResultPath;
@@ -47,6 +59,8 @@ begin
   FLanguage := ALanguage;
   FHost := AHost;
   Caption := UiText(ALanguage, 'network.ftp_connect', 'Connect FTP/FTPS/SFTP');
+  RememberCheck.Text := UiText(ALanguage, 'network.remember_session',
+    'Remember this session');
   ConnectButton.Text := UiText(ALanguage, 'network.connect', 'Connect');
   CancelButton.Text := UiText(ALanguage, 'common.cancel', 'Cancel');
   ProtocolCombo.Items.Clear;
@@ -62,6 +76,99 @@ begin
     'Remote directory');
   PortEdit.Text := '22';
   StatusLabel.Text := '';
+  LoadSessions;
+end;
+
+function TWinScpConnectionForm.SessionFile: string;
+var
+  Directory: string;
+begin
+  Directory := TPath.Combine(ExtractFilePath(ParamStr(0)), 'Res');
+  TDirectory.CreateDirectory(Directory);
+  Result := TPath.Combine(Directory, 'ftp-sessions.ini');
+end;
+
+procedure TWinScpConnectionForm.LoadSessions;
+var
+  Ini: TMemIniFile;
+  Sections: TStringList;
+  Section, Protocol, Host: string;
+begin
+  FLoading := True;
+  try
+    SavedCombo.Items.Clear;
+    FSessionNames := nil;
+    if not TFile.Exists(SessionFile) then
+      Exit;
+    Ini := TMemIniFile.Create(SessionFile);
+    Sections := TStringList.Create;
+    try
+      Ini.ReadSections(Sections);
+      for Section in Sections do
+      begin
+        Protocol := Ini.ReadString(Section, 'Protocol', '');
+        Host := Ini.ReadString(Section, 'Host', '');
+        if (Protocol = '') or (Host = '') then
+          Continue;
+        SavedCombo.Items.Add(Protocol + '://' + Host);
+        FSessionNames := FSessionNames + [Section];
+      end;
+      if SavedCombo.Items.Count > 0 then
+        SavedCombo.ItemIndex := 0;
+    finally
+      Sections.Free;
+      Ini.Free;
+    end;
+  finally
+    FLoading := False;
+  end;
+  if SavedCombo.ItemIndex >= 0 then
+    SavedChanged(SavedCombo);
+end;
+
+procedure TWinScpConnectionForm.SavedChanged(Sender: TObject);
+var
+  Ini: TMemIniFile;
+  Section, Protocol: string;
+  Index: Integer;
+begin
+  if FLoading or (SavedCombo.ItemIndex < 0) or
+    (SavedCombo.ItemIndex >= Length(FSessionNames)) then
+    Exit;
+  Section := FSessionNames[SavedCombo.ItemIndex];
+  Ini := TMemIniFile.Create(SessionFile);
+  try
+    Protocol := Ini.ReadString(Section, 'Protocol', 'SFTP');
+    Index := ProtocolCombo.Items.IndexOf(Protocol);
+    if Index >= 0 then
+      ProtocolCombo.ItemIndex := Index;
+    HostEdit.Text := Ini.ReadString(Section, 'Host', '');
+    PortEdit.Text := Ini.ReadString(Section, 'Port', '');
+    UserNameEdit.Text := Ini.ReadString(Section, 'User', '');
+    RemotePathEdit.Text := Ini.ReadString(Section, 'Remote', '');
+  finally
+    Ini.Free;
+  end;
+end;
+
+procedure TWinScpConnectionForm.SaveSession(const AProtocol, AHost: string;
+  APort: Integer; const AUser, ARemote: string);
+var
+  Ini: TMemIniFile;
+  Section: string;
+begin
+  Section := AProtocol + '://' + AHost + ':' + IntToStr(APort);
+  Ini := TMemIniFile.Create(SessionFile);
+  try
+    Ini.WriteString(Section, 'Protocol', AProtocol);
+    Ini.WriteString(Section, 'Host', AHost);
+    Ini.WriteString(Section, 'Port', IntToStr(APort));
+    Ini.WriteString(Section, 'User', AUser);
+    Ini.WriteString(Section, 'Remote', ARemote);
+    Ini.UpdateFile;
+  finally
+    Ini.Free;
+  end;
 end;
 
 procedure TWinScpConnectionForm.ProtocolChanged(Sender: TObject);
@@ -115,6 +222,9 @@ begin
     FResultPath := 'wfx:' + Name + Remote
   else
     FResultPath := 'wfx:' + Name + '\';
+  if RememberCheck.IsChecked then
+    SaveSession(Protocol, HostEdit.Text.Trim, Port, UserNameEdit.Text,
+      RemotePathEdit.Text.Trim);
   ModalResult := mrOk;
 end;
 

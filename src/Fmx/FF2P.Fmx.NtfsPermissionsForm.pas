@@ -18,6 +18,7 @@ type
     PermissionsList: TListBox;
     TrusteeEdit: TEdit;
     RightsCombo: TComboBox;
+    AccessCombo: TComboBox;
     InheritCheck: TCheckBox;
     GrantButton: TButton;
     RemoveButton: TButton;
@@ -58,6 +59,10 @@ begin
   RightsCombo.Items.Add(UiText(ALanguage, 'ntfs.read', 'Read'));
   RightsCombo.Items.Add(UiText(ALanguage, 'ntfs.write', 'Write'));
   RightsCombo.ItemIndex := 2;
+  AccessCombo.Items.Clear;
+  AccessCombo.Items.Add(UiText(ALanguage, 'ntfs.allow', 'Allow'));
+  AccessCombo.Items.Add(UiText(ALanguage, 'ntfs.deny', 'Deny'));
+  AccessCombo.ItemIndex := 0;
   StatusLabel.Text := APath;
 end;
 
@@ -107,7 +112,8 @@ begin
   if (RightsCombo.ItemIndex < 0) or (RightsCombo.ItemIndex > High(Rights)) then
     RightsCombo.ItemIndex := 2;
   Outcome := GrantNtfsPermission(FPath, TrusteeEdit.Text,
-    Rights[RightsCombo.ItemIndex], InheritCheck.IsChecked);
+    Rights[RightsCombo.ItemIndex], InheritCheck.IsChecked,
+    AccessCombo.ItemIndex = 1);
   if Outcome.Status = osSucceeded then
     RefreshPermissions
   else

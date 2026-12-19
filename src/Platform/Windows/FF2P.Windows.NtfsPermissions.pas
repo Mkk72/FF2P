@@ -16,7 +16,7 @@ type
 function GetNtfsPermissions(const APath: string;
   out AEntries: TArray<TFilePermission>): TOperationOutcome;
 function GrantNtfsPermission(const APath, ATrustee, ARights: string;
-  AInherit: Boolean): TOperationOutcome;
+  AInherit: Boolean; ADeny: Boolean = False): TOperationOutcome;
 function RemoveNtfsPermission(const APath, ATrustee: string): TOperationOutcome;
 
 implementation
@@ -125,14 +125,19 @@ begin
 end;
 
 function GrantNtfsPermission(const APath, ATrustee, ARights: string;
-  AInherit: Boolean): TOperationOutcome;
+  AInherit: Boolean; ADeny: Boolean): TOperationOutcome;
 var
   Rights, Output: string;
+  Mode: string;
 begin
   Rights := '(' + UpperCase(ARights.Trim) + ')';
   if AInherit then
     Rights := '(OI)(CI)' + Rights;
-  Result := RunIcacls(Quote(APath) + ' /grant:r ' +
+  if ADeny then
+    Mode := ' /deny '
+  else
+    Mode := ' /grant:r ';
+  Result := RunIcacls(Quote(APath) + Mode +
     Quote(ATrustee.Trim + ':' + Rights), Output);
 end;
 

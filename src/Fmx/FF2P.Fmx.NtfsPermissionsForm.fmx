@@ -3,7 +3,7 @@ object NtfsPermissionsForm: TNtfsPermissionsForm
   Top = 0
   Caption = 'NTFS permissions'
   ClientWidth = 680
-  ClientHeight = 430
+  ClientHeight = 460
   Position = ScreenCenter
   FormFactor.Width = 320
   FormFactor.Height = 480
@@ -27,21 +27,28 @@ object NtfsPermissionsForm: TNtfsPermissionsForm
   object RightsCombo: TComboBox
     Position.X = 284.000000000000000000
     Position.Y = 258.000000000000000000
-    Size.Width = 190.000000000000000000
+    Size.Width = 150.000000000000000000
+    Size.Height = 28.000000000000000000
+    Size.PlatformDefault = False
+  end
+  object AccessCombo: TComboBox
+    Position.X = 444.000000000000000000
+    Position.Y = 258.000000000000000000
+    Size.Width = 120.000000000000000000
     Size.Height = 28.000000000000000000
     Size.PlatformDefault = False
   end
   object InheritCheck: TCheckBox
-    Position.X = 484.000000000000000000
-    Position.Y = 260.000000000000000000
-    Size.Width = 184.000000000000000000
+    Position.X = 12.000000000000000000
+    Position.Y = 296.000000000000000000
+    Size.Width = 656.000000000000000000
     Size.Height = 24.000000000000000000
     Size.PlatformDefault = False
     Text = 'Apply to subfolders and files'
   end
   object StatusLabel: TLabel
     Position.X = 12.000000000000000000
-    Position.Y = 296.000000000000000000
+    Position.Y = 330.000000000000000000
     Size.Width = 656.000000000000000000
     Size.Height = 42.000000000000000000
     Size.PlatformDefault = False
@@ -49,7 +56,7 @@ object NtfsPermissionsForm: TNtfsPermissionsForm
   end
   object GrantButton: TButton
     Position.X = 12.000000000000000000
-    Position.Y = 350.000000000000000000
+    Position.Y = 384.000000000000000000
     Size.Width = 110.000000000000000000
     Size.Height = 32.000000000000000000
     Size.PlatformDefault = False
@@ -58,7 +65,7 @@ object NtfsPermissionsForm: TNtfsPermissionsForm
   end
   object RemoveButton: TButton
     Position.X = 134.000000000000000000
-    Position.Y = 350.000000000000000000
+    Position.Y = 384.000000000000000000
     Size.Width = 110.000000000000000000
     Size.Height = 32.000000000000000000
     Size.PlatformDefault = False
@@ -67,7 +74,7 @@ object NtfsPermissionsForm: TNtfsPermissionsForm
   end
   object CloseButton: TButton
     Position.X = 568.000000000000000000
-    Position.Y = 350.000000000000000000
+    Position.Y = 384.000000000000000000
     Size.Width = 100.000000000000000000
     Size.Height = 32.000000000000000000
     Size.PlatformDefault = False

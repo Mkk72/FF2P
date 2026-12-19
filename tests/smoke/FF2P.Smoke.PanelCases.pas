@@ -3096,11 +3096,16 @@ begin
       Check(Outcome.Status = osSucceeded, 'NTFS permissions can be granted');
       Outcome := RemoveNtfsPermission(FileName, UserName);
       Check(Outcome.Status = osSucceeded, 'NTFS permissions can be removed');
+      Outcome := GrantNtfsPermission(FileName, UserName, 'R', False, True);
+      Check(Outcome.Status = osSucceeded, 'NTFS permissions can be denied');
+      Outcome := RemoveNtfsPermission(FileName, UserName);
+      Check(Outcome.Status = osSucceeded,
+        'NTFS deny permissions can be removed');
     end;
   finally
     RemoveSmokeRoot(Root);
   end;
-  Writeln('NTFS Permission Tests Found: 3; Passed: 3');
+  Writeln('NTFS Permission Tests Found: 5; Passed: 5');
 end;
 
 procedure CheckPluginHost;
