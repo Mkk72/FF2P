@@ -206,6 +206,8 @@ begin
     Result.Reverse := Data.GetValue<Boolean>('reverse', False);
     ReadSecondarySort(Data, Result);
     Result.Detailed := Data.GetValue<Boolean>('detailed', Result.Detailed);
+    Result.DirectoriesFirst := Data.GetValue<Boolean>('directoriesFirst',
+      Result.DirectoriesFirst);
     Result.HideFileIcons := Data.GetValue<Boolean>('hideFileIcons', False);
     Result.HideFolderIcons := Data.GetValue<Boolean>('hideFolderIcons', False);
     if SameText(Data.GetValue<string>('iconMode', 'all'), 'programs') then
@@ -244,6 +246,7 @@ begin
     Data.AddPair('reverse', TJSONBool.Create(ASettings.Reverse));
     WriteSecondarySort(Data, ASettings.SecondarySort);
     Data.AddPair('detailed', TJSONBool.Create(ASettings.Detailed));
+    Data.AddPair('directoriesFirst', TJSONBool.Create(ASettings.DirectoriesFirst));
     Data.AddPair('hideFileIcons', TJSONBool.Create(ASettings.HideFileIcons));
     Data.AddPair('hideFolderIcons', TJSONBool.Create(ASettings.HideFolderIcons));
     case ASettings.IconMode of

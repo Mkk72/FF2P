@@ -388,6 +388,14 @@ object SettingsForm: TSettingsForm
                 IsChecked = True
                 OnChange = FilePanelsChange
               end
+              object DirectoriesFirstCheck: TCheckBox
+                Align = Top
+                Size.Height = 30.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Sort directories first'
+                IsChecked = True
+                OnChange = FilePanelsChange
+              end
               object ColumnsGroup: TLabel
                 Align = Top
                 Size.Height = 26.000000000000000000

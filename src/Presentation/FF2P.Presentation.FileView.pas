@@ -70,6 +70,7 @@ type
     SecondarySort: TArray<TFileSortKey>;
     Pattern: string;
     Detailed: Boolean;
+    DirectoriesFirst: Boolean;
     Hidden: TDetailColumns;
     HideFileIcons, HideFolderIcons: Boolean;
     IconMode: TFileIconMode;
@@ -411,6 +412,7 @@ function DefaultFileViewSettings: TFileViewSettings;
 begin
   Result := Default(TFileViewSettings);
   Result.Detailed := True;
+  Result.DirectoriesFirst := True;
   Result.IgnoreEnabled := True;
   Result.IconMode := fimAll;
 end;
@@ -616,9 +618,12 @@ begin
         var
           Key: TFileSortKey;
         begin
-          Result := Ord(B.IsDirectory) - Ord(A.IsDirectory);
-          if Result <> 0 then
-            Exit;
+          if ASettings.DirectoriesFirst then
+          begin
+            Result := Ord(B.IsDirectory) - Ord(A.IsDirectory);
+            if Result <> 0 then
+              Exit;
+          end;
           Result := Compare(A, B) * Direction;
           if Result <> 0 then
             Exit;

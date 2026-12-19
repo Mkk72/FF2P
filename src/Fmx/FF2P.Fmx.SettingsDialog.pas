@@ -87,6 +87,7 @@ type
     HiddenCheck: TCheckBox;
     SystemCheck: TCheckBox;
     DetailedCheck: TCheckBox;
+    DirectoriesFirstCheck: TCheckBox;
     ColumnsGroup: TLabel;
     ColumnsDivider: TRectangle;
     TypeColumnCheck: TCheckBox;
@@ -974,6 +975,8 @@ begin
   SystemCheck.Text := UiText(FLanguage, 'viewsettings.system', 'Show system files');
   DetailedCheck.Text := UiText(FLanguage, 'settings.filepanels.detailed',
     'Detailed list with columns');
+  DirectoriesFirstCheck.Text := UiText(FLanguage, 'settings.filepanels.directories_first',
+    'Sort directories first');
   ColumnsGroup.Text := UiText(FLanguage, 'settings.group.columns', 'Columns');
   TypeColumnCheck.Text := UiText(FLanguage, 'settings.filepanels.type', 'Type column');
   SizeColumnCheck.Text := UiText(FLanguage, 'settings.filepanels.size', 'Size column');
@@ -1933,6 +1936,7 @@ begin
     HiddenCheck.IsChecked := ASettings.ShowHidden;
     SystemCheck.IsChecked := ASettings.ShowSystem;
     DetailedCheck.IsChecked := ASettings.Detailed;
+    DirectoriesFirstCheck.IsChecked := ASettings.DirectoriesFirst;
     TypeColumnCheck.IsChecked := not (dcExtension in ASettings.Hidden);
     SizeColumnCheck.IsChecked := not (dcSize in ASettings.Hidden);
     DateColumnCheck.IsChecked := not (dcModified in ASettings.Hidden);
@@ -1949,6 +1953,7 @@ begin
   Result.ShowHidden := HiddenCheck.IsChecked;
   Result.ShowSystem := SystemCheck.IsChecked;
   Result.Detailed := DetailedCheck.IsChecked;
+  Result.DirectoriesFirst := DirectoriesFirstCheck.IsChecked;
   if TypeColumnCheck.IsChecked then
     Exclude(Result.Hidden, dcExtension)
   else

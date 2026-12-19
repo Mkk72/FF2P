@@ -736,6 +736,7 @@ begin
   Result := (ALeft.ShowHidden = ARight.ShowHidden) and
     (ALeft.ShowSystem = ARight.ShowSystem) and
     (ALeft.Detailed = ARight.Detailed) and
+    (ALeft.DirectoriesFirst = ARight.DirectoriesFirst) and
     (ALeft.Hidden = ARight.Hidden) and
     (ALeft.HideFileIcons = ARight.HideFileIcons) and
     (ALeft.HideFolderIcons = ARight.HideFolderIcons);
