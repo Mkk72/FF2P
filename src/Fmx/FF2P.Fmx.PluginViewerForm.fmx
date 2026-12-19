@@ -1,0 +1,13 @@
+object PluginViewerForm: TPluginViewerForm
+  Left = 0
+  Top = 0
+  Caption = 'FF2P Plugin Viewer'
+  ClientWidth = 900
+  ClientHeight = 650
+  OnShow = PluginViewerShow
+  OnClose = PluginViewerClose
+  FormFactor.Width = 320
+  FormFactor.Height = 480
+  FormFactor.Devices = [Desktop]
+  DesignerMasterStyle = 0
+end

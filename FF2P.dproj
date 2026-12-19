@@ -122,6 +122,11 @@
       <FormType>fmx</FormType>
       <DesignClass>TForm</DesignClass>
     </DCCReference>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.PluginViewerForm.pas">
+      <Form>PluginViewerForm</Form>
+      <FormType>fmx</FormType>
+      <DesignClass>TForm</DesignClass>
+    </DCCReference>
     <DCCReference Include="src\Fmx\FF2P.Fmx.ViewerSearchForm.pas">
       <Form>ViewerSearchForm</Form>
       <FormType>fmx</FormType>

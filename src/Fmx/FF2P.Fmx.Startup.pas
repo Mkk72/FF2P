@@ -99,6 +99,7 @@ uses
   FF2P.Fmx.SelectionMaskDialog,
   FF2P.Fmx.SearchDialog,
   FF2P.Fmx.ViewerForm,
+  FF2P.Fmx.PluginViewerForm,
   FF2P.Fmx.Main,
   FF2P.Fmx.QueuePanel,
   FF2P.Fmx.Smoke,
@@ -473,9 +474,12 @@ end;
 function OpenViewerFile(const ALanguage: IUiLanguage; const ASettingsName,
   ALocalPath, ADisplayPath, ASearchText: string;
   const ASearchOptions: TContentSearchOptions; AMatchCase: Boolean;
+  APluginHost: TPluginHost;
   out AError: string): Boolean;
 var
   Viewer: TViewerForm;
+  PluginViewer: TPluginViewerForm;
+  Plugin: TWLXPlugin;
   ViewerSettings: TExternalProgramSettings;
   Launcher: IExternalProgramLauncher;
   LaunchOutcome: TOperationOutcome;
@@ -485,6 +489,25 @@ begin
   Viewer := nil;
   InternalError := '';
   ViewerSettings := LoadExternalProgramSettings(ASettingsName);
+  if Assigned(APluginHost) then
+  begin
+    Plugin := APluginHost.WLXForFile(ALocalPath);
+    if Assigned(Plugin) then
+    begin
+      try
+        PluginViewer := TPluginViewerForm.Create(Application);
+        if PluginViewer.Attach(Plugin, ALocalPath, ExtractFileName(ALocalPath)) then
+        begin
+          PluginViewer.Show;
+          Exit(True);
+        end;
+        PluginViewer.Free;
+      except
+        on Error: Exception do
+          InternalError := Error.Message;
+      end;
+    end;
+  end;
   if ViewerSettings.InternalViewer and IsInternalViewerSupported(ALocalPath) then
   begin
     try
@@ -525,7 +548,8 @@ end;
 
 procedure ConfigureExternalPrograms(AForm: TWorkspaceForm; AHost: TFrameHost;
   AActions: TCommandRegistry<TSkinBinding, TNoOutput>; const ASettingsName: string;
-  const ALanguage: IUiLanguage; const AArchiveCatalog: IArchiveCatalog);
+  const ALanguage: IUiLanguage; const AArchiveCatalog: IArchiveCatalog;
+  APluginHost: TPluginHost);
 var
   Launcher: IExternalProgramLauncher;
   MessageText: string;
@@ -557,8 +581,8 @@ begin
             SearchMatchCase := Panel.SearchMatchCase;
           end;
         end;
-        Result := OpenViewerFile(ALanguage, ASettingsName, ALocalPath,
-          ADisplayPath, SearchText, SearchOptions, SearchMatchCase, AError);
+  Result := OpenViewerFile(ALanguage, ASettingsName, ALocalPath,
+    ADisplayPath, SearchText, SearchOptions, SearchMatchCase, APluginHost, AError);
       end, MessageText));
   AActions.RegisterCommand(EditFileCommandId,
     TExternalProgramAction.CreateDynamic(AHost.TryCursorEntry, Launcher,
@@ -666,7 +690,8 @@ begin
             ErrorText: string;
           begin
             if OpenViewerFile(Language, ASettingsName, AEntry.Location.Path,
-              AEntry.Location.Path, AText, AOptions, AMatchCase, ErrorText) then
+              AEntry.Location.Path, AText, AOptions, AMatchCase, APluginHost,
+              ErrorText) then
               Result := TOperationOutcome.Create(osSucceeded)
             else
               Result := TOperationOutcome.Create(osFailed, ErrorText);
@@ -882,7 +907,7 @@ begin
   ConfigureSearch(WorkspaceForm, Host, ActivityObject, Aliases, Language, ProfileDirectory,
     SettingsName, ArchiveCatalog, PluginHost);
   ConfigureExternalPrograms(WorkspaceForm, Host, Actions, SettingsName, Language,
-    ArchiveCatalog);
+    ArchiveCatalog, PluginHost);
   if ASmoke then
     ClipboardWriter :=
       procedure(AText: string)
