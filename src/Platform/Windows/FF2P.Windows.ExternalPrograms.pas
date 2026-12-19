@@ -17,6 +17,9 @@ type
   end;
 
 function LaunchPowerShellCommand(const AExecutable, ACommand, ADirectory: string): TOperationOutcome;
+function SelectExistingExecutable(const AConfigured: string;
+  const ACandidates: TArray<string>): string;
+function ResolvePowerShellExecutable(const AConfigured: string): string;
 
 implementation
 
@@ -29,25 +32,89 @@ uses
 
 function LaunchPowerShellCommand(const AExecutable, ACommand, ADirectory: string): TOperationOutcome;
 var
-  Arguments, Encoded: string;
+  Arguments, Encoded, Executable: string;
   Startup: TStartupInfoW;
   Process: TProcessInformation;
 begin
-  if not TPath.IsPathRooted(AExecutable) or not TFile.Exists(AExecutable) then
-    Exit(TOperationOutcome.Create(osFailed, 'PowerShell 7 executable not found: ' + AExecutable));
+  Executable := ResolvePowerShellExecutable(AExecutable);
+  if (Executable = '') or not TPath.IsPathRooted(Executable) or
+    not TFile.Exists(Executable) then
+    Exit(TOperationOutcome.Create(osFailed,
+      'PowerShell 7 executable not found: ' + Executable));
   if not TDirectory.Exists(ADirectory) then
     Exit(TOperationOutcome.Create(osFailed, 'Open a folder before running a command'));
   Encoded := TNetEncoding.Base64.EncodeBytesToString(TEncoding.Unicode.GetBytes(ACommand));
-  Arguments := '"' + AExecutable + '" -NoLogo -NoExit -EncodedCommand ' + Encoded.Replace(#13, '').Replace(#10, '');
+  Arguments := '"' + Executable + '" -NoLogo -NoExit -EncodedCommand ' +
+    Encoded.Replace(#13, '').Replace(#10, '');
   UniqueString(Arguments);
   Startup := Default(TStartupInfoW);
   Startup.cb := SizeOf(Startup);
-  if not CreateProcessW(PWideChar(AExecutable), PWideChar(Arguments), nil, nil, False,
+  if not CreateProcessW(PWideChar(Executable), PWideChar(Arguments), nil, nil, False,
     CREATE_NEW_CONSOLE, nil, PWideChar(ADirectory), Startup, Process) then
     Exit(TOperationOutcome.Create(osFailed, SysErrorMessage(GetLastError)));
   CloseHandle(Process.hThread);
   CloseHandle(Process.hProcess);
   Result := TOperationOutcome.Create(osSucceeded);
+end;
+
+function SelectExistingExecutable(const AConfigured: string;
+  const ACandidates: TArray<string>): string;
+var
+  Candidate: string;
+begin
+  if (AConfigured <> '') and TFile.Exists(AConfigured) then
+    Exit(AConfigured);
+  for Candidate in ACandidates do
+    if (Candidate <> '') and TFile.Exists(Candidate) then
+      Exit(Candidate);
+  if AConfigured <> '' then
+    Exit(AConfigured);
+  if Length(ACandidates) > 0 then
+    Exit(ACandidates[0]);
+  Result := '';
+end;
+
+procedure AddPowerShellCandidate(var ACandidates: TArray<string>;
+  const ADirectory, AFileName: string);
+begin
+  if (ADirectory <> '') and (AFileName <> '') then
+    ACandidates := ACandidates + [TPath.Combine(ADirectory, AFileName)];
+end;
+
+function ResolvePowerShellExecutable(const AConfigured: string): string;
+const
+  RelativePath = 'PowerShell\7\pwsh.exe';
+var
+  Candidates: TArray<string>;
+  PathValue, Part: string;
+  Separator: Integer;
+begin
+  Candidates := nil;
+  AddPowerShellCandidate(Candidates, GetEnvironmentVariable('ProgramW6432'),
+    RelativePath);
+  AddPowerShellCandidate(Candidates, GetEnvironmentVariable('ProgramFiles'),
+    RelativePath);
+  AddPowerShellCandidate(Candidates, GetEnvironmentVariable('ProgramFiles(x86)'),
+    RelativePath);
+  AddPowerShellCandidate(Candidates, GetEnvironmentVariable('LOCALAPPDATA'),
+    'Microsoft\WindowsApps\pwsh.exe');
+  PathValue := GetEnvironmentVariable('PATH');
+  while PathValue <> '' do
+  begin
+    Separator := Pos(';', PathValue);
+    if Separator = 0 then
+    begin
+      Part := PathValue;
+      PathValue := '';
+    end
+    else
+    begin
+      Part := Copy(PathValue, 1, Separator - 1);
+      Delete(PathValue, 1, Separator);
+    end;
+    AddPowerShellCandidate(Candidates, Trim(Part), 'pwsh.exe');
+  end;
+  Result := SelectExistingExecutable(AConfigured, Candidates);
 end;
 
 type

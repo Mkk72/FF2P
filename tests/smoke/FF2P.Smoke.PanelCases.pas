@@ -36,6 +36,7 @@ uses
   FF2P.Windows.Archives,
   FF2P.Windows.ArchiveSearch,
   FF2P.Windows.ArchiveWrite,
+  FF2P.Windows.ExternalPrograms,
   FF2P.Windows.PluginApi,
   FF2P.Windows.PluginHost,
   FF2P.Windows.NtfsPermissions,
@@ -709,6 +710,7 @@ var
   Resolve: TFileCursorSource;
   Bindings: TArray<TSkinBinding>;
   Path, Report, Root, SettingsName, Viewer, Editor: string;
+  CandidateA, CandidateB: string;
   Directory: Boolean;
   ProviderPath: string;
   DynamicAction: TExternalProgramAction;
@@ -739,6 +741,18 @@ begin
     LoadExternalProgramPaths(SettingsName, Viewer, Editor);
     Check((Viewer = DefaultViewerProgram) and (Editor = 'edit\Other.exe'),
       'the editor and viewer can be configured independently');
+    CandidateA := TPath.Combine(Root, 'pwsh-a.exe');
+    CandidateB := TPath.Combine(Root, 'pwsh-b.exe');
+    TFile.WriteAllText(CandidateA, '', TEncoding.UTF8);
+    TFile.WriteAllText(CandidateB, '', TEncoding.UTF8);
+    Check(SelectExistingExecutable(CandidateB, [CandidateA, CandidateB]) =
+      CandidateB,
+      'an existing configured PowerShell path wins');
+    Check(SelectExistingExecutable(TPath.Combine(Root, 'missing-pwsh.exe'),
+      [CandidateA, CandidateB]) = CandidateA,
+      'a missing PowerShell path falls back to an installed candidate');
+    Check(SelectExistingExecutable('', [CandidateA, CandidateB]) = CandidateA,
+      'an empty PowerShell path uses the first existing candidate');
   finally
     RemoveSmokeRoot(Root);
   end;
@@ -3679,7 +3693,7 @@ begin
   CheckKeyBindings;
   CheckSettingsSchema;
   CheckConfirmationSettings;
-  Writeln('B2 Headless Tests Found: 75; Passed: 75');
+    Writeln('B2 Headless Tests Found: 78; Passed: 78');
 end;
 
 end.

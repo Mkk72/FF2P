@@ -1011,7 +1011,8 @@ begin
       end
   else
   begin
-    CommandShell := LoadCommandShell(SettingsName);
+    CommandShell := ResolvePowerShellExecutable(
+      LoadCommandShell(SettingsName));
     CommandLauncher :=
       function(const ACommand, ADirectory: string): TOperationOutcome
       begin

@@ -87,6 +87,7 @@ procedure LoadExternalProgramPaths(const AFileName: string; out AViewer, AEditor
 function LoadExternalProgramSettings(const AFileName: string): TExternalProgramSettings;
 procedure SaveExternalProgramSettings(const AFileName: string;
   const ASettings: TExternalProgramSettings);
+function DefaultPowerShellPath: string;
 function LoadCommandShell(const AFileName: string): string;
 function LoadUiLanguageCode(const AFileName: string): string;
 procedure SaveUiLanguageCode(const AFileName, ACode: string);
@@ -1169,6 +1170,28 @@ begin
   end;
 end;
 
+function DefaultPowerShellPath: string;
+  function Candidate(const ADirectory, ARelative: string): string;
+  begin
+    if ADirectory <> '' then
+      Result := TPath.Combine(ADirectory, ARelative)
+    else
+      Result := '';
+  end;
+begin
+  Result := Candidate(GetEnvironmentVariable('ProgramW6432'),
+    'PowerShell\7\pwsh.exe');
+  if (Result = '') or not TFile.Exists(Result) then
+    Result := Candidate(GetEnvironmentVariable('ProgramFiles'),
+      'PowerShell\7\pwsh.exe');
+  if (Result = '') or not TFile.Exists(Result) then
+    Result := Candidate(GetEnvironmentVariable('ProgramFiles(x86)'),
+      'PowerShell\7\pwsh.exe');
+  if (Result = '') or not TFile.Exists(Result) then
+    Result := Candidate(GetEnvironmentVariable('LOCALAPPDATA'),
+      'Microsoft\WindowsApps\pwsh.exe');
+end;
+
 function LoadCommandShell(const AFileName: string): string;
 var
   Ini: TMemIniFile;
@@ -1176,7 +1199,7 @@ begin
   Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
   try
     Result := Ini.ReadString('CommandLine', 'Executable',
-      TPath.Combine(GetEnvironmentVariable('ProgramFiles'), 'PowerShell\7\pwsh.exe'));
+      DefaultPowerShellPath);
   finally
     Ini.Free;
   end;
