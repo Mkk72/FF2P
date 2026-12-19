@@ -1769,11 +1769,18 @@ var
   ThemeState: TFilePanelAppearanceState;
   ViewState: TFileViewSettingsState;
   FontsPage: TFontsSettingsPage;
+  ThemedFontsPage: TFontsSettingsPage;
+  ThemedFontsView: TTestFontsView;
+  ThemedState: TFilePanelAppearanceState;
+  ThemedApplied: TUiFontSettings;
   ColorsPage: TColorsSettingsPage;
   Initial, Changed, Applied: TFilePanelAppearance;
   Dark: TFilePanelAppearance;
   AppliedBookmarks: TBookmarkMenuSettings;
   InitialFonts, ChangedFonts, AppliedFonts: TUiFontSettings;
+  DarkFonts, LoadedDark, LoadedLight: TUiFontSettings;
+  LegacyPanelName: string;
+  LoadedLegacy: TFilePanelAppearance;
   Changes, FontChanges: Integer;
   BookmarkChanges: Integer;
   Root, FileName, LegacyName: string;
@@ -1960,6 +1967,18 @@ begin
         (Changed.TextColor = $FF123456) and
         (Changed.BackgroundColor = $FFF0F1F2),
         'light appearance colors survive a dark theme save');
+      LegacyPanelName := TPath.Combine(Root, 'legacy-panel.ini');
+      TFile.WriteAllText(LegacyPanelName,
+        '[FilePanels]' + sLineBreak +
+        'BackgroundColor=#FF1E2430' + sLineBreak +
+        'TextColor=#FFE6EDF7' + sLineBreak +
+        'DarkTheme=1' + sLineBreak, TEncoding.UTF8);
+      LoadedLegacy := LoadFilePanelAppearance(LegacyPanelName);
+      Check(LoadedLegacy.DarkTheme and
+        (LoadedLegacy.BackgroundColor = $FF1E2430) and
+        (LoadFilePanelAppearanceFor(LegacyPanelName, False).BackgroundColor =
+          DefaultFilePanelAppearance.BackgroundColor),
+        'legacy dark palette migrates to the dark set and restores light defaults');
       AppliedBookmarks := DefaultBookmarkMenuSettings;
       AppliedBookmarks.PanelGlowColor := $FF234567;
       AppliedBookmarks.ButtonGlowColor := $FF765432;
@@ -1998,6 +2017,69 @@ begin
         (FontSpecForFile(AppliedFonts, 'exe', False).Size = 11) and
         (FontSpecForFile(AppliedFonts, '', True).Size = 10),
         'file type font rules resolve by extension and folders use folder font');
+      LoadedDark := LoadUiFontSettingsFor(FileName, True);
+      Check((LoadedDark.Main.Name = 'Consolas') and
+        (LoadedDark.Files.Size = 11) and
+        (LoadedDark.Panel.Color = 0) and
+        (LoadedDark.Files.Color = 0) and
+        (LoadedDark.FileTypeRules[0].Font.Color = 0),
+        'dark fonts default to the light text preset and share light fonts');
+      DarkFonts := LoadedDark;
+      DarkFonts.Files.Color := $FFFFEEDD;
+      DarkFonts.Folders.Color := $FFFFCCAA;
+      DarkFonts.Main.Color := $FFAABBCC;
+      DarkFonts.FileTypeRules[0].Font.Color := $FFEEDDCC;
+      SaveUiFontSettingsFor(FileName, DarkFonts, True);
+      LoadedDark := LoadUiFontSettingsFor(FileName, True);
+      Check((LoadedDark.Files.Color = $FFFFEEDD) and
+        (LoadedDark.Folders.Color = $FFFFCCAA) and
+        (LoadedDark.Main.Color = $FFAABBCC) and
+        (LoadedDark.FileTypeRules[0].Font.Color = $FFEEDDCC),
+        'dark font colors round-trip in their own set');
+      LoadedLight := LoadUiFontSettingsFor(FileName, False);
+      Check((LoadedLight.Panel.Color = $FF112233) and
+        (LoadedLight.Main.Color = 0) and
+        (LoadedLight.Files.Color = 0) and
+        (LoadedLight.FileTypeRules[0].Font.Color = $FF0000FF),
+        'light font colors survive a dark font set save');
+      ThemedState := TFilePanelAppearanceState.CreateWithThemes(
+        Initial, Dark, True);
+      ThemedFontsView := TTestFontsView.Create;
+      try
+        ThemedFontsPage := TFontsSettingsPage.CreateThemed(ThemedFontsView,
+          ThemedState, nil, ChangedFonts, DarkFonts,
+          procedure(AFonts: TUiFontSettings)
+          begin
+            ThemedApplied := AFonts;
+          end);
+        try
+          ThemedFontsPage.Load;
+          Check((ThemedFontsView.UiShown.Files.Color = $FFFFEEDD) and
+            (ThemedFontsView.UiShown.Folders.Color = $FFFFCCAA),
+            'dark fonts page shows the dark color set');
+          ThemedFontsView.UiNext := ThemedFontsView.UiShown;
+          ThemedFontsView.UiNext.Files.Color := $FFABCDEF;
+          ThemedFontsView.UiHasSelection := True;
+          ThemedFontsPage.Changed;
+          Check((ThemedApplied.Files.Color = $FFABCDEF) and
+            ThemedState.Appearance.DarkTheme,
+            'dark fonts page stores changes in the dark set');
+          ThemedState.Appearance := ThemedState.AppearanceFor(False);
+          ThemedFontsPage.Load;
+          Check((not ThemedState.Appearance.DarkTheme) and
+            (ThemedFontsView.UiShown.Files.Color = 0) and
+            (ThemedFontsView.UiShown.Panel.Color = $FF112233),
+            'light fonts page keeps the light color set');
+          ThemedState.Appearance := ThemedState.AppearanceFor(True);
+          ThemedFontsPage.Load;
+          Check(ThemedFontsView.UiShown.Files.Color = $FFABCDEF,
+            'dark font color changes are remembered after switching');
+        finally
+          ThemedFontsPage.Free;
+        end;
+      finally
+        ThemedState.Free;
+      end;
       LegacyName := TPath.Combine(Root, 'legacy-fonts.ini');
       TFile.WriteAllText(LegacyName,
         '[Fonts]' + sLineBreak +
@@ -2017,7 +2099,7 @@ begin
     ViewState.Free;
     State.Free;
   end;
-  Writeln('Font Settings Tests Found: 7; Passed: 7');
+    Writeln('Font Settings Tests Found: 15; Passed: 15');
 end;
 
 procedure CheckFileFormats;

@@ -39,6 +39,7 @@ function NormalizeFontExtension(const AExtension: string): string;
 function FontSpecForFile(const ASettings: TUiFontSettings;
   const AExtension: string; AIsFolder: Boolean): TFontSpec;
 function IsDarkFontColor(AColor: Cardinal): Boolean;
+procedure ClearUiFontColors(var ASettings: TUiFontSettings);
 
 implementation
 
@@ -145,6 +146,24 @@ begin
   G := (AColor shr 8) and $FF;
   B := AColor and $FF;
   Result := (R * 299 + G * 587 + B * 114) div 1000 < 128;
+end;
+
+procedure ClearUiFontColors(var ASettings: TUiFontSettings);
+var
+  Index: Integer;
+begin
+  ASettings.Panel.Color := 0;
+  ASettings.Main.Color := 0;
+  ASettings.Dialog.Color := 0;
+  ASettings.Menu.Color := 0;
+  ASettings.ActionBar.Color := 0;
+  ASettings.Drives.Color := 0;
+  ASettings.Bookmarks.Color := 0;
+  ASettings.QuickFolders.Color := 0;
+  ASettings.Folders.Color := 0;
+  ASettings.Files.Color := 0;
+  for Index := 0 to High(ASettings.FileTypeRules) do
+    ASettings.FileTypeRules[Index].Font.Color := 0;
 end;
 
 end.

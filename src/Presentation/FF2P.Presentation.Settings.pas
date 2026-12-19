@@ -229,6 +229,7 @@ type
     Appearance: TFilePanelAppearance;
     AppearanceLight, AppearanceDark: TFilePanelAppearance;
     UiFonts: TUiFontSettings;
+    UiFontsLight, UiFontsDark: TUiFontSettings;
     FileFormats: TFileFormatSettings;
     General: TGeneralSettings;
     ExternalPrograms: TExternalProgramSettings;
@@ -376,9 +377,10 @@ type
   private
     FView: IFontsSettingsView;
     FState: TFilePanelAppearanceState;
-    FUiFonts: TUiFontSettings;
+    FLightFonts, FDarkFonts: TUiFontSettings;
     FOnChanged: TProc<TFilePanelAppearance>;
     FOnFontsChanged: TProc<TUiFontSettings>;
+    function ActiveFonts: TUiFontSettings;
     procedure Store(const AAppearance: TFilePanelAppearance);
     procedure StoreFonts(const ASettings: TUiFontSettings);
   public
@@ -386,6 +388,11 @@ type
       const AState: TFilePanelAppearanceState;
       const AOnChanged: TProc<TFilePanelAppearance>;
       const AInitialFonts: TUiFontSettings;
+      const AOnFontsChanged: TProc<TUiFontSettings>);
+    constructor CreateThemed(const AView: IFontsSettingsView;
+      const AState: TFilePanelAppearanceState;
+      const AOnChanged: TProc<TFilePanelAppearance>;
+      const ALightFonts, ADarkFonts: TUiFontSettings;
       const AOnFontsChanged: TProc<TUiFontSettings>);
     function SectionId: string;
     procedure Load;
@@ -1176,8 +1183,32 @@ begin
   FView := AView;
   FState := AState;
   FOnChanged := AOnChanged;
-  FUiFonts := AInitialFonts;
+  FLightFonts := AInitialFonts;
+  FDarkFonts := DefaultUiFontSettings;
   FOnFontsChanged := AOnFontsChanged;
+end;
+
+constructor TFontsSettingsPage.CreateThemed(const AView: IFontsSettingsView;
+  const AState: TFilePanelAppearanceState;
+  const AOnChanged: TProc<TFilePanelAppearance>;
+  const ALightFonts, ADarkFonts: TUiFontSettings;
+  const AOnFontsChanged: TProc<TUiFontSettings>);
+begin
+  inherited Create;
+  FView := AView;
+  FState := AState;
+  FOnChanged := AOnChanged;
+  FLightFonts := ALightFonts;
+  FDarkFonts := ADarkFonts;
+  FOnFontsChanged := AOnFontsChanged;
+end;
+
+function TFontsSettingsPage.ActiveFonts: TUiFontSettings;
+begin
+  if FState.Appearance.DarkTheme then
+    Result := FDarkFonts
+  else
+    Result := FLightFonts;
 end;
 
 function TFontsSettingsPage.SectionId: string;
@@ -1196,17 +1227,20 @@ end;
 
 procedure TFontsSettingsPage.StoreFonts(const ASettings: TUiFontSettings);
 begin
-  if SameUiFontSettings(FUiFonts, ASettings) then
+  if SameUiFontSettings(ActiveFonts, ASettings) then
     Exit;
-  FUiFonts := ASettings;
+  if FState.Appearance.DarkTheme then
+    FDarkFonts := ASettings
+  else
+    FLightFonts := ASettings;
   if Assigned(FOnFontsChanged) then
-    FOnFontsChanged(FUiFonts);
+    FOnFontsChanged(ASettings);
 end;
 
 procedure TFontsSettingsPage.Load;
 begin
   FView.ShowFontSettings(FState.Appearance);
-  FView.ShowUiFonts(FUiFonts);
+  FView.ShowUiFonts(ActiveFonts);
 end;
 
 procedure TFontsSettingsPage.Reset;
@@ -1234,7 +1268,7 @@ begin
   Current := FState.Appearance;
   if FView.TrySelectedFontSettings(Current, Updated) then
     Store(Updated);
-  CurrentFonts := FUiFonts;
+  CurrentFonts := ActiveFonts;
   UpdatedFonts := FView.SelectedUiFonts(CurrentFonts);
   StoreFonts(UpdatedFonts);
 end;

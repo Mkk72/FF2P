@@ -112,6 +112,7 @@ type
     FAppearance: TFilePanelAppearance;
     FAppearanceLight, FAppearanceDark: TFilePanelAppearance;
     FUiFontSettings: TUiFontSettings;
+    FUiFontSettingsLight, FUiFontSettingsDark: TUiFontSettings;
     FFormatSettings: TFileFormatSettings;
     FGeneralSettings: TGeneralSettings;
     FFtpSettings: TFtpSettings;
@@ -194,6 +195,9 @@ type
     procedure SetDirectoryWatchSettings(const ASettings: TDirectoryWatchSettings);
     procedure SetArchiveSettings(const ASettings: TArchiveSettings);
     procedure SetUiFontSettings(const ASettings: TUiFontSettings);
+    procedure SetUiFontSettingsThemes(const ALight, ADark: TUiFontSettings;
+      ADarkMode: Boolean);
+    procedure ApplyCurrentUiFontSettings;
     procedure ConfigureMultiRename(const AExecutor: IMultiRenameExecutor;
       const ATemplates: TArray<TMultiRenameTemplate>);
     procedure ShowMultiRenameDialog;
@@ -1099,10 +1103,27 @@ begin
 end;
 
 procedure TWorkspaceForm.SetUiFontSettings(const ASettings: TUiFontSettings);
+begin
+  FUiFontSettings := ASettings;
+  ApplyCurrentUiFontSettings;
+end;
+
+procedure TWorkspaceForm.SetUiFontSettingsThemes(const ALight,
+  ADark: TUiFontSettings; ADarkMode: Boolean);
+begin
+  FUiFontSettingsLight := ALight;
+  FUiFontSettingsDark := ADark;
+  if ADarkMode then
+    FUiFontSettings := FUiFontSettingsDark
+  else
+    FUiFontSettings := FUiFontSettingsLight;
+  ApplyCurrentUiFontSettings;
+end;
+
+procedure TWorkspaceForm.ApplyCurrentUiFontSettings;
 var
   Frame: TFilePanelFrame;
 begin
-  FUiFontSettings := ASettings;
   SetCurrentUiFonts(FUiFontSettings);
   ApplyMainWindowFont(Self);
   ApplyFontToControlTree(WorkspaceMenu, FUiFontSettings.Menu);
@@ -1296,6 +1317,14 @@ begin
   if Assigned(FHost) then
     for Frame in FHost.FileFrames do
       Frame.ApplyAppearance(FAppearance);
+  if WasDark <> AAppearance.DarkTheme then
+  begin
+    if AAppearance.DarkTheme then
+      FUiFontSettings := FUiFontSettingsDark
+    else
+      FUiFontSettings := FUiFontSettingsLight;
+    ApplyCurrentUiFontSettings;
+  end;
 end;
 
 procedure TWorkspaceForm.ApplyBookmarkMenuSettings;
@@ -1357,6 +1386,8 @@ begin
   Bindings.Archive := FArchiveSettings;
   Bindings.BookmarkMenus := FBookmarkMenuSettings;
   Bindings.UiFonts := FUiFontSettings;
+  Bindings.UiFontsLight := FUiFontSettingsLight;
+  Bindings.UiFontsDark := FUiFontSettingsDark;
   if SettingsFile <> '' then
     Bindings.LanguageCode := LoadUiLanguageCode(SettingsFile)
   else
@@ -1492,9 +1523,14 @@ begin
   Bindings.OnUiFontsChanged :=
     procedure(ASettings: TUiFontSettings)
     begin
+      if FAppearance.DarkTheme then
+        FUiFontSettingsDark := ASettings
+      else
+        FUiFontSettingsLight := ASettings;
       SetUiFontSettings(ASettings);
       if SettingsFile <> '' then
-        SaveUiFontSettings(SettingsFile, FUiFontSettings);
+        SaveUiFontSettingsFor(SettingsFile, ASettings,
+          FAppearance.DarkTheme);
     end;
   Dialog := TSettingsForm.Create(Self);
   try

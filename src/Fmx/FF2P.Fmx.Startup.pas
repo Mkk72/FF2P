@@ -762,6 +762,7 @@ var
   DirectoryWatch: TDirectoryWatchSettings;
   ArchiveSettings: TArchiveSettings;
   UiFonts: TUiFontSettings;
+  UiFontsLight, UiFontsDark: TUiFontSettings;
   DriveTop, DriveBottom: Integer;
   SmokeDriver: TFileOperationModalDriver;
   ArchiveCatalog: IArchiveCatalog;
@@ -865,6 +866,8 @@ begin
   DirectoryWatch := DefaultDirectoryWatchSettings;
   ArchiveSettings := DefaultArchiveSettings;
   UiFonts := DefaultUiFontSettings;
+  UiFontsLight := DefaultUiFontSettings;
+  UiFontsDark := DefaultUiFontSettings;
   DriveTop := 1;
   DriveBottom := 1;
   if not ASmoke then
@@ -881,6 +884,12 @@ begin
       DirectoryWatch := LoadDirectoryWatchSettings(SettingsName);
       ArchiveSettings := LoadArchiveSettings(SettingsName);
       UiFonts := LoadUiFontSettings(SettingsName);
+      UiFontsLight := LoadUiFontSettingsFor(SettingsName, False);
+      UiFontsDark := LoadUiFontSettingsFor(SettingsName, True);
+      if Appearance.DarkTheme then
+        UiFonts := UiFontsDark
+      else
+        UiFonts := UiFontsLight;
       LoadDrivePadding(SettingsName, DriveTop, DriveBottom);
       Language := LoadUiLanguage(TPath.Combine(ExtractFilePath(ParamStr(0)), 'languages'),
         LoadUiLanguageCode(SettingsName));
@@ -913,7 +922,8 @@ begin
   for ArchiveExtension in PluginHost.ArchiveExtensions do
     RegisterArchiveExtension(ArchiveExtension);
   ArchiveCatalog := TPluginArchiveCatalog.Create(PluginHost, ArchiveCatalog);
-  WorkspaceForm.SetUiFontSettings(UiFonts);
+  WorkspaceForm.SetUiFontSettingsThemes(UiFontsLight, UiFontsDark,
+    Appearance.DarkTheme);
   SmokeDriver := nil;
   SelectionMaskDialogEnabled := not ASmoke;
   if ASmoke then
@@ -1052,7 +1062,8 @@ begin
   if WorkspaceForm.RestoreWorkspace(TPath.Combine(SkinDirectory, 'commander.json'), InitialSkin) and
     (BookmarkInitError <> '') then
     WorkspaceForm.ShowSkinError(BookmarkInitError);
-  WorkspaceForm.SetUiFontSettings(UiFonts);
+  WorkspaceForm.SetUiFontSettingsThemes(UiFontsLight, UiFontsDark,
+    Appearance.DarkTheme);
   Application.Run;
 end;
 

@@ -2840,6 +2840,8 @@ begin
   Bindings.Archive := DefaultArchiveSettings;
   Bindings.BookmarkMenus := DefaultBookmarkMenuSettings;
   Bindings.UiFonts := DefaultUiFontSettings;
+  Bindings.UiFontsLight := DefaultUiFontSettings;
+  Bindings.UiFontsDark := DefaultUiFontSettings;
   Bindings.LanguageCode := 'en';
   SetLength(Bindings.LanguageOptions, 2);
   Bindings.LanguageOptions[0].Code := 'en';

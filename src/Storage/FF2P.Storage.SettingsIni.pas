@@ -122,8 +122,16 @@ function LoadFtpSettings(const AFileName: string): TFtpSettings;
 procedure SaveFtpSettings(const AFileName: string; const ASettings: TFtpSettings);
 function LoadArchiveSettings(const AFileName: string): TArchiveSettings;
 procedure SaveArchiveSettings(const AFileName: string; const ASettings: TArchiveSettings);
-function LoadUiFontSettings(const AFileName: string): TUiFontSettings;
-procedure SaveUiFontSettings(const AFileName: string; const ASettings: TUiFontSettings);
+function LoadUiFontSettings(const AFileName: string;
+  const AFontsSection: string = 'Fonts';
+  const ARulesSection: string = 'FontRules'): TUiFontSettings;
+procedure SaveUiFontSettings(const AFileName: string; const ASettings: TUiFontSettings;
+  const AFontsSection: string = 'Fonts';
+  const ARulesSection: string = 'FontRules');
+function LoadUiFontSettingsFor(const AFileName: string;
+  ADark: Boolean): TUiFontSettings;
+procedure SaveUiFontSettingsFor(const AFileName: string;
+  const ASettings: TUiFontSettings; ADark: Boolean);
 
 implementation
 
@@ -910,16 +918,36 @@ end;
 function LoadFilePanelAppearance(const AFileName: string): TFilePanelAppearance;
 var
   Ini: TMemIniFile;
-  DarkMode: Boolean;
+  DarkMode, HasDarkSection: Boolean;
+  Legacy: TFilePanelAppearance;
 begin
   DarkMode := False;
+  HasDarkSection := False;
   if TFile.Exists(AFileName) then
   begin
     Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
     try
       DarkMode := Ini.ReadBool(FileSection, 'DarkTheme', False);
+      HasDarkSection := Ini.ValueExists(DarkFileSection, 'BackgroundColor');
     finally
       Ini.Free;
+    end;
+  end;
+  if not HasDarkSection then
+  begin
+    Legacy := LoadLightFilePanelAppearance(AFileName);
+    if IsDarkFontColor(Legacy.BackgroundColor) then
+    begin
+      Legacy.DarkTheme := True;
+      SaveFilePanelAppearance(AFileName, Legacy);
+      Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
+      try
+        WriteAppearanceColors(Ini, FileSection, DefaultFilePanelAppearance);
+        Ini.WriteBool(FileSection, 'DarkTheme', DarkMode);
+        Ini.UpdateFile;
+      finally
+        Ini.Free;
+      end;
     end;
   end;
   Result := LoadFilePanelAppearanceFor(AFileName, DarkMode);
@@ -1489,7 +1517,8 @@ begin
     '#' + IntToHex(ASpec.Color, 8));
 end;
 
-function LoadUiFontSettings(const AFileName: string): TUiFontSettings;
+function LoadUiFontSettings(const AFileName: string;
+  const AFontsSection: string; const ARulesSection: string): TUiFontSettings;
 var
   Ini: TMemIniFile;
   Version: string;
@@ -1501,43 +1530,43 @@ begin
     Exit;
   Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
   try
-    Result.Panel.Name := Ini.ReadString('Fonts', 'PanelName',
+    Result.Panel.Name := Ini.ReadString(AFontsSection, 'PanelName',
       Result.Panel.Name).Trim;
-    Result.Panel.Size := EnsureRange(Ini.ReadInteger('Fonts', 'PanelSize',
+    Result.Panel.Size := EnsureRange(Ini.ReadInteger(AFontsSection, 'PanelSize',
       Result.Panel.Size), 6, 72);
-    Result.Panel.Bold := Ini.ReadBool('Fonts', 'PanelBold', Result.Panel.Bold);
-    Result.Panel.Color := ReadColor(Ini, 'Fonts', 'PanelColor', Result.Panel.Color);
-    Result.Main.Name := Ini.ReadString('Fonts', 'MainName',
+    Result.Panel.Bold := Ini.ReadBool(AFontsSection, 'PanelBold', Result.Panel.Bold);
+    Result.Panel.Color := ReadColor(Ini, AFontsSection, 'PanelColor', Result.Panel.Color);
+    Result.Main.Name := Ini.ReadString(AFontsSection, 'MainName',
       Result.Main.Name).Trim;
-    Result.Main.Size := EnsureRange(Ini.ReadInteger('Fonts', 'MainSize',
+    Result.Main.Size := EnsureRange(Ini.ReadInteger(AFontsSection, 'MainSize',
       Result.Main.Size), 6, 72);
-    Result.Main.Bold := Ini.ReadBool('Fonts', 'MainBold', Result.Main.Bold);
-    Result.Main.Color := ReadColor(Ini, 'Fonts', 'MainColor', Result.Main.Color);
-    Result.Dialog.Name := Ini.ReadString('Fonts', 'DialogName',
+    Result.Main.Bold := Ini.ReadBool(AFontsSection, 'MainBold', Result.Main.Bold);
+    Result.Main.Color := ReadColor(Ini, AFontsSection, 'MainColor', Result.Main.Color);
+    Result.Dialog.Name := Ini.ReadString(AFontsSection, 'DialogName',
       Result.Dialog.Name).Trim;
-    Result.Dialog.Size := EnsureRange(Ini.ReadInteger('Fonts', 'DialogSize',
+    Result.Dialog.Size := EnsureRange(Ini.ReadInteger(AFontsSection, 'DialogSize',
       Result.Dialog.Size), 6, 72);
-    Result.Dialog.Bold := Ini.ReadBool('Fonts', 'DialogBold',
+    Result.Dialog.Bold := Ini.ReadBool(AFontsSection, 'DialogBold',
       Result.Dialog.Bold);
-    Result.Dialog.Color := ReadColor(Ini, 'Fonts', 'DialogColor',
+    Result.Dialog.Color := ReadColor(Ini, AFontsSection, 'DialogColor',
       Result.Dialog.Color);
-    Result.Menu := ReadUiFontSpec(Ini, 'Fonts', 'Menu', Result.Main);
-    Result.ActionBar := ReadUiFontSpec(Ini, 'Fonts', 'ActionBar', Result.Main);
-    Result.Drives := ReadUiFontSpec(Ini, 'Fonts', 'Drives', Result.Main);
-    Result.Bookmarks := ReadUiFontSpec(Ini, 'Fonts', 'Bookmarks', Result.Main);
-    Result.QuickFolders := ReadUiFontSpec(Ini, 'Fonts', 'QuickFolders',
+    Result.Menu := ReadUiFontSpec(Ini, AFontsSection, 'Menu', Result.Main);
+    Result.ActionBar := ReadUiFontSpec(Ini, AFontsSection, 'ActionBar', Result.Main);
+    Result.Drives := ReadUiFontSpec(Ini, AFontsSection, 'Drives', Result.Main);
+    Result.Bookmarks := ReadUiFontSpec(Ini, AFontsSection, 'Bookmarks', Result.Main);
+    Result.QuickFolders := ReadUiFontSpec(Ini, AFontsSection, 'QuickFolders',
       Result.Main);
-    Result.Folders := ReadUiFontSpec(Ini, 'Fonts', 'Folders', Result.Panel);
-    Result.Files := ReadUiFontSpec(Ini, 'Fonts', 'Files', Result.Panel);
+    Result.Folders := ReadUiFontSpec(Ini, AFontsSection, 'Folders', Result.Panel);
+    Result.Files := ReadUiFontSpec(Ini, AFontsSection, 'Files', Result.Panel);
     Result.FileTypeRules := nil;
-    Count := Ini.ReadInteger('FontRules', 'Count', 0);
+    Count := Ini.ReadInteger(ARulesSection, 'Count', 0);
     SetLength(Result.FileTypeRules, Count);
     Actual := 0;
     for Index := 0 to Count - 1 do
     begin
-      Rule.Extension := NormalizeFontExtension(Ini.ReadString('FontRules',
+      Rule.Extension := NormalizeFontExtension(Ini.ReadString(ARulesSection,
         'Extension' + IntToStr(Index), ''));
-      Rule.Font := ReadUiFontSpec(Ini, 'FontRules', 'Rule' + IntToStr(Index),
+      Rule.Font := ReadUiFontSpec(Ini, ARulesSection, 'Rule' + IntToStr(Index),
         Result.Files);
       if Rule.Extension <> '' then
       begin
@@ -1546,11 +1575,11 @@ begin
       end;
     end;
     SetLength(Result.FileTypeRules, Actual);
-    Result.UseDpi := Ini.ReadBool('Fonts', 'UseDpi', Result.UseDpi);
-    Result.Dpi := EnsureRange(Ini.ReadInteger('Fonts', 'Dpi', Result.Dpi), 72, 480);
-    Result.FitDialogs := Ini.ReadBool('Fonts', 'FitDialogs',
+    Result.UseDpi := Ini.ReadBool(AFontsSection, 'UseDpi', Result.UseDpi);
+    Result.Dpi := EnsureRange(Ini.ReadInteger(AFontsSection, 'Dpi', Result.Dpi), 72, 480);
+    Result.FitDialogs := Ini.ReadBool(AFontsSection, 'FitDialogs',
       Result.FitDialogs);
-    Version := Ini.ReadString('Fonts', 'DefaultsVersion', '');
+    Version := Ini.ReadString(AFontsSection, 'DefaultsVersion', '');
     if (Version = '') and SameUiFontSettings(Result, LegacyUiFontDefaults) then
       Result := DefaultUiFontSettings;
   finally
@@ -1559,48 +1588,82 @@ begin
 end;
 
 procedure SaveUiFontSettings(const AFileName: string;
-  const ASettings: TUiFontSettings);
+  const ASettings: TUiFontSettings;
+  const AFontsSection: string; const ARulesSection: string);
 var
   Ini: TMemIniFile;
   Index: Integer;
 begin
   Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
   try
-    Ini.WriteString('Fonts', 'DefaultsVersion', UiFontsVersion);
-    Ini.WriteString('Fonts', 'PanelName', ASettings.Panel.Name);
-    Ini.WriteInteger('Fonts', 'PanelSize', EnsureRange(ASettings.Panel.Size, 6, 72));
-    Ini.WriteBool('Fonts', 'PanelBold', ASettings.Panel.Bold);
-    Ini.WriteString('Fonts', 'PanelColor', '#' + IntToHex(ASettings.Panel.Color, 8));
-    Ini.WriteString('Fonts', 'MainName', ASettings.Main.Name);
-    Ini.WriteInteger('Fonts', 'MainSize', EnsureRange(ASettings.Main.Size, 6, 72));
-    Ini.WriteBool('Fonts', 'MainBold', ASettings.Main.Bold);
-    Ini.WriteString('Fonts', 'MainColor', '#' + IntToHex(ASettings.Main.Color, 8));
-    Ini.WriteString('Fonts', 'DialogName', ASettings.Dialog.Name);
-    Ini.WriteInteger('Fonts', 'DialogSize', EnsureRange(ASettings.Dialog.Size, 6, 72));
-    Ini.WriteBool('Fonts', 'DialogBold', ASettings.Dialog.Bold);
-    Ini.WriteString('Fonts', 'DialogColor', '#' + IntToHex(ASettings.Dialog.Color, 8));
-    WriteUiFontSpec(Ini, 'Fonts', 'Menu', ASettings.Menu);
-    WriteUiFontSpec(Ini, 'Fonts', 'ActionBar', ASettings.ActionBar);
-    WriteUiFontSpec(Ini, 'Fonts', 'Drives', ASettings.Drives);
-    WriteUiFontSpec(Ini, 'Fonts', 'Bookmarks', ASettings.Bookmarks);
-    WriteUiFontSpec(Ini, 'Fonts', 'QuickFolders', ASettings.QuickFolders);
-    WriteUiFontSpec(Ini, 'Fonts', 'Folders', ASettings.Folders);
-    WriteUiFontSpec(Ini, 'Fonts', 'Files', ASettings.Files);
-    Ini.WriteInteger('FontRules', 'Count', Length(ASettings.FileTypeRules));
+    Ini.WriteString(AFontsSection, 'DefaultsVersion', UiFontsVersion);
+    Ini.WriteString(AFontsSection, 'PanelName', ASettings.Panel.Name);
+    Ini.WriteInteger(AFontsSection, 'PanelSize', EnsureRange(ASettings.Panel.Size, 6, 72));
+    Ini.WriteBool(AFontsSection, 'PanelBold', ASettings.Panel.Bold);
+    Ini.WriteString(AFontsSection, 'PanelColor', '#' + IntToHex(ASettings.Panel.Color, 8));
+    Ini.WriteString(AFontsSection, 'MainName', ASettings.Main.Name);
+    Ini.WriteInteger(AFontsSection, 'MainSize', EnsureRange(ASettings.Main.Size, 6, 72));
+    Ini.WriteBool(AFontsSection, 'MainBold', ASettings.Main.Bold);
+    Ini.WriteString(AFontsSection, 'MainColor', '#' + IntToHex(ASettings.Main.Color, 8));
+    Ini.WriteString(AFontsSection, 'DialogName', ASettings.Dialog.Name);
+    Ini.WriteInteger(AFontsSection, 'DialogSize', EnsureRange(ASettings.Dialog.Size, 6, 72));
+    Ini.WriteBool(AFontsSection, 'DialogBold', ASettings.Dialog.Bold);
+    Ini.WriteString(AFontsSection, 'DialogColor', '#' + IntToHex(ASettings.Dialog.Color, 8));
+    WriteUiFontSpec(Ini, AFontsSection, 'Menu', ASettings.Menu);
+    WriteUiFontSpec(Ini, AFontsSection, 'ActionBar', ASettings.ActionBar);
+    WriteUiFontSpec(Ini, AFontsSection, 'Drives', ASettings.Drives);
+    WriteUiFontSpec(Ini, AFontsSection, 'Bookmarks', ASettings.Bookmarks);
+    WriteUiFontSpec(Ini, AFontsSection, 'QuickFolders', ASettings.QuickFolders);
+    WriteUiFontSpec(Ini, AFontsSection, 'Folders', ASettings.Folders);
+    WriteUiFontSpec(Ini, AFontsSection, 'Files', ASettings.Files);
+    Ini.WriteInteger(ARulesSection, 'Count', Length(ASettings.FileTypeRules));
     for Index := 0 to High(ASettings.FileTypeRules) do
     begin
-      Ini.WriteString('FontRules', 'Extension' + IntToStr(Index),
+      Ini.WriteString(ARulesSection, 'Extension' + IntToStr(Index),
         ASettings.FileTypeRules[Index].Extension);
-      WriteUiFontSpec(Ini, 'FontRules', 'Rule' + IntToStr(Index),
+      WriteUiFontSpec(Ini, ARulesSection, 'Rule' + IntToStr(Index),
         ASettings.FileTypeRules[Index].Font);
     end;
-    Ini.WriteBool('Fonts', 'UseDpi', ASettings.UseDpi);
-    Ini.WriteInteger('Fonts', 'Dpi', EnsureRange(ASettings.Dpi, 72, 480));
-    Ini.WriteBool('Fonts', 'FitDialogs', ASettings.FitDialogs);
+    Ini.WriteBool(AFontsSection, 'UseDpi', ASettings.UseDpi);
+    Ini.WriteInteger(AFontsSection, 'Dpi', EnsureRange(ASettings.Dpi, 72, 480));
+    Ini.WriteBool(AFontsSection, 'FitDialogs', ASettings.FitDialogs);
     Ini.UpdateFile;
   finally
     Ini.Free;
   end;
+end;
+
+function LoadUiFontSettingsFor(const AFileName: string;
+  ADark: Boolean): TUiFontSettings;
+var
+  Ini: TMemIniFile;
+  HasDark: Boolean;
+begin
+  if not ADark then
+    Exit(LoadUiFontSettings(AFileName));
+  HasDark := False;
+  if TFile.Exists(AFileName) then
+  begin
+    Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
+    try
+      HasDark := Ini.ValueExists('FontsDark', 'PanelName');
+    finally
+      Ini.Free;
+    end;
+  end;
+  if HasDark then
+    Exit(LoadUiFontSettings(AFileName, 'FontsDark', 'FontRulesDark'));
+  Result := LoadUiFontSettings(AFileName);
+  ClearUiFontColors(Result);
+end;
+
+procedure SaveUiFontSettingsFor(const AFileName: string;
+  const ASettings: TUiFontSettings; ADark: Boolean);
+begin
+  if ADark then
+    SaveUiFontSettings(AFileName, ASettings, 'FontsDark', 'FontRulesDark')
+  else
+    SaveUiFontSettings(AFileName, ASettings);
 end;
 
 end.

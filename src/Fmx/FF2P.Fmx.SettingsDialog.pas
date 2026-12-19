@@ -1115,8 +1115,9 @@ begin
     ABindings.OnFileViewChanged);
   FPages[2] := TIgnoreListSettingsPage.Create(Self, FFileViewState,
     ABindings.OnFileViewChanged);
-  FPages[3] := TFontsSettingsPage.Create(Self, FAppearanceState,
-    ABindings.OnAppearanceChanged, ABindings.UiFonts,
+  FPages[3] := TFontsSettingsPage.CreateThemed(Self, FAppearanceState,
+    ABindings.OnAppearanceChanged, ABindings.UiFontsLight,
+    ABindings.UiFontsDark,
     ABindings.OnUiFontsChanged);
   FPages[4] := TColorsSettingsPage.Create(Self, FAppearanceState,
     ABindings.OnAppearanceChanged, FFileViewState, ABindings.OnFileViewChanged,

@@ -36,7 +36,14 @@ begin
 end;
 
 procedure ApplyLightFMXStyle;
+const
+  StyleNames: array[0..2] of string = ('Windows10', 'Windows', 'Light');
+var
+  Index: Integer;
 begin
+  for Index := 0 to High(StyleNames) do
+    if TStyleManager.TrySetStyleFromResource(StyleNames[Index]) then
+      Exit;
   TStyleManager.SetStyle(nil);
 end;
 
