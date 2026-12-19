@@ -2304,10 +2304,12 @@ begin
   Next := Initial;
   Next.Enabled := False;
   Next.DelayMs := 350;
+  Next.WatchNetwork := False;
   View.Next := Next;
   Page.Changed;
-  Check((Changes = 1) and not Applied.Enabled and (Applied.DelayMs = 350),
-    'directory watch page applies the refresh switch and delay');
+  Check((Changes = 1) and not Applied.Enabled and (Applied.DelayMs = 350) and
+    not Applied.WatchNetwork,
+    'directory watch page applies the refresh switch, delay and network option');
   Page.Reset;
   Check((Changes = 2) and View.Shown.Enabled,
     'directory watch reset restores automatic refresh');
@@ -2316,7 +2318,8 @@ begin
     FileName := TPath.Combine(Root, 'ff2p.ini');
     SaveDirectoryWatchSettings(FileName, Next);
     Loaded := LoadDirectoryWatchSettings(FileName);
-    Check((not Loaded.Enabled) and (Loaded.DelayMs = 350),
+    Check((not Loaded.Enabled) and (Loaded.DelayMs = 350) and
+      not Loaded.WatchNetwork,
       'directory watch settings round-trip through ff2p.ini');
   finally
     RemoveSmokeRoot(Root);

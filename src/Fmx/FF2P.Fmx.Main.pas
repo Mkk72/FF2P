@@ -879,6 +879,7 @@ begin
   FDirectoryWatch := ASettings;
   DirectoryWatchEnabled := ASettings.Enabled;
   DirectoryWatchDelayMs := ASettings.DelayMs;
+  DirectoryWatchNetwork := ASettings.WatchNetwork;
   if Assigned(FHost) then
     for Frame in FHost.FileFrames do
       Frame.ApplyDirectoryWatch;

@@ -899,7 +899,7 @@ begin
     'Local folders are watched for changes and the panel refreshes automatically.');
   AutoRefreshMissingGroup.Text := UiText(FLanguage, 'settings.auto_refresh.missing_group',
     'Other refresh options');
-  AutoRefreshNetworkCheck.Text := UiText(FLanguage, 'settings.auto_refresh.missing_network',
+  AutoRefreshNetworkCheck.Text := UiText(FLanguage, 'settings.auto_refresh.network',
     'Watch network drives');
   AutoRefreshNotificationCheck.Text := UiText(FLanguage, 'settings.auto_refresh.missing_notification',
     'Show refresh notification');
@@ -2453,6 +2453,7 @@ begin
   try
     AutoRefreshEnabledCheck.IsChecked := ASettings.Enabled;
     AutoRefreshDelayBox.Value := ASettings.DelayMs;
+    AutoRefreshNetworkCheck.IsChecked := ASettings.WatchNetwork;
   finally
     FUpdatingPage := False;
   end;
@@ -2463,6 +2464,7 @@ begin
   Result := DefaultDirectoryWatchSettings;
   Result.Enabled := AutoRefreshEnabledCheck.IsChecked;
   Result.DelayMs := Round(AutoRefreshDelayBox.Value);
+  Result.WatchNetwork := AutoRefreshNetworkCheck.IsChecked;
 end;
 
 procedure TSettingsForm.ShowArchiveSettings(const ASettings: TArchiveSettings;

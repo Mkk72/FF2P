@@ -253,6 +253,7 @@ procedure DrawFileWarningIcon(const ACanvas: TCanvas; const ABounds: TRectF;
 var
   DirectoryWatchEnabled: Boolean = True;
   DirectoryWatchDelayMs: Integer = 200;
+  DirectoryWatchNetwork: Boolean = True;
   SingleClickOpen: Boolean = False;
 
 implementation
@@ -563,9 +564,24 @@ begin
   CrumbBar.Width := TotalWidth;
 end;
 
+function IsNetworkPath(const APath: string): Boolean;
+var
+  Root: string;
+begin
+  if APath.StartsWith('\\') then
+    Exit(True);
+  Root := ExtractFileDrive(APath);
+  if Root = '' then
+    Exit(False);
+  Result := GetDriveTypeW(PWideChar(IncludeTrailingPathDelimiter(Root))) =
+    DRIVE_REMOTE;
+end;
+
 procedure TFilePanelFrame.StartDirectoryWatch(const APath: string);
 begin
   if not DirectoryWatchEnabled then
+    Exit;
+  if not DirectoryWatchNetwork and IsNetworkPath(APath) then
     Exit;
   if not Assigned(FDirectoryWatch) then
     FDirectoryWatch := TWindowsDirectoryWatcher.Create;

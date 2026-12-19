@@ -1218,6 +1218,8 @@ begin
     Result.Enabled := Ini.ReadBool('DirectoryWatch', 'Enabled', Result.Enabled);
     Result.DelayMs := EnsureRange(Ini.ReadInteger('DirectoryWatch', 'DelayMs',
       Result.DelayMs), 50, 5000);
+    Result.WatchNetwork := Ini.ReadBool('DirectoryWatch', 'WatchNetwork',
+      Result.WatchNetwork);
   finally
     Ini.Free;
   end;
@@ -1233,6 +1235,7 @@ begin
     Ini.WriteBool('DirectoryWatch', 'Enabled', ASettings.Enabled);
     Ini.WriteInteger('DirectoryWatch', 'DelayMs',
       EnsureRange(ASettings.DelayMs, 50, 5000));
+    Ini.WriteBool('DirectoryWatch', 'WatchNetwork', ASettings.WatchNetwork);
     Ini.UpdateFile;
   finally
     Ini.Free;

@@ -2323,7 +2323,7 @@ object SettingsForm: TSettingsForm
                 Size.Height = 24.000000000000000000
                 Size.PlatformDefault = False
                 Text = 'Watch network drives'
-                Enabled = False
+                OnChange = DirectoryWatchChange
               end
               object AutoRefreshNotificationCheck: TCheckBox
                 Align = Top

@@ -3145,8 +3145,8 @@ begin
     Dialog.SelectSectionIndex(14);
     Check(Dialog.AutoRefreshPage.Visible and
       Dialog.AutoRefreshEnabledCheck.IsChecked and
-      not Dialog.AutoRefreshNetworkCheck.Enabled,
-      'auto refresh page shows the automatic switch and gray network option');
+      Dialog.AutoRefreshNetworkCheck.Enabled,
+      'auto refresh page shows the automatic switch and network option');
     Dialog.AutoRefreshEnabledCheck.IsChecked := False;
     Dialog.DirectoryWatchChange(Dialog.AutoRefreshEnabledCheck);
     Check((DirectoryWatchChanges = 1) and not AppliedDirectoryWatch.Enabled,
