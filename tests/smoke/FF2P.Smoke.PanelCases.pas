@@ -3032,6 +3032,7 @@ var
   WFXReader: IDirectoryReader;
   PackedArchive: string;
   PluginEngine: IArchiveEngine;
+  WLXPlugin: TWLXPlugin;
   Engine: IArchiveEngine;
   Catalog: IArchiveCatalog;
   Entries: TArray<TArchiveEntry>;
@@ -3115,11 +3116,16 @@ begin
         Default(TOperationContext), WFXEntries);
       Check(Outcome.Status = osSucceeded, 'WFX directory reader exposes plugin paths');
     end;
+    if Length(Host.WLXPlugins) > 0 then
+    begin
+      WLXPlugin := Host.WLXPlugins[0];
+      Check(WLXPlugin.Load, 'WLX plugin loads');
+    end;
     Host.Free;
   finally
     RemoveSmokeRoot(Root);
   end;
-  Writeln('Plugin Host Tests Found: 14; Passed: 14');
+  Writeln('Plugin Host Tests Found: 15; Passed: 15');
 end;
 
 procedure CheckFileViewerCore;

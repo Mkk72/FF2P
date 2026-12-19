@@ -84,10 +84,13 @@ type
   TWLXPlugin = class(TPluginEntry)
   private
     FListLoadW: TWlxListLoadW;
+    FListLoad: TWlxListLoad;
     FListLoadNextW: TWlxListLoadNextW;
+    FListLoadNext: TWlxListLoadNext;
     FListCloseWindow: TWlxListCloseWindow;
     FListGetDetectString: TWlxListGetDetectString;
     FListSearchTextW: TWlxListSearchTextW;
+    FListSearchText: TWlxListSearchText;
     FListSendCommand: TWlxListSendCommand;
     FDetectString: string;
     FDetectLoaded: Boolean;
@@ -690,15 +693,20 @@ begin
   if not inherited Load then
     Exit(False);
   FListLoadW := TWlxListLoadW(GetProcAddress(Handle, 'ListLoadW'));
+  FListLoad := TWlxListLoad(GetProcAddress(Handle, 'ListLoad'));
   FListLoadNextW := TWlxListLoadNextW(GetProcAddress(Handle, 'ListLoadNextW'));
+  FListLoadNext := TWlxListLoadNext(GetProcAddress(Handle, 'ListLoadNext'));
   FListCloseWindow := TWlxListCloseWindow(GetProcAddress(Handle, 'ListCloseWindow'));
   FListGetDetectString := TWlxListGetDetectString(GetProcAddress(Handle,
     'ListGetDetectString'));
   FListSearchTextW := TWlxListSearchTextW(GetProcAddress(Handle,
     'ListSearchTextW'));
+  FListSearchText := TWlxListSearchText(GetProcAddress(Handle,
+    'ListSearchText'));
   FListSendCommand := TWlxListSendCommand(GetProcAddress(Handle,
     'ListSendCommand'));
-  if not Assigned(FListLoadW) or not Assigned(FListCloseWindow) then
+  if (not Assigned(FListLoadW) and not Assigned(FListLoad)) or
+    not Assigned(FListCloseWindow) then
   begin
     LoadError := 'Required WLX entry points are missing';
     Unload;
@@ -745,7 +753,10 @@ begin
   if not Load then
     Exit;
   FileName := AFileName;
-  Result := FListLoadW(AOwnerWindow, PWideChar(FileName), AShowFlags);
+  if Assigned(FListLoadW) then
+    Result := FListLoadW(AOwnerWindow, PWideChar(FileName), AShowFlags)
+  else if Assigned(FListLoad) then
+    Result := FListLoad(AOwnerWindow, PAnsiChar(AnsiString(FileName)), AShowFlags);
 end;
 
 procedure TWLXPlugin.CloseView(AView: NativeUInt);
@@ -759,10 +770,15 @@ function TWLXPlugin.LoadNext(AOwnerWindow: HWND; AView: NativeUInt;
 var
   FileName: string;
 begin
-  if not Load or not Assigned(FListLoadNextW) then
+  if not Load or ((not Assigned(FListLoadNextW)) and
+    (not Assigned(FListLoadNext))) then
     Exit(LISTPLUGIN_ERROR);
   FileName := AFileName;
-  Result := FListLoadNextW(AOwnerWindow, AView, PWideChar(FileName), AShowFlags);
+  if Assigned(FListLoadNextW) then
+    Result := FListLoadNextW(AOwnerWindow, AView, PWideChar(FileName), AShowFlags)
+  else
+    Result := FListLoadNext(AOwnerWindow, AView, PAnsiChar(AnsiString(FileName)),
+      AShowFlags);
 end;
 
 function TWLXPlugin.SearchText(AView: NativeUInt; const AText: string;
@@ -770,10 +786,14 @@ function TWLXPlugin.SearchText(AView: NativeUInt; const AText: string;
 var
   Text: string;
 begin
-  if not Load or not Assigned(FListSearchTextW) then
+  if not Load or ((not Assigned(FListSearchTextW)) and
+    (not Assigned(FListSearchText))) then
     Exit(LISTPLUGIN_ERROR);
   Text := AText;
-  Result := FListSearchTextW(AView, PWideChar(Text), ASearchParameter);
+  if Assigned(FListSearchTextW) then
+    Result := FListSearchTextW(AView, PWideChar(Text), ASearchParameter)
+  else
+    Result := FListSearchText(AView, PAnsiChar(AnsiString(Text)), ASearchParameter);
 end;
 
 function TWLXPlugin.SendCommand(AView: NativeUInt; ACommand, AParameter: Integer): Integer;

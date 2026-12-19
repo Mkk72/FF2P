@@ -241,11 +241,17 @@ type
 
   TWlxListLoadW = function(ParentWin: HWND; FileToLoad: PWideChar;
     ShowFlags: Integer): NativeUInt; stdcall;
+  TWlxListLoad = function(ParentWin: HWND; FileToLoad: PAnsiChar;
+    ShowFlags: Integer): NativeUInt; stdcall;
   TWlxListLoadNextW = function(ParentWin, PluginWin: NativeUInt;
     FileToLoad: PWideChar; ShowFlags: Integer): Integer; stdcall;
+  TWlxListLoadNext = function(ParentWin, PluginWin: NativeUInt;
+    FileToLoad: PAnsiChar; ShowFlags: Integer): Integer; stdcall;
   TWlxListCloseWindow = procedure(ListWin: NativeUInt); stdcall;
   TWlxListGetDetectString = procedure(DetectString: PAnsiChar; MaxLen: Integer); stdcall;
   TWlxListSearchTextW = function(ListWin: NativeUInt; SearchString: PWideChar;
+    SearchParameter: Integer): Integer; stdcall;
+  TWlxListSearchText = function(ListWin: NativeUInt; SearchString: PAnsiChar;
     SearchParameter: Integer): Integer; stdcall;
   TWlxListSearchDialog = function(ListWin: NativeUInt; FindNext: Integer): Integer; stdcall;
   TWlxListSendCommand = function(ListWin: NativeUInt; Command, Parameter: Integer): Integer; stdcall;
