@@ -363,7 +363,7 @@ begin
             end;
             Continue;
           end;
-          if AInput.SearchArchives and IsLocalArchiveFile(Entry.Location.Path) then
+          if AInput.SearchArchives and IsArchiveFileLocation(Entry.Location.Path) then
           begin
             if ((AInput.Criteria.MaxDepth = 0) or (Directory.Depth < AInput.Criteria.MaxDepth)) and
               SelectedAllowsDirectory(Entry.Location.Path) then

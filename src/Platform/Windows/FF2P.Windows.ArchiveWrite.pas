@@ -231,10 +231,20 @@ var
   Policy: TConflictPolicy;
   Skipped, AnyChanged: Boolean;
   CopyOutcome: TOperationOutcome;
+  CurrentArchive, Remaining, InternalPrefix: string;
 begin
   Result := TOperationOutcome.Create(osSucceeded);
   if not TFile.Exists(AArchivePath) then
     Exit(TOperationOutcome.Create(osFailed, 'Archive not found: ' + AArchivePath));
+  if AInternalDirectory <> '' then
+  begin
+    ResolveArchiveLocation(FCatalog,
+      BuildArchiveLocationPath(AArchivePath, AInternalDirectory), CurrentArchive,
+      Remaining, InternalPrefix);
+    if InternalPrefix <> '' then
+      Exit(TOperationOutcome.Create(osFailed,
+        'Nested archive modification is not supported'));
+  end;
   Staging := TPath.Combine(TPath.GetTempPath,
     'ff2p-archive-edit-' + IntToHex(Random(MaxInt), 8));
   TDirectory.CreateDirectory(Staging);
@@ -259,6 +269,11 @@ begin
         if not ParseArchiveLocation(Source.Path, Location) or
           not Location.IsArchive or (Location.InternalPath = '') then
           Continue;
+        ResolveArchiveLocation(FCatalog, Source.Path, CurrentArchive, Remaining,
+          InternalPrefix);
+        if InternalPrefix <> '' then
+          Exit(TOperationOutcome.Create(osFailed,
+            'Nested archive modification is not supported'));
         TargetPath := TPath.Combine(Staging,
           NormalizeArchiveInternalPath(Location.InternalPath));
         if TDirectory.Exists(TargetPath) then
@@ -274,8 +289,8 @@ begin
       if ParseArchiveLocation(Source.Path, Location) and Location.IsArchive and
         (Location.InternalPath <> '') then
       begin
-        Result := FCatalog.Materialize(Location.ArchivePath, Location.InternalPath,
-          False, LocalPath);
+        Result := MaterializeArchiveLocation(FCatalog, Source.Path, False,
+          LocalPath);
         if Result.Status <> osSucceeded then
           Exit;
       end;

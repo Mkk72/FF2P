@@ -57,8 +57,8 @@ begin
   if ParseArchiveLocation(LocalPath, Location) and Location.IsArchive and
     (Location.InternalPath <> '') and Assigned(FCatalog) then
   begin
-    Result := FCatalog.Materialize(Location.ArchivePath, Location.InternalPath,
-      False, LocalPath);
+    Result := MaterializeArchiveLocation(FCatalog, Entry.Location.Path, False,
+      LocalPath);
     if Result.Status <> osSucceeded then
       Exit;
   end;

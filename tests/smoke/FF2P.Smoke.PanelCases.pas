@@ -2893,6 +2893,87 @@ begin
   Writeln('Archive Write Tests Found: 5; Passed: 5');
 end;
 
+procedure CheckNestedArchive;
+var
+  Root, InnerSource, OuterSource, InnerPath, OuterPath, LocalPath: string;
+  Engine: IArchiveEngine;
+  Catalog: IArchiveCatalog;
+  Reader: IDirectoryReader;
+  Entries: TArray<TFileEntry>;
+  Search: TFileSearch;
+  Query: TFileSearchRequest;
+  Outcome: TOperationOutcome;
+  Found: Boolean;
+  Index: Integer;
+begin
+  if not FileExists(TPath.Combine(ExtractFilePath(ParamStr(0)),
+    'Modules\Total7zip\64\7z.exe')) then
+    Exit;
+  Root := CreateSmokeRoot('NestedArchive');
+  try
+    InnerSource := TPath.Combine(Root, 'inner-source');
+    OuterSource := TPath.Combine(Root, 'outer-source');
+    TDirectory.CreateDirectory(TPath.Combine(InnerSource, 'sub'));
+    TDirectory.CreateDirectory(OuterSource);
+    TFile.WriteAllText(TPath.Combine(InnerSource, 'a.txt'), 'alpha', TEncoding.ASCII);
+    TFile.WriteAllText(TPath.Combine(InnerSource, 'sub\b.txt'), 'beta', TEncoding.ASCII);
+    InnerPath := TPath.Combine(Root, 'inner.zip');
+    Engine := TWindowsArchiveEngine.Create(ExtractFilePath(ParamStr(0)));
+    Outcome := Engine.Pack(BuildPackRequest(InnerSource, InnerPath,
+      ['a.txt', 'sub'], afZip, 5, True, False));
+    Check(Outcome.Status = osSucceeded, 'nested archive inner fixture is packed');
+    TFile.Copy(InnerPath, TPath.Combine(OuterSource, 'inner.zip'), True);
+    OuterPath := TPath.Combine(Root, 'outer.zip');
+    Outcome := Engine.Pack(BuildPackRequest(OuterSource, OuterPath,
+      ['inner.zip'], afZip, 5, True, False));
+    Check(Outcome.Status = osSucceeded, 'nested archive outer fixture is packed');
+    Catalog := TWindowsArchiveCatalog.Create(ExtractFilePath(ParamStr(0)),
+      DefaultArchiveSettings);
+    Reader := TArchiveAwareDirectoryReader.Create(TWindowsDirectoryReader.Create,
+      Catalog);
+    Outcome := Reader.List(LocalLocation(OuterPath + '\inner.zip'),
+      Default(TOperationContext), Entries);
+    Found := False;
+    for Index := 0 to High(Entries) do
+      if SameText(Entries[Index].Name, 'sub') then
+        Found := True;
+    Check((Outcome.Status = osSucceeded) and Found,
+      'nested archive root lists its folders');
+    Outcome := Reader.List(LocalLocation(OuterPath + '\inner.zip\sub'),
+      Default(TOperationContext), Entries);
+    Found := False;
+    for Index := 0 to High(Entries) do
+      if SameText(Entries[Index].Name, 'b.txt') then
+        Found := True;
+    Check((Outcome.Status = osSucceeded) and Found,
+      'nested archive folder lists its files');
+    Outcome := MaterializeArchiveLocation(Catalog,
+      OuterPath + '\inner.zip\sub\b.txt', False, LocalPath);
+    Check((Outcome.Status = osSucceeded) and
+      (TFile.ReadAllText(LocalPath, TEncoding.ASCII) = 'beta'),
+      'nested archive entry materializes for viewing');
+    Search := TFileSearch.Create(
+      TArchiveAwareDirectoryReader.Create(TWindowsDirectoryReader.Create, Catalog),
+      TArchiveAwareSearchText.Create(TWindowsSearchText.Create, Catalog));
+    Query := Default(TFileSearchRequest);
+    Query.Root := LocalLocation(Root);
+    Query.NameMask := '*.txt';
+    Query.Content := 'beta';
+    Query.Recursive := True;
+    Query.SearchArchives := True;
+    Outcome := Search.Execute(Query, Default(TOperationContext), Entries);
+    Found := False;
+    for Index := 0 to High(Entries) do
+      if SameText(Entries[Index].Location.Path, OuterPath + '\inner.zip\sub\b.txt') then
+        Found := True;
+    Check((Outcome.Status = osSucceeded) and Found,
+      'search finds content inside nested archives');
+  finally
+    RemoveSmokeRoot(Root);
+  end;
+  Writeln('Nested Archive Tests Found: 5; Passed: 5');
+end;
+
 procedure CheckFileViewerCore;
 var
   Root, FileName: string;
@@ -3147,6 +3228,7 @@ begin
   CheckArchiveFileSystem;
   CheckArchiveSearch;
   CheckArchiveWrite;
+  CheckNestedArchive;
   CheckFileViewerCore;
   CheckDjVuViewer;
   CheckFileCompare;

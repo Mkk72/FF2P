@@ -376,6 +376,7 @@ function TArchiveAwareDirectoryReader.List(const ADirectory: TFileLocation;
   const AContext: TOperationContext; out AEntries: TArray<TFileEntry>): TOperationOutcome;
 var
   Location: TArchiveLocation;
+  CurrentArchive, Remaining, InternalPrefix: string;
   Raw: TArray<TArchiveEntry>;
   Children: TArray<TArchiveDirectoryEntry>;
   Entry: TFileEntry;
@@ -384,17 +385,20 @@ begin
   AEntries := nil;
   if not ParseArchiveLocation(ADirectory.Path, Location) or not Location.IsArchive then
     Exit(FInner.List(ADirectory, AContext, AEntries));
-  Result := FCatalog.ListEntries(Location.ArchivePath, Raw);
+  if not ResolveArchiveLocation(FCatalog, ADirectory.Path, CurrentArchive,
+    Remaining, InternalPrefix) then
+    Exit(FInner.List(ADirectory, AContext, AEntries));
+  Result := FCatalog.ListEntries(CurrentArchive, Raw);
   if Result.Status <> osSucceeded then
     Exit;
-  Children := ArchiveDirectoryEntries(Raw, Location.InternalPath);
+  Children := ArchiveDirectoryEntries(Raw, Remaining);
   SetLength(AEntries, Length(Children));
   for Index := 0 to High(Children) do
   begin
     Entry := Default(TFileEntry);
     Entry.Name := Children[Index].Name;
     Entry.Location := LocalLocation(BuildArchiveLocationPath(Location.ArchivePath,
-      Children[Index].InternalPath));
+      InternalPrefix + Children[Index].InternalPath));
     Entry.IsDirectory := Children[Index].IsDirectory;
     Entry.SizeBytes := Children[Index].SizeBytes;
     Entry.ModifiedAt := Children[Index].ModifiedAt;
@@ -423,8 +427,8 @@ begin
     not Location.IsArchive or (Location.InternalPath = '') then
     Exit(FInner.Open(ALocation, AContext));
   WholeArchive := IsExecutableArchiveEntry(Location.InternalPath);
-  Result := FCatalog.Materialize(Location.ArchivePath, Location.InternalPath,
-    WholeArchive, LocalPath);
+  Result := MaterializeArchiveLocation(FCatalog, ALocation.Path, WholeArchive,
+    LocalPath);
   if Result.Status <> osSucceeded then
     Exit;
   Result := FInner.Open(LocalLocation(LocalPath), AContext);
@@ -457,8 +461,7 @@ begin
     if ParseArchiveLocation(Source.Path, Location) and Location.IsArchive and
       (Location.InternalPath <> '') then
     begin
-      Result := FCatalog.Materialize(Location.ArchivePath, Location.InternalPath,
-        True, LocalPath);
+      Result := MaterializeArchiveLocation(FCatalog, Source.Path, True, LocalPath);
       if Result.Status <> osSucceeded then
         Exit;
       Sources[Index] := LocalLocation(LocalPath);
@@ -491,8 +494,8 @@ begin
     not Location.IsArchive or (Location.InternalPath = '') then
     Exit(FInner.Launch(ALocation, AVerb, AContext));
   WholeArchive := IsExecutableArchiveEntry(Location.InternalPath);
-  Result := FCatalog.Materialize(Location.ArchivePath, Location.InternalPath,
-    WholeArchive, LocalPath);
+  Result := MaterializeArchiveLocation(FCatalog, ALocation.Path, WholeArchive,
+    LocalPath);
   if Result.Status <> osSucceeded then
     Exit;
   Result := FInner.Launch(LocalLocation(LocalPath), AVerb, AContext);

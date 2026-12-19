@@ -52,6 +52,13 @@ function Parse7zListing(const AText: string;
 function ArchiveDirectoryEntries(const AEntries: TArray<TArchiveEntry>;
   const AInternalPath: string): TArray<TArchiveDirectoryEntry>;
 function IsExecutableArchiveEntry(const AInternalPath: string): Boolean;
+function IsArchiveFileLocation(const APath: string): Boolean;
+function ResolveArchiveLocation(const ACatalog: IArchiveCatalog;
+  const APath: string; out ACurrentArchive, ARemaining,
+  AInternalPrefix: string): Boolean;
+function MaterializeArchiveLocation(const ACatalog: IArchiveCatalog;
+  const APath: string; AWholeArchive: Boolean;
+  out ALocalPath: string): TOperationOutcome;
 
 implementation
 
@@ -143,6 +150,75 @@ var
 begin
   Result := ParseArchiveLocation(APath, Location) and Location.IsArchive and
     (Location.InternalPath = '');
+end;
+
+function IsArchiveFileLocation(const APath: string): Boolean;
+var
+  Location: TArchiveLocation;
+begin
+  Result := IsLocalArchiveFile(APath);
+  if Result then
+    Exit;
+  Result := ParseArchiveLocation(APath, Location) and Location.IsArchive and
+    (Location.InternalPath <> '') and
+    IsArchiveFile(ExtractFileName(Location.InternalPath));
+end;
+
+function ResolveArchiveLocation(const ACatalog: IArchiveCatalog;
+  const APath: string; out ACurrentArchive, ARemaining,
+  AInternalPrefix: string): Boolean;
+var
+  Location: TArchiveLocation;
+  Segment, Rest, NestedPath: string;
+  Position: Integer;
+  Outcome: TOperationOutcome;
+begin
+  Result := False;
+  ACurrentArchive := '';
+  ARemaining := '';
+  AInternalPrefix := '';
+  if not Assigned(ACatalog) or not ParseArchiveLocation(APath, Location) or
+    not Location.IsArchive then
+    Exit;
+  ACurrentArchive := Location.ArchivePath;
+  ARemaining := Location.InternalPath;
+  while ARemaining <> '' do
+  begin
+    Position := Pos('\', ARemaining);
+    if Position > 0 then
+    begin
+      Segment := Copy(ARemaining, 1, Position - 1);
+      Rest := Copy(ARemaining, Position + 1, MaxInt);
+    end
+    else
+    begin
+      Segment := ARemaining;
+      Rest := '';
+    end;
+    if not IsArchiveFile(Segment) then
+      Break;
+    Outcome := ACatalog.Materialize(ACurrentArchive, Segment, False, NestedPath);
+    if (Outcome.Status <> osSucceeded) or not TFile.Exists(NestedPath) then
+      Break;
+    AInternalPrefix := AInternalPrefix + Segment + '\';
+    ACurrentArchive := NestedPath;
+    ARemaining := Rest;
+  end;
+  Result := True;
+end;
+
+function MaterializeArchiveLocation(const ACatalog: IArchiveCatalog;
+  const APath: string; AWholeArchive: Boolean;
+  out ALocalPath: string): TOperationOutcome;
+var
+  CurrentArchive, Remaining, InternalPrefix: string;
+begin
+  ALocalPath := '';
+  if not ResolveArchiveLocation(ACatalog, APath, CurrentArchive, Remaining,
+    InternalPrefix) then
+    Exit(TOperationOutcome.Create(osFailed, 'Archive location is invalid'));
+  Result := ACatalog.Materialize(CurrentArchive, Remaining, AWholeArchive,
+    ALocalPath);
 end;
 
 function BuildArchiveLocationPath(const AArchivePath,
