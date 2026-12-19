@@ -588,12 +588,22 @@ object SettingsForm: TSettingsForm
                 IsChecked = True
                 OnChange = IconsChange
               end
-              object IconsSizeCheck: TCheckBox
+              object IconsSizeLabel: TLabel
                 Align = Top
                 Size.Height = 24.000000000000000000
                 Size.PlatformDefault = False
-                Text = 'Icon size and spacing'
-                Enabled = False
+                Text = 'Icon size (px)'
+              end
+              object IconsSizeBox: TNumberBox
+                Align = Top
+                Size.Width = 140.000000000000000000
+                Size.Height = 28.000000000000000000
+                Size.PlatformDefault = False
+                Min = 12
+                Max = 32
+                Value = 16.000000000000000000
+                ValueType = Integer
+                OnChange = IconsChange
               end
               object IconsMenuCheck: TCheckBox
                 Align = Top

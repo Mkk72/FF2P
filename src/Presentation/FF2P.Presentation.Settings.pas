@@ -764,7 +764,8 @@ begin
     (ALeft.HideFileIcons = ARight.HideFileIcons) and
     (ALeft.HideFolderIcons = ARight.HideFolderIcons) and
     (ALeft.HideDriveIcons = ARight.HideDriveIcons) and
-    (ALeft.ShowIconOverlays = ARight.ShowIconOverlays);
+    (ALeft.ShowIconOverlays = ARight.ShowIconOverlays) and
+    (ALeft.IconSize = ARight.IconSize);
 end;
 
 constructor TFileViewSettingsState.Create(const AInitial: TFileViewSettings);

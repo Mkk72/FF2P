@@ -149,7 +149,8 @@ type
     IconsSpecialFolderCheck: TCheckBox;
     IconsNetworkCheck: TCheckBox;
     IconsOverlayCheck: TCheckBox;
-    IconsSizeCheck: TCheckBox;
+    IconsSizeLabel: TLabel;
+    IconsSizeBox: TNumberBox;
     IconsMenuCheck: TCheckBox;
     IconsDriveCheck: TCheckBox;
     IconsMissingHint: TLabel;
@@ -789,8 +790,8 @@ begin
     'Network icons');
   IconsOverlayCheck.Text := UiText(FLanguage, 'settings.icons.missing_overlays',
     'Icon overlays');
-  IconsSizeCheck.Text := UiText(FLanguage, 'settings.icons.missing_size',
-    'Icon size and spacing');
+  IconsSizeLabel.Text := UiText(FLanguage, 'settings.icons.size',
+    'Icon size (px)');
   IconsMenuCheck.Text := UiText(FLanguage, 'settings.icons.missing_menu',
     'Main menu icons');
   IconsDriveCheck.Text := UiText(FLanguage, 'settings.icons.missing_drive',
@@ -2369,6 +2370,7 @@ begin
     IconsFolderCheck.IsChecked := not ASettings.HideFolderIcons;
     IconsDriveCheck.IsChecked := not ASettings.HideDriveIcons;
     IconsOverlayCheck.IsChecked := ASettings.ShowIconOverlays;
+    IconsSizeBox.Value := ASettings.IconSize;
   finally
     FUpdatingPage := False;
   end;
@@ -2381,6 +2383,7 @@ begin
   Result.HideFolderIcons := not IconsFolderCheck.IsChecked;
   Result.HideDriveIcons := not IconsDriveCheck.IsChecked;
   Result.ShowIconOverlays := IconsOverlayCheck.IsChecked;
+  Result.IconSize := Round(IconsSizeBox.Value);
   if (IconsModeCombo.ItemIndex >= 0) and
     (IconsModeCombo.ItemIndex <= Ord(High(TFileIconMode))) then
     Result.IconMode := TFileIconMode(IconsModeCombo.ItemIndex);

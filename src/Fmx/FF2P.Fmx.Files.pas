@@ -1166,7 +1166,11 @@ begin
   finally
     Layout.Free;
   end;
-  Side := 16;
+  Side := FSettings.IconSize;
+  if (Side < 12) or (Side > 32) then
+    Side := 16;
+  if Side > Bounds.Height then
+    Side := Bounds.Height;
   if FDetails[Row].Warning then
   begin
     DrawFileWarningIcon(Canvas, Bounds, X, Side, DetailGrid.TextSettings.Font);
