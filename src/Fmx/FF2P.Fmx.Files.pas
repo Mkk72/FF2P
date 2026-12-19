@@ -253,6 +253,7 @@ procedure DrawFileWarningIcon(const ACanvas: TCanvas; const ABounds: TRectF;
 var
   DirectoryWatchEnabled: Boolean = True;
   DirectoryWatchDelayMs: Integer = 200;
+  SingleClickOpen: Boolean = False;
 
 implementation
 
@@ -1678,6 +1679,9 @@ var
 begin
   if Button = TMouseButton.mbLeft then
   begin
+    if SingleClickOpen and FTransferDrag.IsArmed and
+      (DetailGrid.RowByPoint(X, Y) >= 0) then
+      FPresenter.OpenSelected;
     FFolderDrag.Cancel;
     FTransferDrag.Cancel;
   end

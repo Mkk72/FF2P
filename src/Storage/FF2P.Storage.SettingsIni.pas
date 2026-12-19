@@ -1146,6 +1146,8 @@ begin
       Result.AltSearchEnabled);
     Result.HistoryLimit := EnsureRange(Ini.ReadInteger(SharedHistorySection, 'Limit',
       Result.HistoryLimit), 0, 1000);
+    Result.SingleClickOpen := Ini.ReadBool('General', 'SingleClickOpen',
+      Result.SingleClickOpen);
   finally
     Ini.Free;
   end;
@@ -1160,6 +1162,7 @@ begin
   try
     Ini.WriteBool('General', 'SaveSessionOnExit', ASettings.SaveSessionOnExit);
     Ini.WriteBool('General', 'AltSearchEnabled', ASettings.AltSearchEnabled);
+    Ini.WriteBool('General', 'SingleClickOpen', ASettings.SingleClickOpen);
     Ini.WriteInteger(SharedHistorySection, 'Limit',
       EnsureRange(ASettings.HistoryLimit, 0, 1000));
     Ini.UpdateFile;

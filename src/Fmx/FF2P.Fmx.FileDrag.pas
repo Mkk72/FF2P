@@ -40,6 +40,7 @@ type
     procedure Arm(const ASources: TArray<TFileLocation>; AKind: TFileDragKind;
       const ASourcePanelId: string; const ASource: TControl; X, Y: Single;
       ARightButton: Boolean = False);
+    function IsArmed: Boolean;
     procedure Move(X, Y: Single);
     procedure Cancel;
   end;
@@ -172,6 +173,11 @@ begin
   FSource := ASource;
   FStart := PointF(X, Y);
   FArmed := True;
+end;
+
+function TFileTransferDrag.IsArmed: Boolean;
+begin
+  Result := FArmed;
 end;
 
 procedure TFileTransferDrag.BeginPending;

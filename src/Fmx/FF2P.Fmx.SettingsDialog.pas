@@ -823,7 +823,7 @@ begin
     'Minimize to tray');
   GeneralDriveRootCheck.Text := UiText(FLanguage, 'settings.general.missing_drive_root',
     'Go to drive root on drive change');
-  GeneralSingleClickCheck.Text := UiText(FLanguage, 'settings.general.missing_single_click',
+  GeneralSingleClickCheck.Text := UiText(FLanguage, 'settings.general.single_click',
     'Single-click launch');
   GeneralAutoCompleteCheck.Text := UiText(FLanguage, 'settings.general.missing_autocomplete',
     'Path autocompletion');
@@ -2378,6 +2378,7 @@ begin
     GeneralSaveSessionCheck.IsChecked := ASettings.SaveSessionOnExit;
     GeneralAltSearchCheck.IsChecked := ASettings.AltSearchEnabled;
     GeneralHistoryBox.Value := ASettings.HistoryLimit;
+    GeneralSingleClickCheck.IsChecked := ASettings.SingleClickOpen;
   finally
     FUpdatingPage := False;
   end;
@@ -2508,6 +2509,7 @@ begin
   else if Limit > 1000 then
     Limit := 1000;
   Result.HistoryLimit := Limit;
+  Result.SingleClickOpen := GeneralSingleClickCheck.IsChecked;
 end;
 
 procedure TSettingsForm.ShowLanguage(const AOptions: TLanguageOptions;

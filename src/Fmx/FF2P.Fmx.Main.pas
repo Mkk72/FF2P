@@ -847,6 +847,7 @@ end;
 procedure TWorkspaceForm.SetGeneralSettings(const ASettings: TGeneralSettings);
 begin
   FGeneralSettings := ASettings;
+  SingleClickOpen := ASettings.SingleClickOpen;
   if not FGeneralSettings.AltSearchEnabled then
     ResetAltSearch;
 end;

@@ -49,6 +49,7 @@ type
     SaveSessionOnExit: Boolean;
     AltSearchEnabled: Boolean;
     HistoryLimit: Integer;
+    SingleClickOpen: Boolean;
   end;
 
   TFtpSettings = record
@@ -1183,7 +1184,8 @@ procedure TGeneralSettingsPage.Store(const ASettings: TGeneralSettings);
 begin
   if (FSettings.SaveSessionOnExit = ASettings.SaveSessionOnExit) and
     (FSettings.AltSearchEnabled = ASettings.AltSearchEnabled) and
-    (FSettings.HistoryLimit = ASettings.HistoryLimit) then
+    (FSettings.HistoryLimit = ASettings.HistoryLimit) and
+    (FSettings.SingleClickOpen = ASettings.SingleClickOpen) then
     Exit;
   FSettings := ASettings;
   if Assigned(FOnChanged) then
@@ -1711,6 +1713,7 @@ begin
   Result.SaveSessionOnExit := True;
   Result.AltSearchEnabled := True;
   Result.HistoryLimit := 25;
+  Result.SingleClickOpen := False;
 end;
 
 function DefaultDirectoryWatchSettings: TDirectoryWatchSettings;
