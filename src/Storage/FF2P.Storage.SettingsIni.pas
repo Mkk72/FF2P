@@ -1210,6 +1210,8 @@ begin
   Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
   try
     Result.Enabled := Ini.ReadBool('DirectoryWatch', 'Enabled', Result.Enabled);
+    Result.DelayMs := EnsureRange(Ini.ReadInteger('DirectoryWatch', 'DelayMs',
+      Result.DelayMs), 50, 5000);
   finally
     Ini.Free;
   end;
@@ -1223,6 +1225,8 @@ begin
   Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
   try
     Ini.WriteBool('DirectoryWatch', 'Enabled', ASettings.Enabled);
+    Ini.WriteInteger('DirectoryWatch', 'DelayMs',
+      EnsureRange(ASettings.DelayMs, 50, 5000));
     Ini.UpdateFile;
   finally
     Ini.Free;

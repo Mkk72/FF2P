@@ -16,7 +16,8 @@ type
     FStopEvent: THandle;
   public
     destructor Destroy; override;
-    procedure Watch(const APath: string; const ACallback: TDirectoryWatchCallback);
+    procedure Watch(const APath: string; ADelayMs: Integer;
+      const ACallback: TDirectoryWatchCallback);
     procedure Stop;
   end;
 
@@ -48,7 +49,7 @@ begin
   end;
 end;
 
-procedure WatchLoop(const APath: string; const AStopEvent: THandle;
+procedure WatchLoop(const APath: string; ADelayMs: Integer; const AStopEvent: THandle;
   const ACallback: TDirectoryWatchCallback);
 var
   Flags: DWORD;
@@ -76,7 +77,12 @@ begin
         Break;
       if Wait = WAIT_OBJECT_0 + 1 then
       begin
-        Sleep(200);
+        if ADelayMs < 50 then
+          Sleep(50)
+        else if ADelayMs > 5000 then
+          Sleep(5000)
+        else
+          Sleep(ADelayMs);
         Signature := DirectorySignature(APath);
         if (not HasSignature) or (Signature <> LastSignature) then
         begin
@@ -100,7 +106,7 @@ begin
   inherited;
 end;
 
-procedure TWindowsDirectoryWatcher.Watch(const APath: string;
+procedure TWindowsDirectoryWatcher.Watch(const APath: string; ADelayMs: Integer;
   const ACallback: TDirectoryWatchCallback);
 var
   WatchPath: string;
@@ -119,7 +125,7 @@ begin
   FThread := TThread.CreateAnonymousThread(
     procedure
     begin
-      WatchLoop(WatchPath, StopEvent, WatchCallback);
+      WatchLoop(WatchPath, ADelayMs, StopEvent, WatchCallback);
     end);
   FThread.FreeOnTerminate := False;
   FThread.Start;

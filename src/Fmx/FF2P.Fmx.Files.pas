@@ -252,6 +252,7 @@ procedure DrawFileWarningIcon(const ACanvas: TCanvas; const ABounds: TRectF;
 
 var
   DirectoryWatchEnabled: Boolean = True;
+  DirectoryWatchDelayMs: Integer = 200;
 
 implementation
 
@@ -567,7 +568,7 @@ begin
     Exit;
   if not Assigned(FDirectoryWatch) then
     FDirectoryWatch := TWindowsDirectoryWatcher.Create;
-  FDirectoryWatch.Watch(APath,
+  FDirectoryWatch.Watch(APath, DirectoryWatchDelayMs,
     procedure
     begin
       TThread.Queue(nil,

@@ -58,6 +58,7 @@ type
 
   TDirectoryWatchSettings = record
     Enabled: Boolean;
+    DelayMs: Integer;
   end;
 
   TArchiveSettingsKind = (askZip, askSevenZip);
@@ -1382,7 +1383,8 @@ end;
 procedure TDirectoryWatchSettingsPage.Store(
   const ASettings: TDirectoryWatchSettings);
 begin
-  if FSettings.Enabled = ASettings.Enabled then
+  if (FSettings.Enabled = ASettings.Enabled) and
+    (FSettings.DelayMs = ASettings.DelayMs) then
     Exit;
   FSettings := ASettings;
   if Assigned(FOnChanged) then
@@ -1714,6 +1716,7 @@ end;
 function DefaultDirectoryWatchSettings: TDirectoryWatchSettings;
 begin
   Result.Enabled := True;
+  Result.DelayMs := 200;
 end;
 
 function DefaultFtpSettings: TFtpSettings;

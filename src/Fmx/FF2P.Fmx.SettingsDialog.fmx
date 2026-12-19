@@ -2334,12 +2334,21 @@ object SettingsForm: TSettingsForm
                 Text = 'Show refresh notification'
                 Enabled = False
               end
-              object AutoRefreshDelayCheck: TCheckBox
+              object AutoRefreshDelayLabel: TLabel
                 Align = Top
                 Size.Height = 24.000000000000000000
                 Size.PlatformDefault = False
-                Text = 'Refresh delay'
-                Enabled = False
+                Text = 'Refresh delay (ms)'
+              end
+              object AutoRefreshDelayBox: TNumberBox
+                Align = Top
+                Size.Width = 140.000000000000000000
+                Size.Height = 28.000000000000000000
+                Size.PlatformDefault = False
+                Min = 50
+                Max = 5000
+                ValueType = Integer
+                OnChange = DirectoryWatchChange
               end
               object AutoRefreshMissingHint: TLabel
                 Align = Top

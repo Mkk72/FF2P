@@ -250,7 +250,8 @@ type
     AutoRefreshMissingDivider: TRectangle;
     AutoRefreshNetworkCheck: TCheckBox;
     AutoRefreshNotificationCheck: TCheckBox;
-    AutoRefreshDelayCheck: TCheckBox;
+    AutoRefreshDelayLabel: TLabel;
+    AutoRefreshDelayBox: TNumberBox;
     AutoRefreshMissingHint: TLabel;
     FtpPage: TLayout;
     FtpGroup: TLabel;
@@ -902,8 +903,8 @@ begin
     'Watch network drives');
   AutoRefreshNotificationCheck.Text := UiText(FLanguage, 'settings.auto_refresh.missing_notification',
     'Show refresh notification');
-  AutoRefreshDelayCheck.Text := UiText(FLanguage, 'settings.auto_refresh.missing_delay',
-    'Refresh delay');
+  AutoRefreshDelayLabel.Text := UiText(FLanguage,
+    'settings.auto_refresh.delay_label', 'Refresh delay (ms)');
   AutoRefreshMissingHint.Text := UiText(FLanguage, 'settings.auto_refresh.missing_hint',
     'These options will appear with the feature.');
   ZipGroup.Text := UiText(FLanguage, 'settings.group.zip', 'ZIP archiver');
@@ -2449,6 +2450,7 @@ begin
   FUpdatingPage := True;
   try
     AutoRefreshEnabledCheck.IsChecked := ASettings.Enabled;
+    AutoRefreshDelayBox.Value := ASettings.DelayMs;
   finally
     FUpdatingPage := False;
   end;
@@ -2458,6 +2460,7 @@ function TSettingsForm.SelectedDirectoryWatch: TDirectoryWatchSettings;
 begin
   Result := DefaultDirectoryWatchSettings;
   Result.Enabled := AutoRefreshEnabledCheck.IsChecked;
+  Result.DelayMs := Round(AutoRefreshDelayBox.Value);
 end;
 
 procedure TSettingsForm.ShowArchiveSettings(const ASettings: TArchiveSettings;
