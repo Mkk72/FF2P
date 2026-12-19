@@ -2225,12 +2225,21 @@ object SettingsForm: TSettingsForm
                 Text = 'Icons and font in the history list'
                 Enabled = False
               end
-              object DirectoryHistoryWidthCheck: TCheckBox
+              object DirectoryHistoryWidthLabel: TLabel
                 Align = Top
                 Size.Height = 24.000000000000000000
                 Size.PlatformDefault = False
-                Text = 'History list width'
-                Enabled = False
+                Text = 'History list width (px)'
+              end
+              object DirectoryHistoryWidthBox: TNumberBox
+                Align = Top
+                Size.Width = 140.000000000000000000
+                Size.Height = 28.000000000000000000
+                Size.PlatformDefault = False
+                Min = 0
+                Max = 1200
+                ValueType = Integer
+                OnChange = DirectoryHistoryChange
               end
               object DirectoryHistoryStorageCheck: TCheckBox
                 Align = Top

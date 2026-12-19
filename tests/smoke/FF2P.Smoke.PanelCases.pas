@@ -2261,10 +2261,12 @@ begin
     'directory history page shows the default recent limit');
   Next := Initial;
   Next.RecentLimit := 10;
+  Next.PopupWidth := 500;
   View.Next := Next;
   Page.Changed;
-  Check((Changes = 1) and (Applied.RecentLimit = 10),
-    'directory history page applies the recent limit');
+  Check((Changes = 1) and (Applied.RecentLimit = 10) and
+    (Applied.PopupWidth = 500),
+    'directory history page applies the recent limit and popup width');
   Page.Reset;
   Check((Changes = 2) and
     (View.Shown.RecentLimit = DefaultDirectoryHistoryLimit),
@@ -2274,7 +2276,7 @@ begin
     FileName := TPath.Combine(Root, 'ff2p.ini');
     SaveDirectoryHistorySettings(FileName, Next);
     Loaded := LoadDirectoryHistorySettings(FileName);
-    Check(Loaded.RecentLimit = 10,
+    Check((Loaded.RecentLimit = 10) and (Loaded.PopupWidth = 500),
       'directory history settings round-trip through ff2p.ini');
   finally
     RemoveSmokeRoot(Root);

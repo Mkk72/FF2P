@@ -868,7 +868,10 @@ begin
   FDirectoryHistory := ASettings;
   if Assigned(FHost) then
     for Frame in FHost.FileFrames do
+    begin
       Frame.SetAddressHistoryLimit(FDirectoryHistory.RecentLimit);
+      Frame.SetAddressHistoryWidth(FDirectoryHistory.PopupWidth);
+    end;
 end;
 
 procedure TWorkspaceForm.SetDirectoryWatchSettings(

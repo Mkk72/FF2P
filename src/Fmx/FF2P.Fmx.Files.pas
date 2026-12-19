@@ -179,6 +179,7 @@ type
     FDirectoryWatch: TWindowsDirectoryWatcher;
     FAddressHistory: TStringList;
     FAddressHistoryLimit: Integer;
+    FAddressHistoryWidth: Integer;
     FAddressHistoryList: TPathHistoryListFrame;
     FOnOpenPlace: TPlaceChosenEvent;
     FOnPermissions: TFilePermissionsEvent;
@@ -220,6 +221,7 @@ type
     procedure Attach(APresenter: TFilePanelPresenter);
     procedure ConfigureFileActions(const AActions: IActionDispatcher; const APanelId, AClipboardCaption: string);
     procedure SetAddressHistoryLimit(ALimit: Integer);
+    procedure SetAddressHistoryWidth(AWidth: Integer);
     procedure ApplyDirectoryWatch;
     procedure ApplyLanguage(const ALanguage: IUiLanguage);
     procedure ApplyContextMenuItem(AItem: TMenuItem; const ALanguage: IUiLanguage);
@@ -294,6 +296,7 @@ begin
   FCursor := -1;
   FAddressHistory := TStringList.Create;
   FAddressHistoryLimit := DefaultDirectoryHistoryLimit;
+  FAddressHistoryWidth := DefaultDirectoryHistoryWidth;
   FRightHold := TRightHoldDetector.Create(1000, 4);
   FSettings := DefaultFileViewSettings;
   FDetailedNameWidth := NameColumn.Width;
@@ -427,6 +430,18 @@ begin
       FAddressHistory.Delete(FAddressHistory.Count - 1);
 end;
 
+procedure TFilePanelFrame.SetAddressHistoryWidth(AWidth: Integer);
+begin
+  if AWidth <= 0 then
+    FAddressHistoryWidth := 0
+  else if AWidth < MinDirectoryHistoryWidth then
+    AWidth := MinDirectoryHistoryWidth
+  else if AWidth > MaxDirectoryHistoryWidth then
+    AWidth := MaxDirectoryHistoryWidth;
+  if AWidth > 0 then
+    FAddressHistoryWidth := AWidth;
+end;
+
 procedure TFilePanelFrame.ShowHistoryList;
 var
   Dialog: TPathHistoryForm;
@@ -480,6 +495,7 @@ var
   List: TPathHistoryListFrame;
   Items: TArray<string>;
   Index: Integer;
+  PopupWidth: Single;
 begin
   if (not Assigned(FAddressHistory)) or (FAddressHistory.Count = 0) or
     (not Assigned(FPresenter)) then
@@ -495,7 +511,11 @@ begin
   List := EnsureAddressHistoryList;
   List.Attach(Items, FLastShownPath);
   AddressHistoryPopup.PlacementTarget := AddressScroll;
-  AddressHistoryPopup.PopupFormSize := TSizeF.Create(AddressScroll.Width,
+  if FAddressHistoryWidth > 0 then
+    PopupWidth := FAddressHistoryWidth
+  else
+    PopupWidth := AddressScroll.Width;
+  AddressHistoryPopup.PopupFormSize := TSizeF.Create(PopupWidth,
     PathHistoryPopupHeight(Length(Items)));
   AddressHistoryPopup.IsOpen := True;
   List.HistoryList.SetFocus;

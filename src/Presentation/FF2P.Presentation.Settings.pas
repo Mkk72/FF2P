@@ -1346,7 +1346,8 @@ end;
 procedure TDirectoryHistorySettingsPage.Store(
   const ASettings: TDirectoryHistorySettings);
 begin
-  if FSettings.RecentLimit = ASettings.RecentLimit then
+  if (FSettings.RecentLimit = ASettings.RecentLimit) and
+    (FSettings.PopupWidth = ASettings.PopupWidth) then
     Exit;
   FSettings := ASettings;
   if Assigned(FOnChanged) then

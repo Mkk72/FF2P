@@ -237,7 +237,8 @@ type
     DirectoryHistoryMissingDivider: TRectangle;
     DirectoryHistoryFrequentCheck: TCheckBox;
     DirectoryHistoryIconsCheck: TCheckBox;
-    DirectoryHistoryWidthCheck: TCheckBox;
+    DirectoryHistoryWidthLabel: TLabel;
+    DirectoryHistoryWidthBox: TNumberBox;
     DirectoryHistoryStorageCheck: TCheckBox;
     DirectoryHistoryScrollCheck: TCheckBox;
     DirectoryHistoryMissingHint: TLabel;
@@ -884,8 +885,8 @@ begin
     'Frequent directories limit');
   DirectoryHistoryIconsCheck.Text := UiText(FLanguage, 'settings.directory_history.missing_icons',
     'Icons and font in the history list');
-  DirectoryHistoryWidthCheck.Text := UiText(FLanguage, 'settings.directory_history.missing_width',
-    'History list width');
+  DirectoryHistoryWidthLabel.Text := UiText(FLanguage,
+    'settings.directory_history.width', 'History list width (px, 0 = auto)');
   DirectoryHistoryStorageCheck.Text := UiText(FLanguage, 'settings.directory_history.missing_storage',
     'History storage location');
   DirectoryHistoryScrollCheck.Text := UiText(FLanguage, 'settings.directory_history.missing_scroll',
@@ -2437,6 +2438,7 @@ begin
   FUpdatingPage := True;
   try
     DirectoryHistoryBox.Value := ASettings.RecentLimit;
+    DirectoryHistoryWidthBox.Value := ASettings.PopupWidth;
   finally
     FUpdatingPage := False;
   end;
@@ -2446,6 +2448,7 @@ function TSettingsForm.SelectedDirectoryHistory: TDirectoryHistorySettings;
 begin
   Result := DefaultDirectoryHistorySettings;
   Result.RecentLimit := Round(DirectoryHistoryBox.Value);
+  Result.PopupWidth := Round(DirectoryHistoryWidthBox.Value);
 end;
 
 procedure TSettingsForm.ShowDirectoryWatch(const ASettings: TDirectoryWatchSettings);

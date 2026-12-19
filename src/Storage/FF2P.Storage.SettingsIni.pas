@@ -1188,6 +1188,8 @@ begin
   try
     Result.RecentLimit := EnsureRange(Ini.ReadInteger('Navigation', 'RecentLimit',
       Result.RecentLimit), MinDirectoryHistoryLimit, MaxDirectoryHistoryLimit);
+    Result.PopupWidth := EnsureRange(Ini.ReadInteger('Navigation', 'PopupWidth',
+      Result.PopupWidth), 0, MaxDirectoryHistoryWidth);
   finally
     Ini.Free;
   end;
@@ -1203,6 +1205,9 @@ begin
     Ini.WriteInteger('Navigation', 'RecentLimit',
       EnsureRange(ASettings.RecentLimit, MinDirectoryHistoryLimit,
         MaxDirectoryHistoryLimit));
+    Ini.WriteInteger('Navigation', 'PopupWidth',
+      EnsureRange(ASettings.PopupWidth, 0,
+        MaxDirectoryHistoryWidth));
     Ini.UpdateFile;
   finally
     Ini.Free;
