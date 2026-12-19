@@ -24,6 +24,8 @@ procedure SetCurrentUiFonts(const ASettings: TUiFontSettings);
 function GetCurrentUiFonts: TUiFontSettings;
 procedure ApplyMainWindowFont(ARoot: TFmxObject);
 procedure ApplyDialogFont(AForm: TCommonCustomForm);
+procedure ApplyDialogGeometry(AForm: TCommonCustomForm;
+  const AFonts: TUiFontSettings);
 procedure ApplyDialogFontsToOpenForms(AMainForm: TCommonCustomForm);
 procedure ApplyGridFont(AGrid: TStringGrid; const ASpec: TFontSpec);
 procedure ApplyFontToControlTree(ARoot: TFmxObject; const ASpec: TFontSpec;
@@ -250,6 +252,40 @@ begin
     DialogFont.Size := Round(DialogFont.Size * Scale);
   end;
   ApplyFontTree(AForm, DialogFont, True);
+  ApplyDialogGeometry(AForm, Fonts);
+end;
+
+procedure ApplyDialogGeometry(AForm: TCommonCustomForm;
+  const AFonts: TUiFontSettings);
+var
+  TargetScale, PreviousScale: Single;
+  TagValue: NativeInt;
+begin
+  if not Assigned(AForm) or (AForm.ClientWidth <= 0) or (AForm.ClientHeight <= 0) then
+    Exit;
+  if AFonts.FitDialogs then
+  begin
+    TargetScale := AFonts.Dialog.Size;
+    if AFonts.UseDpi and (AFonts.Dpi > 0) then
+      TargetScale := TargetScale * AFonts.Dpi / 96.0;
+    TargetScale := TargetScale / 8.0;
+  end
+  else
+    TargetScale := 1.0;
+  if TargetScale < 0.5 then
+    TargetScale := 0.5
+  else if TargetScale > 4.0 then
+    TargetScale := 4.0;
+  TagValue := AForm.Tag;
+  if (TagValue >= 100) and (TagValue <= 10000) then
+    PreviousScale := TagValue / 1000.0
+  else
+    PreviousScale := 1.0;
+  if Abs(TargetScale - PreviousScale) < 0.001 then
+    Exit;
+  AForm.ClientWidth := Max(1, Round(AForm.ClientWidth / PreviousScale * TargetScale));
+  AForm.ClientHeight := Max(1, Round(AForm.ClientHeight / PreviousScale * TargetScale));
+  AForm.Tag := Round(TargetScale * 1000);
 end;
 
 procedure ApplyDialogFontsToOpenForms(AMainForm: TCommonCustomForm);
