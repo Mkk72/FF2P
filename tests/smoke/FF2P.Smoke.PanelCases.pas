@@ -2151,13 +2151,14 @@ begin
   Next.SingleInstance := True;
   Next.AutoCompletePath := False;
   Next.NtfsTimeCorrection := True;
+  Next.MinimizeToTray := True;
   View.Next := Next;
   Page.Changed;
   Check((Changes = 1) and not Applied.SaveSessionOnExit and
     not Applied.AltSearchEnabled and (Applied.HistoryLimit = 10) and
     Applied.SingleClickOpen and Applied.DriveRootOnChange and
     Applied.SingleInstance and not Applied.AutoCompletePath and
-    Applied.NtfsTimeCorrection,
+    Applied.NtfsTimeCorrection and Applied.MinimizeToTray,
     'general page applies all options through the callback');
   Page.Reset;
   Check((Changes = 2) and View.Shown.SaveSessionOnExit and
@@ -2172,7 +2173,8 @@ begin
     Check(not Loaded.SaveSessionOnExit and not Loaded.AltSearchEnabled and
       (Loaded.HistoryLimit = 2) and Loaded.SingleClickOpen and
       Loaded.DriveRootOnChange and Loaded.SingleInstance and
-      not Loaded.AutoCompletePath and Loaded.NtfsTimeCorrection,
+      not Loaded.AutoCompletePath and Loaded.NtfsTimeCorrection and
+      Loaded.MinimizeToTray,
       'general settings round-trip through ff2p.ini');
     History := TCommandLineHistoryIni.Create(FileName);
     History.Remember('one');

@@ -821,7 +821,7 @@ begin
     'Other Total Commander options');
   GeneralMultiInstanceCheck.Text := UiText(FLanguage, 'settings.general.single_instance',
     'Prevent multiple instances');
-  GeneralTrayCheck.Text := UiText(FLanguage, 'settings.general.missing_tray',
+  GeneralTrayCheck.Text := UiText(FLanguage, 'settings.general.tray',
     'Minimize to tray');
   GeneralDriveRootCheck.Text := UiText(FLanguage, 'settings.general.drive_root',
     'Go to drive root on drive change');
@@ -2389,6 +2389,7 @@ begin
     GeneralMultiInstanceCheck.IsChecked := ASettings.SingleInstance;
     GeneralAutoCompleteCheck.IsChecked := ASettings.AutoCompletePath;
     GeneralNtfsCheck.IsChecked := ASettings.NtfsTimeCorrection;
+    GeneralTrayCheck.IsChecked := ASettings.MinimizeToTray;
   finally
     FUpdatingPage := False;
   end;
@@ -2530,6 +2531,7 @@ begin
   Result.SingleInstance := GeneralMultiInstanceCheck.IsChecked;
   Result.AutoCompletePath := GeneralAutoCompleteCheck.IsChecked;
   Result.NtfsTimeCorrection := GeneralNtfsCheck.IsChecked;
+  Result.MinimizeToTray := GeneralTrayCheck.IsChecked;
 end;
 
 procedure TSettingsForm.ShowLanguage(const AOptions: TLanguageOptions;

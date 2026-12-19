@@ -1156,6 +1156,8 @@ begin
       Result.AutoCompletePath);
     Result.NtfsTimeCorrection := Ini.ReadBool('General', 'NtfsTimeCorrection',
       Result.NtfsTimeCorrection);
+    Result.MinimizeToTray := Ini.ReadBool('General', 'MinimizeToTray',
+      Result.MinimizeToTray);
   finally
     Ini.Free;
   end;
@@ -1176,6 +1178,7 @@ begin
     Ini.WriteBool('General', 'AutoCompletePath', ASettings.AutoCompletePath);
     Ini.WriteBool('General', 'NtfsTimeCorrection',
       ASettings.NtfsTimeCorrection);
+    Ini.WriteBool('General', 'MinimizeToTray', ASettings.MinimizeToTray);
     Ini.WriteInteger(SharedHistorySection, 'Limit',
       EnsureRange(ASettings.HistoryLimit, 0, 1000));
     Ini.UpdateFile;

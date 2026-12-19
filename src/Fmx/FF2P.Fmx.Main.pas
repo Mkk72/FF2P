@@ -100,6 +100,8 @@ type
     FMenuLanguage: IUiLanguage;
     FSkinDirectory, FSettingsDirectory: string;
     FAltSearchWindow: NativeUInt;
+    FTrayWindow: NativeUInt;
+    FTrayIconAdded: Boolean;
     FModifierHook: TModifierShortcutHook;
     FSyncBrowsing: Boolean;
     FSyncFrames: TArray<TFilePanelFrame>;
@@ -125,6 +127,10 @@ type
     FBars: TWorkspaceBars;
     FCommandBarHeight: Single;
     procedure ApplyTheme;
+    procedure AddTrayIcon;
+    procedure RemoveTrayIcon;
+    procedure HideToTray;
+    procedure RestoreFromTray;
     procedure ApplyBookmarkMenuSettings;
     procedure ApplyWorkspaceBars;
     procedure UpdateBottomCommandLayout;
@@ -257,6 +263,64 @@ uses
 
 {$R *.fmx}
 
+type
+  TFF2PTrayIconData = record
+    cbSize: DWORD;
+    hWnd: HWND;
+    uID: UINT;
+    uFlags: UINT;
+    uCallbackMessage: UINT;
+    hIcon: HICON;
+    szTip: array[0..127] of WideChar;
+    dwState, dwStateMask: DWORD;
+    szInfo: array[0..255] of WideChar;
+    uVersion: UINT;
+    szInfoTitle: array[0..63] of WideChar;
+    dwInfoFlags: DWORD;
+    guidItem: TGUID;
+    hBalloonIcon: HICON;
+  end;
+
+const
+  TrayNIM_ADD = 0;
+  TrayNIM_DELETE = 2;
+  TrayNIF_MESSAGE = 1;
+  TrayNIF_ICON = 2;
+  TrayNIF_TIP = 4;
+
+var
+  TrayMessage: UINT = 0;
+  MinimizeToTrayEnabled: Boolean = False;
+
+function ShellNotifyIconW(AMessage: DWORD; AData: Pointer): BOOL; stdcall;
+  external 'shell32.dll' name 'Shell_NotifyIconW';
+
+function WorkspaceTray(AWindow: HWND; AMessage: UINT; AKey: WPARAM;
+  AKeyData: LPARAM; AId: UINT_PTR; AReference: DWORD_PTR): LRESULT; stdcall;
+var
+  Form: TWorkspaceForm;
+begin
+  Form := TWorkspaceForm(AReference);
+  if (AMessage = WM_SIZE) and (AKey = SIZE_MINIMIZED) and
+    MinimizeToTrayEnabled then
+  begin
+    Form.HideToTray;
+    Exit(0);
+  end;
+  if (AMessage = TrayMessage) and (AKey = 1) and
+    ((AKeyData = WM_LBUTTONUP) or (AKeyData = WM_LBUTTONDBLCLK)) then
+  begin
+    Form.RestoreFromTray;
+    Exit(0);
+  end;
+  if AMessage = WM_NCDESTROY then
+  begin
+    RemoveWindowSubclass(AWindow, WorkspaceTray, AId);
+    Form.FTrayWindow := 0;
+  end;
+  Result := DefSubclassProc(AWindow, AMessage, AKey, AKeyData);
+end;
+
 function WorkspaceAltSearch(AWindow: HWND; AMessage: UINT; AKey: WPARAM;
   AKeyData: LPARAM; AId: UINT_PTR; AReference: DWORD_PTR): LRESULT; stdcall;
 var
@@ -317,6 +381,11 @@ begin
   Window := WindowHandleToPlatform(Handle).Wnd;
   if SetWindowSubclass(Window, WorkspaceAltSearch, UINT_PTR(Self), DWORD_PTR(Self)) then
     FAltSearchWindow := Window;
+  if TrayMessage = 0 then
+    TrayMessage := RegisterWindowMessageW('FF2P_TrayIcon');
+  if SetWindowSubclass(Window, WorkspaceTray, UINT_PTR(Self) + 1,
+    DWORD_PTR(Self)) then
+    FTrayWindow := Window;
   FreeAndNil(FModifierHook);
   FModifierHook := TModifierShortcutHook.Create(Window, HandleModifierShortcut);
 end;
@@ -327,6 +396,12 @@ begin
     CommandLineEdit.CloseDropDown;
   if FAltSearchWindow <> 0 then
     RemoveWindowSubclass(FAltSearchWindow, WorkspaceAltSearch, UIntPtr(Self));
+  if FTrayWindow <> 0 then
+  begin
+    RemoveTrayIcon;
+    RemoveWindowSubclass(FTrayWindow, WorkspaceTray, UIntPtr(Self) + 1);
+    FTrayWindow := 0;
+  end;
   FreeAndNil(FModifierHook);
   FileProgressTimer.Enabled := False;
   FCommandBar.Free;
@@ -335,6 +410,56 @@ begin
   FPresenter.Free;
   FHost.Free;
   inherited;
+end;
+
+procedure TWorkspaceForm.AddTrayIcon;
+var
+  Data: TFF2PTrayIconData;
+begin
+  if FTrayIconAdded then
+    Exit;
+  FillChar(Data, SizeOf(Data), 0);
+  Data.cbSize := SizeOf(Data);
+  Data.hWnd := WindowHandleToPlatform(Handle).Wnd;
+  Data.uID := 1;
+  Data.uFlags := TrayNIF_MESSAGE or TrayNIF_ICON or TrayNIF_TIP;
+  Data.uCallbackMessage := TrayMessage;
+  Data.hIcon := LoadIcon(0, IDI_APPLICATION);
+  Move(PWideChar('FF2P')^, Data.szTip[0], 5 * SizeOf(WideChar));
+  FTrayIconAdded := ShellNotifyIconW(TrayNIM_ADD, @Data);
+end;
+
+procedure TWorkspaceForm.RemoveTrayIcon;
+var
+  Data: TFF2PTrayIconData;
+begin
+  if not FTrayIconAdded then
+    Exit;
+  FillChar(Data, SizeOf(Data), 0);
+  Data.cbSize := SizeOf(Data);
+  Data.hWnd := WindowHandleToPlatform(Handle).Wnd;
+  Data.uID := 1;
+  ShellNotifyIconW(TrayNIM_DELETE, @Data);
+  FTrayIconAdded := False;
+end;
+
+procedure TWorkspaceForm.HideToTray;
+begin
+  if not MinimizeToTrayEnabled then
+    Exit;
+  AddTrayIcon;
+  ShowWindow(WindowHandleToPlatform(Handle).Wnd, SW_HIDE);
+end;
+
+procedure TWorkspaceForm.RestoreFromTray;
+var
+  Window: HWND;
+begin
+  Window := WindowHandleToPlatform(Handle).Wnd;
+  RemoveTrayIcon;
+  ShowWindow(Window, SW_SHOW);
+  ShowWindow(Window, SW_RESTORE);
+  SetForegroundWindow(Window);
 end;
 
 procedure TWorkspaceForm.ApplyTheme;
@@ -851,6 +976,9 @@ begin
   DriveChangeToRoot := ASettings.DriveRootOnChange;
   AddressAutoCompleteEnabled := ASettings.AutoCompletePath;
   NtfsTimeCorrection := ASettings.NtfsTimeCorrection;
+  MinimizeToTrayEnabled := ASettings.MinimizeToTray;
+  if not MinimizeToTrayEnabled and FTrayIconAdded then
+    RestoreFromTray;
   if not FGeneralSettings.AltSearchEnabled then
     ResetAltSearch;
 end;

@@ -1919,7 +1919,7 @@ object SettingsForm: TSettingsForm
                 Size.Height = 24.000000000000000000
                 Size.PlatformDefault = False
                 Text = 'Minimize to tray'
-                Enabled = False
+                OnChange = GeneralChange
               end
               object GeneralDriveRootCheck: TCheckBox
                 Align = Top
