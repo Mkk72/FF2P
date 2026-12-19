@@ -14,6 +14,11 @@ uses
 type
   TPluginKind = (pkWCX, pkWDX, pkWFX, pkWLX);
 
+  IPluginRequestUI = interface
+    function Request(APluginNr, ARequestType: Integer; const ATitle, AText: string;
+      out AValue: string): Boolean;
+  end;
+
   TWDXField = record
     Index: Integer;
     Name, Units: string;
@@ -193,6 +198,7 @@ function ParseWFXPath(const APath: string;
   out APluginName, ARemotePath: string): Boolean;
 procedure RegisterGlobalPluginHost(const AHost: TPluginHost);
 function GlobalPluginHost: TPluginHost;
+procedure RegisterPluginRequestUI(const AUI: IPluginRequestUI);
 
 implementation
 
@@ -206,6 +212,7 @@ uses
 
 var
   GlobalHost: TPluginHost;
+  GlobalRequestUI: IPluginRequestUI;
 
 function ContinueProcess(FileName: PWideChar; Size: Longint): Longint; stdcall;
 begin
@@ -788,8 +795,36 @@ end;
 
 function WFXRequest(PluginNr, RequestType: Integer; CustomTitle, CustomText,
   ReturnedText: PWideChar; MaxLen: Integer): BOOL; stdcall;
+var
+  Title, Text, Value: string;
+  UI: IPluginRequestUI;
+  Accepted: Boolean;
 begin
   Result := False;
+  UI := GlobalRequestUI;
+  if not Assigned(UI) then
+    Exit;
+  if CustomTitle <> nil then
+    Title := string(CustomTitle)
+  else
+    Title := '';
+  if CustomText <> nil then
+    Text := string(CustomText)
+  else
+    Text := '';
+  Value := '';
+  Accepted := False;
+  if TThread.CurrentThread.ThreadID = MainThreadID then
+    Accepted := UI.Request(PluginNr, RequestType, Title, Text, Value)
+  else
+    TThread.Synchronize(nil,
+      procedure
+      begin
+        Accepted := UI.Request(PluginNr, RequestType, Title, Text, Value);
+      end);
+  Result := Accepted;
+  if Result and (ReturnedText <> nil) and (MaxLen > 0) then
+    StrPLCopy(ReturnedText, Value, MaxLen);
 end;
 
 constructor TWFXPlugin.Create(const AName, AFileName: string);
@@ -925,6 +960,11 @@ end;
 procedure RegisterGlobalPluginHost(const AHost: TPluginHost);
 begin
   GlobalHost := AHost;
+end;
+
+procedure RegisterPluginRequestUI(const AUI: IPluginRequestUI);
+begin
+  GlobalRequestUI := AUI;
 end;
 
 function GlobalPluginHost: TPluginHost;

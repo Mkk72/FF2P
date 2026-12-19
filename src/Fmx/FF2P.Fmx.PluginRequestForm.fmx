@@ -1,0 +1,42 @@
+object PluginRequestForm: TPluginRequestForm
+  Left = 0
+  Top = 0
+  Caption = 'Plugin request'
+  ClientWidth = 480
+  ClientHeight = 190
+  Position = ScreenCenter
+  FormFactor.Width = 320
+  FormFactor.Height = 480
+  FormFactor.Devices = [Desktop]
+  DesignerMasterStyle = 0
+  object RequestLabel: TLabel
+    Align = Top
+    Size.Height = 58.000000000000000000
+    Size.PlatformDefault = False
+    TextSettings.WordWrap = True
+    Text = 'Plugin request'
+  end
+  object RequestEdit: TEdit
+    Align = Top
+    Size.Height = 28.000000000000000000
+    Size.PlatformDefault = False
+  end
+  object OkButton: TButton
+    Position.X = 8.000000000000000000
+    Position.Y = 112.000000000000000000
+    Size.Width = 90.000000000000000000
+    Size.Height = 30.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'OK'
+    ModalResult = 1
+  end
+  object CancelButton: TButton
+    Position.X = 110.000000000000000000
+    Position.Y = 112.000000000000000000
+    Size.Width = 90.000000000000000000
+    Size.Height = 30.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Cancel'
+    ModalResult = 2
+  end
+end

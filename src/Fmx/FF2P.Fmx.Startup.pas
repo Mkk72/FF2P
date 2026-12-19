@@ -101,6 +101,7 @@ uses
   FF2P.Fmx.SearchDialog,
   FF2P.Fmx.ViewerForm,
   FF2P.Fmx.PluginViewerForm,
+  FF2P.Fmx.PluginRequestForm,
   FF2P.Fmx.Main,
   FF2P.Fmx.QueuePanel,
   FF2P.Fmx.Smoke,
@@ -874,6 +875,7 @@ begin
   PluginHost := TPluginHost.Create(ExtractFilePath(ParamStr(0)));
   PluginHost.Discover;
   RegisterGlobalPluginHost(PluginHost);
+  RegisterPluginRequestUI(TPluginRequestUI.Create);
   for ArchiveExtension in PluginHost.ArchiveExtensions do
     RegisterArchiveExtension(ArchiveExtension);
   ArchiveCatalog := TPluginArchiveCatalog.Create(PluginHost, ArchiveCatalog);

@@ -114,6 +114,7 @@ uses
   FF2P.Fmx.ViewSettingsDialog in 'src\Fmx\FF2P.Fmx.ViewSettingsDialog.pas' {ViewSettingsForm},
   FF2P.Fmx.ViewerForm in 'src\Fmx\FF2P.Fmx.ViewerForm.pas' {ViewerForm: TForm},
   FF2P.Fmx.PluginViewerForm in 'src\Fmx\FF2P.Fmx.PluginViewerForm.pas' {PluginViewerForm: TForm},
+  FF2P.Fmx.PluginRequestForm in 'src\Fmx\FF2P.Fmx.PluginRequestForm.pas' {PluginRequestForm: TForm},
   FF2P.Fmx.ViewerSearchForm in 'src\Fmx\FF2P.Fmx.ViewerSearchForm.pas' {ViewerSearchForm: TForm},
   FF2P.Fmx.SettingsDialog in 'src\Fmx\FF2P.Fmx.SettingsDialog.pas' {SettingsForm},
   FF2P.Fmx.AppFonts in 'src\Fmx\FF2P.Fmx.AppFonts.pas',
