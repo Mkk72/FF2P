@@ -828,8 +828,8 @@ begin
     'Single-click launch');
   GeneralAutoCompleteCheck.Text := UiText(FLanguage, 'settings.general.autocomplete',
     'Path autocompletion');
-  GeneralNtfsCheck.Text := UiText(FLanguage, 'settings.general.missing_ntfs',
-    'NTFS time correction');
+  GeneralNtfsCheck.Text := UiText(FLanguage, 'settings.general.ntfs',
+    'NTFS time correction (ignore 1 hour)');
   GeneralMissingHint.Text := UiText(FLanguage, 'settings.general.missing_hint',
     'These options will appear with the feature.');
   ViewerEditorGroup.Text := UiText(FLanguage, 'settings.group.viewer_editor',
@@ -2383,6 +2383,7 @@ begin
     GeneralDriveRootCheck.IsChecked := ASettings.DriveRootOnChange;
     GeneralMultiInstanceCheck.IsChecked := ASettings.SingleInstance;
     GeneralAutoCompleteCheck.IsChecked := ASettings.AutoCompletePath;
+    GeneralNtfsCheck.IsChecked := ASettings.NtfsTimeCorrection;
   finally
     FUpdatingPage := False;
   end;
@@ -2523,6 +2524,7 @@ begin
   Result.DriveRootOnChange := GeneralDriveRootCheck.IsChecked;
   Result.SingleInstance := GeneralMultiInstanceCheck.IsChecked;
   Result.AutoCompletePath := GeneralAutoCompleteCheck.IsChecked;
+  Result.NtfsTimeCorrection := GeneralNtfsCheck.IsChecked;
 end;
 
 procedure TSettingsForm.ShowLanguage(const AOptions: TLanguageOptions;

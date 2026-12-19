@@ -24,10 +24,23 @@ type
 function CompareFilePanels(const ALeft, ARight: TArray<TFileEntry>):
   TFileCompareResult;
 
+var
+  NtfsTimeCorrection: Boolean = False;
+
 implementation
 
 uses
   System.DateUtils;
+
+function CompareDatesDiffer(const ALeft, ARight: TDateTime): Boolean;
+var
+  Difference: Double;
+begin
+  Difference := Abs(ALeft - ARight);
+  Result := Difference > 1 / 86400;
+  if Result and NtfsTimeCorrection then
+    Result := Abs(Difference - 1 / 24) > 1 / 86400;
+end;
 
 function CompareFilePanels(const ALeft, ARight: TArray<TFileEntry>):
   TFileCompareResult;
@@ -74,7 +87,8 @@ var
     begin
       NewItem.SizeDiffers := (not ALeftEntry.IsDirectory) and
         (not ARightEntry.IsDirectory) and (ALeftEntry.SizeBytes <> ARightEntry.SizeBytes);
-      SameDate := Abs(ALeftEntry.ModifiedAt - ARightEntry.ModifiedAt) <= 1 / 86400;
+      SameDate := not CompareDatesDiffer(ALeftEntry.ModifiedAt,
+        ARightEntry.ModifiedAt);
       NewItem.DateDiffers := (not ALeftEntry.IsDirectory) and
         (not ARightEntry.IsDirectory) and not SameDate;
     end;
@@ -110,7 +124,8 @@ begin
         if (LeftEntry.IsDirectory <> RightEntry.IsDirectory) or
           ((not LeftEntry.IsDirectory) and
             ((LeftEntry.SizeBytes <> RightEntry.SizeBytes) or
-             (Abs(LeftEntry.ModifiedAt - RightEntry.ModifiedAt) > 1 / 86400))) then
+             CompareDatesDiffer(LeftEntry.ModifiedAt,
+               RightEntry.ModifiedAt))) then
         begin
           AddItem(True, True, LeftEntry, RightEntry);
           Inc(Result.DifferentCount);

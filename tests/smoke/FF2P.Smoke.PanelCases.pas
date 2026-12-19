@@ -2149,12 +2149,14 @@ begin
   Next.DriveRootOnChange := True;
   Next.SingleInstance := True;
   Next.AutoCompletePath := False;
+  Next.NtfsTimeCorrection := True;
   View.Next := Next;
   Page.Changed;
   Check((Changes = 1) and not Applied.SaveSessionOnExit and
     not Applied.AltSearchEnabled and (Applied.HistoryLimit = 10) and
     Applied.SingleClickOpen and Applied.DriveRootOnChange and
-    Applied.SingleInstance and not Applied.AutoCompletePath,
+    Applied.SingleInstance and not Applied.AutoCompletePath and
+    Applied.NtfsTimeCorrection,
     'general page applies all options through the callback');
   Page.Reset;
   Check((Changes = 2) and View.Shown.SaveSessionOnExit and
@@ -2169,7 +2171,7 @@ begin
     Check(not Loaded.SaveSessionOnExit and not Loaded.AltSearchEnabled and
       (Loaded.HistoryLimit = 2) and Loaded.SingleClickOpen and
       Loaded.DriveRootOnChange and Loaded.SingleInstance and
-      not Loaded.AutoCompletePath,
+      not Loaded.AutoCompletePath and Loaded.NtfsTimeCorrection,
       'general settings round-trip through ff2p.ini');
     History := TCommandLineHistoryIni.Create(FileName);
     History.Remember('one');
@@ -3407,7 +3409,20 @@ begin
     (Comparison.RightOnlyCount = 2) and
     (Length(Comparison.Items) = 7),
     'file panel comparison counts size/date/name/extension differences');
-  Writeln('File Compare Tests Found: 1; Passed: 1');
+  LeftEntries := [Entry('hour.txt', 10, 1, False)];
+  RightEntries := [Entry('hour.txt', 10, 1 + 1 / 24, False)];
+  Comparison := CompareFilePanels(LeftEntries, RightEntries);
+  Check(Comparison.DifferentCount = 1,
+    'one hour time difference is reported by default');
+  NtfsTimeCorrection := True;
+  try
+    Comparison := CompareFilePanels(LeftEntries, RightEntries);
+    Check(Comparison.DifferentCount = 0,
+      'NTFS time correction ignores a one hour difference');
+  finally
+    NtfsTimeCorrection := False;
+  end;
+  Writeln('File Compare Tests Found: 3; Passed: 3');
 end;
 
 procedure RunViewSmoke;

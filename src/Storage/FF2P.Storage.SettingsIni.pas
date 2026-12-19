@@ -1154,6 +1154,8 @@ begin
       Result.SingleInstance);
     Result.AutoCompletePath := Ini.ReadBool('General', 'AutoCompletePath',
       Result.AutoCompletePath);
+    Result.NtfsTimeCorrection := Ini.ReadBool('General', 'NtfsTimeCorrection',
+      Result.NtfsTimeCorrection);
   finally
     Ini.Free;
   end;
@@ -1172,6 +1174,8 @@ begin
     Ini.WriteBool('General', 'DriveRootOnChange', ASettings.DriveRootOnChange);
     Ini.WriteBool('General', 'SingleInstance', ASettings.SingleInstance);
     Ini.WriteBool('General', 'AutoCompletePath', ASettings.AutoCompletePath);
+    Ini.WriteBool('General', 'NtfsTimeCorrection',
+      ASettings.NtfsTimeCorrection);
     Ini.WriteInteger(SharedHistorySection, 'Limit',
       EnsureRange(ASettings.HistoryLimit, 0, 1000));
     Ini.UpdateFile;

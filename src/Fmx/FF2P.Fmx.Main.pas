@@ -850,6 +850,7 @@ begin
   SingleClickOpen := ASettings.SingleClickOpen;
   DriveChangeToRoot := ASettings.DriveRootOnChange;
   AddressAutoCompleteEnabled := ASettings.AutoCompletePath;
+  NtfsTimeCorrection := ASettings.NtfsTimeCorrection;
   if not FGeneralSettings.AltSearchEnabled then
     ResetAltSearch;
 end;

@@ -53,6 +53,7 @@ type
     DriveRootOnChange: Boolean;
     SingleInstance: Boolean;
     AutoCompletePath: Boolean;
+    NtfsTimeCorrection: Boolean;
   end;
 
   TFtpSettings = record
@@ -1193,7 +1194,8 @@ begin
     (FSettings.SingleClickOpen = ASettings.SingleClickOpen) and
     (FSettings.DriveRootOnChange = ASettings.DriveRootOnChange) and
     (FSettings.SingleInstance = ASettings.SingleInstance) and
-    (FSettings.AutoCompletePath = ASettings.AutoCompletePath) then
+    (FSettings.AutoCompletePath = ASettings.AutoCompletePath) and
+    (FSettings.NtfsTimeCorrection = ASettings.NtfsTimeCorrection) then
     Exit;
   FSettings := ASettings;
   if Assigned(FOnChanged) then
@@ -1728,6 +1730,7 @@ begin
   Result.DriveRootOnChange := False;
   Result.SingleInstance := False;
   Result.AutoCompletePath := True;
+  Result.NtfsTimeCorrection := False;
 end;
 
 function DefaultDirectoryWatchSettings: TDirectoryWatchSettings;
