@@ -44,6 +44,7 @@ type
   IArchiveEngine = interface
     function Pack(const ARequest: TArchivePackRequest): TOperationOutcome;
     function Extract(const ARequest: TArchiveExtractRequest): TOperationOutcome;
+    function Test(const AArchivePath, APassword: string): TOperationOutcome;
     procedure SetProgressHandler(const AHandler: TArchiveProgressHandler);
   end;
 

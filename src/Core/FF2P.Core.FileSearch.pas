@@ -3,6 +3,7 @@ unit FF2P.Core.FileSearch;
 interface
 
 uses
+  FF2P.Core.ArchiveFileSystem,
   FF2P.Core.FilePorts,
   FF2P.Core.Operations;
 
@@ -39,6 +40,8 @@ type
     ContentOptions: TContentSearchOptions;
     OnlySelected: Boolean;
     SelectedPaths: TArray<string>;
+    SearchArchives: Boolean;
+    UseEverything: Boolean;
     DuplicateByName, DuplicateBySize, DuplicateByContent: Boolean;
   end;
 
@@ -59,13 +62,20 @@ type
     function Hash(const AFile: TFileLocation; const AContext: TOperationContext): string;
   end;
 
+  ISearchNameIndex = interface
+    function Find(const ANameMask, ARoot: string; ANameRegex, AMatchCase: Boolean;
+      out AEntries: TArray<TFileEntry>): TOperationOutcome;
+  end;
+
   TFileSearch = class(TInterfacedObject,
     IOperation<TFileSearchRequest, TArray<TFileEntry>>)
   private
     FDirectories: IDirectoryReader;
     FText: ISearchFileText;
+    FNameIndex: ISearchNameIndex;
   public
-    constructor Create(const ADirectories: IDirectoryReader; const AText: ISearchFileText);
+    constructor Create(const ADirectories: IDirectoryReader; const AText: ISearchFileText;
+      const ANameIndex: ISearchNameIndex = nil);
     function Execute(const AInput: TFileSearchRequest; const AContext: TOperationContext;
       out AOutput: TArray<TFileEntry>): TOperationOutcome;
   end;
@@ -97,11 +107,13 @@ begin
     (ACriteria.RequiredAttributes <= AEntry.Attributes);
 end;
 
-constructor TFileSearch.Create(const ADirectories: IDirectoryReader; const AText: ISearchFileText);
+constructor TFileSearch.Create(const ADirectories: IDirectoryReader; const AText: ISearchFileText;
+  const ANameIndex: ISearchNameIndex);
 begin
   inherited Create;
   FDirectories := ADirectories;
   FText := AText;
+  FNameIndex := ANameIndex;
 end;
 
 function TFileSearch.Execute(const AInput: TFileSearchRequest; const AContext: TOperationContext;
@@ -116,12 +128,15 @@ var
   Directory, Child: TSearchDirectory;
   Entry: TFileEntry;
   Entries: TArray<TFileEntry>;
+  IndexEntries: TArray<TFileEntry>;
   Pattern: string;
   Inaccessible: Integer;
   Advanced: ISearchFileContent;
   Hasher: ISearchFileHash;
   Index, Kept: Integer;
   DuplicateMode: Boolean;
+  RootPrefix, RelativePath: string;
+  EntryDepth: Integer;
 
   function NameMatches(const AName: string): Boolean;
   var
@@ -230,6 +245,75 @@ begin
         if AInput.SelectedPaths[Index] <> '' then
           SelectedSet.AddOrSetValue(LowerCase(AInput.SelectedPaths[Index]), 0);
     end;
+    if AInput.UseEverything and Assigned(FNameIndex) and not DuplicateMode and
+      not AInput.SearchArchives then
+    begin
+      Result := FNameIndex.Find(Pattern, AInput.Root.Path, AInput.NameRegex,
+        AInput.MatchCase, IndexEntries);
+      if Result.Status <> osSucceeded then
+        Exit;
+      Found := TList<TFileEntry>.Create;
+      try
+        Inaccessible := 0;
+        RootPrefix := IncludeTrailingPathDelimiter(
+          ExcludeTrailingPathDelimiter(AInput.Root.Path));
+        for Entry in IndexEntries do
+        begin
+          if AContext.IsCancelled then
+            Break;
+          if Assigned(AInput.Progress) then
+            AInput.Progress.Visit(Entry.Location.Path);
+          if not Entry.Location.Path.StartsWith(RootPrefix, True) then
+            Continue;
+          RelativePath := Copy(Entry.Location.Path, Length(RootPrefix) + 1, MaxInt);
+          if not AInput.Recursive and
+            not SameText(ExcludeTrailingPathDelimiter(ExtractFileDir(Entry.Location.Path)),
+              ExcludeTrailingPathDelimiter(AInput.Root.Path)) then
+            Continue;
+          if AInput.Criteria.MaxDepth > 0 then
+          begin
+            EntryDepth := 0;
+            for Index := 1 to Length(RelativePath) do
+              if RelativePath[Index] = '\' then
+                Inc(EntryDepth);
+            if EntryDepth > AInput.Criteria.MaxDepth then
+              Continue;
+          end;
+          if Entry.IsDirectory then
+          begin
+            if not AInput.Criteria.IncludeDirectories then
+              Continue;
+          end
+          else if Entry.IsReparsePoint then
+            Continue;
+          if not SelectedAllows(Entry) or not NameMatches(Entry.Name) or
+            not MatchesCriteria(Entry, AInput.Criteria) then
+            Continue;
+          try
+            if (AInput.Content = '') or ContentMatches(Entry) then
+            begin
+              Found.Add(Entry);
+              if Assigned(AInput.Progress) then
+                AInput.Progress.Match(Entry);
+            end;
+          except
+            on EInOutError do
+              Inc(Inaccessible);
+            on EStreamError do
+              Inc(Inaccessible);
+          end;
+        end;
+        AOutput := Found.ToArray;
+        if AContext.IsCancelled then
+          Exit(TOperationOutcome.Create(osCancelled));
+        if Inaccessible > 0 then
+          Exit(TOperationOutcome.Create(osPartial,
+            Format('%d paths could not be read', [Inaccessible])));
+        Exit(TOperationOutcome.Create(osSucceeded));
+      finally
+        Found.Free;
+      end;
+    end;
     Pending := TStack<TSearchDirectory>.Create;
     Found := TList<TFileEntry>.Create;
     try
@@ -271,6 +355,17 @@ begin
             end;
             if AInput.Recursive and not Entry.IsReparsePoint and
               ((AInput.Criteria.MaxDepth = 0) or (Directory.Depth < AInput.Criteria.MaxDepth)) and
+              SelectedAllowsDirectory(Entry.Location.Path) then
+            begin
+              Child.Location := Entry.Location;
+              Child.Depth := Directory.Depth + 1;
+              Pending.Push(Child);
+            end;
+            Continue;
+          end;
+          if AInput.SearchArchives and IsLocalArchiveFile(Entry.Location.Path) then
+          begin
+            if ((AInput.Criteria.MaxDepth = 0) or (Directory.Depth < AInput.Criteria.MaxDepth)) and
               SelectedAllowsDirectory(Entry.Location.Path) then
             begin
               Child.Location := Entry.Location;

@@ -24,6 +24,10 @@
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Commands.pas"/>
     <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.Paths.pas"/>
     <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.FileSources.pas"/>
+    <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.ArchiveSearch.pas"/>
+    <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.ArchiveFileSystem.pas"/>
+    <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.Archives.pas"/>
+    <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.Everything.pas"/>
     <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.Djvu.pas"/>
     <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.ShellProgress.pas"/>
     <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.ShellSession.pas"/>

@@ -65,6 +65,8 @@ uses
   FF2P.Windows.FileSources,
   FF2P.Windows.Paths,
   FF2P.Windows.ArchiveFileSystem,
+  FF2P.Windows.ArchiveSearch,
+  FF2P.Windows.Everything,
   FF2P.Windows.Navigation,
   FF2P.Windows.ShellFiles,
   FF2P.Windows.ShellContextMenu,
@@ -562,7 +564,7 @@ end;
 
 procedure ConfigureSearch(AForm: TWorkspaceForm; AHost: TFrameHost; AActivity: TWorkspaceActivity;
   const AAliases: IAliasTargets; const ALanguage: IUiLanguage; const AProfileDirectory,
-  ASettingsName: string);
+  ASettingsName: string; const AArchiveCatalog: IArchiveCatalog);
 var
   Navigator: ILocationNavigator;
   Jobs: ISearchJobs;
@@ -573,7 +575,10 @@ var
   Language: IUiLanguage;
 begin
   Navigator := TWindowsLocationNavigator.Create(AAliases);
-  Jobs := TThreadSearchJobs.Create(TFileSearch.Create(TWindowsDirectoryReader.Create, TWindowsSearchText.Create));
+  Jobs := TThreadSearchJobs.Create(TFileSearch.Create(
+    TArchiveAwareDirectoryReader.Create(TWindowsDirectoryReader.Create, AArchiveCatalog),
+    TArchiveAwareSearchText.Create(TWindowsSearchText.Create, AArchiveCatalog),
+    TEverythingNameIndex.Create));
   Language := ALanguage;
   ProgramLauncher := TWindowsExternalProgramLauncher.Create(ExtractFileDir(ParamStr(0)));
   NoFile := UiText(Language, 'external.file_required', 'Place the cursor on a file');
@@ -613,7 +618,8 @@ begin
       end;
       Dialog := TSearchForm.Create(AForm);
       try
-        Dialog.Attach(Source.CurrentLocation.Path, Navigator, Jobs, Language, Templates, History);
+        Dialog.Attach(Source.CurrentLocation.Path, Navigator, Jobs, Language, Templates,
+          History, EverythingSearchAvailable);
         SelectedEntries := Source.SelectedEntries;
         if Length(SelectedEntries) > 0 then
         begin
@@ -856,7 +862,8 @@ begin
       if not ASmoke then
         Result := ReadCommanderToolbars(TPath.Combine(GetEnvironmentVariable('ProgramFiles(x86)'), 'Total Commander'));
     end, SystemContextMenu, ArchiveCatalog);
-  ConfigureSearch(WorkspaceForm, Host, ActivityObject, Aliases, Language, ProfileDirectory, SettingsName);
+  ConfigureSearch(WorkspaceForm, Host, ActivityObject, Aliases, Language, ProfileDirectory,
+    SettingsName, ArchiveCatalog);
   ConfigureExternalPrograms(WorkspaceForm, Host, Actions, SettingsName, Language,
     ArchiveCatalog);
   if ASmoke then

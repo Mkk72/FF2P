@@ -133,6 +133,7 @@ type
     procedure ToggleSyncBrowsing;
     procedure ShowArchivePackDialog;
     procedure ShowArchiveUnpackDialog;
+    procedure TestSelectedArchives;
     procedure NavigateActivePanel(const APath: string);
     procedure NavigateToKnownFolder(const AKind: string);
     procedure OpenPlace(const APlace: string);
@@ -1811,6 +1812,56 @@ begin
   end;
 end;
 
+procedure TWorkspaceForm.TestSelectedArchives;
+var
+  Frame: TFilePanelFrame;
+  Panel: TFilePanelPresenter;
+  Locations: TArray<TFileLocation>;
+  Archives: TArray<string>;
+  Index: Integer;
+begin
+  if BookmarkEditorArea.Visible or not Assigned(FHost) then
+    Exit;
+  Frame := FHost.ActiveFileFrame;
+  if not Assigned(Frame) then
+    Exit;
+  Panel := FHost.FilePanelForList(Frame.DetailGrid);
+  if not Assigned(Panel) then
+    Exit;
+  Locations := Panel.SelectedLocations;
+  Archives := nil;
+  for Index := 0 to High(Locations) do
+    if IsArchiveFile(Locations[Index].Path) and TFile.Exists(Locations[Index].Path) then
+      Archives := Archives + [Locations[Index].Path];
+  if Length(Archives) = 0 then
+  begin
+    ShowCopyStatus(UiText(FMenuLanguage, 'archive.select_test',
+      'Select an archive to test'));
+    Exit;
+  end;
+  RunArchiveOperation(UiText(FMenuLanguage, 'archive.testing',
+    'Testing archive...'),
+    UiText(FMenuLanguage, 'archive.test_ok', 'Archive test passed'),
+    function: TOperationOutcome
+    var
+      Engine: IArchiveEngine;
+      ArchiveIndex: Integer;
+      Check: TOperationOutcome;
+    begin
+      Engine := EnsureArchiveEngine;
+      Result := TOperationOutcome.Create(osSucceeded);
+      for ArchiveIndex := 0 to High(Archives) do
+      begin
+        Check := Engine.Test(Archives[ArchiveIndex], '');
+        if Check.Status <> osSucceeded then
+        begin
+          Result := Check;
+          Exit;
+        end;
+      end;
+    end);
+end;
+
 procedure TWorkspaceForm.ConfigureMenuPaths(const ASkinDirectory, ASettingsDirectory: string);
 var
   Store: TKeyBindingsJsonStore;
@@ -1961,6 +2012,11 @@ begin
   else if AShortcut = 'Alt+F9' then
   begin
     ShowArchiveUnpackDialog;
+    Exit(True);
+  end
+  else if AShortcut = 'Alt+Shift+F9' then
+  begin
+    TestSelectedArchives;
     Exit(True);
   end
   else

@@ -30,6 +30,11 @@ uses
   FF2P.Core.Archives,
   FF2P.Core.ArchiveFileSystem,
   FF2P.Core.Lister,
+  FF2P.Core.FileSearch,
+  FF2P.Windows.FileSources,
+  FF2P.Windows.ArchiveFileSystem,
+  FF2P.Windows.Archives,
+  FF2P.Windows.ArchiveSearch,
   FF2P.Core.FileCompare,
   FF2P.Windows.Djvu,
   FF2P.Core.Operations,
@@ -2778,6 +2783,54 @@ begin
   Writeln('Archive File System Tests Found: 5; Passed: 5');
 end;
 
+procedure CheckArchiveSearch;
+var
+  Root, SourceRoot, SearchRoot, ArchivePath: string;
+  Engine: IArchiveEngine;
+  Catalog: IArchiveCatalog;
+  Search: TFileSearch;
+  Query: TFileSearchRequest;
+  Found: TArray<TFileEntry>;
+  Outcome: TOperationOutcome;
+begin
+  if not FileExists(TPath.Combine(ExtractFilePath(ParamStr(0)),
+    'Modules\Total7zip\64\7z.exe')) then
+    Exit;
+  Root := CreateSmokeRoot('ArchiveSearch');
+  try
+    SourceRoot := TPath.Combine(Root, 'source');
+    SearchRoot := TPath.Combine(Root, 'archives');
+    TDirectory.CreateDirectory(TPath.Combine(SourceRoot, 'sub'));
+    TDirectory.CreateDirectory(SearchRoot);
+    TFile.WriteAllText(TPath.Combine(SourceRoot, 'a.txt'), 'alpha', TEncoding.ASCII);
+    TFile.WriteAllText(TPath.Combine(SourceRoot, 'sub\b.txt'), 'beta', TEncoding.ASCII);
+    ArchivePath := TPath.Combine(SearchRoot, 'sample.zip');
+    Engine := TWindowsArchiveEngine.Create(ExtractFilePath(ParamStr(0)));
+    Outcome := Engine.Pack(BuildPackRequest(SourceRoot, ArchivePath,
+      ['a.txt', 'sub'], afZip, 5, True, False));
+    Check(Outcome.Status = osSucceeded, 'archive search fixture is packed');
+    Catalog := TWindowsArchiveCatalog.Create(ExtractFilePath(ParamStr(0)),
+      DefaultArchiveSettings);
+    Search := TFileSearch.Create(
+      TArchiveAwareDirectoryReader.Create(TWindowsDirectoryReader.Create, Catalog),
+      TArchiveAwareSearchText.Create(TWindowsSearchText.Create, Catalog));
+    Query := Default(TFileSearchRequest);
+    Query.Root := LocalLocation(SearchRoot);
+    Query.NameMask := '*.txt';
+    Query.Content := 'beta';
+    Query.Recursive := True;
+    Query.SearchArchives := True;
+    Query.Criteria.MaxDepth := 0;
+    Outcome := Search.Execute(Query, Default(TOperationContext), Found);
+    Check((Outcome.Status = osSucceeded) and (Length(Found) = 1) and
+      SameText(Found[0].Location.Path, ArchivePath + '\sub\b.txt'),
+      'archive search finds archived file content');
+  finally
+    RemoveSmokeRoot(Root);
+  end;
+  Writeln('Archive Search Tests Found: 1; Passed: 1');
+end;
+
 procedure CheckFileViewerCore;
 var
   Root, FileName: string;
@@ -3030,6 +3083,7 @@ begin
   CheckDirectoryWatchSettingsPage;
   CheckArchiveSettingsPage;
   CheckArchiveFileSystem;
+  CheckArchiveSearch;
   CheckFileViewerCore;
   CheckDjVuViewer;
   CheckFileCompare;

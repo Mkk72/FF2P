@@ -137,7 +137,8 @@ type
     destructor Destroy; override;
     procedure Attach(const ARoot: string; const ANavigator: ILocationNavigator;
       const AJobs: ISearchJobs; const ALanguage: IUiLanguage;
-      const ATemplates: ISearchTemplateStore = nil; const AHistory: ISearchHistoryStore = nil);
+      const ATemplates: ISearchTemplateStore = nil; const AHistory: ISearchHistoryStore = nil;
+      AEverythingAvailable: Boolean = False);
     procedure ConfigureResultActions(const APreview, AEdit: IOperation<TSkinBinding, TNoOutput>);
     procedure SetPreviewHandler(const AHandler: TSearchPreviewHandler);
     procedure GetSearchContext(out AText: string;
@@ -167,7 +168,7 @@ end;
 
 procedure TSearchForm.Attach(const ARoot: string; const ANavigator: ILocationNavigator;
   const AJobs: ISearchJobs; const ALanguage: IUiLanguage; const ATemplates: ISearchTemplateStore;
-  const AHistory: ISearchHistoryStore);
+  const AHistory: ISearchHistoryStore; AEverythingAvailable: Boolean);
 begin
   FNavigator := ANavigator;
   FLanguage := ALanguage;
@@ -198,13 +199,12 @@ begin
   ArchivesBox.Text := UiText(ALanguage, 'search.archives', 'Also search in archives');
   EverythingBox.Text := UiText(ALanguage, 'search.everything', 'Everything');
   PluginsBox.Text := UiText(ALanguage, 'search.plugins', 'Plugins');
-  ArchivesBox.Enabled := False;
-  EverythingBox.Enabled := False;
+  EverythingBox.Enabled := AEverythingAvailable;
   PluginsBox.Enabled := False;
-  ArchivesBox.Hint := UiText(ALanguage, 'search.not_connected', 'Not connected yet');
-  EverythingBox.Hint := ArchivesBox.Hint;
-  PluginsBox.Hint := ArchivesBox.Hint;
-  ArchivesBox.ShowHint := True;
+  if not AEverythingAvailable then
+    EverythingBox.Hint := UiText(ALanguage, 'search.everything_missing',
+      'Everything CLI (es.exe) is not installed');
+  PluginsBox.Hint := UiText(ALanguage, 'search.not_connected', 'Not connected yet');
   EverythingBox.ShowHint := True;
   PluginsBox.ShowHint := True;
   WholeWordsBox.Text := UiText(ALanguage, 'search.whole_words', 'Whole words only');
@@ -414,6 +414,8 @@ begin
   Query.MatchCase := CaseBox.IsChecked;
   Query.NameRegex := NameRegexBox.IsChecked;
   Query.ContentOptions := ContentOptionsInput;
+  Query.SearchArchives := ArchivesBox.IsChecked;
+  Query.UseEverything := EverythingBox.IsChecked;
   Query.OnlySelected := (Length(FSelectedPaths) > 0) or OnlySelectedBox.IsChecked;
   if Query.OnlySelected then
     Query.SelectedPaths := Copy(FSelectedPaths);

@@ -25,6 +25,7 @@ type
       const ASettings: TArchiveSettings); overload;
     function Pack(const ARequest: TArchivePackRequest): TOperationOutcome;
     function Extract(const ARequest: TArchiveExtractRequest): TOperationOutcome;
+    function Test(const AArchivePath, APassword: string): TOperationOutcome;
     procedure SetProgressHandler(const AHandler: TArchiveProgressHandler);
   end;
 
@@ -389,6 +390,50 @@ begin
         Exit(TOperationOutcome.Create(osFailed,
           '7-Zip finished with code ' + IntToStr(ExitCode)));
     end;
+    Result := TOperationOutcome.Create(osSucceeded);
+  except
+    on E: Exception do
+      Result := TOperationOutcome.Create(osFailed, E.Message);
+  end;
+end;
+
+function TWindowsArchiveEngine.Test(const AArchivePath, APassword: string): TOperationOutcome;
+var
+  Tool, Params: string;
+  ExitCode: Cardinal;
+  IsRar: Boolean;
+begin
+  try
+    if not TFile.Exists(AArchivePath) then
+      Exit(TOperationOutcome.Create(osFailed, 'Archive not found: ' + AArchivePath));
+    IsRar := SameText(ExtractFileExt(AArchivePath), '.rar');
+    if IsRar then
+    begin
+      Tool := RarPath;
+      if not TFile.Exists(Tool) then
+        Exit(TOperationOutcome.Create(osFailed, 'RAR tool not found: ' + Tool));
+      Params := 't -y ';
+      if APassword <> '' then
+        Params := Params + '-p' + APassword + ' ';
+      Params := Params + '"' + AArchivePath + '"';
+    end
+    else
+    begin
+      Tool := SevenZipPath;
+      if not TFile.Exists(Tool) then
+        Exit(TOperationOutcome.Create(osFailed, '7-Zip tool not found: ' + Tool));
+      Params := 't -y ';
+      if Assigned(FProgress) then
+        Params := Params + '-bsp1 ';
+      if APassword <> '' then
+        Params := Params + '-p' + APassword + ' ';
+      Params := Params + '"' + AArchivePath + '"';
+    end;
+    if not RunTool(Tool, Params, ExtractFileDir(AArchivePath), ExitCode) then
+      Exit(TOperationOutcome.Create(osFailed, 'Could not start ' + Tool));
+    if ExitCode > 1 then
+      Exit(TOperationOutcome.Create(osFailed,
+        'Archive test failed with code ' + IntToStr(ExitCode)));
     Result := TOperationOutcome.Create(osSucceeded);
   except
     on E: Exception do

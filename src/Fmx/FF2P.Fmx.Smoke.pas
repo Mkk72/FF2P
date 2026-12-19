@@ -79,6 +79,7 @@ uses
   FF2P.Windows.Paths,
   FF2P.Windows.Archives,
   FF2P.Windows.ArchiveFileSystem,
+  FF2P.Windows.ArchiveSearch,
   FF2P.Windows.Navigation,
   FF2P.Core.FileSelection,
   FF2P.Presentation.FileView,
@@ -4277,6 +4278,9 @@ var
   Outcome: TOperationOutcome;
   Index, I: Integer;
   Found: Boolean;
+  SearchOperation: TFileSearch;
+  Query: TFileSearchRequest;
+  SearchFound: TArray<TFileEntry>;
 
   function FindEntry(const APath: string): Integer;
   var
@@ -4308,6 +4312,8 @@ begin
   Outcome := Engine.Pack(BuildPackRequest(SourceDirectory, ArchivePath,
     ['a.txt', 'sub'], afZip, 5, True, False));
   Check(Outcome.Status = osSucceeded, 'archive browsing fixture is packed');
+  Outcome := Engine.Test(ArchivePath, '');
+  Check(Outcome.Status = osSucceeded, 'archive test validates the created archive');
 
   Catalog := TWindowsArchiveCatalog.Create(ExtractFilePath(ParamStr(0)),
     DefaultArchiveSettings);
@@ -4326,6 +4332,20 @@ begin
   Check((Outcome.Status = osSucceeded) and
     TFile.Exists(TPath.Combine(LocalPath, 'sub\b.txt')),
     'whole archive materialization provides files for launching programs');
+  SearchOperation := TFileSearch.Create(
+    TArchiveAwareDirectoryReader.Create(TWindowsDirectoryReader.Create, Catalog),
+    TArchiveAwareSearchText.Create(TWindowsSearchText.Create, Catalog));
+  Query := Default(TFileSearchRequest);
+  Query.Root := LocalLocation(Root);
+  Query.NameMask := '*.txt';
+  Query.Content := 'beta';
+  Query.Recursive := True;
+  Query.SearchArchives := True;
+  Query.Criteria.MaxDepth := 0;
+  Outcome := SearchOperation.Execute(Query, Default(TOperationContext), SearchFound);
+  Check((Outcome.Status = osSucceeded) and (Length(SearchFound) = 1) and
+    (SearchFound[0].Location.Path = ArchivePath + '\sub\b.txt'),
+    'search inside archives finds matching archived content');
 
   Panel := AHost.FindFilePanel('files.left');
   Panel.Navigate(Root);
@@ -4345,7 +4365,7 @@ begin
     'an archive folder opens like a normal directory');
   Check(FindEntry(ArchivePath + '\sub\b.txt') >= 0,
     'the archive child folder lists its file');
-  WriteSmokeLine('Archive Browse FMX Tests Found: 10; Passed: 10');
+  WriteSmokeLine('Archive Browse FMX Tests Found: 12; Passed: 12');
 end;
 
 procedure RunViewerFormSmoke(AForm: TWorkspaceForm; const ASmokeRoot: string);
