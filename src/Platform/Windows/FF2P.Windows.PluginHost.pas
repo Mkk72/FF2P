@@ -121,6 +121,7 @@ type
     FFsRemoveDirW: TWfxFsRemoveDirW;
     FFsMkDirW: TWfxFsMkDirW;
     FFsGetDefRootName: TWfxFsGetDefRootName;
+    FFsSetCryptCallbackW: TWfxFsSetCryptCallbackW;
     FInitialized: Boolean;
   public
     constructor Create(const AName, AFileName: string);
@@ -216,6 +217,7 @@ uses
 var
   GlobalHost: TPluginHost;
   GlobalRequestUI: IPluginRequestUI;
+  WFXCryptPasswords: TDictionary<string, string>;
 
 function ContinueProcess(FileName: PWideChar; Size: Longint): Longint; stdcall;
 begin
@@ -847,6 +849,43 @@ begin
     StrPLCopy(ReturnedText, Value, MaxLen);
 end;
 
+function WFXCrypt(PluginNr, CryptoNumber, Mode: Integer;
+  ConnectionName, Password: PWideChar; MaxLen: Integer): Integer; stdcall;
+var
+  Key, Value: string;
+begin
+  Result := 0;
+  if WFXCryptPasswords = nil then
+    WFXCryptPasswords := TDictionary<string, string>.Create;
+  Key := IntToStr(PluginNr) + '|' + IntToStr(CryptoNumber) + '|';
+  if ConnectionName <> nil then
+    Key := Key + string(ConnectionName);
+  case Mode of
+    1:
+      begin
+        if Password <> nil then
+          Value := string(Password)
+        else
+          Value := '';
+        WFXCryptPasswords.AddOrSetValue(Key, Value);
+        Result := 1;
+      end;
+    2, 3:
+      begin
+        if WFXCryptPasswords.TryGetValue(Key, Value) and (Password <> nil) then
+        begin
+          StrPLCopy(Password, Value, MaxLen);
+          Result := 1;
+        end;
+      end;
+    6:
+      begin
+        WFXCryptPasswords.Remove(Key);
+        Result := 1;
+      end;
+  end;
+end;
+
 constructor TWFXPlugin.Create(const AName, AFileName: string);
 begin
   inherited Create(pkWFX, AName, AFileName);
@@ -869,6 +908,8 @@ begin
   FFsMkDirW := TWfxFsMkDirW(GetProcAddress(Handle, 'FsMkDirW'));
   FFsGetDefRootName := TWfxFsGetDefRootName(GetProcAddress(Handle,
     'FsGetDefRootName'));
+  FFsSetCryptCallbackW := TWfxFsSetCryptCallbackW(GetProcAddress(Handle,
+    'FsSetCryptCallbackW'));
   if not Assigned(FFsInitW) or not Assigned(FFsFindFirstW) or
     not Assigned(FFsFindNextW) or not Assigned(FFsFindClose) then
   begin
@@ -877,6 +918,8 @@ begin
     Exit(False);
   end;
   FFsInitW(1, @WFXProgress, @WFXLog, @WFXRequest);
+  if Assigned(FFsSetCryptCallbackW) then
+    FFsSetCryptCallbackW(@WFXCrypt, 1, 0);
   FInitialized := True;
   Result := True;
 end;

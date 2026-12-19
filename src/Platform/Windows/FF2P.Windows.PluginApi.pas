@@ -216,6 +216,8 @@ type
   TWfxRequestProcW = function(PluginNr, RequestType: Integer;
     CustomTitle, CustomText, ReturnedText: PWideChar;
     MaxLen: Integer): BOOL; stdcall;
+  TWfxCryptProcW = function(PluginNr, CryptoNumber, Mode: Integer;
+    ConnectionName, Password: PWideChar; MaxLen: Integer): Integer; stdcall;
 
   TWfxFsInitW = function(PluginNr: Integer; ProgressProc: TWfxProgressProcW;
     LogProc: TWfxLogProcW; RequestProc: TWfxRequestProcW): Integer; stdcall;
@@ -232,6 +234,8 @@ type
   TWfxFsRemoveDirW = function(RemoteName: PWideChar): BOOL; stdcall;
   TWfxFsMkDirW = function(RemoteDir: PWideChar): BOOL; stdcall;
   TWfxFsGetDefRootName = procedure(DefRootName: PAnsiChar; MaxLen: Integer); stdcall;
+  TWfxFsSetCryptCallbackW = procedure(CryptProc: TWfxCryptProcW;
+    CryptoNr, Flags: Integer); stdcall;
 
   TListDefaultParamStruct = record
     Size, PluginInterfaceVersionLow, PluginInterfaceVersionHi: Longint;
