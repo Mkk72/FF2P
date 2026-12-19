@@ -18,6 +18,12 @@ object QuickFoldersFrame: TQuickFoldersFrame
       VerticalGap = 0.000000000000000000
     end
   end
+  object InsertLine: TRectangle
+    Visible = False
+    HitTest = False
+    Fill.Color = xFF2563EB
+    Stroke.Kind = None
+  end
   object FolderMenu: TPopupMenu
     object RenameFolderItem: TMenuItem
       Text = 'Rename'

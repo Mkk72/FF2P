@@ -2047,6 +2047,10 @@ procedure CheckQuickFolders(AForm: TWorkspaceForm; ASource: TFilePanelPresenter;
 var
   Bar: TQuickFoldersFrame;
   Button: TButton;
+  DragData: TDragObject;
+  Point: TPointF;
+  Op: TDragOperation;
+  FirstId, SecondId: string;
   Key: Word;
   KeyChar: WideChar;
 begin
@@ -2075,12 +2079,37 @@ begin
   ASource.Navigate(AOtherPath);
   if not WaitForDirectory(ASource, AOtherPath) then
     raise Exception.Create('FAIL: cannot leave fixed folder before closing its pin');
+  Key := Ord('T');
+  KeyChar := 't';
+  AForm.KeyDown(Key, KeyChar, [ssCtrl]);
+  Check(Bar.FolderButtons.ChildrenCount = 2,
+    'Ctrl+T pins a second quick folder');
+  FirstId := TDriveButtonFrame(Bar.FolderButtons.Children[0]).
+    ChooseDrive.TagString;
+  Button := TDriveButtonFrame(Bar.FolderButtons.Children[1]).ChooseDrive;
+  SecondId := Button.TagString;
+  DragData := BookmarkDragData('', nil, FirstId);
+  Point := PointF(Button.Width - 1, Button.Height / 2);
+  Op := TDragOperation.None;
+  Button.OnDragOver(Button, DragData, Point, Op);
+  Check((Op = TDragOperation.Move) and Bar.InsertLine.Visible,
+    'dragging a quick folder over another accepts a move with feedback');
+  Button.OnDragDrop(Button, DragData, Point);
+  CheckSynchronize(25);
+  Check((not Bar.InsertLine.Visible) and (Bar.FolderButtons.ChildrenCount = 2) and
+    (TDriveButtonFrame(Bar.FolderButtons.Children[0]).ChooseDrive.TagString =
+      SecondId),
+    'dragging a quick folder reorders the pins');
+  Button := TDriveButtonFrame(Bar.FolderButtons.Children[0]).ChooseDrive;
+  Button.OnDblClick(Button);
+  CheckSynchronize(25);
+  Button := TDriveButtonFrame(Bar.FolderButtons.Children[0]).ChooseDrive;
   Button.OnDblClick(Button);
   CheckSynchronize(25);
   Check((Bar.FolderButtons.ChildrenCount = 0) and not Bar.Visible and
     not TControl(Bar.Parent).Visible and not Bar.ClickTimer.Enabled and
     SameText(ASource.CurrentLocation.Path, AOtherPath),
-    'double click removes the quick folder pin');
+    'double click removes the quick folder pins');
 end;
 
 procedure CheckFileConfirmationDialog;
