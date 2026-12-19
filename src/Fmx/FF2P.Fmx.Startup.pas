@@ -66,6 +66,8 @@ uses
   FF2P.Windows.Paths,
   FF2P.Windows.ArchiveFileSystem,
   FF2P.Windows.ArchiveSearch,
+  FF2P.Windows.ArchiveWrite,
+  FF2P.Windows.Archives,
   FF2P.Windows.Everything,
   FF2P.Windows.Navigation,
   FF2P.Windows.ShellFiles,
@@ -274,6 +276,7 @@ var
   MultiExecutor: IMultiRenameExecutor;
   Templates: TArray<TMultiRenameTemplate>;
   VerbLauncher: IFileVerbLauncher;
+  ArchiveWriter: TArchiveWriter;
 begin
   Settings := Default(TShellSettings);
   Settings.MutationRoot := ASmokeRoot;
@@ -287,13 +290,18 @@ begin
 
   Registry := TCommandRegistry<TFileCommandContext, TNoOutput>.Create;
   Dispatcher := Registry;
+  ArchiveWriter := TArchiveWriter.Create(
+    TWindowsArchiveEngine.Create(ExtractFilePath(ParamStr(0))), AArchiveCatalog);
   Registry.RegisterCommand(CopyFilesCommandId, TCopyFiles.Create(
-    TArchiveAwareFileCopy.Create(
+    TArchiveWriteFileCopy.Create(TArchiveAwareFileCopy.Create(
       TFileCopyRouter.Create(TShellFileOperations.Create(Settings),
-        TCopyFileEx.Create(Settings)), AArchiveCatalog)));
-  Registry.RegisterCommand(MoveFilesCommandId, TMoveFiles.Create(TShellFileOperations.Create(Settings)));
-  Registry.RegisterCommand(DeleteFilesCommandId, TDeleteFiles.Create(TShellFileOperations.Create(Settings)));
-  Registry.RegisterCommand(DeletePermanentCommandId, TDeleteFiles.Create(TShellFileOperations.Create(Settings), ddPermanent));
+        TCopyFileEx.Create(Settings)), AArchiveCatalog), ArchiveWriter)));
+  Registry.RegisterCommand(MoveFilesCommandId, TMoveFiles.Create(
+    TArchiveWriteFileMove.Create(TShellFileOperations.Create(Settings), ArchiveWriter)));
+  Registry.RegisterCommand(DeleteFilesCommandId, TDeleteFiles.Create(
+    TArchiveWriteFileDelete.Create(TShellFileOperations.Create(Settings), ArchiveWriter)));
+  Registry.RegisterCommand(DeletePermanentCommandId, TDeleteFiles.Create(
+    TArchiveWriteFileDelete.Create(TShellFileOperations.Create(Settings), ArchiveWriter), ddPermanent));
   Registry.RegisterCommand(RenameFileCommandId, TRenameFile.Create(TShellFileOperations.Create(Settings)));
   Registry.RegisterCommand(CreateDirectoryCommandId, TCreateDirectory.Create(TShellFileOperations.Create(Settings)));
   Registry.RegisterCommand(CreateTextFileCommandId, TCreateTextFile.Create(TShellFileOperations.Create(Settings)));

@@ -21,6 +21,7 @@ uses
   FF2P.Windows.Paths in '..\..\src\Platform\Windows\FF2P.Windows.Paths.pas',
   FF2P.Windows.FileSources in '..\..\src\Platform\Windows\FF2P.Windows.FileSources.pas',
   FF2P.Windows.ArchiveSearch in '..\..\src\Platform\Windows\FF2P.Windows.ArchiveSearch.pas',
+  FF2P.Windows.ArchiveWrite in '..\..\src\Platform\Windows\FF2P.Windows.ArchiveWrite.pas',
   FF2P.Windows.ArchiveFileSystem in '..\..\src\Platform\Windows\FF2P.Windows.ArchiveFileSystem.pas',
   FF2P.Windows.Archives in '..\..\src\Platform\Windows\FF2P.Windows.Archives.pas',
   FF2P.Windows.Everything in '..\..\src\Platform\Windows\FF2P.Windows.Everything.pas',

@@ -35,6 +35,7 @@ uses
   FF2P.Windows.ArchiveFileSystem,
   FF2P.Windows.Archives,
   FF2P.Windows.ArchiveSearch,
+  FF2P.Windows.ArchiveWrite,
   FF2P.Core.FileCompare,
   FF2P.Windows.Djvu,
   FF2P.Core.Operations,
@@ -2831,6 +2832,67 @@ begin
   Writeln('Archive Search Tests Found: 1; Passed: 1');
 end;
 
+procedure CheckArchiveWrite;
+var
+  Root, SourceRoot, ArchivePath, NewFile, LocalPath: string;
+  Engine: IArchiveEngine;
+  Catalog: IArchiveCatalog;
+  Writer: TArchiveWriter;
+  Entries: TArray<TArchiveEntry>;
+  Outcome: TOperationOutcome;
+  Found: Boolean;
+  Index: Integer;
+begin
+  if not FileExists(TPath.Combine(ExtractFilePath(ParamStr(0)),
+    'Modules\Total7zip\64\7z.exe')) then
+    Exit;
+  Root := CreateSmokeRoot('ArchiveWrite');
+  try
+    SourceRoot := TPath.Combine(Root, 'source');
+    TDirectory.CreateDirectory(TPath.Combine(SourceRoot, 'sub'));
+    TFile.WriteAllText(TPath.Combine(SourceRoot, 'a.txt'), 'alpha', TEncoding.ASCII);
+    TFile.WriteAllText(TPath.Combine(SourceRoot, 'sub\b.txt'), 'beta', TEncoding.ASCII);
+    ArchivePath := TPath.Combine(Root, 'sample.zip');
+    Engine := TWindowsArchiveEngine.Create(ExtractFilePath(ParamStr(0)));
+    Outcome := Engine.Pack(BuildPackRequest(SourceRoot, ArchivePath,
+      ['a.txt', 'sub'], afZip, 5, True, False));
+    Check(Outcome.Status = osSucceeded, 'archive write fixture is packed');
+    Catalog := TWindowsArchiveCatalog.Create(ExtractFilePath(ParamStr(0)),
+      DefaultArchiveSettings);
+    Writer := TArchiveWriter.Create(Engine, Catalog);
+    NewFile := TPath.Combine(Root, 'new.txt');
+    TFile.WriteAllText(NewFile, 'new content', TEncoding.ASCII);
+    Outcome := Writer.AddFiles(ArchivePath, 'sub', [LocalLocation(NewFile)], '',
+      Default(TOperationContext));
+    Check(Outcome.Status = osSucceeded, 'archive writer adds a file to an open archive');
+    Outcome := Catalog.ListEntries(ArchivePath, Entries);
+    Found := False;
+    for Index := 0 to High(Entries) do
+      if SameText(Entries[Index].Path, 'sub\new.txt') then
+        Found := True;
+    Check((Outcome.Status = osSucceeded) and Found,
+      'added archive entry is visible in the updated archive');
+    Outcome := Catalog.Materialize(ArchivePath, 'sub\new.txt', False, LocalPath);
+    Check((Outcome.Status = osSucceeded) and
+      (TFile.ReadAllText(LocalPath, TEncoding.ASCII) = 'new content'),
+      'added archive entry keeps its content');
+    Outcome := Writer.DeleteItems(ArchivePath, ['sub\b.txt'],
+      Default(TOperationContext));
+    Check(Outcome.Status = osSucceeded, 'archive writer deletes an internal entry');
+    Outcome := Catalog.ListEntries(ArchivePath, Entries);
+    Found := False;
+    for Index := 0 to High(Entries) do
+      if SameText(Entries[Index].Path, 'sub\b.txt') then
+        Found := True;
+    Check((Outcome.Status = osSucceeded) and not Found,
+      'deleted internal entry is gone from the archive');
+    Writer.Free;
+  finally
+    RemoveSmokeRoot(Root);
+  end;
+  Writeln('Archive Write Tests Found: 5; Passed: 5');
+end;
+
 procedure CheckFileViewerCore;
 var
   Root, FileName: string;
@@ -3084,6 +3146,7 @@ begin
   CheckArchiveSettingsPage;
   CheckArchiveFileSystem;
   CheckArchiveSearch;
+  CheckArchiveWrite;
   CheckFileViewerCore;
   CheckDjVuViewer;
   CheckFileCompare;

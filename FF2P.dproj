@@ -39,6 +39,7 @@
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.Archives.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.ArchiveFileSystem.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.ArchiveSearch.pas"/>
+    <DCCReference Include="src\Platform\Windows\FF2P.Windows.ArchiveWrite.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.Everything.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.Pdfium.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.Djvu.pas"/>
