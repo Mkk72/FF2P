@@ -740,7 +740,8 @@ begin
     (ALeft.DirectoriesFirst = ARight.DirectoriesFirst) and
     (ALeft.Hidden = ARight.Hidden) and
     (ALeft.HideFileIcons = ARight.HideFileIcons) and
-    (ALeft.HideFolderIcons = ARight.HideFolderIcons);
+    (ALeft.HideFolderIcons = ARight.HideFolderIcons) and
+    (ALeft.HideDriveIcons = ARight.HideDriveIcons);
 end;
 
 constructor TFileViewSettingsState.Create(const AInitial: TFileViewSettings);

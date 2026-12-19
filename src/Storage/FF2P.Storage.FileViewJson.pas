@@ -210,6 +210,7 @@ begin
       Result.DirectoriesFirst);
     Result.HideFileIcons := Data.GetValue<Boolean>('hideFileIcons', False);
     Result.HideFolderIcons := Data.GetValue<Boolean>('hideFolderIcons', False);
+    Result.HideDriveIcons := Data.GetValue<Boolean>('hideDriveIcons', False);
     if SameText(Data.GetValue<string>('iconMode', 'all'), 'programs') then
       Result.IconMode := fimPrograms
     else if SameText(Data.GetValue<string>('iconMode', 'all'), 'standard') then
@@ -249,6 +250,7 @@ begin
     Data.AddPair('directoriesFirst', TJSONBool.Create(ASettings.DirectoriesFirst));
     Data.AddPair('hideFileIcons', TJSONBool.Create(ASettings.HideFileIcons));
     Data.AddPair('hideFolderIcons', TJSONBool.Create(ASettings.HideFolderIcons));
+    Data.AddPair('hideDriveIcons', TJSONBool.Create(ASettings.HideDriveIcons));
     case ASettings.IconMode of
       fimPrograms: Data.AddPair('iconMode', 'programs');
       fimStandard: Data.AddPair('iconMode', 'standard');

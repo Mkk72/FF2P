@@ -2362,6 +2362,7 @@ begin
     IconsModeCombo.ItemIndex := Ord(ASettings.IconMode);
     IconsFileCheck.IsChecked := not ASettings.HideFileIcons;
     IconsFolderCheck.IsChecked := not ASettings.HideFolderIcons;
+    IconsDriveCheck.IsChecked := not ASettings.HideDriveIcons;
   finally
     FUpdatingPage := False;
   end;
@@ -2372,6 +2373,7 @@ begin
   Result := ACurrent;
   Result.HideFileIcons := not IconsFileCheck.IsChecked;
   Result.HideFolderIcons := not IconsFolderCheck.IsChecked;
+  Result.HideDriveIcons := not IconsDriveCheck.IsChecked;
   if (IconsModeCombo.ItemIndex >= 0) and
     (IconsModeCombo.ItemIndex <= Ord(High(TFileIconMode))) then
     Result.IconMode := TFileIconMode(IconsModeCombo.ItemIndex);

@@ -606,7 +606,8 @@ object SettingsForm: TSettingsForm
                 Size.Height = 24.000000000000000000
                 Size.PlatformDefault = False
                 Text = 'Drive icons'
-                Enabled = False
+                IsChecked = True
+                OnChange = IconsChange
               end
               object IconsMissingHint: TLabel
                 Align = Top

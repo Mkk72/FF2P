@@ -72,7 +72,7 @@ type
     Detailed: Boolean;
     DirectoriesFirst: Boolean;
     Hidden: TDetailColumns;
-    HideFileIcons, HideFolderIcons: Boolean;
+    HideFileIcons, HideFolderIcons, HideDriveIcons: Boolean;
     IconMode: TFileIconMode;
     ShowHidden, ShowSystem, IgnoreEnabled: Boolean;
     IgnoreMasks: TArray<string>;

@@ -1212,15 +1212,19 @@ begin
     Updated.ShowHidden := ASettings.ShowHidden;
     Updated.ShowSystem := ASettings.ShowSystem;
     Updated.Detailed := ASettings.Detailed;
+    Updated.DirectoriesFirst := ASettings.DirectoriesFirst;
     Updated.Hidden := ASettings.Hidden;
     Updated.HideFileIcons := ASettings.HideFileIcons;
     Updated.HideFolderIcons := ASettings.HideFolderIcons;
+    Updated.HideDriveIcons := ASettings.HideDriveIcons;
     Updated.IconMode := ASettings.IconMode;
     Updated.IgnoreEnabled := ASettings.IgnoreEnabled;
     Updated.IgnoreMasks := Copy(ASettings.IgnoreMasks);
     Updated.RowColors := Copy(ASettings.RowColors);
     Panel.ChangeView(Updated);
   end;
+  DriveIconsVisible := not ASettings.HideDriveIcons;
+  UpdateDriveBars;
 end;
 
 procedure TWorkspaceForm.ApplyPanelAppearance(const AAppearance: TFilePanelAppearance);

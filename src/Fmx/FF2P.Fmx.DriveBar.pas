@@ -74,6 +74,9 @@ type
     function MakeFrame(const ASpec: TFrameSpec): TFrameInstance;
   end;
 
+var
+  DriveIconsVisible: Boolean;
+
 implementation
 
 {$R *.fmx}
@@ -156,16 +159,21 @@ begin
         Button.ChooseDrive.OnClick := DriveClick;
         Button.ChooseDrive.OnMouseDown := DriveMouseDown;
         Button.DriveCaption.Text := AItems[Index].Title;
-        if AItems[Index].IconStock <> 0 then
-          HasIcon := LoadStockIcon(AItems[Index].IconStock, Button.DriveIcon.Bitmap)
-        else
+        if DriveIconsVisible then
         begin
-          if AItems[Index].IconPath <> '' then
-            IconSource := AItems[Index].IconPath
+          if AItems[Index].IconStock <> 0 then
+            HasIcon := LoadStockIcon(AItems[Index].IconStock, Button.DriveIcon.Bitmap)
           else
-            IconSource := AItems[Index].Path;
-          HasIcon := (IconSource <> '') and LoadDriveIcon(IconSource, Button.DriveIcon.Bitmap);
+          begin
+            if AItems[Index].IconPath <> '' then
+              IconSource := AItems[Index].IconPath
+            else
+              IconSource := AItems[Index].Path;
+            HasIcon := (IconSource <> '') and LoadDriveIcon(IconSource, Button.DriveIcon.Bitmap);
+          end;
         end;
+        if not DriveIconsVisible then
+          HasIcon := False;
         if HasIcon and (AItems[Index].IconStock = 7) then
           MarkUsbIcon(Button.DriveIcon.Bitmap);
         Button.DriveIcon.Visible := HasIcon;
@@ -320,4 +328,6 @@ begin
   end;
 end;
 
+initialization
+  DriveIconsVisible := True;
 end.

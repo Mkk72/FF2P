@@ -1291,6 +1291,7 @@ begin
     Saved.ShowHidden := True;
     Saved.ShowSystem := False;
     Saved.DirectoriesFirst := False;
+    Saved.HideDriveIcons := True;
     Saved := ChangeIgnoreListEnabled(Saved);
     Saved := ChangeIgnoreMasks(Saved, '*.tmp; Thumbs.db');
     Store := TFileViewJsonStore.Create(Root);
@@ -1300,7 +1301,8 @@ begin
     View := Store.Load('commander--files.left');
     Check(View.ShowHidden and not View.ShowSystem and not View.IgnoreEnabled and
       (Length(View.IgnoreMasks) = 2) and (View.IgnoreMasks[0] = '*.tmp') and
-      (View.IgnoreMasks[1] = 'Thumbs.db') and not View.DirectoriesFirst,
+      (View.IgnoreMasks[1] = 'Thumbs.db') and not View.DirectoriesFirst and
+      View.HideDriveIcons,
       'view profile stores visibility switches, ignore masks and directory sorting');
     View := Store.Load('commander--files.right');
     Check(not View.ShowHidden and not View.ShowSystem and View.IgnoreEnabled and
