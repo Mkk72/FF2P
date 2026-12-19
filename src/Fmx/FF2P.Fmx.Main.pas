@@ -250,6 +250,7 @@ uses
   FF2P.Fmx.ViewSettingsDialog,
   FF2P.Fmx.SettingsDialog,
   FF2P.Fmx.NetworkConnectionsForm,
+  FF2P.Fmx.ThemeStyle,
   FF2P.Fmx.NtfsPermissionsForm,
   FF2P.Storage.KeyBindingsJson,
   FF2P.Presentation.Theme,
@@ -937,12 +938,22 @@ begin
 end;
 
 procedure TWorkspaceForm.SetAppearance(const AAppearance: TFilePanelAppearance);
+var
+  WasDark: Boolean;
 begin
   FAppearance := AAppearance;
+  WasDark := AppThemeMode = atmDark;
   if AAppearance.DarkTheme then
     SetAppThemeMode(atmDark)
   else
     SetAppThemeMode(atmLight);
+  if WasDark <> AAppearance.DarkTheme then
+  begin
+    if AAppearance.DarkTheme then
+      ApplyDarkFMXStyle
+    else
+      ApplyLightFMXStyle;
+  end;
   ApplyTheme;
 end;
 
@@ -1215,12 +1226,21 @@ end;
 procedure TWorkspaceForm.ApplyPanelAppearance(const AAppearance: TFilePanelAppearance);
 var
   Frame: TFilePanelFrame;
+  WasDark: Boolean;
 begin
   FAppearance := AAppearance;
+  WasDark := AppThemeMode = atmDark;
   if AAppearance.DarkTheme then
     SetAppThemeMode(atmDark)
   else
     SetAppThemeMode(atmLight);
+  if WasDark <> AAppearance.DarkTheme then
+  begin
+    if AAppearance.DarkTheme then
+      ApplyDarkFMXStyle
+    else
+      ApplyLightFMXStyle;
+  end;
   ApplyTheme;
   if Assigned(FHost) then
     for Frame in FHost.FileFrames do

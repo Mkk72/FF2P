@@ -339,6 +339,7 @@
     <DCCReference Include="src\Presentation\FF2P.Presentation.Selection.pas"/>
     <DCCReference Include="src\Fmx\FF2P.Fmx.BookmarkDrag.pas"/>
     <DCCReference Include="src\Fmx\FF2P.Fmx.Startup.pas"/>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.ThemeStyle.pas"/>
     <BuildConfiguration Include="Debug">
       <Key>Cfg_Debug</Key>
     </BuildConfiguration>

@@ -1177,10 +1177,15 @@ var
   Items: TArray<TFileEntry>;
   View, Saved: TFileViewSettings;
   Rows: TArray<TFileEntry>;
+  Dark: TFilePanelAppearance;
   Root: string;
   Store: IFileViewStore;
   Index: Integer;
 begin
+  Dark := DarkFilePanelAppearanceFor(DefaultFilePanelAppearance);
+  Check(Dark.DarkTheme and (Dark.BackgroundColor = DarkFilePanelAppearance.BackgroundColor) and
+    (Dark.RowHeight = DefaultFilePanelAppearance.RowHeight),
+    'dark appearance applies the dark palette and keeps layout values');
   SetLength(Items, 7);
   Items[0].Name := 'normal.txt';
   Items[1].Name := 'hidden.txt';

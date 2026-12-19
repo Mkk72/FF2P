@@ -160,7 +160,8 @@ uses
   FF2P.Presentation.Selection in 'src\Presentation\FF2P.Presentation.Selection.pas',
   FF2P.Fmx.BookmarkDrag in 'src\Fmx\FF2P.Fmx.BookmarkDrag.pas',
   FF2P.Fmx.FileDrag in 'src\Fmx\FF2P.Fmx.FileDrag.pas',
-  FF2P.Fmx.Startup in 'src\Fmx\FF2P.Fmx.Startup.pas';
+  FF2P.Fmx.Startup in 'src\Fmx\FF2P.Fmx.Startup.pas',
+  FF2P.Fmx.ThemeStyle in 'src\Fmx\FF2P.Fmx.ThemeStyle.pas';
 
 {$R *.res}
 

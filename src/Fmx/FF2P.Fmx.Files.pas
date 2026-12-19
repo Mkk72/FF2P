@@ -320,12 +320,17 @@ begin
 end;
 
 procedure TFilePanelFrame.ApplyAppearance(const AAppearance: TFilePanelAppearance);
+var
+  Effective: TFilePanelAppearance;
 begin
-  FAppearance := AAppearance;
+  Effective := AAppearance;
+  if Effective.DarkTheme then
+    Effective := DarkFilePanelAppearanceFor(Effective);
+  FAppearance := Effective;
   AddressBackground.Fill.Color := AppTheme.Chrome;
-  DetailGrid.RowHeight := AAppearance.RowHeight;
-  ColumnsBar.Padding.Top := AAppearance.ColumnsPaddingTop;
-  ColumnsBar.Padding.Bottom := AAppearance.ColumnsPaddingBottom;
+  DetailGrid.RowHeight := Effective.RowHeight;
+  ColumnsBar.Padding.Top := Effective.ColumnsPaddingTop;
+  ColumnsBar.Padding.Bottom := Effective.ColumnsPaddingBottom;
   DetailGrid.Repaint;
 end;
 

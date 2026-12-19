@@ -133,6 +133,7 @@ procedure FileHeaderTextBounds(const ABounds: TRectF; ASorted: Boolean;
   out ACaption, AIndicator: TRectF);
 function DefaultFilePanelAppearance: TFilePanelAppearance;
 function DarkFilePanelAppearance: TFilePanelAppearance;
+function DarkFilePanelAppearanceFor(const ASettings: TFilePanelAppearance): TFilePanelAppearance;
 function HexColorText(AColor: Cardinal): string;
 function TryParseHexColor(const AText: string; out AColor: Cardinal): Boolean;
 function FileRowBackground(ABase: Cardinal; AMarked, ACursor: Boolean;
@@ -293,6 +294,27 @@ begin
   Result.CursorTextColor := $FFFFFFFF;
   Result.HeaderTextColor := $FFE6EDF7;
   Result.SelectedTextColor := $FFFFC857;
+end;
+
+function DarkFilePanelAppearanceFor(const ASettings: TFilePanelAppearance): TFilePanelAppearance;
+var
+  Dark: TFilePanelAppearance;
+begin
+  Dark := DarkFilePanelAppearance;
+  Result := ASettings;
+  Result.MarkColor := Dark.MarkColor;
+  Result.CursorColor := Dark.CursorColor;
+  Result.CursorInactiveColor := Dark.CursorInactiveColor;
+  Result.CursorBorderColor := Dark.CursorBorderColor;
+  Result.CursorInactiveBorderColor := Dark.CursorInactiveBorderColor;
+  Result.HeaderActiveColor := Dark.HeaderActiveColor;
+  Result.BackgroundColor := Dark.BackgroundColor;
+  Result.AlternateBackgroundColor := Dark.AlternateBackgroundColor;
+  Result.TextColor := Dark.TextColor;
+  Result.CursorTextColor := Dark.CursorTextColor;
+  Result.HeaderTextColor := Dark.HeaderTextColor;
+  Result.SelectedTextColor := Dark.SelectedTextColor;
+  Result.DarkTheme := True;
 end;
 
 function HexColorText(AColor: Cardinal): string;
