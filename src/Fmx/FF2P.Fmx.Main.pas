@@ -2415,6 +2415,7 @@ var
   Frame: TFilePanelFrame;
 begin
   FMenuLanguage := ALanguage;
+  SetCurrentUiLanguage(ALanguage);
   LocalizeMenu(WorkspaceMenu, ALanguage);
   if Assigned(FQueueFrame) then
     FQueueFrame.SetLanguage(ALanguage);

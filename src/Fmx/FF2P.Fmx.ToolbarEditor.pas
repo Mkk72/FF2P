@@ -106,6 +106,8 @@ begin
   GroupLabel.Text := UiText(ALanguage, 'toolbar.group', GroupLabel.Text);
   CommandLabel.Text := UiText(ALanguage, 'toolbar.command', CommandLabel.Text);
   RunFile.Text := UiText(ALanguage, 'toolbar.program', RunFile.Text);
+  RunWindows.Text := UiText(ALanguage, 'toolbar.run_windows', RunWindows.Text);
+  RunFF2P.Text := UiText(ALanguage, 'toolbar.run_ff2p', RunFF2P.Text);
   WindowMode.Items.Add(UiText(ALanguage, 'toolbar.normal', 'Normal'));
   WindowMode.Items.Add(UiText(ALanguage, 'toolbar.minimized', 'Minimized'));
   WindowMode.Items.Add(UiText(ALanguage, 'toolbar.maximized', 'Maximized'));

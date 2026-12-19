@@ -31,6 +31,9 @@ type
 
 implementation
 
+uses
+  FF2P.Presentation.Language;
+
 {$R *.fmx}
 
 procedure TPluginRequestForm.Attach(const ATitle, AText: string; APassword: Boolean);
@@ -53,6 +56,8 @@ begin
   try
     Form.Attach(ATitle, AText,
       (ARequestType = 2) or (ARequestType = 5));
+    Form.OkButton.Text := CurrentUiText('common.ok', 'OK');
+    Form.CancelButton.Text := CurrentUiText('common.cancel', 'Cancel');
     if Form.ShowModal = mrOk then
     begin
       AValue := Form.RequestEdit.Text;

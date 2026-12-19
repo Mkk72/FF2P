@@ -1233,7 +1233,7 @@ end;
 procedure TFilePanelFrame.ApplyContextMenuItem(AItem: TMenuItem;
   const ALanguage: IUiLanguage);
 const
-  Captions: array[0..17] of record Name, Key: string; end = (
+  Captions: array[0..18] of record Name, Key: string; end = (
     (Name: 'ContextPlacesItem'; Key: 'menu.places'),
     (Name: 'ContextPlaceDesktop'; Key: 'menu.desktop'),
     (Name: 'ContextPlaceDocuments'; Key: 'menu.documents'),
@@ -1251,7 +1251,8 @@ const
     (Name: 'ContextRunAsItem'; Key: 'context.run_as_admin'),
     (Name: 'ContextRunAsUserItem'; Key: 'menu.runasuser'),
     (Name: 'ContextPropertiesItem'; Key: 'menu.properties'),
-    (Name: 'ContextAttributesItem'; Key: 'menu.attributes'));
+    (Name: 'ContextAttributesItem'; Key: 'menu.attributes'),
+    (Name: 'ContextPermissionsItem'; Key: 'menu.permissions'));
 var
   Index: Integer;
   Child: TMenuItem;
