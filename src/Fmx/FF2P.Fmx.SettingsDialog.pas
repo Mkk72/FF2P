@@ -2371,6 +2371,7 @@ begin
     IconsDriveCheck.IsChecked := not ASettings.HideDriveIcons;
     IconsOverlayCheck.IsChecked := ASettings.ShowIconOverlays;
     IconsSizeBox.Value := ASettings.IconSize;
+    IconsSpecialFolderCheck.IsChecked := ASettings.SpecialFolderIcons;
   finally
     FUpdatingPage := False;
   end;
@@ -2384,6 +2385,7 @@ begin
   Result.HideDriveIcons := not IconsDriveCheck.IsChecked;
   Result.ShowIconOverlays := IconsOverlayCheck.IsChecked;
   Result.IconSize := Round(IconsSizeBox.Value);
+  Result.SpecialFolderIcons := IconsSpecialFolderCheck.IsChecked;
   if (IconsModeCombo.ItemIndex >= 0) and
     (IconsModeCombo.ItemIndex <= Ord(High(TFileIconMode))) then
     Result.IconMode := TFileIconMode(IconsModeCombo.ItemIndex);

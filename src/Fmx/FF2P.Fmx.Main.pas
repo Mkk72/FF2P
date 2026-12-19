@@ -1229,6 +1229,7 @@ begin
     Updated.HideDriveIcons := ASettings.HideDriveIcons;
     Updated.ShowIconOverlays := ASettings.ShowIconOverlays;
     Updated.IconSize := ASettings.IconSize;
+    Updated.SpecialFolderIcons := ASettings.SpecialFolderIcons;
     Updated.IconMode := ASettings.IconMode;
     Updated.IgnoreEnabled := ASettings.IgnoreEnabled;
     Updated.IgnoreMasks := Copy(ASettings.IgnoreMasks);

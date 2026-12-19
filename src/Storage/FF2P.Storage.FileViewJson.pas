@@ -215,6 +215,7 @@ begin
     Result.IconSize := Data.GetValue<Integer>('iconSize', Result.IconSize);
     if (Result.IconSize < 12) or (Result.IconSize > 32) then
       Result.IconSize := 16;
+    Result.SpecialFolderIcons := Data.GetValue<Boolean>('specialFolderIcons', True);
     if SameText(Data.GetValue<string>('iconMode', 'all'), 'programs') then
       Result.IconMode := fimPrograms
     else if SameText(Data.GetValue<string>('iconMode', 'all'), 'standard') then
@@ -257,6 +258,7 @@ begin
     Data.AddPair('hideDriveIcons', TJSONBool.Create(ASettings.HideDriveIcons));
     Data.AddPair('showIconOverlays', TJSONBool.Create(ASettings.ShowIconOverlays));
     Data.AddPair('iconSize', TJSONNumber.Create(ASettings.IconSize));
+    Data.AddPair('specialFolderIcons', TJSONBool.Create(ASettings.SpecialFolderIcons));
     case ASettings.IconMode of
       fimPrograms: Data.AddPair('iconMode', 'programs');
       fimStandard: Data.AddPair('iconMode', 'standard');

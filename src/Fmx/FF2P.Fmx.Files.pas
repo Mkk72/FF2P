@@ -285,7 +285,7 @@ function RowCaption(const ARow: TFileDetailRow; AMarked: Boolean): string;
 const
   MarkPrefix: array[Boolean] of string = ('  ', '+ ');
   IconGlyphs: array[TFileRowIcon] of string =
-    ('', #$D83D#$DCC4' ', #$D83D#$DCC1' ', #$D83D#$DCC4' ');
+    ('', #$D83D#$DCC4' ', #$D83D#$DCC1' ', #$D83D#$DCC1' ', #$D83D#$DCC4' ');
 begin
   Result := MarkPrefix[AMarked] + IconGlyphs[ARow.Icon] + ARow.Name;
 end;
@@ -1233,6 +1233,20 @@ begin
   begin
     FullPath := TPath.Combine(FPresenter.CurrentLocation.Path, ARow.Name);
     CacheKey := 'folder:' + LowerCase(ARow.Name);
+  end
+  else if ARow.Icon = riFolderGeneric then
+  begin
+    CacheKey := 'folder-generic';
+    if FIconCache.TryGetValue(CacheKey, Result) then
+      Exit;
+    Result := FMX.Graphics.TBitmap.Create(32, 32);
+    if not LoadStockIcon(3, Result) then
+    begin
+      Result.Free;
+      Result := nil;
+    end;
+    FIconCache.AddOrSetValue(CacheKey, Result);
+    Exit;
   end
   else
   begin

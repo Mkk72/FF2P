@@ -24,7 +24,7 @@ type
     Background: Cardinal;
   end;
 
-  TFileRowIcon = (riNone, riFile, riFolder, riGeneric);
+  TFileRowIcon = (riNone, riFile, riFolder, riFolderGeneric, riGeneric);
 
   TFileIconMode = (fimAll, fimPrograms, fimStandard);
 
@@ -75,6 +75,7 @@ type
     HideFileIcons, HideFolderIcons, HideDriveIcons: Boolean;
     ShowIconOverlays: Boolean;
     IconSize: Integer;
+    SpecialFolderIcons: Boolean;
     IconMode: TFileIconMode;
     ShowHidden, ShowSystem, IgnoreEnabled: Boolean;
     IgnoreMasks: TArray<string>;
@@ -441,6 +442,7 @@ begin
   Result.IconMode := fimAll;
   Result.ShowIconOverlays := True;
   Result.IconSize := 16;
+  Result.SpecialFolderIcons := True;
 end;
 
 function ChangeShowHiddenFiles(const ASettings: TFileViewSettings): TFileViewSettings;
@@ -942,11 +944,16 @@ begin
 end;
 
 function FileRowIcon(const AEntry: TFileEntry; const ASettings: TFileViewSettings): TFileRowIcon;
-const
-  FolderIcons: array[Boolean] of TFileRowIcon = (riFolder, riNone);
 begin
   if AEntry.IsDirectory then
-    Result := FolderIcons[ASettings.HideFolderIcons]
+  begin
+    if ASettings.HideFolderIcons then
+      Result := riNone
+    else if ASettings.SpecialFolderIcons then
+      Result := riFolder
+    else
+      Result := riFolderGeneric;
+  end
   else if ASettings.HideFileIcons then
     Result := riNone
   else

@@ -571,7 +571,8 @@ object SettingsForm: TSettingsForm
                 Size.Height = 24.000000000000000000
                 Size.PlatformDefault = False
                 Text = 'Special folder icons'
-                Enabled = False
+                IsChecked = True
+                OnChange = IconsChange
               end
               object IconsNetworkCheck: TCheckBox
                 Align = Top
