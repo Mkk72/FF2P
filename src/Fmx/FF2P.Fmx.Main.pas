@@ -814,6 +814,11 @@ end;
 procedure TWorkspaceForm.SetAppearance(const AAppearance: TFilePanelAppearance);
 begin
   FAppearance := AAppearance;
+  if AAppearance.DarkTheme then
+    SetAppThemeMode(atmDark)
+  else
+    SetAppThemeMode(atmLight);
+  ApplyTheme;
 end;
 
 procedure TWorkspaceForm.SetBookmarkMenuSettings(
@@ -1074,6 +1079,11 @@ var
   Frame: TFilePanelFrame;
 begin
   FAppearance := AAppearance;
+  if AAppearance.DarkTheme then
+    SetAppThemeMode(atmDark)
+  else
+    SetAppThemeMode(atmLight);
+  ApplyTheme;
   if Assigned(FHost) then
     for Frame in FHost.FileFrames do
       Frame.ApplyAppearance(FAppearance);

@@ -312,6 +312,7 @@ type
     ColorsPage: TVertScrollBox;
     ColorsGroup: TLabel;
     ColorsDivider: TRectangle;
+    DarkThemeCheck: TCheckBox;
     MarkRow: TLayout;
     ColorMarkLabel: TLabel;
     MarkColorBox: TComboColorBox;
@@ -431,6 +432,7 @@ type
     procedure ViewerBrowseClick(Sender: TObject);
     procedure EditorBrowseClick(Sender: TObject);
     procedure ColorsChange(Sender: TObject);
+    procedure DarkThemeChange(Sender: TObject);
     procedure RowColorsListChange(Sender: TObject);
     procedure RowColorAddClick(Sender: TObject);
     procedure RowColorRemoveClick(Sender: TObject);
@@ -990,6 +992,8 @@ begin
   IgnoreHint.Text := UiText(FLanguage, 'settings.ignore.hint',
     'Masks and paths separated by semicolons. Changes apply to all panels immediately.');
   ColorsGroup.Text := UiText(FLanguage, 'settings.group.colors', 'Element colors');
+  DarkThemeCheck.Text := UiText(FLanguage, 'settings.colors.dark_theme',
+    'Dark palette');
   ColorMarkLabel.Text := UiText(FLanguage, 'settings.colors.mark', 'Marked row background');
   ColorCursorLabel.Text := UiText(FLanguage, 'settings.colors.cursor', 'Cursor row background');
   ColorCursorInactiveLabel.Text := UiText(FLanguage,
@@ -1561,6 +1565,17 @@ begin
   NotifyPageChanged;
 end;
 
+procedure TSettingsForm.DarkThemeChange(Sender: TObject);
+begin
+  if FUpdatingPage then
+    Exit;
+  if DarkThemeCheck.IsChecked then
+    ShowColors(DarkFilePanelAppearance)
+  else
+    ShowColors(DefaultFilePanelAppearance);
+  NotifyPageChanged;
+end;
+
 procedure TSettingsForm.LanguageChange(Sender: TObject);
 begin
   NotifyPageChanged;
@@ -1993,6 +2008,8 @@ begin
     TextColorBox.Color := TAlphaColor(AAppearance.TextColor);
     CursorTextColorBox.Color := TAlphaColor(AAppearance.CursorTextColor);
     HeaderTextColorBox.Color := TAlphaColor(AAppearance.HeaderTextColor);
+    if Assigned(DarkThemeCheck) then
+      DarkThemeCheck.IsChecked := AAppearance.DarkTheme;
   finally
     FUpdatingPage := False;
   end;
@@ -2027,6 +2044,8 @@ begin
   AAppearance.TextColor := Cardinal(TextColorBox.Color);
   AAppearance.CursorTextColor := Cardinal(CursorTextColorBox.Color);
   AAppearance.HeaderTextColor := Cardinal(HeaderTextColorBox.Color);
+  if Assigned(DarkThemeCheck) then
+    AAppearance.DarkTheme := DarkThemeCheck.IsChecked;
   Result := True;
 end;
 

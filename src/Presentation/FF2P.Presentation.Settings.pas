@@ -921,7 +921,8 @@ begin
     (ALeft.HeaderTextColor = ARight.HeaderTextColor) and
     (ALeft.InverseCursor = ARight.InverseCursor) and
     (ALeft.InverseSelection = ARight.InverseSelection) and
-    (ALeft.UseSystemCursor = ARight.UseSystemCursor);
+    (ALeft.UseSystemCursor = ARight.UseSystemCursor) and
+    (ALeft.DarkTheme = ARight.DarkTheme);
 end;
 
 constructor TFilePanelAppearanceState.Create(const AInitial: TFilePanelAppearance);

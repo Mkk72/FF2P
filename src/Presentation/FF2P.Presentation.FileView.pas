@@ -46,6 +46,7 @@ type
     BackgroundColor, AlternateBackgroundColor: Cardinal;
     TextColor, CursorTextColor, HeaderTextColor: Cardinal;
     InverseCursor, InverseSelection, UseSystemCursor: Boolean;
+    DarkTheme: Boolean;
   end;
 
   TFileDateFormat = (fdfDayMonthYear, fdfYearMonthDay, fdfMonthDayYear);
@@ -130,6 +131,7 @@ function RememberFileMask(const AHistory: TArray<string>; const AMask: string; A
 procedure FileHeaderTextBounds(const ABounds: TRectF; ASorted: Boolean;
   out ACaption, AIndicator: TRectF);
 function DefaultFilePanelAppearance: TFilePanelAppearance;
+function DarkFilePanelAppearance: TFilePanelAppearance;
 function HexColorText(AColor: Cardinal): string;
 function TryParseHexColor(const AText: string; out AColor: Cardinal): Boolean;
 function FileRowBackground(ABase: Cardinal; AMarked, ACursor: Boolean;
@@ -271,6 +273,25 @@ begin
   Result.InverseCursor := True;
   Result.InverseSelection := True;
   Result.UseSystemCursor := False;
+  Result.DarkTheme := False;
+end;
+
+function DarkFilePanelAppearance: TFilePanelAppearance;
+begin
+  Result := DefaultFilePanelAppearance;
+  Result.DarkTheme := True;
+  Result.MarkColor := $FF31415A;
+  Result.CursorColor := $FF2B5A9E;
+  Result.CursorInactiveColor := $FF26364A;
+  Result.CursorBorderColor := $FF4B6A8A;
+  Result.CursorInactiveBorderColor := $FF3A4A5E;
+  Result.HeaderActiveColor := $FF334155;
+  Result.BackgroundColor := $FF1E2430;
+  Result.AlternateBackgroundColor := $FF252D3B;
+  Result.TextColor := $FFE6EDF7;
+  Result.CursorTextColor := $FFFFFFFF;
+  Result.HeaderTextColor := $FFE6EDF7;
+  Result.SelectedTextColor := $FFFFC857;
 end;
 
 function HexColorText(AColor: Cardinal): string;

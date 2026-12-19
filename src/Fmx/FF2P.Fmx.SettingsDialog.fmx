@@ -1221,6 +1221,13 @@ object SettingsForm: TSettingsForm
                 Fill.Color = xFFE7ECF3
                 Stroke.Kind = None
               end
+              object DarkThemeCheck: TCheckBox
+                Align = Top
+                Size.Height = 28.000000000000000000
+                Size.PlatformDefault = False
+                Text = 'Dark palette'
+                OnChange = DarkThemeChange
+              end
               object MarkRow: TLayout
                 Align = Top
                 Size.Height = 38.000000000000000000

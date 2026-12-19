@@ -1253,6 +1253,13 @@ begin
     (AppendIgnoreMaskText('*.tmp; Thumbs.db', 'thumbs.db') =
       '*.tmp; Thumbs.db'),
     'ignore entries append without duplicate masks');
+  SetAppThemeMode(atmDark);
+  Check((AppTheme.Canvas = $FF111827) and
+    (DefaultFilePanelAppearance.DarkTheme = False) and
+    (DarkFilePanelAppearance.DarkTheme = True) and
+    (DarkFilePanelAppearance.BackgroundColor = $FF1E2430),
+    'dark palette selects dark chrome and dark file panel colors');
+  SetAppThemeMode(atmLight);
 
   View := DefaultFileViewSettings;
   View.ShowHidden := True;
