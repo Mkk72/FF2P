@@ -15,6 +15,7 @@ type
   TArchiveSettings = record
     SevenZipPath: string;
     ZipCompression: Integer;
+    ZipUnicode: Boolean;
     SevenZipCompression: Integer;
     SevenZipThreads: Integer;
     SevenZipSolid: Boolean;
@@ -95,6 +96,7 @@ function DefaultArchiveSettings: TArchiveSettings;
 begin
   Result.SevenZipPath := 'Modules\Total7zip\64\7z.exe';
   Result.ZipCompression := 9;
+  Result.ZipUnicode := True;
   Result.SevenZipCompression := 9;
   Result.SevenZipThreads := 0;
   Result.SevenZipSolid := True;

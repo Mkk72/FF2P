@@ -1535,6 +1535,7 @@ procedure TArchiveSettingsPage.Store(const ASettings: TArchiveSettings);
 begin
   if (FState.Settings.SevenZipPath = ASettings.SevenZipPath) and
     (FState.Settings.ZipCompression = ASettings.ZipCompression) and
+    (FState.Settings.ZipUnicode = ASettings.ZipUnicode) and
     (FState.Settings.SevenZipCompression = ASettings.SevenZipCompression) and
     (FState.Settings.SevenZipThreads = ASettings.SevenZipThreads) and
     (FState.Settings.SevenZipSolid = ASettings.SevenZipSolid) and
@@ -1557,7 +1558,10 @@ begin
   Defaults := DefaultArchiveSettings;
   Updated := FState.Settings;
   if FKind = askZip then
-    Updated.ZipCompression := Defaults.ZipCompression
+  begin
+    Updated.ZipCompression := Defaults.ZipCompression;
+    Updated.ZipUnicode := Defaults.ZipUnicode;
+  end
   else
   begin
     Updated.SevenZipPath := Defaults.SevenZipPath;

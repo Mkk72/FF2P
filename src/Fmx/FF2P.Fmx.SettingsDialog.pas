@@ -2530,7 +2530,10 @@ begin
   FUpdatingPage := True;
   try
     if AKind = askZip then
-      ZipLevelBox.Value := ASettings.ZipCompression
+    begin
+      ZipLevelBox.Value := ASettings.ZipCompression;
+      ZipUnicodeCheck.IsChecked := ASettings.ZipUnicode;
+    end
     else
     begin
       SevenZipPathEdit.Text := ASettings.SevenZipPath;
@@ -2549,7 +2552,10 @@ function TSettingsForm.SelectedArchiveSettings(const ACurrent: TArchiveSettings;
 begin
   Result := ACurrent;
   if AKind = askZip then
-    Result.ZipCompression := Round(ZipLevelBox.Value)
+  begin
+    Result.ZipCompression := Round(ZipLevelBox.Value);
+    Result.ZipUnicode := ZipUnicodeCheck.IsChecked;
+  end
   else
   begin
     Result.SevenZipPath := SevenZipPathEdit.Text;

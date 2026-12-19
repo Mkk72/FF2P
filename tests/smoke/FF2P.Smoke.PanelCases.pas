@@ -2392,10 +2392,12 @@ begin
     'ZIP page shows the default compression level');
   Next := State.Settings;
   Next.ZipCompression := 5;
+  Next.ZipUnicode := False;
   View.Next := Next;
   ZipPage.Changed;
-  Check((Changes = 1) and (Applied.ZipCompression = 5),
-    'ZIP page applies the default compression level');
+  Check((Changes = 1) and (Applied.ZipCompression = 5) and
+    not Applied.ZipUnicode,
+    'ZIP page applies the default compression level and Unicode names');
   SevenZipPage.Load;
   Check((View.ShownKind = askSevenZip) and
     (View.Shown.SevenZipPath = DefaultArchiveSettings.SevenZipPath) and
@@ -2426,7 +2428,7 @@ begin
     Check((Loaded.SevenZipPath = 'tools\7z.exe') and
       (Loaded.ZipCompression = 5) and (Loaded.SevenZipCompression = 7) and
       (Loaded.SevenZipThreads = 4) and not Loaded.SevenZipSolid and
-      Loaded.SevenZipEncryptNames,
+      Loaded.SevenZipEncryptNames and not Loaded.ZipUnicode,
       'archive settings round-trip through ff2p.ini');
   finally
     RemoveSmokeRoot(Root);

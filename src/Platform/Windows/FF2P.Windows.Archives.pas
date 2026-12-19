@@ -285,6 +285,13 @@ begin
         try
           Params := 'a ' + FormatSwitch + ' -mx=' +
             IntToStr(Max(0, Min(9, ARequest.Compression))) + ' -y -scsUTF-8 ';
+          if ARequest.Format = afZip then
+          begin
+            if FSettings.ZipUnicode then
+              Params := Params + '-mcu=on '
+            else
+              Params := Params + '-mcu=off ';
+          end;
           if Assigned(FProgress) then
             Params := Params + '-bsp1 ';
           if FSettings.SevenZipThreads > 0 then

@@ -2557,7 +2557,8 @@ object SettingsForm: TSettingsForm
                 Size.Height = 24.000000000000000000
                 Size.PlatformDefault = False
                 Text = 'Unicode names'
-                Enabled = False
+                IsChecked = True
+                OnChange = ZipChange
               end
               object ZipMissingHint: TLabel
                 Align = Top

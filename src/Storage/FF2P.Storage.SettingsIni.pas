@@ -1327,6 +1327,8 @@ begin
       Result.SevenZipPath).Trim;
     Result.ZipCompression := EnsureRange(Ini.ReadInteger('Archives',
       'ZipCompression', Result.ZipCompression), 0, 9);
+    Result.ZipUnicode := Ini.ReadBool('Archives', 'ZipUnicode',
+      Result.ZipUnicode);
     Result.SevenZipCompression := EnsureRange(Ini.ReadInteger('Archives',
       'SevenZipCompression', Result.SevenZipCompression), 0, 9);
     Result.SevenZipThreads := EnsureRange(Ini.ReadInteger('Archives',
@@ -1349,6 +1351,7 @@ begin
     Ini.WriteString('Archives', 'SevenZipPath', ASettings.SevenZipPath.Trim);
     Ini.WriteInteger('Archives', 'ZipCompression',
       EnsureRange(ASettings.ZipCompression, 0, 9));
+    Ini.WriteBool('Archives', 'ZipUnicode', ASettings.ZipUnicode);
     Ini.WriteInteger('Archives', 'SevenZipCompression',
       EnsureRange(ASettings.SevenZipCompression, 0, 9));
     Ini.WriteInteger('Archives', 'SevenZipThreads',
