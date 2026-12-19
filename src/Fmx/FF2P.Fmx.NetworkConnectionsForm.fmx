@@ -1,0 +1,64 @@
+object NetworkConnectionsForm: TNetworkConnectionsForm
+  Left = 0
+  Top = 0
+  Caption = 'Network connections'
+  ClientWidth = 620
+  ClientHeight = 420
+  Position = ScreenCenter
+  FormFactor.Width = 320
+  FormFactor.Height = 480
+  FormFactor.Devices = [Desktop]
+  DesignerMasterStyle = 0
+  OnShow = FormShow
+  object ConnectionsList: TListBox
+    Position.X = 12.000000000000000000
+    Position.Y = 12.000000000000000000
+    Size.Width = 596.000000000000000000
+    Size.Height = 280.000000000000000000
+    Size.PlatformDefault = False
+  end
+  object StatusLabel: TLabel
+    Position.X = 12.000000000000000000
+    Position.Y = 300.000000000000000000
+    Size.Width = 596.000000000000000000
+    Size.Height = 36.000000000000000000
+    Size.PlatformDefault = False
+    TextSettings.WordWrap = True
+  end
+  object ConnectButton: TButton
+    Position.X = 12.000000000000000000
+    Position.Y = 350.000000000000000000
+    Size.Width = 130.000000000000000000
+    Size.Height = 32.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Connect...'
+    OnClick = ConnectClick
+  end
+  object DisconnectButton: TButton
+    Position.X = 154.000000000000000000
+    Position.Y = 350.000000000000000000
+    Size.Width = 130.000000000000000000
+    Size.Height = 32.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Disconnect'
+    OnClick = DisconnectClick
+  end
+  object DiskManagementButton: TButton
+    Position.X = 296.000000000000000000
+    Position.Y = 350.000000000000000000
+    Size.Width = 150.000000000000000000
+    Size.Height = 32.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Disk management'
+    OnClick = DiskManagementClick
+  end
+  object CancelButton: TButton
+    Position.X = 508.000000000000000000
+    Position.Y = 350.000000000000000000
+    Size.Width = 100.000000000000000000
+    Size.Height = 32.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Close'
+    ModalResult = 2
+  end
+end

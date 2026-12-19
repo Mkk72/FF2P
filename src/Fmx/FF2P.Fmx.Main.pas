@@ -153,6 +153,7 @@ type
     procedure RunMenuShortcut(const AShortcut: string);
     procedure RunSelectionCommand(const ACommandId: string);
     procedure ShowDriveList(const ASource: string);
+    procedure ShowNetworkConnections;
     procedure MoveDrive(ADelta: Integer);
     function SearchWithAlt(AKey: Word; AKeyData: NativeInt): Boolean;
     procedure ResetAltSearch;
@@ -238,6 +239,7 @@ uses
   FF2P.Fmx.ColorSettingsDialog,
   FF2P.Fmx.ViewSettingsDialog,
   FF2P.Fmx.SettingsDialog,
+  FF2P.Fmx.NetworkConnectionsForm,
   FF2P.Storage.KeyBindingsJson,
   FF2P.Presentation.Theme,
   FF2P.Storage.LanguageIni,
@@ -2166,6 +2168,21 @@ begin
   end;
 end;
 
+procedure TWorkspaceForm.ShowNetworkConnections;
+var
+  Dialog: TNetworkConnectionsForm;
+begin
+  if BookmarkEditorArea.Visible or not Assigned(FHost) then
+    Exit;
+  Dialog := TNetworkConnectionsForm.Create(Self);
+  try
+    Dialog.Attach(FMenuLanguage);
+    Dialog.ShowModal;
+  finally
+    Dialog.Free;
+  end;
+end;
+
 procedure TWorkspaceForm.MoveDrive(ADelta: Integer);
 var
   Drives: TArray<TDriveEntry>;
@@ -2280,6 +2297,7 @@ begin
     169: OpenPlace('printers');
     170: OpenPlace('fonts');
     171: OpenPlace('network');
+    173: ShowNetworkConnections;
     172: ComparePanels;
     13:
       begin

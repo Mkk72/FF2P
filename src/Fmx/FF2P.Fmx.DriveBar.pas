@@ -15,8 +15,10 @@ uses
   FMX.Forms,
   FMX.StdCtrls,
   FMX.Layouts,
+  FMX.Menus,
   FMX.TextLayout,
   FF2P.Core.FilePorts,
+  FF2P.Core.Operations,
   FF2P.Presentation.Drives,
   FF2P.Presentation.Language,
   FF2P.Presentation.Skin,
@@ -33,13 +35,21 @@ type
     RefreshSlot, RefreshRow: TLayout;
     RefreshButton: TButton;
     StatusText: TLabel;
+    DriveMenu: TPopupMenu;
+    MenuDisconnectDrive: TMenuItem;
+    MenuDiskManagement: TMenuItem;
     procedure DriveClick(Sender: TObject);
+    procedure DriveMouseDown(Sender: TObject; Button: TMouseButton;
+      Shift: TShiftState; X, Y: Single);
+    procedure DriveMenuClick(Sender: TObject);
     procedure RefreshClick(Sender: TObject);
     procedure ScrollResized(Sender: TObject);
   private
     FPresenter: TDriveBarPresenter;
     FScroll: THorizontalStripScroll;
     FButtons: TObjectList<TDriveButtonFrame>;
+    FDriveItems: TArray<TDriveItem>;
+    FMenuDriveIndex: Integer;
     FPaddingTop, FPaddingBottom: Integer;
     FLanguage: IUiLanguage;
   public
@@ -67,6 +77,9 @@ type
 implementation
 
 {$R *.fmx}
+
+uses
+  FF2P.Windows.NetworkDrives;
 
 procedure MarkUsbIcon(ABitmap: TBitmap);
 var
@@ -126,6 +139,7 @@ var
   HasIcon: Boolean;
 begin
   Widths := nil;
+  FDriveItems := AItems;
   DriveButtons.BeginUpdate;
   try
     FButtons.Clear;
@@ -140,6 +154,7 @@ begin
         Button.ChooseDrive.Margins.Bottom := FPaddingBottom;
         Button.ChooseDrive.Tag := Index;
         Button.ChooseDrive.OnClick := DriveClick;
+        Button.ChooseDrive.OnMouseDown := DriveMouseDown;
         Button.DriveCaption.Text := AItems[Index].Title;
         if AItems[Index].IconStock <> 0 then
           HasIcon := LoadStockIcon(AItems[Index].IconStock, Button.DriveIcon.Bitmap)
@@ -211,11 +226,62 @@ procedure TDriveBarFrame.ApplyLanguage(const ALanguage: IUiLanguage);
 begin
   FLanguage := ALanguage;
   RefreshButton.Text := UiText(ALanguage, 'panel.refresh', 'Refresh');
+  if Assigned(MenuDisconnectDrive) then
+    MenuDisconnectDrive.Text := UiText(ALanguage, 'network.disconnect', 'Disconnect');
+  if Assigned(MenuDiskManagement) then
+    MenuDiskManagement.Text := UiText(ALanguage, 'network.disk_management',
+      'Disk management');
 end;
 
 procedure TDriveBarFrame.DriveClick(Sender: TObject);
 begin
   FPresenter.OpenDrive(TButton(Sender).Tag);
+end;
+
+procedure TDriveBarFrame.DriveMouseDown(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Single);
+var
+  ScreenPoint: TPointF;
+  RemoteName: string;
+begin
+  if Button <> TMouseButton.mbRight then
+    Exit;
+  if not Assigned(DriveMenu) then
+    Exit;
+  FMenuDriveIndex := TButton(Sender).Tag;
+  if (FMenuDriveIndex < 0) or (FMenuDriveIndex >= Length(FDriveItems)) then
+    Exit;
+  MenuDisconnectDrive.Visible := NetworkDriveRemote(
+    FDriveItems[FMenuDriveIndex].Path, RemoteName);
+  MenuDiskManagement.Visible := True;
+  ScreenPoint := TButton(Sender).LocalToScreen(PointF(X, Y));
+  DriveMenu.Popup(Round(ScreenPoint.X), Round(ScreenPoint.Y));
+end;
+
+procedure TDriveBarFrame.DriveMenuClick(Sender: TObject);
+var
+  Outcome: TOperationOutcome;
+begin
+  if (FMenuDriveIndex < 0) or (FMenuDriveIndex >= Length(FDriveItems)) then
+    Exit;
+  if Sender = MenuDisconnectDrive then
+  begin
+    Outcome := DisconnectNetworkDrive(FDriveItems[FMenuDriveIndex].Path, True);
+    if Outcome.Status = osSucceeded then
+    begin
+      FPresenter.Refresh;
+      RefreshDriveBars;
+    end
+    else
+      ShowDriveStatus(Outcome.MessageText);
+    Exit;
+  end;
+  if Sender = MenuDiskManagement then
+  begin
+    Outcome := OpenDiskManagement;
+    if Outcome.Status <> osSucceeded then
+      ShowDriveStatus(Outcome.MessageText);
+  end;
 end;
 
 procedure TDriveBarFrame.RefreshClick(Sender: TObject);

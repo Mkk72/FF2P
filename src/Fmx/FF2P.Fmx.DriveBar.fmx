@@ -40,4 +40,14 @@ object DriveBarFrame: TDriveBarFrame
       VerticalGap = 0.000000000000000000
     end
   end
+  object DriveMenu: TPopupMenu
+    object MenuDisconnectDrive: TMenuItem
+      Text = 'Disconnect'
+      OnClick = DriveMenuClick
+    end
+    object MenuDiskManagement: TMenuItem
+      Text = 'Disk management'
+      OnClick = DriveMenuClick
+    end
+  end
 end

@@ -400,6 +400,11 @@ object WorkspaceForm: TWorkspaceForm
         Tag = 4
         OnClick = WorkspaceMenuClick
       end
+      object MenuNetworkConnections: TMenuItem
+        Text = 'Network connections...'
+        Tag = 173
+        OnClick = WorkspaceMenuClick
+      end
     end
     object MenuAppearance: TMenuItem
       Text = 'View'
