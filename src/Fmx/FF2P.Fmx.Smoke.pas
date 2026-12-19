@@ -2070,18 +2070,17 @@ begin
   if not WaitForDirectory(ASource, AOtherPath) then
     raise Exception.Create('FAIL: cannot enter the second quick folder test directory');
   Button.OnClick(Button);
-  Bar.OpenPending(nil);
-  Check(WaitForDirectory(ASource, ASourcePath), 'single click opens the fixed directory');
+  Check(not Bar.ClickTimer.Enabled and WaitForDirectory(ASource, ASourcePath),
+    'single click opens the fixed directory immediately');
   ASource.Navigate(AOtherPath);
   if not WaitForDirectory(ASource, AOtherPath) then
     raise Exception.Create('FAIL: cannot leave fixed folder before closing its pin');
-  Button.OnClick(Button);
   Button.OnDblClick(Button);
   CheckSynchronize(25);
   Check((Bar.FolderButtons.ChildrenCount = 0) and not Bar.Visible and
     not TControl(Bar.Parent).Visible and not Bar.ClickTimer.Enabled and
     SameText(ASource.CurrentLocation.Path, AOtherPath),
-    'double click removes the pin and cancels its pending navigation');
+    'double click removes the quick folder pin');
 end;
 
 procedure CheckFileConfirmationDialog;

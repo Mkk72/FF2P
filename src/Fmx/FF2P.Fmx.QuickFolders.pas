@@ -95,7 +95,6 @@ begin
   FPresenter := APresenter;
   FButtons := TObjectList<TDriveButtonFrame>.Create;
   FScroll := THorizontalStripScroll.Create(FolderScroll, FolderButtons);
-  ClickTimer.Interval := GetDoubleClickTime;
   FPresenter.Refresh;
 end;
 
@@ -224,11 +223,8 @@ procedure TQuickFoldersFrame.Pick(Sender: TObject);
 begin
   if TButton(Sender).TagString = FRemoveId then
     Exit;
-  if (FOpenId <> '') and (FOpenId <> TButton(Sender).TagString) then
-    OpenPending(nil);
   FOpenId := TButton(Sender).TagString;
-  ClickTimer.Enabled := False;
-  ClickTimer.Enabled := True;
+  OpenPending(nil);
 end;
 
 procedure TQuickFoldersFrame.OpenPending(Sender: TObject);
