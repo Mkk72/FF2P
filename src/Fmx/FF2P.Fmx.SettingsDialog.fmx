@@ -1854,7 +1854,6 @@ object SettingsForm: TSettingsForm
                 Size.PlatformDefault = False
                 Text = 'Quick search by Alt+letter'
                 IsChecked = True
-                Enabled = False
                 OnChange = GeneralChange
               end
               object GeneralHistoryRow: TLayout

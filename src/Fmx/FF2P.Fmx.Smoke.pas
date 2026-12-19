@@ -3099,10 +3099,14 @@ begin
     Dialog.GeneralHistoryBox.Value := 10;
     Dialog.GeneralChange(Dialog.GeneralHistoryBox);
     Check(Dialog.GeneralPage.Visible and (GeneralChanges = 2) and
-      not Dialog.GeneralAltSearchCheck.Enabled and
+      Dialog.GeneralAltSearchCheck.Enabled and
       not AppliedGeneral.SaveSessionOnExit and AppliedGeneral.AltSearchEnabled and
       (AppliedGeneral.HistoryLimit = 10),
       'general page applies saving, quick search and history limit immediately');
+    Dialog.GeneralAltSearchCheck.IsChecked := False;
+    Dialog.GeneralChange(Dialog.GeneralAltSearchCheck);
+    Check((GeneralChanges = 3) and not AppliedGeneral.AltSearchEnabled,
+      'general page applies the quick search switch immediately');
     Dialog.SelectSectionIndex(12);
     Check(Dialog.ViewerEditorPage.Visible and
       (Dialog.ViewerEdit.Text = DefaultViewerProgram) and
