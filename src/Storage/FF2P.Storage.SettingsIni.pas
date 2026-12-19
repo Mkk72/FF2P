@@ -115,6 +115,8 @@ procedure SaveDirectoryHistorySettings(const AFileName: string;
 function LoadDirectoryWatchSettings(const AFileName: string): TDirectoryWatchSettings;
 procedure SaveDirectoryWatchSettings(const AFileName: string;
   const ASettings: TDirectoryWatchSettings);
+function LoadFtpSettings(const AFileName: string): TFtpSettings;
+procedure SaveFtpSettings(const AFileName: string; const ASettings: TFtpSettings);
 function LoadArchiveSettings(const AFileName: string): TArchiveSettings;
 procedure SaveArchiveSettings(const AFileName: string; const ASettings: TArchiveSettings);
 function LoadUiFontSettings(const AFileName: string): TUiFontSettings;
@@ -1218,6 +1220,41 @@ begin
   Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
   try
     Ini.WriteBool('DirectoryWatch', 'Enabled', ASettings.Enabled);
+    Ini.UpdateFile;
+  finally
+    Ini.Free;
+  end;
+end;
+
+function LoadFtpSettings(const AFileName: string): TFtpSettings;
+var
+  Ini: TMemIniFile;
+begin
+  Result := DefaultFtpSettings;
+  if not TFile.Exists(AFileName) then
+    Exit;
+  Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
+  try
+    Result.WinScpPath := Ini.ReadString('FTP', 'WinScpPath',
+      Result.WinScpPath).Trim;
+    Result.DefaultProtocol := Ini.ReadString('FTP', 'DefaultProtocol',
+      Result.DefaultProtocol).Trim;
+    if (Result.DefaultProtocol <> 'FTP') and
+      (Result.DefaultProtocol <> 'FTPS') then
+      Result.DefaultProtocol := 'SFTP';
+  finally
+    Ini.Free;
+  end;
+end;
+
+procedure SaveFtpSettings(const AFileName: string; const ASettings: TFtpSettings);
+var
+  Ini: TMemIniFile;
+begin
+  Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
+  try
+    Ini.WriteString('FTP', 'WinScpPath', ASettings.WinScpPath.Trim);
+    Ini.WriteString('FTP', 'DefaultProtocol', ASettings.DefaultProtocol.Trim);
     Ini.UpdateFile;
   finally
     Ini.Free;

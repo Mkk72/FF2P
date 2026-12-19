@@ -153,6 +153,8 @@ function SetFileVisibility(const ASettings: TFileViewSettings;
   AShowHidden, AShowSystem, AIgnoreEnabled: Boolean;
   const AIgnoreText: string): TFileViewSettings;
 function IgnoreMasksText(const ASettings: TFileViewSettings): string;
+function IgnoreMaskForPath(const APath: string; AWithPath: Boolean): string;
+function AppendIgnoreMaskText(const AText, AMask: string): string;
 function VisibleEntries(const AEntries: TArray<TFileEntry>;
   const ASettings: TFileViewSettings; const ARevealPath: string = ''): TArray<TFileEntry>;
 function FileSizeText(ASize: Int64): string; overload;
@@ -462,6 +464,34 @@ end;
 function IgnoreMasksText(const ASettings: TFileViewSettings): string;
 begin
   Result := string.Join('; ', ASettings.IgnoreMasks);
+end;
+
+function IgnoreMaskForPath(const APath: string; AWithPath: Boolean): string;
+var
+  Entry: string;
+begin
+  Entry := ExcludeTrailingPathDelimiter(APath.Trim);
+  if not AWithPath then
+    Entry := ExtractFileName(Entry);
+  if Entry = '' then
+    Entry := APath.Trim;
+  Result := Entry;
+end;
+
+function AppendIgnoreMaskText(const AText, AMask: string): string;
+var
+  Existing: string;
+begin
+  Result := AText;
+  if AMask = '' then
+    Exit;
+  for Existing in ParseIgnoreMasks(AText) do
+    if SameText(Existing, AMask) then
+      Exit;
+  if Result.Trim = '' then
+    Result := AMask
+  else
+    Result := Result.Trim + '; ' + AMask;
 end;
 
 function EntryVisibleInView(const AEntry: TFileEntry;

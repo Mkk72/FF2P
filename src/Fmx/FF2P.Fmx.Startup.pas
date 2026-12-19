@@ -69,6 +69,7 @@ uses
   FF2P.Windows.ArchiveWrite,
   FF2P.Windows.Archives,
   FF2P.Windows.PluginHost,
+  FF2P.Windows.WinScp,
   FF2P.Windows.PluginFiles,
   FF2P.Windows.Everything,
   FF2P.Windows.Navigation,
@@ -754,6 +755,7 @@ var
   Appearance: TFilePanelAppearance;
   FileFormats: TFileFormatSettings;
   GeneralSettings: TGeneralSettings;
+  FtpSettings: TFtpSettings;
   DirectoryHistory: TDirectoryHistorySettings;
   DirectoryWatch: TDirectoryWatchSettings;
   ArchiveSettings: TArchiveSettings;
@@ -834,6 +836,7 @@ begin
   Appearance := DefaultFilePanelAppearance;
   FileFormats := DefaultFileFormatSettings;
   GeneralSettings := DefaultGeneralSettings;
+  FtpSettings := DefaultFtpSettings;
   DirectoryHistory := DefaultDirectoryHistorySettings;
   DirectoryWatch := DefaultDirectoryWatchSettings;
   ArchiveSettings := DefaultArchiveSettings;
@@ -847,6 +850,7 @@ begin
       Appearance := LoadFilePanelAppearance(SettingsName);
       FileFormats := LoadFileFormats(SettingsName);
       GeneralSettings := LoadGeneralSettings(SettingsName);
+      FtpSettings := LoadFtpSettings(SettingsName);
       DirectoryHistory := LoadDirectoryHistorySettings(SettingsName);
       DirectoryWatch := LoadDirectoryWatchSettings(SettingsName);
       ArchiveSettings := LoadArchiveSettings(SettingsName);
@@ -865,6 +869,9 @@ begin
   WorkspaceForm.SetAppearance(Appearance);
   WorkspaceForm.SetFormatSettings(FileFormats);
   WorkspaceForm.SetGeneralSettings(GeneralSettings);
+  WorkspaceForm.SetFtpSettings(FtpSettings);
+  WinScpConfiguredPath := FtpSettings.WinScpPath;
+  WinScpDefaultProtocol := FtpSettings.DefaultProtocol;
   WorkspaceForm.SetDirectoryHistorySettings(DirectoryHistory);
   if ASmoke then
     DirectoryWatch.Enabled := False;

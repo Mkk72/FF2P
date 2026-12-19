@@ -1166,6 +1166,26 @@ object SettingsForm: TSettingsForm
                 Margins.Top = 4.000000000000000000
                 OnChange = IgnoreChange
               end
+              object IgnoreButtonsRow: TLayout
+                Align = Top
+                Size.Height = 40.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 8.000000000000000000
+                object IgnoreAddPathButton: TButton
+                  Align = Left
+                  Size.Width = 180.000000000000000000
+                  Size.PlatformDefault = False
+                  Text = 'Add selected path'
+                  OnClick = IgnoreAddPathClick
+                end
+                object IgnoreAddNameButton: TButton
+                  Align = Left
+                  Size.Width = 180.000000000000000000
+                  Size.PlatformDefault = False
+                  Text = 'Add selected name'
+                  OnClick = IgnoreAddNameClick
+                end
+              end
               object IgnoreHint: TLabel
                 Align = Top
                 Size.Height = 40.000000000000000000
@@ -2322,6 +2342,82 @@ object SettingsForm: TSettingsForm
                 TextSettings.Font.Size = 10.000000000000000000
                 TextSettings.FontColor = xFF5B687A
                 Text = 'These options will appear with the feature.'
+              end
+            end
+            object FtpPage: TLayout
+              Align = Client
+              Visible = False
+              object FtpGroup: TLabel
+                Align = Top
+                Size.Height = 26.000000000000000000
+                Size.PlatformDefault = False
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 11.000000000000000000
+                TextSettings.Font.Style = [fsBold]
+                TextSettings.FontColor = xFF2563EB
+                TextSettings.VertAlign = Center
+                Text = 'FTP'
+              end
+              object FtpDivider: TRectangle
+                Align = Top
+                Size.Height = 1.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 2.000000000000000000
+                Margins.Bottom = 8.000000000000000000
+                Fill.Color = xFFE7ECF3
+                Stroke.Kind = None
+              end
+              object FtpWinScpRow: TLayout
+                Align = Top
+                Size.Height = 34.000000000000000000
+                Size.PlatformDefault = False
+                object FtpWinScpLabel: TLabel
+                  Align = Left
+                  Size.Width = 200.000000000000000000
+                  Size.PlatformDefault = False
+                  Text = 'WinSCP command-line program'
+                end
+                object FtpBrowseButton: TButton
+                  Align = Right
+                  Size.Width = 100.000000000000000000
+                  Size.PlatformDefault = False
+                  Text = 'Browse...'
+                  OnClick = FtpBrowseClick
+                end
+                object FtpWinScpEdit: TEdit
+                  Align = Client
+                  Size.PlatformDefault = False
+                  OnChange = FtpChange
+                end
+              end
+              object FtpProtocolRow: TLayout
+                Align = Top
+                Size.Height = 34.000000000000000000
+                Size.PlatformDefault = False
+                object FtpProtocolLabel: TLabel
+                  Align = Left
+                  Size.Width = 200.000000000000000000
+                  Size.PlatformDefault = False
+                  Text = 'Default protocol'
+                end
+                object FtpProtocolCombo: TComboBox
+                  Align = Left
+                  Size.Width = 180.000000000000000000
+                  Size.Height = 28.000000000000000000
+                  Size.PlatformDefault = False
+                  OnChange = FtpChange
+                end
+              end
+              object FtpHint: TLabel
+                Align = Top
+                Size.Height = 40.000000000000000000
+                Size.PlatformDefault = False
+                Margins.Top = 8.000000000000000000
+                StyledSettings = [Family, Style]
+                TextSettings.Font.Size = 10.000000000000000000
+                TextSettings.FontColor = xFF5B687A
+                TextSettings.WordWrap = True
+                Text = 'WinSCP is used for FTP, FTPS and SFTP connections. Leave the path empty to find WinSCP automatically.'
               end
             end
             object ZipPage: TLayout

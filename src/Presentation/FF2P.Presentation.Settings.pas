@@ -27,6 +27,7 @@ const
   SettingsQuickSearchSectionId = 'quick-search';
   SettingsDirectoryHistorySectionId = 'directory-history';
   SettingsAutoRefreshSectionId = 'auto-refresh';
+  SettingsFtpSectionId = 'ftp';
   SettingsZipSectionId = 'zip';
   SettingsSevenZipSectionId = '7zip';
   SettingsPluginsSectionId = 'plugins';
@@ -50,6 +51,11 @@ type
     HistoryLimit: Integer;
   end;
 
+  TFtpSettings = record
+    WinScpPath: string;
+    DefaultProtocol: string;
+  end;
+
   TDirectoryWatchSettings = record
     Enabled: Boolean;
   end;
@@ -67,6 +73,7 @@ type
 function DefaultConfirmationSettings: TConfirmationSettings;
 function DefaultGeneralSettings: TGeneralSettings;
 function DefaultDirectoryWatchSettings: TDirectoryWatchSettings;
+function DefaultFtpSettings: TFtpSettings;
 function ShouldConfirmDelete(const ASettings: TConfirmationSettings;
   APermanent: Boolean): Boolean;
 
@@ -146,6 +153,11 @@ type
     function SelectedExternalPrograms: TExternalProgramSettings;
   end;
 
+  IFtpSettingsView = interface
+    procedure ShowFtpSettings(const ASettings: TFtpSettings);
+    function SelectedFtpSettings: TFtpSettings;
+  end;
+
   IDirectoryHistorySettingsView = interface
     procedure ShowDirectoryHistory(const ASettings: TDirectoryHistorySettings);
     function SelectedDirectoryHistory: TDirectoryHistorySettings;
@@ -201,6 +213,7 @@ type
     FileFormats: TFileFormatSettings;
     General: TGeneralSettings;
     ExternalPrograms: TExternalProgramSettings;
+    Ftp: TFtpSettings;
     DirectoryHistory: TDirectoryHistorySettings;
     DirectoryWatch: TDirectoryWatchSettings;
     Archive: TArchiveSettings;
@@ -212,6 +225,7 @@ type
     Confirmations: TConfirmationSettings;
     KeyBindings: TArray<TSkinBinding>;
     KeyBindingOverrides: TKeyBindingOverrides;
+    SelectedPaths: TArray<string>;
     OnBarsChanged: TProc<TWorkspaceBars>;
     OnFileViewChanged: TProc<TFileViewSettings>;
     OnAppearanceChanged: TProc<TFilePanelAppearance>;
@@ -219,6 +233,7 @@ type
     OnFileFormatsChanged: TProc<TFileFormatSettings>;
     OnGeneralChanged: TProc<TGeneralSettings>;
     OnExternalProgramsChanged: TProc<TExternalProgramSettings>;
+    OnFtpChanged: TProc<TFtpSettings>;
     OnDirectoryHistoryChanged: TProc<TDirectoryHistorySettings>;
     OnDirectoryWatchChanged: TProc<TDirectoryWatchSettings>;
     OnArchiveChanged: TProc<TArchiveSettings>;
@@ -393,6 +408,21 @@ type
     constructor Create(const AView: IExternalProgramsSettingsView;
       const AInitial: TExternalProgramSettings;
       const AOnChanged: TProc<TExternalProgramSettings>);
+    function SectionId: string;
+    procedure Load;
+    procedure Reset;
+    procedure Changed;
+  end;
+
+  TFtpSettingsPage = class(TInterfacedObject, ISettingsPage)
+  private
+    FView: IFtpSettingsView;
+    FSettings: TFtpSettings;
+    FOnChanged: TProc<TFtpSettings>;
+    procedure Store(const ASettings: TFtpSettings);
+  public
+    constructor Create(const AView: IFtpSettingsView;
+      const AInitial: TFtpSettings; const AOnChanged: TProc<TFtpSettings>);
     function SectionId: string;
     procedure Load;
     procedure Reset;
@@ -1224,6 +1254,49 @@ begin
   Store(FView.SelectedExternalPrograms);
 end;
 
+constructor TFtpSettingsPage.Create(const AView: IFtpSettingsView;
+  const AInitial: TFtpSettings; const AOnChanged: TProc<TFtpSettings>);
+begin
+  inherited Create;
+  FView := AView;
+  FSettings := AInitial;
+  FOnChanged := AOnChanged;
+end;
+
+function TFtpSettingsPage.SectionId: string;
+begin
+  Result := SettingsFtpSectionId;
+end;
+
+procedure TFtpSettingsPage.Store(const ASettings: TFtpSettings);
+begin
+  if (FSettings.WinScpPath = ASettings.WinScpPath) and
+    (FSettings.DefaultProtocol = ASettings.DefaultProtocol) then
+    Exit;
+  FSettings := ASettings;
+  if Assigned(FOnChanged) then
+    FOnChanged(FSettings);
+end;
+
+procedure TFtpSettingsPage.Load;
+begin
+  FView.ShowFtpSettings(FSettings);
+end;
+
+procedure TFtpSettingsPage.Reset;
+var
+  Defaults: TFtpSettings;
+begin
+  Defaults := DefaultFtpSettings;
+  FView.ShowFtpSettings(Defaults);
+  Store(Defaults);
+end;
+
+procedure TFtpSettingsPage.Changed;
+begin
+  Store(FView.SelectedFtpSettings);
+end;
+
 function TQuickSearchSettingsPage.SectionId: string;
 begin
   Result := SettingsQuickSearchSectionId;
@@ -1640,6 +1713,12 @@ end;
 function DefaultDirectoryWatchSettings: TDirectoryWatchSettings;
 begin
   Result.Enabled := True;
+end;
+
+function DefaultFtpSettings: TFtpSettings;
+begin
+  Result.WinScpPath := '';
+  Result.DefaultProtocol := 'SFTP';
 end;
 
 function ShouldConfirmDelete(const ASettings: TConfirmationSettings;

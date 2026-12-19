@@ -33,6 +33,11 @@ type
     function MkDir(const ARemotePath: string): Boolean; override;
   end;
 
+var
+  WinScpConfiguredPath: string = '';
+  WinScpDefaultProtocol: string = 'SFTP';
+  WinScpDefaultPort: Integer = 0;
+
 implementation
 
 uses
@@ -153,6 +158,14 @@ var
   Candidate: string;
 begin
   Base := ExtractFilePath(ParamStr(0));
+  Candidate := WinScpConfiguredPath.Trim;
+  if Candidate <> '' then
+  begin
+    if not TPath.IsPathRooted(Candidate) then
+      Candidate := TPath.Combine(Base, Candidate);
+    if TFile.Exists(Candidate) then
+      Exit(Candidate);
+  end;
   Candidate := TPath.Combine(Base, 'Modules\WinSCP\WinSCP.com');
   if TFile.Exists(Candidate) then
     Exit(Candidate);

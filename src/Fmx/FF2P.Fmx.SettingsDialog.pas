@@ -40,6 +40,7 @@ type
     IFilePanelsSettingsView, IIconsSettingsView, IIgnoreListSettingsView,
     IFontsSettingsView, IColorsSettingsView,
     IFormatsSettingsView, IGeneralSettingsView, IExternalProgramsSettingsView,
+    IFtpSettingsView,
     IDirectoryHistorySettingsView, IDirectoryWatchSettingsView, IArchiveSettingsView,
     ILanguageSettingsView,
     ISkinSettingsView, IMiscSettingsView)
@@ -251,6 +252,17 @@ type
     AutoRefreshNotificationCheck: TCheckBox;
     AutoRefreshDelayCheck: TCheckBox;
     AutoRefreshMissingHint: TLabel;
+    FtpPage: TLayout;
+    FtpGroup: TLabel;
+    FtpDivider: TRectangle;
+    FtpWinScpRow: TLayout;
+    FtpWinScpLabel: TLabel;
+    FtpWinScpEdit: TEdit;
+    FtpBrowseButton: TButton;
+    FtpProtocolRow: TLayout;
+    FtpProtocolLabel: TLabel;
+    FtpProtocolCombo: TComboBox;
+    FtpHint: TLabel;
     ZipPage: TLayout;
     ZipGroup: TLabel;
     ZipDivider: TRectangle;
@@ -294,6 +306,8 @@ type
     IgnoreEnabledCheck: TCheckBox;
     IgnoreMasksLabel: TLabel;
     IgnoreMasksEdit: TEdit;
+    IgnoreAddPathButton: TButton;
+    IgnoreAddNameButton: TButton;
     IgnoreHint: TLabel;
     ColorsPage: TVertScrollBox;
     ColorsGroup: TLabel;
@@ -391,6 +405,8 @@ type
     procedure BarsChange(Sender: TObject);
     procedure FilePanelsChange(Sender: TObject);
     procedure IgnoreChange(Sender: TObject);
+    procedure IgnoreAddPathClick(Sender: TObject);
+    procedure IgnoreAddNameClick(Sender: TObject);
     procedure FontsChange(Sender: TObject);
     procedure FontsDpiCheckChange(Sender: TObject);
     procedure FontTargetsListChange(Sender: TObject);
@@ -404,6 +420,8 @@ type
     procedure FormatsChange(Sender: TObject);
     procedure IconsChange(Sender: TObject);
     procedure GeneralChange(Sender: TObject);
+    procedure FtpChange(Sender: TObject);
+    procedure FtpBrowseClick(Sender: TObject);
     procedure ExternalProgramsChange(Sender: TObject);
     procedure DirectoryHistoryChange(Sender: TObject);
     procedure DirectoryWatchChange(Sender: TObject);
@@ -429,6 +447,7 @@ type
     FLanguage: IUiLanguage;
     FPresenter: TSettingsPresenter;
     FPages: TArray<ISettingsPage>;
+    FIgnoreSelection: TArray<string>;
     FVisibleIds: TArray<string>;
     FVisibleGroupTitles: TArray<string>;
     FNavItems: TArray<TSettingsNavItem>;
@@ -502,6 +521,8 @@ type
     function SelectedGeneralSettings: TGeneralSettings;
     procedure ShowExternalPrograms(const ASettings: TExternalProgramSettings);
     function SelectedExternalPrograms: TExternalProgramSettings;
+    procedure ShowFtpSettings(const ASettings: TFtpSettings);
+    function SelectedFtpSettings: TFtpSettings;
     procedure ShowDirectoryHistory(const ASettings: TDirectoryHistorySettings);
     function SelectedDirectoryHistory: TDirectoryHistorySettings;
     procedure ShowDirectoryWatch(const ASettings: TDirectoryWatchSettings);
@@ -827,6 +848,20 @@ begin
     'Internal viewer');
   ViewerEditorMissingHint.Text := UiText(FLanguage, 'settings.viewer_editor.missing_hint',
     'These options will appear with the feature.');
+  FtpGroup.Text := UiText(FLanguage, 'settings.group.ftp', 'FTP');
+  FtpWinScpLabel.Text := UiText(FLanguage, 'settings.ftp.winscp_path',
+    'WinSCP command-line program');
+  FtpBrowseButton.Text := UiText(FLanguage, 'settings.ftp.browse', 'Browse...');
+  FtpProtocolLabel.Text := UiText(FLanguage, 'settings.ftp.default_protocol',
+    'Default protocol');
+  FtpHint.Text := UiText(FLanguage, 'settings.ftp.hint',
+    'WinSCP is used for FTP, FTPS and SFTP connections. Leave the path empty to find WinSCP automatically.');
+  if FtpProtocolCombo.Items.Count = 0 then
+  begin
+    FtpProtocolCombo.Items.Add('SFTP');
+    FtpProtocolCombo.Items.Add('FTP');
+    FtpProtocolCombo.Items.Add('FTPS');
+  end;
   QuickSearchGroup.Text := UiText(FLanguage, 'settings.group.quick_search', 'Quick search');
   QuickSearchAltFilesCheck.Text := UiText(FLanguage, 'settings.quick_search.alt_files',
     'Alt+letter - files by name prefix');
@@ -948,6 +983,10 @@ begin
     'Enable ignore list');
   IgnoreMasksLabel.Text := UiText(FLanguage, 'viewsettings.ignore_masks',
     'Ignore masks (separated by semicolon):');
+  IgnoreAddPathButton.Text := UiText(FLanguage, 'settings.ignore.add_path',
+    'Add selected path');
+  IgnoreAddNameButton.Text := UiText(FLanguage, 'settings.ignore.add_name',
+    'Add selected name');
   IgnoreHint.Text := UiText(FLanguage, 'settings.ignore.hint',
     'Masks and paths separated by semicolons. Changes apply to all panels immediately.');
   ColorsGroup.Text := UiText(FLanguage, 'settings.group.colors', 'Element colors');
@@ -1043,11 +1082,14 @@ begin
   FKeyBindingModel := TKeyBindingsModel.Create(ABindings.KeyBindings,
     ABindings.KeyBindingOverrides);
   FOnKeyBindingsChanged := ABindings.OnKeyBindingsChanged;
+  FIgnoreSelection := Copy(ABindings.SelectedPaths);
   ViewerEdit.OnChange := ExternalProgramsChange;
   EditorEdit.OnChange := ExternalProgramsChange;
   ViewerInternalCheck.OnChange := ExternalProgramsChange;
   SevenZipPathEdit.OnChange := SevenZipChange;
-  SetLength(FPages, 16);
+  FtpWinScpEdit.OnChange := FtpChange;
+  FtpProtocolCombo.OnChange := FtpChange;
+  SetLength(FPages, 17);
   FPages[0] := TViewWindowSettingsPage.Create(Self, ABindings.Bars,
     ABindings.OnBarsChanged, Self, ABindings.Skins, ABindings.ActiveSkin,
     ABindings.OnSkinChanged);
@@ -1082,6 +1124,8 @@ begin
     ABindings.OnArchiveChanged);
   FPages[15] := TArchiveSettingsPage.Create(Self, FArchiveState, askSevenZip,
     ABindings.OnArchiveChanged);
+  FPages[16] := TFtpSettingsPage.Create(Self, ABindings.Ftp,
+    ABindings.OnFtpChanged);
   FPresenter := TSettingsPresenter.Create(Self, FLanguage, FPages);
   FPresenter.Initialize;
   ApplyDialogFont(Self);
@@ -1105,6 +1149,28 @@ end;
 
 procedure TSettingsForm.IgnoreChange(Sender: TObject);
 begin
+  NotifyPageChanged;
+end;
+
+procedure TSettingsForm.IgnoreAddPathClick(Sender: TObject);
+var
+  Text, Path: string;
+begin
+  Text := IgnoreMasksEdit.Text;
+  for Path in FIgnoreSelection do
+    Text := AppendIgnoreMaskText(Text, IgnoreMaskForPath(Path, True));
+  IgnoreMasksEdit.Text := Text;
+  NotifyPageChanged;
+end;
+
+procedure TSettingsForm.IgnoreAddNameClick(Sender: TObject);
+var
+  Text, Path: string;
+begin
+  Text := IgnoreMasksEdit.Text;
+  for Path in FIgnoreSelection do
+    Text := AppendIgnoreMaskText(Text, IgnoreMaskForPath(Path, False));
+  IgnoreMasksEdit.Text := Text;
   NotifyPageChanged;
 end;
 
@@ -1401,6 +1467,25 @@ begin
   NotifyPageChanged;
 end;
 
+procedure TSettingsForm.FtpChange(Sender: TObject);
+begin
+  if FUpdatingPage then
+    Exit;
+  NotifyPageChanged;
+end;
+
+procedure TSettingsForm.FtpBrowseClick(Sender: TObject);
+begin
+  ProgramDialog.Filter := 'Programs|*.exe|All files|*.*';
+  if FtpWinScpEdit.Text <> '' then
+    ProgramDialog.FileName := FtpWinScpEdit.Text;
+  if ProgramDialog.Execute then
+  begin
+    FtpWinScpEdit.Text := ProgramDialog.FileName;
+    NotifyPageChanged;
+  end;
+end;
+
 procedure TSettingsForm.ExternalProgramsChange(Sender: TObject);
 begin
   if FUpdatingPage then
@@ -1592,8 +1677,8 @@ function TSettingsForm.PageLinks: TArray<TControl>;
 begin
   Result := [ViewBarsPage, FilePanelsPage, IconsPage, FontsPage, IgnoreListPage,
     ColorsPage, LanguagePage, MiscPage, FormatsPage, GeneralPage, ViewerEditorPage,
-    QuickSearchPage, DirectoryHistoryPage, AutoRefreshPage, ZipPage, SevenZipPage,
-    PluginsPage];
+    QuickSearchPage, DirectoryHistoryPage, AutoRefreshPage, FtpPage, ZipPage,
+    SevenZipPage, PluginsPage];
 end;
 
 function TSettingsForm.PageIds: TArray<string>;
@@ -1603,8 +1688,8 @@ begin
     SettingsColorsSectionId, SettingsLanguageSectionId, SettingsMiscSectionId,
     SettingsFormatsSectionId, SettingsGeneralSectionId, SettingsViewerEditorSectionId,
     SettingsQuickSearchSectionId, SettingsDirectoryHistorySectionId,
-    SettingsAutoRefreshSectionId, SettingsZipSectionId, SettingsSevenZipSectionId,
-    SettingsPluginsSectionId];
+    SettingsAutoRefreshSectionId, SettingsFtpSectionId, SettingsZipSectionId,
+    SettingsSevenZipSectionId, SettingsPluginsSectionId];
 end;
 
 procedure TSettingsForm.ShowSections(const AItems: TSettingsSectionItems;
@@ -2295,6 +2380,33 @@ begin
   Result.Viewer := ViewerEdit.Text;
   Result.Editor := EditorEdit.Text;
   Result.InternalViewer := ViewerInternalCheck.IsChecked;
+end;
+
+procedure TSettingsForm.ShowFtpSettings(const ASettings: TFtpSettings);
+begin
+  FUpdatingPage := True;
+  try
+    FtpWinScpEdit.Text := ASettings.WinScpPath;
+    if SameText(ASettings.DefaultProtocol, 'FTP') then
+      FtpProtocolCombo.ItemIndex := 1
+    else if SameText(ASettings.DefaultProtocol, 'FTPS') then
+      FtpProtocolCombo.ItemIndex := 2
+    else
+      FtpProtocolCombo.ItemIndex := 0;
+  finally
+    FUpdatingPage := False;
+  end;
+end;
+
+function TSettingsForm.SelectedFtpSettings: TFtpSettings;
+begin
+  Result.WinScpPath := FtpWinScpEdit.Text.Trim;
+  case FtpProtocolCombo.ItemIndex of
+    1: Result.DefaultProtocol := 'FTP';
+    2: Result.DefaultProtocol := 'FTPS';
+  else
+    Result.DefaultProtocol := 'SFTP';
+  end;
 end;
 
 procedure TSettingsForm.ShowDirectoryHistory(const ASettings: TDirectoryHistorySettings);

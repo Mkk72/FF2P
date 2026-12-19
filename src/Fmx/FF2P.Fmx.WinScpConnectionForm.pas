@@ -67,14 +67,24 @@ begin
   ProtocolCombo.Items.Add('SFTP');
   ProtocolCombo.Items.Add('FTP');
   ProtocolCombo.Items.Add('FTPS');
-  ProtocolCombo.ItemIndex := 0;
+  if SameText(WinScpDefaultProtocol, 'FTP') then
+    ProtocolCombo.ItemIndex := 1
+  else if SameText(WinScpDefaultProtocol, 'FTPS') then
+    ProtocolCombo.ItemIndex := 2
+  else
+    ProtocolCombo.ItemIndex := 0;
   HostEdit.TextPrompt := UiText(ALanguage, 'network.host', 'Host name');
   PortEdit.TextPrompt := UiText(ALanguage, 'network.port', 'Port');
   UserNameEdit.TextPrompt := UiText(ALanguage, 'network.user', 'User name');
   PasswordEdit.TextPrompt := UiText(ALanguage, 'network.password', 'Password');
   RemotePathEdit.TextPrompt := UiText(ALanguage, 'network.remote_directory',
     'Remote directory');
-  PortEdit.Text := '22';
+  if WinScpDefaultPort > 0 then
+    PortEdit.Text := IntToStr(WinScpDefaultPort)
+  else if ProtocolCombo.ItemIndex = 0 then
+    PortEdit.Text := '22'
+  else
+    PortEdit.Text := '21';
   StatusLabel.Text := '';
   LoadSessions;
 end;

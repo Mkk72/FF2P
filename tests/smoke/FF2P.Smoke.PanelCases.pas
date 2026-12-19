@@ -1245,6 +1245,14 @@ begin
     (View.IgnoreMasks[1] = 'Thumbs.db') and (View.IgnoreMasks[2] = '*') and
     (IgnoreMasksText(View) = '*.tmp; Thumbs.db; *'),
     'ignore list parsing trims separators and normalizes *.*');
+  Check((IgnoreMaskForPath('C:\work\cache.tmp', True) = 'C:\work\cache.tmp') and
+    (IgnoreMaskForPath('C:\work\cache.tmp', False) = 'cache.tmp'),
+    'ignore entries are built with and without their path');
+  Check((AppendIgnoreMaskText('*.tmp', 'Thumbs.db') =
+      '*.tmp; Thumbs.db') and
+    (AppendIgnoreMaskText('*.tmp; Thumbs.db', 'thumbs.db') =
+      '*.tmp; Thumbs.db'),
+    'ignore entries append without duplicate masks');
 
   View := DefaultFileViewSettings;
   View.ShowHidden := True;

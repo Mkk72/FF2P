@@ -111,6 +111,7 @@ type
     FUiFontSettings: TUiFontSettings;
     FFormatSettings: TFileFormatSettings;
     FGeneralSettings: TGeneralSettings;
+    FFtpSettings: TFtpSettings;
     FDirectoryHistory: TDirectoryHistorySettings;
     FDirectoryWatch: TDirectoryWatchSettings;
     FArchiveSettings: TArchiveSettings;
@@ -180,6 +181,7 @@ type
     procedure SetBookmarkMenuSettings(const ASettings: TBookmarkMenuSettings);
     procedure SetFormatSettings(const AFormat: TFileFormatSettings);
     procedure SetGeneralSettings(const ASettings: TGeneralSettings);
+    procedure SetFtpSettings(const ASettings: TFtpSettings);
     procedure SetDirectoryHistorySettings(const ASettings: TDirectoryHistorySettings);
     procedure SetDirectoryWatchSettings(const ASettings: TDirectoryWatchSettings);
     procedure SetArchiveSettings(const ASettings: TArchiveSettings);
@@ -249,6 +251,7 @@ uses
   FF2P.Storage.SettingsIni,
   FF2P.Windows.Archives,
   FF2P.Windows.PluginHost,
+  FF2P.Windows.WinScp,
   FF2P.Presentation.Drives,
   FF2P.Windows.Volumes;
 
@@ -361,6 +364,7 @@ begin
   FHost := AHost;
   FFormatSettings := DefaultFileFormatSettings;
   FGeneralSettings := DefaultGeneralSettings;
+  FFtpSettings := DefaultFtpSettings;
   FDirectoryHistory := DefaultDirectoryHistorySettings;
   FDirectoryWatch := DefaultDirectoryWatchSettings;
   FArchiveSettings := DefaultArchiveSettings;
@@ -842,6 +846,13 @@ begin
     ResetAltSearch;
 end;
 
+procedure TWorkspaceForm.SetFtpSettings(const ASettings: TFtpSettings);
+begin
+  FFtpSettings := ASettings;
+  WinScpConfiguredPath := ASettings.WinScpPath;
+  WinScpDefaultProtocol := ASettings.DefaultProtocol;
+end;
+
 procedure TWorkspaceForm.SetDirectoryHistorySettings(
   const ASettings: TDirectoryHistorySettings);
 var
@@ -1095,6 +1106,7 @@ var
   SettingsFile, LanguageDir: string;
   Skins: TArray<string>;
   KeyStore: TKeyBindingsJsonStore;
+  Location: TFileLocation;
 begin
   SettingsFile := '';
   if FSettingsDirectory <> '' then
@@ -1104,12 +1116,17 @@ begin
   Bindings.Bars := FBars;
   Panel := ActiveFilePanel;
   if Assigned(Panel) then
-    Bindings.FileView := Panel.ViewSettings
+  begin
+    Bindings.FileView := Panel.ViewSettings;
+    for Location in Panel.SelectedLocations do
+      Bindings.SelectedPaths := Bindings.SelectedPaths + [Location.Path];
+  end
   else
     Bindings.FileView := DefaultFileViewSettings;
   Bindings.Appearance := FAppearance;
   Bindings.FileFormats := FFormatSettings;
   Bindings.General := FGeneralSettings;
+  Bindings.Ftp := FFtpSettings;
   if SettingsFile <> '' then
     Bindings.ExternalPrograms := LoadExternalProgramSettings(SettingsFile)
   else
@@ -1216,6 +1233,13 @@ begin
       SetGeneralSettings(ASettings);
       if SettingsFile <> '' then
         SaveGeneralSettings(SettingsFile, FGeneralSettings);
+    end;
+  Bindings.OnFtpChanged :=
+    procedure(ASettings: TFtpSettings)
+    begin
+      SetFtpSettings(ASettings);
+      if SettingsFile <> '' then
+        SaveFtpSettings(SettingsFile, FFtpSettings);
     end;
   Bindings.OnExternalProgramsChanged :=
     procedure(ASettings: TExternalProgramSettings)
