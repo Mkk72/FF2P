@@ -3226,6 +3226,27 @@ begin
       AppliedConfirmations.ConfirmReadOnly and AppliedConfirmations.ConfirmHiddenSystem and
       AppliedConfirmations.ConfirmDrag,
       'misc page applies operation confirmations immediately');
+    SetAppThemeMode(atmDark);
+    Dialog.ApplyTheme;
+    Check((Dialog.Background.Fill.Color = AppTheme.Canvas) and
+      (Dialog.DescriptionLabel.TextSettings.FontColor = AppTheme.TextSecondary),
+      'settings dialog follows the dark theme');
+    SetAppThemeMode(atmLight);
+    Dialog.ApplyTheme;
+    Check((Dialog.Background.Fill.Color = TAlphaColor($FFF3F5F9)) and
+      (Dialog.ColorMarkLabel.TextSettings.FontColor = TAlphaColor($FF1F2D48)),
+      'settings dialog restores its light colors');
+    SetAppThemeMode(atmDark);
+    Dialog.SelectSectionIndex(4);
+    Check((Dialog.PageCard.Fill.Color = TAlphaColor($FFFFFFFF)) and
+      (Dialog.ColorMarkLabel.TextSettings.FontColor = TAlphaColor($FF1F2D48)) and
+      (Dialog.InverseCursorCheck.TextSettings.FontColor = TAlphaColor($FF1F2D48)),
+      'dark colors page keeps a light panel with readable text');
+    Dialog.SelectSectionIndex(0);
+    Check(Dialog.PageCard.Fill.Color = AppTheme.Surface,
+      'dark settings pages use a dark panel');
+    SetAppThemeMode(atmLight);
+    Dialog.ApplyTheme;
   finally
     Dialog.Free;
   end;
@@ -3272,6 +3293,21 @@ begin
       'file panel rows paint their own font colors');
     Check(PanelFrame.AddressBackground.Fill.Color = Theme.Chrome,
       'file panel address bar uses shared chrome color');
+    SetAppThemeMode(atmDark);
+    PanelFrame.ApplyAppearance(DarkFilePanelAppearance);
+    Check((PanelFrame.FilterToggleButton.TextSettings.FontColor =
+        AppTheme.TextPrimary) and
+      (PanelFrame.ColumnsToggleButton.TextSettings.FontColor =
+        AppTheme.TextPrimary) and
+      (PanelFrame.PathToggleButton.TextSettings.FontColor =
+        AppTheme.TextPrimary) and
+      (PanelFrame.DirectoryUpButton.TextSettings.FontColor =
+        AppTheme.TextPrimary) and
+      (PanelFrame.DirectoryRootButton.TextSettings.FontColor =
+        AppTheme.TextPrimary),
+      'dark panel toolbar icons use light glyphs');
+    SetAppThemeMode(atmLight);
+    PanelFrame.ApplyAppearance(DefaultFilePanelAppearance);
   finally
     PanelFrame.Free;
     AForm.SetUiFontSettings(DefaultUiFontSettings);
@@ -3299,7 +3335,7 @@ begin
       (Bar.Background.Fill.Color = AppTheme.Chrome),
       'bookmark bar follows the active theme chrome');
   end;
-  WriteSmokeLine('Settings FMX Tests Found: 45; Passed: 45');
+  WriteSmokeLine('Settings FMX Tests Found: 50; Passed: 50');
 end;
 
 procedure CheckSelectionSkin(AForm: TWorkspaceForm; AHost: TFrameHost; AActivity: TWorkspaceActivity;

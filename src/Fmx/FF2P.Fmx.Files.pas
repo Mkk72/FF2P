@@ -325,9 +325,17 @@ begin
 end;
 
 procedure TFilePanelFrame.ApplyAppearance(const AAppearance: TFilePanelAppearance);
+var
+  IconColor: TAlphaColor;
 begin
   FAppearance := AAppearance;
   AddressBackground.Fill.Color := AppTheme.Chrome;
+  IconColor := AppTheme.TextPrimary;
+  FilterToggleButton.TextSettings.FontColor := IconColor;
+  ColumnsToggleButton.TextSettings.FontColor := IconColor;
+  PathToggleButton.TextSettings.FontColor := IconColor;
+  DirectoryUpButton.TextSettings.FontColor := IconColor;
+  DirectoryRootButton.TextSettings.FontColor := IconColor;
   DetailGrid.RowHeight := AAppearance.RowHeight;
   ColumnsBar.Padding.Top := AAppearance.ColumnsPaddingTop;
   ColumnsBar.Padding.Bottom := AAppearance.ColumnsPaddingBottom;

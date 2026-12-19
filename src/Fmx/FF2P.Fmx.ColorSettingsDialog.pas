@@ -10,6 +10,7 @@ uses
   FMX.Controls.Presentation,
   FMX.Forms,
   FMX.Layouts,
+  FMX.Objects,
   FMX.StdCtrls,
   FMX.Edit,
   FMX.Colors,
@@ -20,6 +21,7 @@ uses
 
 type
   TColorSettingsForm = class(TForm)
+    Background: TRectangle;
     HintLabel: TLabel;
     MarkLabel: TLabel;
     MarkColorBox: TComboColorBox;
@@ -55,6 +57,26 @@ uses
   System.SysUtils;
 
 {$R *.fmx}
+
+procedure ApplyLightText(AObject: TFmxObject);
+var
+  Index: Integer;
+  Child: TFmxObject;
+  Text: TTextControl;
+begin
+  if (AObject is TLabel) or (AObject is TCheckBox) then
+  begin
+    Text := TTextControl(AObject);
+    Text.StyledSettings := Text.StyledSettings - [TStyledSetting.FontColor];
+    Text.TextSettings.FontColor := TAlphaColor($FF1F2D48);
+  end;
+  for Index := 0 to AObject.ChildrenCount - 1 do
+  begin
+    Child := AObject.Children[Index];
+    if Assigned(Child) then
+      ApplyLightText(Child);
+  end;
+end;
 
 procedure TColorSettingsForm.Attach(const AAppearance: TFilePanelAppearance;
   const ALanguage: IUiLanguage);
@@ -92,6 +114,7 @@ begin
   SelectedBoldCheck.IsChecked := AAppearance.SelectedTextBold;
   HeaderColorBox.Color := TAlphaColor(AAppearance.HeaderActiveColor);
   ApplyDialogFont(Self);
+  ApplyLightText(Self);
 end;
 
 function TColorSettingsForm.TryAppearance(out AAppearance: TFilePanelAppearance): Boolean;

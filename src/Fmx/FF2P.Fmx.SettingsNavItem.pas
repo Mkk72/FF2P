@@ -1,4 +1,4 @@
-﻿unit FF2P.Fmx.SettingsNavItem;
+unit FF2P.Fmx.SettingsNavItem;
 
 interface
 
@@ -23,6 +23,7 @@ type
   public
     procedure ShowItem(const ATitle: string; AActive: Boolean);
     procedure SetActive(AActive: Boolean);
+    procedure ApplyTheme;
     function IsActive: Boolean;
     function Title: string;
   end;
@@ -30,6 +31,9 @@ type
 implementation
 
 {$R *.fmx}
+
+uses
+  FF2P.Presentation.Theme;
 
 const
   NavFillColor = TAlphaColor($FFF4F7FC);
@@ -66,6 +70,21 @@ end;
 
 procedure TSettingsNavItem.ApplyState;
 begin
+  if AppThemeMode = atmDark then
+  begin
+    if FActive then
+    begin
+      Card.Fill.Color := AppTheme.ActiveAccent;
+      CaptionLabel.TextSettings.FontColor := TAlphaColor($FFFFFFFF);
+      Exit;
+    end;
+    if FHovered then
+      Card.Fill.Color := AppTheme.HoverSurface
+    else
+      Card.Fill.Color := AppTheme.Surface;
+    CaptionLabel.TextSettings.FontColor := AppTheme.TextPrimary;
+    Exit;
+  end;
   if FActive then
   begin
     Card.Fill.Color := NavActiveColor;
@@ -77,6 +96,11 @@ begin
   else
     Card.Fill.Color := NavFillColor;
   CaptionLabel.TextSettings.FontColor := NavTextColor;
+end;
+
+procedure TSettingsNavItem.ApplyTheme;
+begin
+  ApplyState;
 end;
 
 procedure TSettingsNavItem.ItemMouseEnter(Sender: TObject);

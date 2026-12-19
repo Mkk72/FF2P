@@ -7,6 +7,11 @@ object ColorSettingsForm: TColorSettingsForm
   Padding.Top = 8.000000000000000000
   Padding.Right = 8.000000000000000000
   Padding.Bottom = 8.000000000000000000
+  object Background: TRectangle
+    Align = Client
+    Fill.Color = claWhite
+    Stroke.Kind = None
+  end
   object HintLabel: TLabel
     Align = Top
     Size.Height = 20.000000000000000000

@@ -5,9 +5,11 @@ interface
 uses
   System.Classes,
   System.SysUtils,
+  System.Generics.Collections,
   System.Types,
   System.UITypes,
   FMX.Types,
+  FMX.Graphics,
   FMX.Controls,
   FMX.Controls.Presentation,
   FMX.Forms,
@@ -474,6 +476,9 @@ type
     FKeyBindingModel: TKeyBindingsModel;
     FOnFileViewChanged: TProc<TFileViewSettings>;
     FOnKeyBindingsChanged: TProc<TKeyBindingOverrides>;
+    FThemeFills, FThemeStrokes: TDictionary<TFmxObject, TAlphaColor>;
+    FThemeTexts: TDictionary<TFmxObject, TAlphaColor>;
+    FThemeStyled: TDictionary<TFmxObject, Boolean>;
     procedure SectionItemClick(Sender: TObject);
     procedure ClearNavItems;
     procedure UpdateNavItems(const AItems: TSettingsSectionItems);
@@ -493,6 +498,7 @@ type
     function SectionCount: Integer;
     procedure SelectSectionIndex(AIndex: Integer);
     procedure ApplyLanguage(const ALanguage: IUiLanguage);
+    procedure ApplyTheme;
     procedure Attach(const ABindings: TSettingsBindings);
     procedure ShowSections(const AItems: TSettingsSectionItems; const AActiveId: string);
     procedure ShowSection(const ATitle, ADescription, APlaceholder: string; AAvailable: Boolean);
@@ -547,7 +553,8 @@ implementation
 
 uses
   FMX.DialogService,
-  FF2P.Fmx.KeyBindingsDialog;
+  FF2P.Fmx.KeyBindingsDialog,
+  FF2P.Presentation.Theme;
 
 {$R *.fmx}
 
@@ -615,9 +622,263 @@ begin
   end;
 end;
 
+function SettingsFillThemeColor(AColor: TAlphaColor;
+  out AResult: TAlphaColor): Boolean;
+var
+  Theme: TAppTheme;
+begin
+  Theme := AppTheme;
+  Result := True;
+  if AColor = TAlphaColor($FFF3F5F9) then
+    AResult := Theme.Canvas
+  else if AColor = TAlphaColor($FFFFFFFF) then
+    AResult := Theme.Surface
+  else if AColor = TAlphaColor($FFF4F7FC) then
+    AResult := Theme.SubtleSurface
+  else if AColor = TAlphaColor($FF17253F) then
+    AResult := Theme.Sidebar
+  else if AColor = TAlphaColor($FFE7ECF3) then
+    AResult := Theme.Divider
+  else if AColor = TAlphaColor($FFE4EDFA) then
+    AResult := Theme.HoverSurface
+  else
+    Result := False;
+end;
+
+function SettingsStrokeThemeColor(AColor: TAlphaColor;
+  out AResult: TAlphaColor): Boolean;
+var
+  Theme: TAppTheme;
+begin
+  Theme := AppTheme;
+  Result := True;
+  if AColor = TAlphaColor($FFE1E7EF) then
+    AResult := Theme.Border
+  else if AColor = TAlphaColor($FFE7ECF3) then
+    AResult := Theme.Divider
+  else
+    Result := False;
+end;
+
+function SettingsTextThemeColor(AColor: TAlphaColor;
+  out AResult: TAlphaColor): Boolean;
+var
+  Theme: TAppTheme;
+begin
+  Theme := AppTheme;
+  Result := True;
+  if (AColor = TAlphaColor($FF1F2D48)) or
+    (AColor = TAlphaColor($FF000000)) or
+    (AColor = TAlphaColor($FFFFFFFF)) then
+    AResult := Theme.TextPrimary
+  else if (AColor = TAlphaColor($FF5B687A)) or
+    (AColor = TAlphaColor($FF6B7788)) then
+    AResult := Theme.TextSecondary
+  else if AColor = TAlphaColor($FF2563EB) then
+    AResult := Theme.Accent
+  else if AColor = TAlphaColor($FFB8C6DC) then
+    AResult := Theme.SidebarMuted
+  else
+    Result := False;
+end;
+
+procedure TSettingsForm.ApplyTheme;
+var
+  Dark: Boolean;
+  ColorsActive: Boolean;
+  procedure ForceLightText(AObject: TFmxObject);
+  var
+    Index: Integer;
+    Child: TFmxObject;
+    TextLabel: TLabel;
+    Check: TCheckBox;
+  begin
+    if AObject is TLabel then
+    begin
+      TextLabel := TLabel(AObject);
+      if TStyledSetting.FontColor in TextLabel.StyledSettings then
+      begin
+        TextLabel.StyledSettings := TextLabel.StyledSettings -
+          [TStyledSetting.FontColor];
+        TextLabel.TextSettings.FontColor := TAlphaColor($FF1F2D48);
+      end;
+    end
+    else if AObject is TCheckBox then
+    begin
+      Check := TCheckBox(AObject);
+      Check.StyledSettings := Check.StyledSettings -
+        [TStyledSetting.FontColor];
+      Check.TextSettings.FontColor := TAlphaColor($FF1F2D48);
+    end;
+    for Index := 0 to AObject.ChildrenCount - 1 do
+    begin
+      Child := AObject.Children[Index];
+      if Assigned(Child) then
+        ForceLightText(Child);
+    end;
+  end;
+  procedure Visit(AObject: TFmxObject);
+  var
+    Index: Integer;
+    Child: TFmxObject;
+    Shape: TShape;
+    Text: TTextControl;
+    TextLabel: TLabel;
+    Original, NewColor: TAlphaColor;
+    WasStyled: Boolean;
+  begin
+    if AObject is TSettingsNavItem then
+    begin
+      TSettingsNavItem(AObject).ApplyTheme;
+      Exit;
+    end;
+    if AObject is TSettingsNavGroup then
+    begin
+      TSettingsNavGroup(AObject).ApplyTheme;
+      Exit;
+    end;
+    if AObject is TComboColorBox then
+      Exit;
+    if AObject = PageCard then
+    begin
+      if Dark and ColorsActive then
+      begin
+        FThemeFills.Remove(AObject);
+        FThemeStrokes.Remove(AObject);
+        PageCard.Fill.Color := TAlphaColor($FFFFFFFF);
+        PageCard.Stroke.Color := TAlphaColor($FFE1E7EF);
+      end;
+    end
+    else if AObject = ColorsPage then
+    begin
+      if Dark then
+        ForceLightText(ColorsPage);
+      Exit;
+    end;
+    if (AObject <> PageCard) or not (Dark and ColorsActive) then
+    if AObject is TShape then
+    begin
+      Shape := TShape(AObject);
+      if Dark then
+      begin
+        if (Shape.Fill.Kind = TBrushKind.Solid) and
+          not FThemeFills.ContainsKey(AObject) and
+          SettingsFillThemeColor(Shape.Fill.Color, NewColor) then
+        begin
+          FThemeFills.Add(AObject, Shape.Fill.Color);
+          Shape.Fill.Color := NewColor;
+        end;
+        if (Shape.Stroke.Kind <> TBrushKind.None) and
+          not FThemeStrokes.ContainsKey(AObject) and
+          SettingsStrokeThemeColor(Shape.Stroke.Color, NewColor) then
+        begin
+          FThemeStrokes.Add(AObject, Shape.Stroke.Color);
+          Shape.Stroke.Color := NewColor;
+        end;
+      end
+      else
+      begin
+        if FThemeFills.TryGetValue(AObject, Original) then
+        begin
+          Shape.Fill.Color := Original;
+          FThemeFills.Remove(AObject);
+        end;
+        if FThemeStrokes.TryGetValue(AObject, Original) then
+        begin
+          Shape.Stroke.Color := Original;
+          FThemeStrokes.Remove(AObject);
+        end;
+      end;
+    end;
+    if AObject is TLabel then
+    begin
+      TextLabel := TLabel(AObject);
+      if Dark then
+      begin
+        if not FThemeTexts.ContainsKey(AObject) and
+          SettingsTextThemeColor(TextLabel.TextSettings.FontColor, NewColor) then
+        begin
+          WasStyled := TStyledSetting.FontColor in TextLabel.StyledSettings;
+          FThemeTexts.Add(AObject, TextLabel.TextSettings.FontColor);
+          FThemeStyled.Add(AObject, WasStyled);
+          if WasStyled then
+            TextLabel.StyledSettings := TextLabel.StyledSettings -
+              [TStyledSetting.FontColor];
+          TextLabel.TextSettings.FontColor := NewColor;
+        end;
+      end
+      else if FThemeTexts.TryGetValue(AObject, Original) then
+      begin
+        TextLabel.TextSettings.FontColor := Original;
+        if FThemeStyled.TryGetValue(AObject, WasStyled) and WasStyled then
+          TextLabel.StyledSettings := TextLabel.StyledSettings +
+            [TStyledSetting.FontColor];
+        FThemeTexts.Remove(AObject);
+        FThemeStyled.Remove(AObject);
+      end;
+    end
+    else if AObject is TTextControl then
+    begin
+      Text := TTextControl(AObject);
+      if Dark then
+      begin
+        if not FThemeTexts.ContainsKey(AObject) and
+          SettingsTextThemeColor(Text.TextSettings.FontColor, NewColor) then
+        begin
+          WasStyled := TStyledSetting.FontColor in Text.StyledSettings;
+          FThemeTexts.Add(AObject, Text.TextSettings.FontColor);
+          FThemeStyled.Add(AObject, WasStyled);
+          if WasStyled then
+            Text.StyledSettings := Text.StyledSettings -
+              [TStyledSetting.FontColor];
+          Text.TextSettings.FontColor := NewColor;
+        end;
+      end
+      else if FThemeTexts.TryGetValue(AObject, Original) then
+      begin
+        Text.TextSettings.FontColor := Original;
+        if FThemeStyled.TryGetValue(AObject, WasStyled) and WasStyled then
+          Text.StyledSettings := Text.StyledSettings +
+            [TStyledSetting.FontColor];
+        FThemeTexts.Remove(AObject);
+        FThemeStyled.Remove(AObject);
+      end;
+    end;
+    for Index := 0 to AObject.ChildrenCount - 1 do
+    begin
+      Child := AObject.Children[Index];
+      if Assigned(Child) then
+        Visit(Child);
+    end;
+  end;
+begin
+  if not Assigned(FThemeFills) then
+    FThemeFills := TDictionary<TFmxObject, TAlphaColor>.Create;
+  if not Assigned(FThemeStrokes) then
+    FThemeStrokes := TDictionary<TFmxObject, TAlphaColor>.Create;
+  if not Assigned(FThemeTexts) then
+    FThemeTexts := TDictionary<TFmxObject, TAlphaColor>.Create;
+  if not Assigned(FThemeStyled) then
+    FThemeStyled := TDictionary<TFmxObject, Boolean>.Create;
+  Dark := AppThemeMode = atmDark;
+  ColorsActive := FActiveSectionId = SettingsColorsSectionId;
+  Visit(Self);
+  if not Dark then
+  begin
+    FThemeFills.Clear;
+    FThemeStrokes.Clear;
+    FThemeTexts.Clear;
+    FThemeStyled.Clear;
+  end;
+end;
+
 destructor TSettingsForm.Destroy;
 begin
   ClearNavItems;
+  FreeAndNil(FThemeFills);
+  FreeAndNil(FThemeStrokes);
+  FreeAndNil(FThemeTexts);
+  FreeAndNil(FThemeStyled);
   FreeAndNil(FKeyBindingModel);
   FreeAndNil(FPresenter);
   FreeAndNil(FFileViewState);
@@ -1149,6 +1410,7 @@ begin
   FPresenter := TSettingsPresenter.Create(Self, FLanguage, FPages);
   FPresenter.Initialize;
   ApplyDialogFont(Self);
+  ApplyTheme;
 end;
 
 procedure TSettingsForm.SearchChange(Sender: TObject);
@@ -1608,6 +1870,7 @@ begin
   else
     ShowColors(DefaultFilePanelAppearance);
   NotifyPageChanged;
+  ApplyTheme;
 end;
 
 procedure TSettingsForm.LanguageChange(Sender: TObject);
@@ -1823,6 +2086,7 @@ begin
   PlaceholderLabel.Visible := not Found;
   if FActiveSectionId = SettingsPluginsSectionId then
     RefreshPluginList;
+  ApplyTheme;
 end;
 
 procedure TSettingsForm.SetResetEnabled(AEnabled: Boolean);
@@ -2288,6 +2552,10 @@ begin
       APreview.TextSettings.Font.Style - [TFontStyle.fsItalic];
   if ASpec.Color <> 0 then
     APreview.TextSettings.FontColor := ASpec.Color
+  else if Assigned(FAppearanceState) and
+    FAppearanceState.Appearance.DarkTheme then
+    APreview.TextSettings.FontColor :=
+      FAppearanceState.Appearance.TextColor
   else
     APreview.TextSettings.FontColor := TAlphaColor($FF000000);
   APreview.Text := 'ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz' +
