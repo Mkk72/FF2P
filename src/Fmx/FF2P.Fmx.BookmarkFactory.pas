@@ -92,6 +92,7 @@ begin
     View.Attach(TBookmarkPresenter.Create(ASpec.Id, View, FBookmarks, FNavigate,
       FLanguage));
     View.ConfigureEditor(FToggle, False);
+    View.ApplyTheme;
     ApplyFontToControlTree(View, GetCurrentUiFonts.Bookmarks);
     Result.View := View;
     if ASpec.ActionOrientation = aoHorizontal then

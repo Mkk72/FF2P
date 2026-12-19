@@ -3034,6 +3034,19 @@ begin
       (not AppliedAppearance.InverseSelection) and
       AppliedAppearance.UseSystemCursor,
       'colors page applies inverse cursor and selection modes');
+    Dialog.DarkThemeCheck.IsChecked := True;
+    Dialog.DarkThemeChange(Dialog.DarkThemeCheck);
+    Check(AppliedAppearance.DarkTheme and
+      (AppliedAppearance.BackgroundColor =
+        DarkFilePanelAppearance.BackgroundColor) and
+      (AppliedAppearance.TextColor = DarkFilePanelAppearance.TextColor),
+      'dark theme switches to the dark color set');
+    Dialog.DarkThemeCheck.IsChecked := False;
+    Dialog.DarkThemeChange(Dialog.DarkThemeCheck);
+    Check((not AppliedAppearance.DarkTheme) and
+      (AppliedAppearance.TextColor = $FF123456) and
+      (AppliedAppearance.BackgroundColor = $FFF0F1F2),
+      'light theme restores the user color set');
     Dialog.BookmarkPanelColorBox.Color := TAlphaColor($FF234567);
     Dialog.BookmarkButtonColorBox.Color := TAlphaColor($FF765432);
     Dialog.BookmarkEditorColorBox.Color := TAlphaColor($FF123456);
@@ -3284,7 +3297,7 @@ begin
       (Bar.Background.Fill.Color = AppTheme.Chrome),
       'bookmark bar follows the active theme chrome');
   end;
-  WriteSmokeLine('Settings FMX Tests Found: 43; Passed: 43');
+  WriteSmokeLine('Settings FMX Tests Found: 45; Passed: 45');
 end;
 
 procedure CheckSelectionSkin(AForm: TWorkspaceForm; AHost: TFrameHost; AActivity: TWorkspaceActivity;
