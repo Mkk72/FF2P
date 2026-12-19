@@ -52,6 +52,7 @@ type
     SingleClickOpen: Boolean;
     DriveRootOnChange: Boolean;
     SingleInstance: Boolean;
+    AutoCompletePath: Boolean;
   end;
 
   TFtpSettings = record
@@ -1191,7 +1192,8 @@ begin
     (FSettings.HistoryLimit = ASettings.HistoryLimit) and
     (FSettings.SingleClickOpen = ASettings.SingleClickOpen) and
     (FSettings.DriveRootOnChange = ASettings.DriveRootOnChange) and
-    (FSettings.SingleInstance = ASettings.SingleInstance) then
+    (FSettings.SingleInstance = ASettings.SingleInstance) and
+    (FSettings.AutoCompletePath = ASettings.AutoCompletePath) then
     Exit;
   FSettings := ASettings;
   if Assigned(FOnChanged) then
@@ -1725,6 +1727,7 @@ begin
   Result.SingleClickOpen := False;
   Result.DriveRootOnChange := False;
   Result.SingleInstance := False;
+  Result.AutoCompletePath := True;
 end;
 
 function DefaultDirectoryWatchSettings: TDirectoryWatchSettings;

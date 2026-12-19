@@ -258,6 +258,7 @@ var
   DirectoryWatchNetwork: Boolean = True;
   DirectoryWatchNotification: Boolean = False;
   SingleClickOpen: Boolean = False;
+  AddressAutoCompleteEnabled: Boolean = True;
 
 implementation
 
@@ -1846,6 +1847,8 @@ var
   Count: Integer;
 begin
   Result := False;
+  if not AddressAutoCompleteEnabled then
+    Exit;
   if not Assigned(FPresenter) then
     Exit;
   Text := Trim(AddressEdit.Text);

@@ -849,6 +849,7 @@ begin
   FGeneralSettings := ASettings;
   SingleClickOpen := ASettings.SingleClickOpen;
   DriveChangeToRoot := ASettings.DriveRootOnChange;
+  AddressAutoCompleteEnabled := ASettings.AutoCompletePath;
   if not FGeneralSettings.AltSearchEnabled then
     ResetAltSearch;
 end;

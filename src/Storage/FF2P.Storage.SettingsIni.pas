@@ -1152,6 +1152,8 @@ begin
       Result.DriveRootOnChange);
     Result.SingleInstance := Ini.ReadBool('General', 'SingleInstance',
       Result.SingleInstance);
+    Result.AutoCompletePath := Ini.ReadBool('General', 'AutoCompletePath',
+      Result.AutoCompletePath);
   finally
     Ini.Free;
   end;
@@ -1169,6 +1171,7 @@ begin
     Ini.WriteBool('General', 'SingleClickOpen', ASettings.SingleClickOpen);
     Ini.WriteBool('General', 'DriveRootOnChange', ASettings.DriveRootOnChange);
     Ini.WriteBool('General', 'SingleInstance', ASettings.SingleInstance);
+    Ini.WriteBool('General', 'AutoCompletePath', ASettings.AutoCompletePath);
     Ini.WriteInteger(SharedHistorySection, 'Limit',
       EnsureRange(ASettings.HistoryLimit, 0, 1000));
     Ini.UpdateFile;

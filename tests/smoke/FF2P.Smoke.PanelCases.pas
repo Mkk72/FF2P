@@ -2148,12 +2148,13 @@ begin
   Next.SingleClickOpen := True;
   Next.DriveRootOnChange := True;
   Next.SingleInstance := True;
+  Next.AutoCompletePath := False;
   View.Next := Next;
   Page.Changed;
   Check((Changes = 1) and not Applied.SaveSessionOnExit and
     not Applied.AltSearchEnabled and (Applied.HistoryLimit = 10) and
     Applied.SingleClickOpen and Applied.DriveRootOnChange and
-    Applied.SingleInstance,
+    Applied.SingleInstance and not Applied.AutoCompletePath,
     'general page applies all options through the callback');
   Page.Reset;
   Check((Changes = 2) and View.Shown.SaveSessionOnExit and
@@ -2167,7 +2168,8 @@ begin
     Loaded := LoadGeneralSettings(FileName);
     Check(not Loaded.SaveSessionOnExit and not Loaded.AltSearchEnabled and
       (Loaded.HistoryLimit = 2) and Loaded.SingleClickOpen and
-      Loaded.DriveRootOnChange and Loaded.SingleInstance,
+      Loaded.DriveRootOnChange and Loaded.SingleInstance and
+      not Loaded.AutoCompletePath,
       'general settings round-trip through ff2p.ini');
     History := TCommandLineHistoryIni.Create(FileName);
     History.Remember('one');

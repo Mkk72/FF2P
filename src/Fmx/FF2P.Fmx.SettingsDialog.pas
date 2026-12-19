@@ -826,7 +826,7 @@ begin
     'Go to drive root on drive change');
   GeneralSingleClickCheck.Text := UiText(FLanguage, 'settings.general.single_click',
     'Single-click launch');
-  GeneralAutoCompleteCheck.Text := UiText(FLanguage, 'settings.general.missing_autocomplete',
+  GeneralAutoCompleteCheck.Text := UiText(FLanguage, 'settings.general.autocomplete',
     'Path autocompletion');
   GeneralNtfsCheck.Text := UiText(FLanguage, 'settings.general.missing_ntfs',
     'NTFS time correction');
@@ -2382,6 +2382,7 @@ begin
     GeneralSingleClickCheck.IsChecked := ASettings.SingleClickOpen;
     GeneralDriveRootCheck.IsChecked := ASettings.DriveRootOnChange;
     GeneralMultiInstanceCheck.IsChecked := ASettings.SingleInstance;
+    GeneralAutoCompleteCheck.IsChecked := ASettings.AutoCompletePath;
   finally
     FUpdatingPage := False;
   end;
@@ -2521,6 +2522,7 @@ begin
   Result.SingleClickOpen := GeneralSingleClickCheck.IsChecked;
   Result.DriveRootOnChange := GeneralDriveRootCheck.IsChecked;
   Result.SingleInstance := GeneralMultiInstanceCheck.IsChecked;
+  Result.AutoCompletePath := GeneralAutoCompleteCheck.IsChecked;
 end;
 
 procedure TSettingsForm.ShowLanguage(const AOptions: TLanguageOptions;
