@@ -25,6 +25,8 @@ type
     function DeleteItems(const AArchivePath: string;
       const AInternalPaths: TArray<string>;
       const AContext: TOperationContext): TOperationOutcome;
+    function Materialize(const ASourcePath: string; AWholeArchive: Boolean;
+      out ALocalPath: string): TOperationOutcome;
   end;
 
   TArchiveWriteFileCopy = class(TInterfacedObject, IFileCopy)
@@ -335,6 +337,13 @@ begin
   Result := ModifyArchive(AArchivePath, '', Sources, '', False, AContext);
 end;
 
+function TArchiveWriter.Materialize(const ASourcePath: string; AWholeArchive: Boolean;
+  out ALocalPath: string): TOperationOutcome;
+begin
+  Result := MaterializeArchiveLocation(FCatalog, ASourcePath, AWholeArchive,
+    ALocalPath);
+end;
+
 constructor TArchiveWriteFileCopy.Create(const AInner: IFileCopy;
   const AWriter: TArchiveWriter);
 begin
@@ -368,8 +377,13 @@ function TArchiveWriteFileMove.Move(const ASources: TArray<TFileLocation>;
   const AContext: TOperationContext): TOperationOutcome;
 var
   Destination: TArchiveLocation;
+  SourceLocation: TArchiveLocation;
+  Groups: TDictionary<string, TArray<string>>;
+  InternalPaths: TArray<string>;
+  LocalSources: TArray<TFileLocation>;
+  Pair: TPair<string, TArray<string>>;
+  LocalPath, Path: string;
   Index: Integer;
-  Path: string;
 begin
   if ParseArchiveLocation(ADestination.Path, Destination) and
     Destination.IsArchive then
@@ -378,17 +392,76 @@ begin
       ASources, '', AContext);
     if Result.Status <> osSucceeded then
       Exit;
-    for Index := 0 to High(ASources) do
-    begin
-      Path := ASources[Index].Path;
-      if TDirectory.Exists(Path) then
-        TDirectory.Delete(Path, True)
-      else if TFile.Exists(Path) then
-        TFile.Delete(Path);
+    Groups := TDictionary<string, TArray<string>>.Create;
+    try
+      for Index := 0 to High(ASources) do
+      begin
+        if ParseArchiveLocation(ASources[Index].Path, SourceLocation) and
+          SourceLocation.IsArchive and (SourceLocation.InternalPath <> '') then
+        begin
+          if not Groups.TryGetValue(SourceLocation.ArchivePath, InternalPaths) then
+            InternalPaths := nil;
+          InternalPaths := InternalPaths + [SourceLocation.InternalPath];
+          Groups.AddOrSetValue(SourceLocation.ArchivePath, InternalPaths);
+        end
+        else
+        begin
+          Path := ASources[Index].Path;
+          if TDirectory.Exists(Path) then
+            TDirectory.Delete(Path, True)
+          else if TFile.Exists(Path) then
+            TFile.Delete(Path);
+        end;
+      end;
+      for Pair in Groups do
+      begin
+        Result := FWriter.DeleteItems(Pair.Key, Pair.Value, AContext);
+        if Result.Status <> osSucceeded then
+          Exit;
+      end;
+      Result := TOperationOutcome.Create(osSucceeded);
+    finally
+      Groups.Free;
     end;
     Exit;
   end;
-  Result := FInner.Move(ASources, ADestination, AContext);
+  Groups := TDictionary<string, TArray<string>>.Create;
+  try
+    LocalSources := nil;
+    for Index := 0 to High(ASources) do
+    begin
+      if ParseArchiveLocation(ASources[Index].Path, SourceLocation) and
+        SourceLocation.IsArchive and (SourceLocation.InternalPath <> '') then
+      begin
+        Result := FWriter.Materialize(ASources[Index].Path, True, LocalPath);
+        if Result.Status <> osSucceeded then
+          Exit;
+        LocalSources := LocalSources + [LocalLocation(LocalPath)];
+        if not Groups.TryGetValue(SourceLocation.ArchivePath, InternalPaths) then
+          InternalPaths := nil;
+        InternalPaths := InternalPaths + [SourceLocation.InternalPath];
+        Groups.AddOrSetValue(SourceLocation.ArchivePath, InternalPaths);
+      end
+      else
+        LocalSources := LocalSources + [ASources[Index]];
+    end;
+    if Groups.Count = 0 then
+    begin
+      Result := FInner.Move(ASources, ADestination, AContext);
+      Exit;
+    end;
+    Result := FInner.Move(LocalSources, ADestination, AContext);
+    if Result.Status <> osSucceeded then
+      Exit;
+    for Pair in Groups do
+    begin
+      Result := FWriter.DeleteItems(Pair.Key, Pair.Value, AContext);
+      if Result.Status <> osSucceeded then
+        Exit;
+    end;
+  finally
+    Groups.Free;
+  end;
 end;
 
 constructor TArchiveWriteFileDelete.Create(const AInner: IFileDelete;

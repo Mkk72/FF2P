@@ -64,6 +64,13 @@ type
     procedure ShowColumnWidth(AColumn: TFileColumn; AWidth: Integer);
   end;
 
+  TTestMovePort = class(TInterfacedObject, IFileMove)
+  public
+    function Move(const ASources: TArray<TFileLocation>;
+      const ADestination: TFileLocation;
+      const AContext: TOperationContext): TOperationOutcome;
+  end;
+
   TRecordedProgramLauncher = class(TInterfacedObject, IExternalProgramLauncher)
   public
     Executable, FilePath: string;
@@ -2645,6 +2652,22 @@ begin
   Widths[AColumn] := AWidth;
 end;
 
+function TTestMovePort.Move(const ASources: TArray<TFileLocation>;
+  const ADestination: TFileLocation;
+  const AContext: TOperationContext): TOperationOutcome;
+var
+  Index: Integer;
+  Destination: string;
+begin
+  Result := TOperationOutcome.Create(osSucceeded);
+  for Index := 0 to High(ASources) do
+  begin
+    Destination := TPath.Combine(ADestination.Path,
+      ExtractFileName(ExcludeTrailingPathDelimiter(ASources[Index].Path)));
+    TFile.Move(ASources[Index].Path, Destination);
+  end;
+end;
+
 procedure CheckColumnWidths;
 var
   Root, IniPath: string;
@@ -2834,10 +2857,12 @@ end;
 
 procedure CheckArchiveWrite;
 var
-  Root, SourceRoot, ArchivePath, NewFile, LocalPath: string;
+  Root, SourceRoot, ArchivePath, NewFile, LocalPath, OutDir: string;
   Engine: IArchiveEngine;
   Catalog: IArchiveCatalog;
   Writer: TArchiveWriter;
+  MovePort: IFileMove;
+  ArchiveMove: TArchiveWriteFileMove;
   Entries: TArray<TArchiveEntry>;
   Outcome: TOperationOutcome;
   Found: Boolean;
@@ -2886,11 +2911,29 @@ begin
         Found := True;
     Check((Outcome.Status = osSucceeded) and not Found,
       'deleted internal entry is gone from the archive');
+    OutDir := TPath.Combine(Root, 'out');
+    TDirectory.CreateDirectory(OutDir);
+    MovePort := TTestMovePort.Create;
+    ArchiveMove := TArchiveWriteFileMove.Create(MovePort, Writer);
+    Outcome := ArchiveMove.Move([LocalLocation(ArchivePath + '\a.txt')],
+      LocalLocation(OutDir), Default(TOperationContext));
+    Check((Outcome.Status = osSucceeded) and
+      TFile.Exists(TPath.Combine(OutDir, 'a.txt')) and
+      (TFile.ReadAllText(TPath.Combine(OutDir, 'a.txt'), TEncoding.ASCII) = 'alpha'),
+      'archive move materializes a file and moves it out of the archive');
+    Outcome := Catalog.ListEntries(ArchivePath, Entries);
+    Found := False;
+    for Index := 0 to High(Entries) do
+      if SameText(Entries[Index].Path, 'a.txt') then
+        Found := True;
+    Check((Outcome.Status = osSucceeded) and not Found,
+      'archive move removes the moved entry from the archive');
+    ArchiveMove.Free;
     Writer.Free;
   finally
     RemoveSmokeRoot(Root);
   end;
-  Writeln('Archive Write Tests Found: 5; Passed: 5');
+  Writeln('Archive Write Tests Found: 7; Passed: 7');
 end;
 
 procedure CheckNestedArchive;
