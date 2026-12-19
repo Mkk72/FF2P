@@ -88,6 +88,41 @@ begin
     end;
 end;
 
+function CopyRemoteEntry(const ASourcePlugin: TWFXPlugin;
+  const ASourcePath: string; const ADestinationPlugin: TWFXPlugin;
+  const ADestinationPath: string): Boolean;
+var
+  Entries: TArray<TFileEntry>;
+  Index: Integer;
+  TempPath, ChildSource, ChildTarget: string;
+begin
+  Result := ASourcePlugin.List(ASourcePath, Entries).Status = osSucceeded;
+  if Result then
+  begin
+    ADestinationPlugin.MkDir(ADestinationPath);
+    for Index := 0 to High(Entries) do
+    begin
+      ChildSource := RemoteChild(ASourcePath, Entries[Index].Name);
+      ChildTarget := RemoteChild(ADestinationPath, Entries[Index].Name);
+      if not CopyRemoteEntry(ASourcePlugin, ChildSource,
+        ADestinationPlugin, ChildTarget) then
+        Exit(False);
+    end;
+    Exit;
+  end;
+  TempPath := TPath.Combine(TPath.GetTempPath, 'FF2P\WFX',
+    'copy-' + IntToHex(Random(MaxInt), 8) + '.tmp');
+  TDirectory.CreateDirectory(ExtractFileDir(TempPath));
+  try
+    if ASourcePlugin.GetFile(ASourcePath, TempPath) <> FS_FILE_OK then
+      Exit(False);
+    Result := ADestinationPlugin.PutFile(TempPath, ADestinationPath) = FS_FILE_OK;
+  finally
+    if TFile.Exists(TempPath) then
+      TFile.Delete(TempPath);
+  end;
+end;
+
 function PutTree(const APlugin: TWFXPlugin; const ALocalDirectory,
   ARemoteDirectory: string): Boolean;
 var
@@ -151,7 +186,8 @@ end;
 function TWFXFileCopy.Copy(const ARequest: TCopyRequest;
   const AContext: TOperationContext): TOperationOutcome;
 var
-  DestinationName, DestinationRemote, SourceName, Remote, LocalTarget: string;
+  DestinationName, DestinationRemote, SourceName, SourcePluginName, Remote,
+  LocalTarget: string;
   DestinationPlugin: TWFXPlugin;
   SourcePlugin: TWFXPlugin;
   Index: Integer;
@@ -170,14 +206,27 @@ begin
         'WFX plugin is not loaded: ' + DestinationName));
     for Index := 0 to High(ARequest.Sources) do
     begin
-      if IsWFXPath(ARequest.Sources[Index].Path) then
-        Exit(TOperationOutcome.Create(osFailed,
-          'Copying between WFX locations is not supported yet'));
       SourceName := ExtractFileName(ExcludeTrailingPathDelimiter(
         ARequest.Sources[Index].Path));
       if (ARequest.Name <> '') and (Length(ARequest.Sources) = 1) then
         SourceName := ARequest.Name;
       Remote := RemoteChild(DestinationRemote, SourceName);
+      if IsWFXPath(ARequest.Sources[Index].Path) then
+      begin
+        if not ParseWFXPath(ARequest.Sources[Index].Path, SourceName,
+          SourcePluginName) then
+          Exit(TOperationOutcome.Create(osFailed, 'Invalid WFX source'));
+        SourcePlugin := FHost.WFXForName(SourceName);
+        if not Assigned(SourcePlugin) then
+          Exit(TOperationOutcome.Create(osFailed,
+            'WFX plugin is not loaded: ' + SourceName));
+        SourceName := ExtractFileName(SourcePluginName);
+        Remote := RemoteChild(DestinationRemote, SourceName);
+        if not CopyRemoteEntry(SourcePlugin, SourcePluginName,
+          DestinationPlugin, Remote) then
+          Exit(TOperationOutcome.Create(osFailed, 'WFX copy failed'));
+        Continue;
+      end;
       if TDirectory.Exists(ARequest.Sources[Index].Path) then
       begin
         DestinationPlugin.MkDir(Remote);
