@@ -7,32 +7,17 @@ object WorkspaceForm: TWorkspaceForm
   Position = ScreenCenter
   OnClose = WorkspaceClosing
   OnKeyDown = WorkspaceKeyDown
+  OnResize = WorkspaceResized
   object Background: TRectangle
     Align = Client
     HitTest = False
     Fill.Color = xFFF3F5F9
     Stroke.Kind = None
   end
-  object MenuRow: TLayout
+  object WorkspaceMenu: TMenuBar
     Align = Top
     Size.Height = 24.000000000000000000
     Size.PlatformDefault = False
-    object MenuQuickBar: TLayout
-      Align = Right
-      Size.Width = 104.000000000000000000
-      Size.Height = 24.000000000000000000
-      Size.PlatformDefault = False
-      object MenuQuickBarBackground: TRectangle
-        Align = Client
-        HitTest = False
-        Fill.Color = xFFFFFFFF
-        Stroke.Kind = None
-      end
-    end
-    object WorkspaceMenu: TMenuBar
-      Align = Client
-      Size.Height = 24.000000000000000000
-      Size.PlatformDefault = False
     object MenuFiles: TMenuItem
       Text = 'Files'
       object MenuPack: TMenuItem
@@ -683,7 +668,17 @@ object WorkspaceForm: TWorkspaceForm
       end
     end
     end
-  end
+    object MenuQuickBar: TLayout
+      Size.Width = 104.000000000000000000
+      Size.Height = 24.000000000000000000
+      Size.PlatformDefault = False
+      object MenuQuickBarBackground: TRectangle
+        Align = Client
+        HitTest = False
+        Fill.Color = xFFFFFFFF
+        Stroke.Kind = None
+      end
+    end
   object WorkArea: TLayout
     Align = Client
     object QueuePanelArea: TLayout

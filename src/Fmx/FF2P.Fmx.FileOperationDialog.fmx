@@ -210,4 +210,121 @@ object FileOperationForm: TFileOperationForm
     Text = 'Cancel'
     TabOrder = 4
   end
+  object DestinationDropButton: TButton
+    Position.X = 464.000000000000000000
+    Position.Y = 26.000000000000000000
+    Size.Width = 24.000000000000000000
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    TabStop = False
+    Text = ''
+    Visible = False
+    OnClick = DestinationDropButtonClick
+  end
+  object NewFolderButton: TButton
+    Position.X = 492.000000000000000000
+    Position.Y = 26.000000000000000000
+    Size.Width = 40.000000000000000000
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    Text = '+ F7'
+    Visible = False
+    OnClick = NewFolderButtonClick
+  end
+  object FilterLabel: TLabel
+    Position.X = 8.000000000000000000
+    Position.Y = 64.000000000000000000
+    Size.Width = 180.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Only files of type:'
+    Visible = False
+  end
+  object FilterEdit: TComboEdit
+    Position.X = 8.000000000000000000
+    Position.Y = 86.000000000000000000
+    Size.Width = 480.000000000000000000
+    Size.PlatformDefault = False
+    DropDownKind = Custom
+    Visible = False
+  end
+  object FilterMenuButton: TButton
+    Position.X = 492.000000000000000000
+    Position.Y = 86.000000000000000000
+    Size.Width = 40.000000000000000000
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    Text = '+ F8'
+    Visible = False
+    OnClick = FilterMenuButtonClick
+  end
+  object FileCountIcon: TImage
+    Position.X = 344.000000000000000000
+    Position.Y = 65.000000000000000000
+    Size.Width = 16.000000000000000000
+    Size.Height = 16.000000000000000000
+    Size.PlatformDefault = False
+    WrapMode = Fit
+    Visible = False
+  end
+  object FileCountLabel: TLabel
+    Position.X = 364.000000000000000000
+    Position.Y = 64.000000000000000000
+    Size.Width = 30.000000000000000000
+    Size.PlatformDefault = False
+    Text = '0'
+    Visible = False
+  end
+  object FolderCountIcon: TImage
+    Position.X = 424.000000000000000000
+    Position.Y = 65.000000000000000000
+    Size.Width = 16.000000000000000000
+    Size.Height = 16.000000000000000000
+    Size.PlatformDefault = False
+    WrapMode = Fit
+    Visible = False
+  end
+  object FolderCountLabel: TLabel
+    Position.X = 444.000000000000000000
+    Position.Y = 64.000000000000000000
+    Size.Width = 30.000000000000000000
+    Size.PlatformDefault = False
+    Text = '0'
+    Visible = False
+  end
+  object NtfsRightsCheck: TCheckBox
+    Position.X = 8.000000000000000000
+    Position.Y = 116.000000000000000000
+    Size.Width = 350.000000000000000000
+    Size.Height = 20.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Copy NTFS permissions (admin rights required)'
+    Visible = False
+  end
+  object VerifyCrcCheck: TCheckBox
+    Position.X = 380.000000000000000000
+    Position.Y = 116.000000000000000000
+    Size.Width = 150.000000000000000000
+    Size.Height = 20.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Verify CRC'
+    Visible = False
+  end
+  object TreeButton: TButton
+    Position.X = 208.000000000000000000
+    Position.Y = 148.000000000000000000
+    Size.Width = 100.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Tree'
+    Visible = False
+    OnClick = TreeButtonClick
+  end
+  object OptionsButton: TButton
+    Position.X = 424.000000000000000000
+    Position.Y = 148.000000000000000000
+    Size.Width = 108.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Options >>'
+    Visible = False
+    OnClick = OptionsButtonClick
+  end
 end

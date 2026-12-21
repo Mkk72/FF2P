@@ -1510,7 +1510,7 @@ begin
   TargetPanel.Select(1);
   ADriver.Next(fmCancel);
   PressFileOperationKey(AForm, vkF5);
-  Check(SameText(ADriver.InitialValue, Source) and TFile.Exists(TargetFile) and
+  Check(SameText(ADriver.InitialValue, SourceFile) and TFile.Exists(TargetFile) and
     not TFile.Exists(SourceFile), 'Cancel in F5 leaves the source and destination untouched');
 
   AForm.CommandBar.CopyButton.OnClick(AForm.CommandBar.CopyButton);
@@ -1539,17 +1539,51 @@ begin
   SourcePanel.Select(1);
   ADriver.Next(fmQueueKey, CopyDestination);
   PressFileOperationKey(AForm, vkF5);
-  Check(WaitForOperationStatus(AForm, 'Copy complete') and SameText(ADriver.InitialValue, Target) and
+  Check(WaitForOperationStatus(AForm, 'Copy complete') and SameText(ADriver.InitialValue, TargetFile) and
     not TFile.Exists(TargetFile) and TFile.Exists(SourceFile) and TFile.Exists(CopyPath) and
     (TFile.ReadAllText(CopyPath, TEncoding.ASCII) = ExpectedText),
     'F2 launches the copy to the edited path from the modal F5 dialog');
 
   ADriver.Next(fmBackground, MoveDestination);
   PressFileOperationKey(AForm, vkF6);
-  Check(WaitForOperationStatus(AForm, 'Move complete') and SameText(ADriver.InitialValue, Target) and
+  Check(WaitForOperationStatus(AForm, 'Move complete') and SameText(ADriver.InitialValue, TargetFile) and
     not TFile.Exists(SourceFile) and not TFile.Exists(TargetFile) and TFile.Exists(MovePath) and
     (TFile.ReadAllText(MovePath, TEncoding.ASCII) = ExpectedText) and WaitForEmptyFilePanel(SourcePanel),
     'the queue button in the modal F6 dialog moves to the edited path and refreshes the source');
+end;
+
+procedure CheckRenamedCopyTarget(AForm: TWorkspaceForm; AHost: TFrameHost;
+  const ASkinDirectory, ARoot: string; ADriver: TFileOperationModalDriver);
+const
+  FileName = 'rename-origin.txt';
+  RenamedName = 'rename-result.txt';
+  ExpectedText = 'ff2p renamed destination target';
+var
+  Source, Target, SourceFile, RenamedFile: string;
+  SourcePanel, TargetPanel: TFilePanelPresenter;
+begin
+  Source := TPath.Combine(ARoot, 'rename-right');
+  Target := TPath.Combine(ARoot, 'rename-left');
+  TDirectory.CreateDirectory(Source);
+  TDirectory.CreateDirectory(Target);
+  SourceFile := TPath.Combine(Source, FileName);
+  RenamedFile := TPath.Combine(Target, RenamedName);
+  TFile.WriteAllText(SourceFile, ExpectedText, TEncoding.ASCII);
+  RequireSkin(AForm, TPath.Combine(ASkinDirectory, 'commander.json'));
+  SourcePanel := AHost.FindFilePanel('files.right');
+  TargetPanel := AHost.FindFilePanel('files.left');
+  SourcePanel.Navigate(Source);
+  TargetPanel.Navigate(Target);
+  Check(WaitForDirectory(SourcePanel, Source) and WaitForDirectory(TargetPanel, Target),
+    'renamed copy fixtures open in their assigned panels');
+  SourcePanel.Activate;
+  SourcePanel.Select(1);
+  ADriver.Next(fmRun, RenamedFile);
+  PressFileOperationKey(AForm, vkF5);
+  Check(WaitForOperationStatus(AForm, 'Copy complete') and
+    not TFile.Exists(TPath.Combine(Target, FileName)) and TFile.Exists(RenamedFile) and
+    (TFile.ReadAllText(RenamedFile, TEncoding.ASCII) = ExpectedText),
+    'the destination edit accepts a new file name and copies under it: ' + AForm.StatusLabel.Text);
 end;
 
 function WaitForNamedRow(APanel: TFilePanelPresenter; ARow: Integer; const APath: string;
@@ -1894,6 +1928,8 @@ begin
     WriteSmokeLine('B3 Action Bar Tests Found: 2; Passed: 2');
   CheckMoveAndDeleteKeys(AForm, AHost, ASkinDirectory, Root, ADriver);
   WriteSmokeLine('File Operation Keyboard Tests Found: 9; Passed: 9');
+  CheckRenamedCopyTarget(AForm, AHost, ASkinDirectory, Root, ADriver);
+  WriteSmokeLine('Renamed Copy Target Tests Found: 1; Passed: 1');
   CheckNamedFileOperations(AForm, AHost, Root, 'files.left', ADriver);
   RequireSkin(AForm, TPath.Combine(ASkinDirectory, 'three-files.json'));
   CheckNamedFileOperations(AForm, AHost, Root, 'files.third', ADriver);
@@ -2151,7 +2187,7 @@ var
   Request: TFileConfirmation;
   Decision: TFileDecision;
   Response: TModalResult;
-  Transfer, DefaultDecline, PermanentQuestion: Boolean;
+  Transfer, OptionsExpanded, DefaultDecline, PermanentQuestion: Boolean;
   WarningLayout: Boolean;
 begin
   Request := Default(TFileConfirmation);
@@ -2159,6 +2195,7 @@ begin
   Request.CommandId := 'files.copy';
   Request.Caption := 'Copy';
   Request.InitialValue := 'D:\original';
+  Request.ItemName := 'fixture.txt';
   Request.Files := 1;
   Request.KnownBytes := 32;
   Response := mrOk;
@@ -2168,19 +2205,35 @@ begin
       Key: Word;
       KeyChar: WideChar;
     begin
-      Transfer := Dialog.NameEdit.Visible and (Dialog.NameEdit.Text = 'D:\original') and
-        Dialog.QueueButton.Visible and
-        Dialog.ConflictLabel.Visible and Dialog.ConflictCombo.Visible and
+      Transfer := Dialog.NameEdit.Visible and
+        (Dialog.NameEdit.Text = 'D:\original\fixture.txt') and
+        (Dialog.Description.Text = 'Copy "fixture.txt" to:') and
+        Dialog.QueueButton.Visible and (Dialog.QueueButton.Text = 'F2 Queue') and
+        Dialog.TreeButton.Visible and Dialog.OptionsButton.Visible and
+        Dialog.DestinationDropButton.Visible and Dialog.NewFolderButton.Visible and
+        Dialog.FilterLabel.Visible and Dialog.FilterEdit.Visible and
+        Dialog.FilterMenuButton.Visible and Dialog.NtfsRightsCheck.Visible and
+        Dialog.VerifyCrcCheck.Visible and Dialog.SummaryLabel.Visible and
+        (Dialog.SummaryLabel.Text = '32 bytes') and
+        Dialog.FileCountIcon.Visible and (Dialog.FileCountLabel.Text = '1') and
+        Dialog.FolderCountIcon.Visible and (Dialog.FolderCountLabel.Text = '0') and
+        not Dialog.ConflictLabel.Visible and not Dialog.ConflictCombo.Visible and
+        not Dialog.AskConflictCheck.Visible;
+      Dialog.OptionsButtonClick(Dialog.OptionsButton);
+      OptionsExpanded := Dialog.ConflictLabel.Visible and Dialog.ConflictCombo.Visible and
         (Dialog.ConflictCombo.Items.Count = 4) and (Dialog.ConflictCombo.ItemIndex = 0) and
-        Dialog.AskConflictCheck.Visible and Dialog.AskConflictCheck.IsChecked;
+        Dialog.AskConflictCheck.Visible and Dialog.AskConflictCheck.IsChecked and
+        (Dialog.OptionsButton.Text = 'Options <<');
       DefaultDecline := Dialog.DeclineButton.Visible and Dialog.DeclineButton.Default and
         not Dialog.RunButton.Default and not Dialog.NameEdit.Visible and
         not Dialog.QueueButton.Visible and
-        not Dialog.ConflictCombo.Visible;
+        not Dialog.ConflictCombo.Visible and not Dialog.TreeButton.Visible and
+        not Dialog.OptionsButton.Visible and not Dialog.NtfsRightsCheck.Visible and
+        not Dialog.FilterEdit.Visible;
       PermanentQuestion := Dialog.Description.Text =
         'Delete permanently (without Recycle Bin): fixture.txt?';
       if Dialog.NameEdit.Visible then
-        Dialog.NameEdit.Text := 'D:\edited path';
+        Dialog.NameEdit.Text := 'D:\edited path\renamed.txt';
       if Response = mrYes then
         Dialog.ConflictCombo.ItemIndex := 2;
       if Response = mrRetry then
@@ -2194,12 +2247,14 @@ begin
     end);
 
   Decision := Prompt.Confirm(Request);
-  Check(Transfer and (Decision.Mode = tmForeground) and (Decision.Value = 'D:\edited path') and
+  Check(Transfer and OptionsExpanded and (Decision.Mode = tmForeground) and
+    (Decision.Value = 'D:\edited path') and (Decision.TargetName = 'renamed.txt') and
     (Decision.ConflictPolicy = cpKeepBoth) and Decision.AskOnConflict,
-    'copy confirmation starts with the peer path and returns the edited destination');
+    'copy confirmation starts with the target path and returns the edited destination');
   Response := mrRetry;
   Decision := Prompt.Confirm(Request);
   Check((Decision.Mode = tmQueue) and (Decision.Value = 'D:\edited path') and
+    (Decision.TargetName = 'renamed.txt') and
     (Decision.ConflictPolicy = cpKeepBoth) and Decision.AskOnConflict,
     'the queue button and F2 queue the transfer with the edited destination');
   Response := mrCancel;
@@ -2610,7 +2665,7 @@ var
   BookmarkFrame: TBookmarkBarFrame;
   Dialog: TViewSettingsForm;
   Bars, Selected: TWorkspaceBars;
-  ToggleButtons, ToggleDrives, ToggleBookmarks, ToggleQuick, MenuRow: TControl;
+  ToggleButtons, ToggleDrives, ToggleBookmarks, ToggleQuick: TControl;
 
   function WaitForCaption(const AText: string; APresent: Boolean): Boolean;
   var
@@ -2661,17 +2716,16 @@ begin
   ToggleDrives := TControl(AForm.FindComponent('BarToggleDrives'));
   ToggleBookmarks := TControl(AForm.FindComponent('BarToggleBookmarks'));
   ToggleQuick := TControl(AForm.FindComponent('BarToggleQuickFolders'));
-  MenuRow := TControl(AForm.WorkspaceMenu.Parent);
   Check(Assigned(ToggleButtons) and Assigned(ToggleDrives) and
-    Assigned(ToggleBookmarks) and Assigned(ToggleQuick) and Assigned(MenuRow) and
+    Assigned(ToggleBookmarks) and Assigned(ToggleQuick) and
     Assigned(ToggleButtons.OnClick) and Assigned(ToggleQuick.OnClick) and
     (ToggleButtons.Hint <> '') and (ToggleQuick.Hint <> '') and
     (ToggleButtons.AbsoluteRect.Left < ToggleDrives.AbsoluteRect.Left) and
     (ToggleDrives.AbsoluteRect.Left < ToggleBookmarks.AbsoluteRect.Left) and
     (ToggleBookmarks.AbsoluteRect.Left < ToggleQuick.AbsoluteRect.Left) and
     (Abs(ToggleButtons.AbsoluteRect.Top - AForm.WorkspaceMenu.AbsoluteRect.Top) < 1) and
-    (ToggleQuick.AbsoluteRect.Right <= MenuRow.AbsoluteRect.Right) and
-    (ToggleQuick.AbsoluteRect.Right >= MenuRow.AbsoluteRect.Right - 4),
+    (ToggleQuick.AbsoluteRect.Right <= AForm.ClientWidth) and
+    (ToggleQuick.AbsoluteRect.Right >= AForm.ClientWidth - 4),
     'menu bar exposes four right-aligned icon toggles for the panel bars');
 
   ToggleButtons.OnClick(ToggleButtons);

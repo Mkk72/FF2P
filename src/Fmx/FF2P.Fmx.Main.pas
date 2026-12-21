@@ -56,7 +56,6 @@ type
   TWorkspaceForm = class(TForm, IWorkspaceView, IWorkspaceCopyView, ICommandLineView)
     Background: TRectangle;
     WorkspaceArea: TLayout;
-    MenuRow: TLayout;
     MenuQuickBar: TLayout;
     MenuQuickBarBackground: TRectangle;
     WorkspaceMenu: TMenuBar;
@@ -86,6 +85,7 @@ type
     procedure BarTogglePaint(Sender: TObject; Canvas: TCanvas);
     procedure BarToggleMouseEnter(Sender: TObject);
     procedure BarToggleMouseLeave(Sender: TObject);
+    procedure WorkspaceResized(Sender: TObject);
     procedure ViewSettingsMenuClick(Sender: TObject);
     procedure SettingsMenuClick(Sender: TObject);
     procedure SaveClipboardClick(Sender: TObject);
@@ -144,6 +144,7 @@ type
     FBars: TWorkspaceBars;
     FCommandBarHeight: Single;
     procedure ApplyTheme;
+    procedure UpdateMenuQuickBarLayout;
     procedure CreateBarToggles;
     procedure UpdateBarToggles;
     procedure UpdateBarToggleHints;
@@ -587,6 +588,21 @@ begin
     end;
 end;
 
+procedure TWorkspaceForm.WorkspaceResized(Sender: TObject);
+begin
+  UpdateMenuQuickBarLayout;
+end;
+
+procedure TWorkspaceForm.UpdateMenuQuickBarLayout;
+begin
+  if Assigned(WorkspaceMenu) and Assigned(MenuQuickBar) then
+  begin
+    MenuQuickBar.Position.X := ClientWidth - MenuQuickBar.Width;
+    MenuQuickBar.Position.Y := 0;
+    MenuQuickBar.Height := WorkspaceMenu.Height;
+  end;
+end;
+
 procedure TWorkspaceForm.CreateBarToggles;
 var
   Index: Integer;
@@ -595,6 +611,7 @@ var
 begin
   if Length(FBarToggles) > 0 then
     Exit;
+  UpdateMenuQuickBarLayout;
   SetLength(FBarToggles, Length(BarToggleBars));
   SetLength(FBarToggleIcons, Length(BarToggleBars));
   for Index := 0 to High(FBarToggleIcons) do
@@ -1409,6 +1426,7 @@ begin
   SetCurrentUiFonts(FUiFontSettings);
   ApplyMainWindowFont(Self);
   ApplyFontToControlTree(WorkspaceMenu, FUiFontSettings.Menu);
+  UpdateMenuQuickBarLayout;
   ApplyFrameFonts(Self, FUiFontSettings);
   if Assigned(FHost) then
     for Frame in FHost.FileFrames do
@@ -2959,6 +2977,7 @@ begin
   FMenuLanguage := ALanguage;
   SetCurrentUiLanguage(ALanguage);
   LocalizeMenu(WorkspaceMenu, ALanguage);
+  UpdateMenuQuickBarLayout;
   UpdateBarToggleHints;
   if Assigned(FQueueFrame) then
     FQueueFrame.SetLanguage(ALanguage);

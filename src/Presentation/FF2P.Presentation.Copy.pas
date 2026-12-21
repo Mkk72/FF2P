@@ -66,6 +66,10 @@ type
     ModifiedAt: TDateTime;
     ConflictPolicy: TConflictPolicy;
     AskOnConflict: Boolean;
+    TargetName: string;
+    CopyNtfsPermissions: Boolean;
+    VerifyCrc: Boolean;
+    FileMask: string;
   end;
 
   IFileNamePrompt = interface
@@ -664,6 +668,8 @@ begin
       Destination := SourceLocation;
       Destination.Path := TPath.Combine(Target.Directory.Path,
         ExtractFileName(ExcludeTrailingPathDelimiter(SourceLocation.Path)));
+      if (Decision.TargetName <> '') and (Length(Source.Selected) = 1) then
+        Destination.Path := TPath.Combine(Target.Directory.Path, Decision.TargetName);
       if not FMetadata.TryDescribe(SourceLocation, Destination, Conflict) then
       begin
         Kept := Kept + [SourceLocation];
@@ -724,6 +730,17 @@ begin
     end;
     Source.Selected := Kept;
     ItemPolicies := KeptPolicies;
+  end;
+
+  if (Decision.TargetName <> '') and (Length(Source.Selected) = 1) then
+  begin
+    if (Length(KeptNames) = 1) and not RenameConfirmed then
+      KeptNames[0] := Decision.TargetName
+    else if Length(KeptNames) = 0 then
+      KeptNames := [Decision.TargetName]
+    else
+      if KeptNames[0] = '' then
+        KeptNames[0] := Decision.TargetName;
   end;
 
   Job.Request := TFileCommandContext.Capture(Source.Directory, Target.Directory, Source.Selected,

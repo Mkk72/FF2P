@@ -5,8 +5,10 @@ interface
 uses
   System.Classes,
   System.SysUtils,
+  System.IOUtils,
   System.UITypes,
   System.Types,
+  FMX.ComboEdit,
   FMX.Forms,
   FMX.Types,
   FMX.Controls,
@@ -14,7 +16,10 @@ uses
   FMX.StdCtrls,
   FMX.Edit,
   FMX.ListBox,
+  FMX.Objects,
+  FMX.Dialogs,
   FF2P.Fmx.AppFonts,
+  FF2P.Fmx.ToolbarIcons,
   FF2P.Core.FilePorts,
   FF2P.Core.FileCommands,
   FF2P.Core.Operations,
@@ -37,6 +42,19 @@ type
     RunButton: TButton;
     QueueButton: TButton;
     CancelButton: TButton;
+    DestinationDropButton: TButton;
+    NewFolderButton: TButton;
+    FilterLabel: TLabel;
+    FilterEdit: TComboEdit;
+    FilterMenuButton: TButton;
+    FileCountIcon: TImage;
+    FileCountLabel: TLabel;
+    FolderCountIcon: TImage;
+    FolderCountLabel: TLabel;
+    NtfsRightsCheck: TCheckBox;
+    VerifyCrcCheck: TCheckBox;
+    TreeButton: TButton;
+    OptionsButton: TButton;
     ReadOnlyCheck: TCheckBox;
     HiddenCheck: TCheckBox;
     SystemCheck: TCheckBox;
@@ -58,11 +76,24 @@ type
     procedure LoadSourceClick(Sender: TObject);
     procedure LoadTargetClick(Sender: TObject);
     procedure ConflictPolicyChanged(Sender: TObject);
+    procedure OptionsButtonClick(Sender: TObject);
+    procedure DestinationDropButtonClick(Sender: TObject);
+    procedure NewFolderButtonClick(Sender: TObject);
+    procedure FilterMenuButtonClick(Sender: TObject);
+    procedure TreeButtonClick(Sender: TObject);
   private
     FInitialFocusSet: Boolean;
     FCursorEntry: TAttributeEntrySource;
     FLoading: Boolean;
+    FTransferLayout, FOptionsExpanded: Boolean;
+    FDestinationItemName: string;
+    FLanguage: IUiLanguage;
+    FOptionsMoreText, FOptionsLessText: string;
     function AttributeCheckFor(const AAttribute: TFileAttribute): TCheckBox;
+    procedure ApplyTransferLayout;
+    procedure UpdateOptionsLayout;
+    procedure ChooseDestinationFolder;
+    procedure SetDestinationFolder(const ADirectory: string);
   public
     function AttributeState(const ACheck: TCheckBox): TAttributeChange;
     procedure SetAttributeState(const ACheck: TCheckBox; AState: TAttributeChange);
@@ -130,6 +161,36 @@ begin
     Exit;
   AValue := AValue + TimeValue;
   Result := True;
+end;
+
+function TransferBytesText(ABytes: Int64; const ALanguage: IUiLanguage): string;
+const
+  Kilo = Int64(1024);
+  Mega = Kilo * 1024;
+  Giga = Mega * 1024;
+var
+  UnitText: string;
+  Value: Double;
+begin
+  if ABytes < Kilo then
+    Exit(Format('%d %s', [ABytes,
+      UiText(ALanguage, 'operation.unit_bytes', 'bytes')]));
+  if ABytes < Mega then
+  begin
+    Value := ABytes / Kilo;
+    UnitText := UiText(ALanguage, 'operation.unit_kb', 'KB');
+  end
+  else if ABytes < Giga then
+  begin
+    Value := ABytes / Mega;
+    UnitText := UiText(ALanguage, 'operation.unit_mb', 'MB');
+  end
+  else
+  begin
+    Value := ABytes / Giga;
+    UnitText := UiText(ALanguage, 'operation.unit_gb', 'GB');
+  end;
+  Result := Format('%.1f %s', [Value, UnitText]);
 end;
 
 function EditBookmarkFields(AOwner: TComponent; var AAlias, AAddress: string;
@@ -250,6 +311,20 @@ begin
     ModalResult := mrRetry;
     Key := 0;
     KeyChar := #0;
+    Exit;
+  end;
+  if (Key = vkF7) and (Shift = []) and NewFolderButton.Visible then
+  begin
+    NewFolderButtonClick(NewFolderButton);
+    Key := 0;
+    KeyChar := #0;
+    Exit;
+  end;
+  if (Key = vkF8) and (Shift = []) and FilterMenuButton.Visible then
+  begin
+    FilterMenuButtonClick(FilterMenuButton);
+    Key := 0;
+    KeyChar := #0;
   end;
 end;
 
@@ -317,6 +392,169 @@ begin
   TimeEdit.Text := FormatDateTime('hh:nn:ss', Now);
 end;
 
+procedure TFileOperationForm.OptionsButtonClick(Sender: TObject);
+begin
+  if not FTransferLayout then
+    Exit;
+  FOptionsExpanded := not FOptionsExpanded;
+  UpdateOptionsLayout;
+end;
+
+procedure TFileOperationForm.ApplyTransferLayout;
+begin
+  FTransferLayout := True;
+  FOptionsExpanded := False;
+  ClientWidth := 540;
+  ClientHeight := 185;
+  Description.Position.X := 8;
+  Description.Position.Y := 8;
+  Description.Size.Width := 524;
+  Description.Size.Height := 18;
+  NameEdit.Position.X := 8;
+  NameEdit.Position.Y := 28;
+  NameEdit.Size.Width := 480;
+  DestinationDropButton.Position.X := 464;
+  DestinationDropButton.Position.Y := 28;
+  DestinationDropButton.Size.Width := 24;
+  DestinationDropButton.Size.Height := 24;
+  NewFolderButton.Position.X := 490;
+  NewFolderButton.Position.Y := 28;
+  NewFolderButton.Size.Width := 42;
+  NewFolderButton.Size.Height := 24;
+  FilterLabel.Position.X := 8;
+  FilterLabel.Position.Y := 63;
+  FilterLabel.Size.Width := 180;
+  FilterLabel.Size.Height := 18;
+  SummaryLabel.Position.X := 246;
+  SummaryLabel.Position.Y := 62;
+  SummaryLabel.Size.Width := 94;
+  SummaryLabel.Size.Height := 18;
+  SummaryLabel.TextSettings.HorzAlign := TTextAlign.Trailing;
+  FileCountIcon.Position.X := 350;
+  FileCountIcon.Position.Y := 64;
+  FileCountIcon.Size.Width := 16;
+  FileCountIcon.Size.Height := 16;
+  FileCountLabel.Position.X := 370;
+  FileCountLabel.Position.Y := 63;
+  FileCountLabel.Size.Width := 32;
+  FileCountLabel.Size.Height := 18;
+  FolderCountIcon.Position.X := 428;
+  FolderCountIcon.Position.Y := 64;
+  FolderCountIcon.Size.Width := 16;
+  FolderCountIcon.Size.Height := 16;
+  FolderCountLabel.Position.X := 448;
+  FolderCountLabel.Position.Y := 63;
+  FolderCountLabel.Size.Width := 32;
+  FolderCountLabel.Size.Height := 18;
+  FilterEdit.Position.X := 8;
+  FilterEdit.Position.Y := 84;
+  FilterEdit.Size.Width := 478;
+  FilterEdit.Size.Height := 24;
+  FilterMenuButton.Position.X := 490;
+  FilterMenuButton.Position.Y := 84;
+  FilterMenuButton.Size.Width := 42;
+  FilterMenuButton.Size.Height := 24;
+  NtfsRightsCheck.Position.X := 8;
+  NtfsRightsCheck.Position.Y := 114;
+  NtfsRightsCheck.Size.Width := 360;
+  NtfsRightsCheck.Size.Height := 20;
+  VerifyCrcCheck.Position.X := 380;
+  VerifyCrcCheck.Position.Y := 114;
+  VerifyCrcCheck.Size.Width := 152;
+  VerifyCrcCheck.Size.Height := 20;
+  RunButton.Position.X := 8;
+  RunButton.Position.Y := 148;
+  RunButton.Size.Width := 80;
+  RunButton.Size.Height := 26;
+  QueueButton.Position.X := 96;
+  QueueButton.Position.Y := 148;
+  QueueButton.Size.Width := 104;
+  QueueButton.Size.Height := 26;
+  TreeButton.Position.X := 208;
+  TreeButton.Position.Y := 148;
+  TreeButton.Size.Width := 100;
+  TreeButton.Size.Height := 26;
+  CancelButton.Position.X := 316;
+  CancelButton.Position.Y := 148;
+  CancelButton.Size.Width := 100;
+  CancelButton.Size.Height := 26;
+  OptionsButton.Position.X := 424;
+  OptionsButton.Position.Y := 148;
+  OptionsButton.Size.Width := 108;
+  OptionsButton.Size.Height := 26;
+  UpdateOptionsLayout;
+end;
+
+procedure TFileOperationForm.UpdateOptionsLayout;
+begin
+  if not FTransferLayout then
+    Exit;
+  ConflictLabel.Visible := FOptionsExpanded;
+  ConflictCombo.Visible := FOptionsExpanded;
+  AskConflictCheck.Visible := FOptionsExpanded;
+  if FOptionsExpanded then
+  begin
+    ClientHeight := 286;
+    ConflictLabel.Position.X := 16;
+    ConflictLabel.Position.Y := 196;
+    ConflictCombo.Position.X := 180;
+    ConflictCombo.Position.Y := 192;
+    AskConflictCheck.Position.X := 16;
+    AskConflictCheck.Position.Y := 226;
+    OptionsButton.Text := FOptionsLessText;
+  end
+  else
+  begin
+    ClientHeight := 185;
+    OptionsButton.Text := FOptionsMoreText;
+  end;
+end;
+
+procedure TFileOperationForm.SetDestinationFolder(const ADirectory: string);
+begin
+  if ADirectory = '' then
+    Exit;
+  if FDestinationItemName <> '' then
+    NameEdit.Text := IncludeTrailingPathDelimiter(
+      ExcludeTrailingPathDelimiter(ADirectory)) + FDestinationItemName
+  else
+    NameEdit.Text := IncludeTrailingPathDelimiter(
+      ExcludeTrailingPathDelimiter(ADirectory));
+  NameEdit.SetFocus;
+  NameEdit.SelectAll;
+end;
+
+procedure TFileOperationForm.ChooseDestinationFolder;
+var
+  Directory: string;
+begin
+  Directory := '';
+  if SelectDirectory(UiText(FLanguage, 'operation.select_folder',
+    'Select folder'), '', Directory) and (Directory <> '') then
+    SetDestinationFolder(Directory);
+end;
+
+procedure TFileOperationForm.DestinationDropButtonClick(Sender: TObject);
+begin
+  ChooseDestinationFolder;
+end;
+
+procedure TFileOperationForm.NewFolderButtonClick(Sender: TObject);
+begin
+  ChooseDestinationFolder;
+end;
+
+procedure TFileOperationForm.FilterMenuButtonClick(Sender: TObject);
+begin
+  FilterEdit.SetFocus;
+  FilterEdit.DropDown;
+end;
+
+procedure TFileOperationForm.TreeButtonClick(Sender: TObject);
+begin
+  ChooseDestinationFolder;
+end;
+
 procedure TFileOperationForm.LoadSourceClick(Sender: TObject);
 begin
   LoadFromPanel('active');
@@ -355,6 +593,9 @@ end;
 
 procedure TFileCommandPrompt.ApplyLanguage(ADialog: TFileOperationForm);
 begin
+  ADialog.FLanguage := FLanguage;
+  ADialog.FOptionsMoreText := UiText(FLanguage, 'operation.options_more', 'Options >>');
+  ADialog.FOptionsLessText := UiText(FLanguage, 'operation.options_less', 'Options <<');
   ADialog.CancelButton.Text := UiText(FLanguage, 'common.cancel', 'Cancel');
   ADialog.AddressEdit.TextPrompt := UiText(FLanguage, 'operation.target_path',
     'Target path');
@@ -385,6 +626,24 @@ begin
   ADialog.ConflictCombo.Items.Add(UiText(FLanguage, 'conflict.skip', 'Skip'));
   ADialog.ConflictCombo.Items.Add(UiText(FLanguage, 'conflict.replace_older', 'Replace older'));
   ADialog.AskConflictCheck.Text := UiText(FLanguage, 'conflict.ask', 'Ask for each file');
+  ADialog.FilterLabel.Text := UiText(FLanguage, 'operation.only_type',
+    'Only files of type:');
+  ADialog.NtfsRightsCheck.Text := UiText(FLanguage, 'operation.ntfs_rights',
+    'Copy NTFS permissions (admin rights required)');
+  ADialog.VerifyCrcCheck.Text := UiText(FLanguage, 'operation.verify_crc',
+    'Verify CRC');
+  ADialog.TreeButton.Text := UiText(FLanguage, 'operation.tree', 'Tree');
+  ADialog.DestinationDropButton.Text := #$25BE;
+  ADialog.OptionsButton.Text := ADialog.FOptionsMoreText;
+  ADialog.FilterEdit.Items.Clear;
+  ADialog.FilterEdit.Items.Add('*.*');
+  ADialog.FilterEdit.Items.Add('*.txt');
+  ADialog.FilterEdit.Items.Add('*.doc; *.docx');
+  ADialog.FilterEdit.Items.Add('*.xls; *.xlsx');
+  ADialog.FilterEdit.Items.Add('*.jpg; *.jpeg; *.png; *.gif');
+  ADialog.FilterEdit.Items.Add('*.zip; *.rar; *.7z');
+  ADialog.FilterEdit.TextPrompt := UiText(FLanguage, 'operation.files_of_type',
+    'File mask');
   ApplyDialogFont(ADialog);
 end;
 
@@ -420,8 +679,8 @@ end;
 function TFileCommandPrompt.Confirm(const ARequest: TFileConfirmation): TFileDecision;
 var
   Dialog: TFileOperationForm;
-  IsTransfer, IsDelete: Boolean;
-  Items: string;
+  IsTransfer, IsDelete, IsMove: Boolean;
+  Items, Edited, DestDirectory, DestName: string;
 begin
   Result := Default(TFileDecision);
   IsTransfer := ARequest.Kind = fpTransfer;
@@ -429,6 +688,7 @@ begin
   Dialog := TFileOperationForm.Create(FOwner);
   try
     ApplyLanguage(Dialog);
+    IsMove := SameText(ARequest.CommandId, MoveFilesCommandId);
     Dialog.Caption := UiText(FLanguage, ARequest.CommandId, ARequest.Caption);
     Items := ARequest.ItemName;
     if Items = '' then
@@ -437,12 +697,58 @@ begin
     Dialog.Description.Text := Dialog.Caption + ' ' + Items;
     Dialog.NameEdit.Visible := (not IsDelete) and (ARequest.Kind <> fpAttributes);
     Dialog.NameEdit.Text := ARequest.InitialValue;
+    if IsTransfer then
+    begin
+      Dialog.Caption := 'FF2P';
+      if ARequest.ItemName <> '' then
+      begin
+        if IsMove then
+          Dialog.Description.Text := Format(UiText(FLanguage, 'operation.move_to',
+            'Move "%s" to:'), [ARequest.ItemName])
+        else
+          Dialog.Description.Text := Format(UiText(FLanguage, 'operation.copy_to',
+            'Copy "%s" to:'), [ARequest.ItemName]);
+        if ARequest.InitialValue <> '' then
+          Dialog.NameEdit.Text := IncludeTrailingPathDelimiter(
+            ExcludeTrailingPathDelimiter(ARequest.InitialValue)) + ARequest.ItemName;
+      end
+      else if IsMove then
+        Dialog.Description.Text := Format(UiText(FLanguage, 'operation.move_many_to',
+          'Move %d files, %d folders to:'), [ARequest.Files, ARequest.Folders])
+      else
+        Dialog.Description.Text := Format(UiText(FLanguage, 'operation.copy_many_to',
+          'Copy %d files, %d folders to:'), [ARequest.Files, ARequest.Folders]);
+      Dialog.FDestinationItemName := ARequest.ItemName;
+      Dialog.NtfsRightsCheck.Visible := True;
+      Dialog.NtfsRightsCheck.IsChecked := False;
+      Dialog.VerifyCrcCheck.Visible := True;
+      Dialog.VerifyCrcCheck.IsChecked := False;
+      Dialog.DestinationDropButton.Visible := True;
+      Dialog.NewFolderButton.Visible := True;
+      Dialog.FilterLabel.Visible := True;
+      Dialog.FilterEdit.Visible := True;
+      Dialog.FilterEdit.Text := '';
+      Dialog.FilterMenuButton.Visible := True;
+      Dialog.FileCountIcon.Visible := True;
+      Dialog.FileCountLabel.Visible := True;
+      Dialog.FolderCountIcon.Visible := True;
+      Dialog.FolderCountLabel.Visible := True;
+      Dialog.TreeButton.Visible := True;
+      Dialog.OptionsButton.Visible := True;
+      Dialog.SummaryLabel.Text := TransferBytesText(ARequest.KnownBytes, FLanguage);
+      Dialog.FileCountLabel.Text := IntToStr(ARequest.Files);
+      Dialog.FolderCountLabel.Text := IntToStr(ARequest.Folders);
+      LoadStockIcon(0, Dialog.FileCountIcon.Bitmap);
+      LoadStockIcon(3, Dialog.FolderCountIcon.Bitmap);
+      Dialog.QueueButton.Text := UiText(FLanguage, 'operation.queue_f2', 'F2 Queue');
+      Dialog.ApplyTransferLayout;
+    end;
     Dialog.NameEdit.SelectAll;
     Dialog.QueueButton.Visible := IsTransfer;
-    Dialog.ConflictLabel.Visible := IsTransfer;
-    Dialog.ConflictCombo.Visible := IsTransfer;
+    Dialog.ConflictLabel.Visible := False;
+    Dialog.ConflictCombo.Visible := False;
     Dialog.ConflictCombo.ItemIndex := 0;
-    Dialog.AskConflictCheck.Visible := IsTransfer;
+    Dialog.AskConflictCheck.Visible := False;
     Dialog.AskConflictCheck.IsChecked := IsTransfer;
     Dialog.DeclineButton.Visible := IsDelete;
     Dialog.RunButton.Default := not IsDelete;
@@ -503,9 +809,6 @@ begin
       Dialog.DeclineButton.Position.Y := 336;
     end;
     Dialog.RunButton.Text := UiText(FLanguage, 'common.ok', 'OK');
-    if IsTransfer then
-      Dialog.SummaryLabel.Text := Format(UiText(FLanguage, 'operation.transfer_summary',
-        '%d files, %d folders, %d known bytes'), [ARequest.Files, ARequest.Folders, ARequest.KnownBytes]);
     if IsDelete then
     begin
       if ARequest.PermanentDelete then
@@ -537,7 +840,36 @@ begin
       mrYes: Result.Mode := tmBackground;
       mrRetry: Result.Mode := tmQueue;
     end;
-    Result.Value := Dialog.NameEdit.Text;
+    if IsTransfer then
+    begin
+      Edited := Dialog.NameEdit.Text.Trim;
+      if (Length(Edited) >= 2) and (Edited[1] = '"') and
+        (Edited[Length(Edited)] = '"') then
+        Edited := Copy(Edited, 2, Length(Edited) - 2);
+      if (Length(Edited) > 1) and (Edited[Length(Edited)] in ['\', '/']) then
+        Result.Value := ExcludeTrailingPathDelimiter(Edited)
+      else if ARequest.ItemName <> '' then
+      begin
+        DestDirectory := ExtractFileDir(Edited);
+        DestName := ExtractFileName(Edited);
+        if (DestDirectory <> '') and (DestName <> '') and
+          not TDirectory.Exists(Edited) then
+        begin
+          Result.Value := ExcludeTrailingPathDelimiter(DestDirectory);
+          if not SameText(DestName, ARequest.ItemName) then
+            Result.TargetName := DestName;
+        end
+        else
+          Result.Value := ExcludeTrailingPathDelimiter(Edited);
+      end
+      else
+        Result.Value := ExcludeTrailingPathDelimiter(Edited);
+      Result.CopyNtfsPermissions := Dialog.NtfsRightsCheck.IsChecked;
+      Result.VerifyCrc := Dialog.VerifyCrcCheck.IsChecked;
+      Result.FileMask := Dialog.FilterEdit.Text;
+    end
+    else
+      Result.Value := Dialog.NameEdit.Text;
     Result.AskOnConflict := IsTransfer and Dialog.AskConflictCheck.IsChecked;
     if IsTransfer and (Dialog.ConflictCombo.ItemIndex >= 0) and
       (Dialog.ConflictCombo.ItemIndex <= Ord(High(TConflictPolicy))) then
