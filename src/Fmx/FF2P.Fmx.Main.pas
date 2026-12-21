@@ -5,6 +5,7 @@ interface
 uses
   System.Classes,
   System.SysUtils,
+  System.Types,
   System.UITypes,
   FF2P.Fmx.Shortcuts,
   FF2P.Fmx.ModifierShortcuts,
@@ -16,6 +17,7 @@ uses
   FF2P.Fmx.DriveBar,
   FF2P.Fmx.QuickFolders,
   FMX.Types,
+  FMX.Graphics,
   FMX.Controls,
   FMX.Controls.Presentation,
   FMX.Forms,
@@ -54,6 +56,9 @@ type
   TWorkspaceForm = class(TForm, IWorkspaceView, IWorkspaceCopyView, ICommandLineView)
     Background: TRectangle;
     WorkspaceArea: TLayout;
+    MenuRow: TLayout;
+    MenuQuickBar: TLayout;
+    MenuQuickBarBackground: TRectangle;
     WorkspaceMenu: TMenuBar;
     WorkArea: TLayout;
     ContentArea: TLayout;
@@ -77,6 +82,10 @@ type
     procedure ConfigureIgnoreListClick(Sender: TObject);
     procedure ToggleBranchViewClick(Sender: TObject);
     procedure ToggleBarMenuClick(Sender: TObject);
+    procedure BarToggleClick(Sender: TObject);
+    procedure BarTogglePaint(Sender: TObject; Canvas: TCanvas);
+    procedure BarToggleMouseEnter(Sender: TObject);
+    procedure BarToggleMouseLeave(Sender: TObject);
     procedure ViewSettingsMenuClick(Sender: TObject);
     procedure SettingsMenuClick(Sender: TObject);
     procedure SaveClipboardClick(Sender: TObject);
@@ -91,6 +100,8 @@ type
     FCommandRefreshTimer: TTimer;
     FCommandRefreshTicks: Integer;
     FHost: TFrameHost;
+    FBarToggles: TArray<TPaintBox>;
+    FBarHoverButton: TControl;
     FPresenter: TWorkspacePresenter;
     FSessionStore: IWorkspaceSessionStore;
     FCurrentSkinPath: string;
@@ -132,6 +143,10 @@ type
     FBars: TWorkspaceBars;
     FCommandBarHeight: Single;
     procedure ApplyTheme;
+    procedure CreateBarToggles;
+    procedure UpdateBarToggles;
+    procedure UpdateBarToggleHints;
+    procedure ToggleBarVisibility(const ABar: TWorkspaceBar);
     procedure AddTrayIcon;
     procedure RemoveTrayIcon;
     procedure HideToTray;
@@ -503,16 +518,163 @@ begin
   CommandLineLabel.TextSettings.Font.Style := [TFontStyle.fsBold];
   CommandLineLabel.TextSettings.FontColor := Theme.Accent;
   CommandLineLabel.TextSettings.VertAlign := TTextAlign.Center;
+  if Assigned(MenuQuickBarBackground) then
+    MenuQuickBarBackground.Fill.Color := Theme.Surface;
   StatusLabel.StyledSettings := StatusLabel.StyledSettings -
     [TStyledSetting.Size, TStyledSetting.FontColor];
   StatusLabel.TextSettings.Font.Size := Theme.FontSmall;
   StatusLabel.TextSettings.FontColor := Theme.TextSecondary;
   StatusLabel.TextSettings.VertAlign := TTextAlign.Center;
   Visit(Self);
+  UpdateBarToggles;
+end;
+
+const
+  BarToggleBars: array[0..3] of TWorkspaceBar =
+    (wbButtons, wbDrives, wbBookmarks, wbQuickFolders);
+  BarToggleCaptions: array[0..3] of string =
+    ('menu.barbuttons', 'menu.bardrives', 'menu.barbookmarks', 'menu.barquickfolders');
+  BarToggleDefaults: array[0..3] of string =
+    ('Action buttons', 'Drives', 'Bookmarks', 'Quick folders');
+  BarToggleNames: array[0..3] of string =
+    ('BarToggleButtons', 'BarToggleDrives', 'BarToggleBookmarks', 'BarToggleQuickFolders');
+  BarToggleGlyphs: array[0..3] of Word = ($E8A9, $EDA2, $E734, $E945);
+
+function MenuBarIconFont: string;
+begin
+  if TFile.Exists(TPath.Combine(GetEnvironmentVariable('WINDIR'),
+    'Fonts\SegoeIcons.ttf')) then
+    Result := 'Segoe Fluent Icons'
+  else
+    Result := 'Segoe MDL2 Assets';
+end;
+
+procedure TWorkspaceForm.CreateBarToggles;
+var
+  Index: Integer;
+  Button: TPaintBox;
+begin
+  if Length(FBarToggles) > 0 then
+    Exit;
+  SetLength(FBarToggles, Length(BarToggleBars));
+  FBarHoverButton := nil;
+  for Index := 0 to High(BarToggleBars) do
+  begin
+    Button := TPaintBox.Create(Self);
+    Button.Parent := MenuQuickBar;
+    Button.Name := BarToggleNames[Index];
+    Button.Tag := Ord(BarToggleBars[Index]);
+    Button.Position.X := Index * 26;
+    Button.Position.Y := 0;
+    Button.Width := 26;
+    Button.Height := 24;
+    Button.HitTest := True;
+    Button.Cursor := crHandPoint;
+    Button.ShowHint := True;
+    Button.OnClick := BarToggleClick;
+    Button.OnPaint := BarTogglePaint;
+    Button.OnMouseEnter := BarToggleMouseEnter;
+    Button.OnMouseLeave := BarToggleMouseLeave;
+    FBarToggles[Index] := Button;
+  end;
+  UpdateBarToggleHints;
+end;
+
+procedure TWorkspaceForm.UpdateBarToggleHints;
+var
+  Index: Integer;
+begin
+  for Index := 0 to High(FBarToggles) do
+    FBarToggles[Index].Hint := UiText(FMenuLanguage, BarToggleCaptions[Index],
+      BarToggleDefaults[Index]);
+end;
+
+procedure TWorkspaceForm.UpdateBarToggles;
+var
+  Index: Integer;
+begin
+  if Length(FBarToggles) = 0 then
+    Exit;
+  UpdateBarToggleHints;
+  for Index := 0 to High(FBarToggles) do
+    FBarToggles[Index].Repaint;
+end;
+
+procedure TWorkspaceForm.ToggleBarVisibility(const ABar: TWorkspaceBar);
+begin
+  FBars := ToggleWorkspaceBar(FBars, ABar);
+  ApplyWorkspaceBars;
+  if FSettingsDirectory <> '' then
+    SaveWorkspaceBars(TPath.Combine(FSettingsDirectory, 'ff2p.ini'), FBars);
+end;
+
+procedure TWorkspaceForm.BarToggleClick(Sender: TObject);
+var
+  Bar: TWorkspaceBar;
+begin
+  if not (Sender is TControl) then
+    Exit;
+  if (TControl(Sender).Tag < Ord(Low(TWorkspaceBar))) or
+    (TControl(Sender).Tag > Ord(High(TWorkspaceBar))) then
+    Exit;
+  Bar := TWorkspaceBar(TControl(Sender).Tag);
+  ToggleBarVisibility(Bar);
+end;
+
+procedure TWorkspaceForm.BarToggleMouseEnter(Sender: TObject);
+begin
+  FBarHoverButton := TControl(Sender);
+  TControl(Sender).Repaint;
+end;
+
+procedure TWorkspaceForm.BarToggleMouseLeave(Sender: TObject);
+begin
+  if FBarHoverButton = Sender then
+    FBarHoverButton := nil;
+  TControl(Sender).Repaint;
+end;
+
+procedure TWorkspaceForm.BarTogglePaint(Sender: TObject; Canvas: TCanvas);
+var
+  Button: TPaintBox;
+  Index: Integer;
+  Theme: TAppTheme;
+  Active: Boolean;
+  Glyph: string;
+begin
+  Button := TPaintBox(Sender);
+  Index := Button.Tag;
+  if (Index < Low(BarToggleGlyphs)) or (Index > High(BarToggleGlyphs)) then
+    Exit;
+  Theme := AppTheme;
+  Active := WorkspaceBarVisible(FBars, BarToggleBars[Index]);
+  Canvas.Fill.Kind := TBrushKind.Solid;
+  if Button = FBarHoverButton then
+  begin
+    Canvas.Fill.Color := Theme.HoverSurface;
+    Canvas.FillRect(RectF(2, 2, Button.Width - 2, Button.Height - 2), 4, 4, AllCorners, 1);
+  end;
+  if Active then
+  begin
+    Canvas.Fill.Color := Theme.Accent;
+    Canvas.FillRect(RectF(8, Button.Height - 3, Button.Width - 8, Button.Height - 1),
+      1, 1, AllCorners, 1);
+  end;
+  Canvas.Font.Family := MenuBarIconFont;
+  Canvas.Font.Size := 15;
+  Canvas.Font.Style := [];
+  if Active then
+    Canvas.Fill.Color := Theme.Accent
+  else
+    Canvas.Fill.Color := Theme.SidebarMuted;
+  Glyph := WideChar(BarToggleGlyphs[Index]);
+  Canvas.FillText(RectF(0, 0, Button.Width, Button.Height), Glyph, False, 1, [],
+    TTextAlign.Center, TTextAlign.Center);
 end;
 
 procedure TWorkspaceForm.Configure(AHost: TFrameHost; const ASource: ISkinSource);
 begin
+  CreateBarToggles;
   ApplyTheme;
   FHost := AHost;
   FFormatSettings := DefaultFileFormatSettings;
@@ -586,6 +748,7 @@ begin
   CommandBarArea.Visible := WorkspaceBarVisible(FBars, wbFKeys);
   UpdateBottomCommandLayout;
   UpdateStatusVisibility;
+  UpdateBarToggles;
 end;
 
 procedure TWorkspaceForm.SetWorkspaceBars(const ABars: TWorkspaceBars);
@@ -1619,10 +1782,7 @@ begin
   if (Item.Tag < Ord(Low(TWorkspaceBar))) or (Item.Tag > Ord(High(TWorkspaceBar))) then
     Exit;
   Bar := TWorkspaceBar(Item.Tag);
-  FBars := ToggleWorkspaceBar(FBars, Bar);
-  ApplyWorkspaceBars;
-  if FSettingsDirectory <> '' then
-    SaveWorkspaceBars(TPath.Combine(FSettingsDirectory, 'ff2p.ini'), FBars);
+  ToggleBarVisibility(Bar);
 end;
 
 procedure TWorkspaceForm.ShowViewSettingsDialog;
@@ -2731,6 +2891,7 @@ begin
   FMenuLanguage := ALanguage;
   SetCurrentUiLanguage(ALanguage);
   LocalizeMenu(WorkspaceMenu, ALanguage);
+  UpdateBarToggleHints;
   if Assigned(FQueueFrame) then
     FQueueFrame.SetLanguage(ALanguage);
   if Assigned(FCopy) then

@@ -2610,6 +2610,7 @@ var
   BookmarkFrame: TBookmarkBarFrame;
   Dialog: TViewSettingsForm;
   Bars, Selected: TWorkspaceBars;
+  ToggleButtons, ToggleDrives, ToggleBookmarks, ToggleQuick, MenuRow: TControl;
 
   function WaitForCaption(const AText: string; APresent: Boolean): Boolean;
   var
@@ -2654,6 +2655,56 @@ begin
   BookmarkFrame := TBookmarkBarFrame(FindFrameOfType(AForm.WorkspaceArea, TBookmarkBarFrame));
   Check(Assigned(ActionBar) and Assigned(DriveBar) and Assigned(QuickFrame) and
     Assigned(BookmarkFrame), 'workspace bars are mounted before visibility checks');
+
+  SettingsName := TPath.Combine(ASmokeRoot, 'ff2p.ini');
+  ToggleButtons := TControl(AForm.FindComponent('BarToggleButtons'));
+  ToggleDrives := TControl(AForm.FindComponent('BarToggleDrives'));
+  ToggleBookmarks := TControl(AForm.FindComponent('BarToggleBookmarks'));
+  ToggleQuick := TControl(AForm.FindComponent('BarToggleQuickFolders'));
+  MenuRow := TControl(AForm.WorkspaceMenu.Parent);
+  Check(Assigned(ToggleButtons) and Assigned(ToggleDrives) and
+    Assigned(ToggleBookmarks) and Assigned(ToggleQuick) and Assigned(MenuRow) and
+    Assigned(ToggleButtons.OnClick) and Assigned(ToggleQuick.OnClick) and
+    (ToggleButtons.Hint <> '') and (ToggleQuick.Hint <> '') and
+    (ToggleButtons.AbsoluteRect.Left < ToggleDrives.AbsoluteRect.Left) and
+    (ToggleDrives.AbsoluteRect.Left < ToggleBookmarks.AbsoluteRect.Left) and
+    (ToggleBookmarks.AbsoluteRect.Left < ToggleQuick.AbsoluteRect.Left) and
+    (Abs(ToggleButtons.AbsoluteRect.Top - AForm.WorkspaceMenu.AbsoluteRect.Top) < 1) and
+    (ToggleQuick.AbsoluteRect.Right <= MenuRow.AbsoluteRect.Right) and
+    (ToggleQuick.AbsoluteRect.Right >= MenuRow.AbsoluteRect.Right - 4),
+    'menu bar exposes four right-aligned icon toggles for the panel bars');
+
+  ToggleButtons.OnClick(ToggleButtons);
+  Check(not (wbButtons in AForm.WorkspaceBars) and not TControl(ActionBar.Parent).Visible,
+    'menu bar action toggle hides the action button strip');
+  ToggleButtons.OnClick(ToggleButtons);
+  Check((wbButtons in AForm.WorkspaceBars) and TControl(ActionBar.Parent).Visible,
+    'second action toggle restores the action button strip');
+
+  ToggleDrives.OnClick(ToggleDrives);
+  Check(not (wbDrives in AForm.WorkspaceBars) and not TControl(DriveBar.Parent).Visible and
+    not WorkspaceBarVisible(LoadWorkspaceBars(SettingsName), wbDrives),
+    'menu bar drives toggle hides drive bars and saves the choice');
+  ToggleDrives.OnClick(ToggleDrives);
+  Check((wbDrives in AForm.WorkspaceBars) and TControl(DriveBar.Parent).Visible,
+    'second drives toggle restores drive bars');
+
+  ToggleBookmarks.OnClick(ToggleBookmarks);
+  Check(not (wbBookmarks in AForm.WorkspaceBars) and
+    not TControl(BookmarkFrame.Parent).Visible,
+    'menu bar bookmarks toggle hides the bookmark strip');
+  ToggleBookmarks.OnClick(ToggleBookmarks);
+  Check((wbBookmarks in AForm.WorkspaceBars) and TControl(BookmarkFrame.Parent).Visible,
+    'second bookmarks toggle restores the bookmark strip');
+
+  ToggleQuick.OnClick(ToggleQuick);
+  Check(not (wbQuickFolders in AForm.WorkspaceBars) and
+    not TControl(QuickFrame.Parent).Visible,
+    'menu bar quick folders toggle hides quick folder bars');
+  ToggleQuick.OnClick(ToggleQuick);
+  Check((wbQuickFolders in AForm.WorkspaceBars) and
+    (TControl(QuickFrame.Parent).Visible = QuickFrame.Visible),
+    'second quick folders toggle restores quick folder bars');
 
   ClickWorkspaceMenu(AForm, 'MenuBarButtons');
   Check(not (wbButtons in AForm.WorkspaceBars) and not TControl(ActionBar.Parent).Visible,
@@ -2738,7 +2789,7 @@ begin
     Dialog.Free;
   end;
   AForm.SetWorkspaceBars(DefaultWorkspaceBars);
-  WriteSmokeLine('Flat List and Bars FMX Tests Found: 23; Passed: 23');
+  WriteSmokeLine('Flat List and Bars FMX Tests Found: 32; Passed: 32');
 end;
 
 procedure CheckKeyBindingsDialog;

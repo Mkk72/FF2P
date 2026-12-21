@@ -13,10 +13,26 @@ object WorkspaceForm: TWorkspaceForm
     Fill.Color = xFFF3F5F9
     Stroke.Kind = None
   end
-  object WorkspaceMenu: TMenuBar
+  object MenuRow: TLayout
     Align = Top
     Size.Height = 24.000000000000000000
     Size.PlatformDefault = False
+    object MenuQuickBar: TLayout
+      Align = Right
+      Size.Width = 104.000000000000000000
+      Size.Height = 24.000000000000000000
+      Size.PlatformDefault = False
+      object MenuQuickBarBackground: TRectangle
+        Align = Client
+        HitTest = False
+        Fill.Color = xFFFFFFFF
+        Stroke.Kind = None
+      end
+    end
+    object WorkspaceMenu: TMenuBar
+      Align = Client
+      Size.Height = 24.000000000000000000
+      Size.PlatformDefault = False
     object MenuFiles: TMenuItem
       Text = 'Files'
       object MenuPack: TMenuItem
@@ -665,6 +681,7 @@ object WorkspaceForm: TWorkspaceForm
         Tag = 31
         OnClick = WorkspaceMenuClick
       end
+    end
     end
   end
   object WorkArea: TLayout
