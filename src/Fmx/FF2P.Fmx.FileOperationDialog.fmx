@@ -11,11 +11,12 @@ object FileOperationForm: TFileOperationForm
     Size.Width = 415.000000000000000000
     Size.PlatformDefault = False
   end
-  object NameEdit: TEdit
+  object NameEdit: TComboEdit
     Position.X = 16.000000000000000000
     Position.Y = 40.000000000000000000
     Size.Width = 415.000000000000000000
     Size.PlatformDefault = False
+    DropDownKind = Custom
     TabOrder = 0
   end
   object AddressEdit: TEdit
@@ -209,17 +210,6 @@ object FileOperationForm: TFileOperationForm
     ModalResult = 2
     Text = 'Cancel'
     TabOrder = 4
-  end
-  object DestinationDropButton: TButton
-    Position.X = 464.000000000000000000
-    Position.Y = 26.000000000000000000
-    Size.Width = 24.000000000000000000
-    Size.Height = 24.000000000000000000
-    Size.PlatformDefault = False
-    TabStop = False
-    Text = ''
-    Visible = False
-    OnClick = DestinationDropButtonClick
   end
   object NewFolderButton: TButton
     Position.X = 492.000000000000000000

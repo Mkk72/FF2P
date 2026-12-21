@@ -734,13 +734,10 @@ begin
 
   if (Decision.TargetName <> '') and (Length(Source.Selected) = 1) then
   begin
-    if (Length(KeptNames) = 1) and not RenameConfirmed then
-      KeptNames[0] := Decision.TargetName
-    else if Length(KeptNames) = 0 then
+    if Length(KeptNames) = 0 then
       KeptNames := [Decision.TargetName]
-    else
-      if KeptNames[0] = '' then
-        KeptNames[0] := Decision.TargetName;
+    else if (not RenameConfirmed) and (KeptNames[0] = '') then
+      KeptNames[0] := Decision.TargetName;
   end;
 
   Job.Request := TFileCommandContext.Capture(Source.Directory, Target.Directory, Source.Selected,

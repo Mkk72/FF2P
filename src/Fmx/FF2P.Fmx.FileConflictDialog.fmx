@@ -1,108 +1,264 @@
 object FileConflictForm: TFileConflictForm
-  Caption = 'Name conflict'
-  ClientWidth = 640
-  ClientHeight = 240
+  Caption = 'FF2P'
+  ClientWidth = 454
+  ClientHeight = 340
   Position = OwnerFormCenter
-  object Body: TLayout
-    Align = Client
-    Padding.Left = 14.000000000000000000
-    Padding.Top = 12.000000000000000000
-    Padding.Right = 14.000000000000000000
-    Padding.Bottom = 8.000000000000000000
-    object TitleLabel: TLabel
-      Align = Top
-      Size.Height = 26.000000000000000000
+  OnShow = FormShown
+  object ReplaceGroup: TRectangle
+    Position.X = 6.000000000000000000
+    Position.Y = 4.000000000000000000
+    Size.Width = 442.000000000000000000
+    Size.Height = 80.000000000000000000
+    Size.PlatformDefault = False
+    Fill.Color = xFFFFFFFF
+    Stroke.Color = xFFC9CED6
+    Stroke.Thickness = 1.000000000000000000
+  end
+  object ReplaceTitle: TLabel
+    Position.X = 14.000000000000000000
+    Position.Y = 9.000000000000000000
+    Size.Width = 220.000000000000000000
+    Size.Height = 17.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Replace:'
+  end
+  object DestPathLabel: TLabel
+    Position.X = 20.000000000000000000
+    Position.Y = 27.000000000000000000
+    Size.Width = 390.000000000000000000
+    Size.Height = 17.000000000000000000
+    Size.PlatformDefault = False
+    Text = ''
+  end
+  object DestInfoLabel: TLabel
+    Position.X = 20.000000000000000000
+    Position.Y = 47.000000000000000000
+    Size.Width = 320.000000000000000000
+    Size.Height = 17.000000000000000000
+    Size.PlatformDefault = False
+    Text = ''
+  end
+  object DestMark: TPaintBox
+    Position.X = 414.000000000000000000
+    Position.Y = 51.000000000000000000
+    Size.Width = 20.000000000000000000
+    Size.Height = 20.000000000000000000
+    Size.PlatformDefault = False
+    Tag = 0
+    OnPaint = MarkPaint
+  end
+  object ArrowLabel: TLabel
+    Position.X = 6.000000000000000000
+    Position.Y = 84.000000000000000000
+    Size.Width = 442.000000000000000000
+    Size.Height = 22.000000000000000000
+    Size.PlatformDefault = False
+    Text = ''
+  end
+  object SourceGroup: TRectangle
+    Position.X = 6.000000000000000000
+    Position.Y = 106.000000000000000000
+    Size.Width = 442.000000000000000000
+    Size.Height = 80.000000000000000000
+    Size.PlatformDefault = False
+    Fill.Color = xFFFFFFFF
+    Stroke.Color = xFFC9CED6
+    Stroke.Thickness = 1.000000000000000000
+  end
+  object SourceTitle: TLabel
+    Position.X = 14.000000000000000000
+    Position.Y = 111.000000000000000000
+    Size.Width = 220.000000000000000000
+    Size.Height = 17.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'with file:'
+  end
+  object SourcePathLabel: TLabel
+    Position.X = 20.000000000000000000
+    Position.Y = 129.000000000000000000
+    Size.Width = 390.000000000000000000
+    Size.Height = 17.000000000000000000
+    Size.PlatformDefault = False
+    Text = ''
+  end
+  object SourceInfoLabel: TLabel
+    Position.X = 20.000000000000000000
+    Position.Y = 149.000000000000000000
+    Size.Width = 320.000000000000000000
+    Size.Height = 17.000000000000000000
+    Size.PlatformDefault = False
+    Text = ''
+  end
+  object SourceMark: TPaintBox
+    Position.X = 414.000000000000000000
+    Position.Y = 153.000000000000000000
+    Size.Width = 20.000000000000000000
+    Size.Height = 20.000000000000000000
+    Size.PlatformDefault = False
+    Tag = 1
+    OnPaint = MarkPaint
+  end
+  object ThumbsCheck: TCheckBox
+    Position.X = 8.000000000000000000
+    Position.Y = 189.000000000000000000
+    Size.Width = 76.000000000000000000
+    Size.Height = 20.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Thumbnails'
+  end
+  object ExtraFieldsCheck: TCheckBox
+    Position.X = 92.000000000000000000
+    Position.Y = 189.000000000000000000
+    Size.Width = 180.000000000000000000
+    Size.Height = 20.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Additional fields'
+  end
+  object PlusButton: TButton
+    Position.X = 278.000000000000000000
+    Position.Y = 190.000000000000000000
+    Size.Width = 24.000000000000000000
+    Size.Height = 20.000000000000000000
+    Size.PlatformDefault = False
+    TabStop = False
+    Text = '+'
+  end
+  object ReplaceButton: TButton
+    Position.X = 8.000000000000000000
+    Position.Y = 216.000000000000000000
+    Size.Width = 142.000000000000000000
+    Size.Height = 26.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Replace'
+    ModalResult = 1
+    Default = True
+  end
+  object ReplaceAllButton: TButton
+    Position.X = 156.000000000000000000
+    Position.Y = 216.000000000000000000
+    Size.Width = 142.000000000000000000
+    Size.Height = 26.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Replace all'
+  end
+  object SkipButton: TButton
+    Position.X = 304.000000000000000000
+    Position.Y = 216.000000000000000000
+    Size.Width = 142.000000000000000000
+    Size.Height = 26.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Skip'
+    ModalResult = 7
+  end
+  object CancelButton: TButton
+    Position.X = 8.000000000000000000
+    Position.Y = 246.000000000000000000
+    Size.Width = 142.000000000000000000
+    Size.Height = 26.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Cancel'
+    ModalResult = 2
+    Cancel = True
+  end
+  object ReplaceOlderButton: TButton
+    Position.X = 156.000000000000000000
+    Position.Y = 246.000000000000000000
+    Size.Width = 142.000000000000000000
+    Size.Height = 26.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Replace older'
+    ModalResult = 6
+  end
+  object SkipAllButton: TButton
+    Position.X = 304.000000000000000000
+    Position.Y = 246.000000000000000000
+    Size.Width = 142.000000000000000000
+    Size.Height = 26.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Skip all'
+  end
+  object RenamePromptButton: TButton
+    Position.X = 8.000000000000000000
+    Position.Y = 276.000000000000000000
+    Size.Width = 142.000000000000000000
+    Size.Height = 26.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Rename'
+  end
+  object AppendButton: TButton
+    Position.X = 156.000000000000000000
+    Position.Y = 276.000000000000000000
+    Size.Width = 142.000000000000000000
+    Size.Height = 26.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Append'
+  end
+  object MoreButton: TButton
+    Position.X = 304.000000000000000000
+    Position.Y = 276.000000000000000000
+    Size.Width = 142.000000000000000000
+    Size.Height = 26.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'More >>'
+  end
+  object SuffixButton: TButton
+    Position.X = 8.000000000000000000
+    Position.Y = 306.000000000000000000
+    Size.Width = 438.000000000000000000
+    Size.Height = 26.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Numeric suffix'
+  end
+  object MoreLabel: TLabel
+    Position.X = 8.000000000000000000
+    Position.Y = 338.000000000000000000
+    Size.Width = 438.000000000000000000
+    Size.Height = 44.000000000000000000
+    Size.PlatformDefault = False
+    TextSettings.WordWrap = True
+    Text = ''
+    Visible = False
+  end
+  object RenameRow: TLayout
+    Position.X = 8.000000000000000000
+    Position.Y = 338.000000000000000000
+    Size.Width = 438.000000000000000000
+    Size.Height = 26.000000000000000000
+    Size.PlatformDefault = False
+    Visible = False
+    object RenameLabel: TLabel
+      Position.X = 0.000000000000000000
+      Position.Y = 5.000000000000000000
+      Size.Width = 86.000000000000000000
+      Size.Height = 17.000000000000000000
       Size.PlatformDefault = False
-      TextSettings.Font.Style = [fsBold]
-      TextSettings.WordWrap = True
-      Text = 'The destination already contains this name'
+      Text = 'New name:'
     end
-    object DetailLabel: TLabel
-      Align = Top
-      Size.Height = 78.000000000000000000
+    object RenameEdit: TEdit
+      Position.X = 90.000000000000000000
+      Position.Y = 0.000000000000000000
+      Size.Width = 246.000000000000000000
       Size.PlatformDefault = False
-      TextSettings.WordWrap = True
+      Text = ''
+      TextPrompt = 'New name'
     end
-    object RenameRow: TLayout
-      Align = Top
-      Size.Height = 32.000000000000000000
+    object RenameButton: TButton
+      Position.X = 344.000000000000000000
+      Position.Y = 0.000000000000000000
+      Size.Width = 94.000000000000000000
+      Size.Height = 24.000000000000000000
       Size.PlatformDefault = False
-      object RenameLabel: TLabel
-        Align = Left
-        Size.Width = 84.000000000000000000
-        Size.PlatformDefault = False
-        Text = 'New name:'
-      end
-      object RenameButton: TButton
-        Align = Right
-        Size.Width = 92.000000000000000000
-        Size.PlatformDefault = False
-        Text = 'Rename'
-      end
-      object RenameEdit: TEdit
-        Align = Client
-        Size.PlatformDefault = False
-        Text = ''
-        TextPrompt = 'New name'
-      end
-    end
-    object RenameErrorLabel: TLabel
-      Align = Top
-      Size.Height = 20.000000000000000000
-      Size.PlatformDefault = False
-      TextSettings.WordWrap = True
+      Text = 'OK'
     end
   end
-  object Footer: TLayout
-    Align = Bottom
-    Size.Height = 46.000000000000000000
+  object RenameErrorLabel: TLabel
+    Position.X = 8.000000000000000000
+    Position.Y = 368.000000000000000000
+    Size.Width = 438.000000000000000000
+    Size.Height = 18.000000000000000000
     Size.PlatformDefault = False
-    Padding.Left = 8.000000000000000000
-    Padding.Top = 4.000000000000000000
-    Padding.Right = 8.000000000000000000
-    Padding.Bottom = 6.000000000000000000
-    object ApplyAllCheck: TCheckBox
-      Align = Left
-      Size.Width = 132.000000000000000000
-      Size.PlatformDefault = False
-      Text = 'Apply to all'
-    end
-    object ReplaceButton: TButton
-      Align = Right
-      Size.Width = 92.000000000000000000
-      Size.PlatformDefault = False
-      Text = 'Replace'
-      ModalResult = 1
-      Default = True
-    end
-    object ReplaceOlderButton: TButton
-      Align = Right
-      Size.Width = 124.000000000000000000
-      Size.PlatformDefault = False
-      Text = 'Replace older'
-      ModalResult = 6
-    end
-    object SkipButton: TButton
-      Align = Right
-      Size.Width = 92.000000000000000000
-      Size.PlatformDefault = False
-      Text = 'Skip'
-      ModalResult = 7
-    end
-    object KeepBothButton: TButton
-      Align = Right
-      Size.Width = 104.000000000000000000
-      Size.PlatformDefault = False
-      Text = 'Keep both'
-      ModalResult = 5
-    end
-    object CancelButton: TButton
-      Align = Right
-      Size.Width = 92.000000000000000000
-      Size.PlatformDefault = False
-      Text = 'Cancel'
-      ModalResult = 2
-      Cancel = True
-    end
+    TextSettings.WordWrap = True
+    Text = ''
+    Visible = False
   end
 end

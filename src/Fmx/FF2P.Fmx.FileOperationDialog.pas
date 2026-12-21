@@ -37,12 +37,11 @@ type
     ConflictCombo: TComboBox;
     AskConflictCheck: TCheckBox;
     DeclineButton: TButton;
-    NameEdit: TEdit;
+    NameEdit: TComboEdit;
     AddressEdit: TEdit;
     RunButton: TButton;
     QueueButton: TButton;
     CancelButton: TButton;
-    DestinationDropButton: TButton;
     NewFolderButton: TButton;
     FilterLabel: TLabel;
     FilterEdit: TComboEdit;
@@ -77,7 +76,6 @@ type
     procedure LoadTargetClick(Sender: TObject);
     procedure ConflictPolicyChanged(Sender: TObject);
     procedure OptionsButtonClick(Sender: TObject);
-    procedure DestinationDropButtonClick(Sender: TObject);
     procedure NewFolderButtonClick(Sender: TObject);
     procedure FilterMenuButtonClick(Sender: TObject);
     procedure TreeButtonClick(Sender: TObject);
@@ -412,11 +410,7 @@ begin
   Description.Size.Height := 18;
   NameEdit.Position.X := 8;
   NameEdit.Position.Y := 28;
-  NameEdit.Size.Width := 480;
-  DestinationDropButton.Position.X := 464;
-  DestinationDropButton.Position.Y := 28;
-  DestinationDropButton.Size.Width := 24;
-  DestinationDropButton.Size.Height := 24;
+  NameEdit.Size.Width := 478;
   NewFolderButton.Position.X := 490;
   NewFolderButton.Position.Y := 28;
   NewFolderButton.Size.Width := 42;
@@ -534,11 +528,6 @@ begin
     SetDestinationFolder(Directory);
 end;
 
-procedure TFileOperationForm.DestinationDropButtonClick(Sender: TObject);
-begin
-  ChooseDestinationFolder;
-end;
-
 procedure TFileOperationForm.NewFolderButtonClick(Sender: TObject);
 begin
   ChooseDestinationFolder;
@@ -633,7 +622,6 @@ begin
   ADialog.VerifyCrcCheck.Text := UiText(FLanguage, 'operation.verify_crc',
     'Verify CRC');
   ADialog.TreeButton.Text := UiText(FLanguage, 'operation.tree', 'Tree');
-  ADialog.DestinationDropButton.Text := #$25BE;
   ADialog.OptionsButton.Text := ADialog.FOptionsMoreText;
   ADialog.FilterEdit.Items.Clear;
   ADialog.FilterEdit.Items.Add('*.*');
@@ -700,6 +688,16 @@ begin
     if IsTransfer then
     begin
       Dialog.Caption := 'FF2P';
+      Dialog.NameEdit.Items.Clear;
+      if ARequest.InitialValue <> '' then
+        Dialog.NameEdit.Items.Add(ExcludeTrailingPathDelimiter(ARequest.InitialValue));
+      if (ARequest.SourceDirectory <> '') and
+        (Dialog.NameEdit.Items.IndexOf(
+          ExcludeTrailingPathDelimiter(ARequest.SourceDirectory)) < 0) then
+        Dialog.NameEdit.Items.Add(ExcludeTrailingPathDelimiter(ARequest.SourceDirectory));
+      DestDirectory := ExtractFileDir(ExcludeTrailingPathDelimiter(ARequest.InitialValue));
+      if (DestDirectory <> '') and (Dialog.NameEdit.Items.IndexOf(DestDirectory) < 0) then
+        Dialog.NameEdit.Items.Add(DestDirectory);
       if ARequest.ItemName <> '' then
       begin
         if IsMove then
@@ -723,7 +721,6 @@ begin
       Dialog.NtfsRightsCheck.IsChecked := False;
       Dialog.VerifyCrcCheck.Visible := True;
       Dialog.VerifyCrcCheck.IsChecked := False;
-      Dialog.DestinationDropButton.Visible := True;
       Dialog.NewFolderButton.Visible := True;
       Dialog.FilterLabel.Visible := True;
       Dialog.FilterEdit.Visible := True;

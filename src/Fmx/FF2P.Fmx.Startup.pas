@@ -826,7 +826,7 @@ var
   SystemContextMenu: ISystemContextMenu;
   Existing: HWND;
   CommandShell, SmokeCommand, SmokeCommandDirectory: string;
-  CommandConsole: TPowerShellConsole;
+  CommandConsole: IShellConsole;
   CommandTarget: IPanelCommandTarget;
   CommandExecutor: TPanelCommandExecutor;
   ShowCommandConsole: TProc;
@@ -1132,7 +1132,7 @@ begin
   Application.Run;
   FreeAndNil(CommandExecutor);
   CommandTarget := nil;
-  FreeAndNil(CommandConsole);
+  CommandConsole := nil;
 end;
 
 procedure RunApplication;

@@ -3,35 +3,47 @@ unit FF2P.Fmx.FileConflictDialog;
 interface
 
 uses
-  System.Classes,
-  System.SysUtils,
-  System.IOUtils,
-  System.UITypes,
-  FMX.Types,
-  FMX.Forms,
-  FMX.StdCtrls,
-  FMX.Layouts,
-  FMX.Controls,
-  FMX.Edit,
+  System.Classes, System.SysUtils, System.IOUtils, System.Types, System.UITypes,
+  FMX.Types, FMX.Forms, FMX.StdCtrls, FMX.Layouts, FMX.Controls, FMX.Controls.Presentation,
+  FMX.Edit, FMX.Graphics, FMX.Objects,
   FF2P.Fmx.AppFonts,
   FF2P.Presentation.Language,
   FF2P.Presentation.TransferConflicts;
 
 type
   TFileConflictForm = class(TForm)
-    TitleLabel: TLabel;
-    DetailLabel: TLabel;
+    ReplaceGroup: TRectangle;
+    ReplaceTitle: TLabel;
+    DestPathLabel: TLabel;
+    DestInfoLabel: TLabel;
+    DestMark: TPaintBox;
+    ArrowLabel: TLabel;
+    SourceGroup: TRectangle;
+    SourceTitle: TLabel;
+    SourcePathLabel: TLabel;
+    SourceInfoLabel: TLabel;
+    SourceMark: TPaintBox;
+    ThumbsCheck: TCheckBox;
+    ExtraFieldsCheck: TCheckBox;
+    PlusButton: TButton;
+    ReplaceButton: TButton;
+    ReplaceAllButton: TButton;
+    SkipButton: TButton;
+    CancelButton: TButton;
+    ReplaceOlderButton: TButton;
+    SkipAllButton: TButton;
+    RenamePromptButton: TButton;
+    AppendButton: TButton;
+    MoreButton: TButton;
+    SuffixButton: TButton;
+    MoreLabel: TLabel;
+    RenameRow: TLayout;
     RenameLabel: TLabel;
     RenameEdit: TEdit;
     RenameButton: TButton;
     RenameErrorLabel: TLabel;
-    Footer: TLayout;
-    ApplyAllCheck: TCheckBox;
-    ReplaceButton: TButton;
-    ReplaceOlderButton: TButton;
-    SkipButton: TButton;
-    KeepBothButton: TButton;
-    CancelButton: TButton;
+    procedure MarkPaint(Sender: TObject; Canvas: TCanvas);
+    procedure FormShown(Sender: TObject);
   end;
 
   TFileConflictModal = reference to function(ADialog: TFileConflictForm): TModalResult;
@@ -45,10 +57,18 @@ type
     FConflict: TTransferConflict;
     FRenameAccepted: Boolean;
     FRenameName: string;
+    FApplyAll: Boolean;
+    FMoreExpanded: Boolean;
+    FNormalHeight, FExpandedHeight: Integer;
     procedure RenameChanged(Sender: TObject);
     procedure RenameClick(Sender: TObject);
     procedure RenameKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar;
       Shift: TShiftState);
+    procedure RenamePromptClick(Sender: TObject);
+    procedure SuffixClick(Sender: TObject);
+    procedure ReplaceAllClick(Sender: TObject);
+    procedure SkipAllClick(Sender: TObject);
+    procedure MoreClick(Sender: TObject);
     function RenameErrorText(AError: TConflictRenameError): string;
   public
     constructor Create(const AOwner: TCommonCustomForm; const ALanguage: IUiLanguage;
@@ -59,6 +79,86 @@ type
 implementation
 
 {$R *.fmx}
+
+function FormatConflictSize(ABytes: Int64; const ALanguage: IUiLanguage): string;
+const
+  Kilo = Int64(1024);
+  Mega = Kilo * 1024;
+  Giga = Mega * 1024;
+var
+  UnitText: string;
+  Value: Double;
+begin
+  if ABytes < Kilo then
+    Exit(Format('%d %s', [ABytes,
+      UiText(ALanguage, 'operation.unit_bytes', 'bytes')]));
+  if ABytes < Mega then
+  begin
+    Value := ABytes / Kilo;
+    UnitText := UiText(ALanguage, 'operation.unit_kb', 'KB');
+  end
+  else if ABytes < Giga then
+  begin
+    Value := ABytes / Mega;
+    UnitText := UiText(ALanguage, 'operation.unit_mb', 'MB');
+  end
+  else
+  begin
+    Value := ABytes / Giga;
+    UnitText := UiText(ALanguage, 'operation.unit_gb', 'GB');
+  end;
+  Result := Format('%.1f %s', [Value, UnitText]);
+end;
+
+procedure ScaleConflictControl(AControl: TControl; AScale: Single);
+var
+  Index: Integer;
+begin
+  AControl.Position.X := AControl.Position.X * AScale;
+  AControl.Position.Y := AControl.Position.Y * AScale;
+  AControl.Size.Width := AControl.Size.Width * AScale;
+  AControl.Size.Height := AControl.Size.Height * AScale;
+  for Index := 0 to AControl.ChildrenCount - 1 do
+    if AControl.Children[Index] is TControl then
+      ScaleConflictControl(TControl(AControl.Children[Index]), AScale);
+end;
+
+procedure ScaleConflictControls(AForm: TForm; AScale: Single);
+var
+  Index: Integer;
+begin
+  if Abs(AScale - 1.0) < 0.001 then
+    Exit;
+  for Index := 0 to AForm.ChildrenCount - 1 do
+    if AForm.Children[Index] is TControl then
+      ScaleConflictControl(TControl(AForm.Children[Index]), AScale);
+end;
+
+procedure TFileConflictForm.MarkPaint(Sender: TObject; Canvas: TCanvas);
+var
+  Box: TPaintBox;
+begin
+  Box := TPaintBox(Sender);
+  Canvas.Stroke.Kind := TBrushKind.Solid;
+  Canvas.Stroke.Thickness := 2.2;
+  if Box.Tag = 0 then
+  begin
+    Canvas.Stroke.Color := $FFE04343;
+    Canvas.DrawLine(TPointF.Create(4, 4), TPointF.Create(16, 16), 1);
+    Canvas.DrawLine(TPointF.Create(16, 4), TPointF.Create(4, 16), 1);
+  end
+  else
+  begin
+    Canvas.Stroke.Color := $FF2FA84F;
+    Canvas.DrawLine(TPointF.Create(3, 10), TPointF.Create(8, 15), 1);
+    Canvas.DrawLine(TPointF.Create(8, 15), TPointF.Create(17, 5), 1);
+  end;
+end;
+
+procedure TFileConflictForm.FormShown(Sender: TObject);
+begin
+  Invalidate;
+end;
 
 constructor TFileConflictPrompt.Create(const AOwner: TCommonCustomForm;
   const ALanguage: IUiLanguage; const AShowDialog: TFileConflictModal);
@@ -73,11 +173,6 @@ begin
       begin
         Result := ADialog.ShowModal;
       end;
-end;
-
-function FormatSize(const ABytes: Int64): string;
-begin
-  Result := Format('%d bytes', [ABytes]);
 end;
 
 procedure TFileConflictPrompt.RenameChanged(Sender: TObject);
@@ -134,10 +229,94 @@ begin
   end;
 end;
 
+procedure TFileConflictPrompt.RenamePromptClick(Sender: TObject);
+begin
+  if not Assigned(FDialog) then
+    Exit;
+  FMoreExpanded := False;
+  FDialog.MoreLabel.Visible := False;
+  FDialog.RenameRow.Visible := True;
+  FDialog.RenameErrorLabel.Visible := True;
+  FDialog.RenameErrorLabel.Text := '';
+  FDialog.ClientHeight := FExpandedHeight;
+  FDialog.MoreButton.Text := UiText(FLanguage, 'conflict.more', 'More >>');
+  FDialog.RenameEdit.SetFocus;
+  FDialog.RenameEdit.SelectAll;
+end;
+
+procedure TFileConflictPrompt.SuffixClick(Sender: TObject);
+var
+  Candidate, UniquePath: string;
+  ErrorKind: TConflictRenameError;
+  NameExists: TPathExistsProbe;
+begin
+  if not Assigned(FDialog) then
+    Exit;
+  NameExists :=
+    function(const APath: string): Boolean
+    begin
+      Result := TFile.Exists(APath) or TDirectory.Exists(APath);
+    end;
+  UniquePath := UniqueConflictPath(FConflict.Destination.Path,
+    FConflict.SourceIsDirectory, NameExists);
+  Candidate := ExtractFileName(ExcludeTrailingPathDelimiter(UniquePath));
+  if not ValidateConflictRename(FConflict, Candidate, NameExists, ErrorKind) then
+  begin
+    FDialog.RenameRow.Visible := True;
+    FDialog.RenameErrorLabel.Visible := True;
+    FDialog.RenameErrorLabel.Text := RenameErrorText(ErrorKind);
+    FDialog.ClientHeight := FExpandedHeight;
+    Exit;
+  end;
+  FRenameName := Candidate;
+  FRenameAccepted := True;
+  FDialog.ModalResult := mrOk;
+end;
+
+procedure TFileConflictPrompt.ReplaceAllClick(Sender: TObject);
+begin
+  if not Assigned(FDialog) then
+    Exit;
+  FApplyAll := True;
+  FDialog.ModalResult := mrOk;
+end;
+
+procedure TFileConflictPrompt.SkipAllClick(Sender: TObject);
+begin
+  if not Assigned(FDialog) then
+    Exit;
+  FApplyAll := True;
+  FDialog.ModalResult := mrNo;
+end;
+
+procedure TFileConflictPrompt.MoreClick(Sender: TObject);
+begin
+  if not Assigned(FDialog) then
+    Exit;
+  FMoreExpanded := not FMoreExpanded;
+  if FMoreExpanded then
+  begin
+    FDialog.RenameRow.Visible := False;
+    FDialog.RenameErrorLabel.Visible := False;
+  end;
+  FDialog.MoreLabel.Visible := FMoreExpanded;
+  if FMoreExpanded then
+  begin
+    FDialog.MoreButton.Text := UiText(FLanguage, 'conflict.more_less', 'More <<');
+    FDialog.ClientHeight := FExpandedHeight;
+  end
+  else
+  begin
+    FDialog.MoreButton.Text := UiText(FLanguage, 'conflict.more', 'More >>');
+    FDialog.ClientHeight := FNormalHeight;
+  end;
+end;
+
 function TFileConflictPrompt.Resolve(const AConflict: TTransferConflict): TConflictDecision;
 var
   Dialog: TFileConflictForm;
-  SourceName, DestinationName: string;
+  SourceName: string;
+  Scale: Single;
 begin
   Result.Action := caCancel;
   Result.ApplyToAll := False;
@@ -146,39 +325,79 @@ begin
     Exit;
 
   SourceName := ExtractFileName(ExcludeTrailingPathDelimiter(AConflict.Source.Path));
-  DestinationName := ExtractFileName(ExcludeTrailingPathDelimiter(AConflict.Destination.Path));
   FRenameAccepted := False;
   FRenameName := '';
+  FApplyAll := False;
+  FMoreExpanded := False;
+  FNormalHeight := 340;
+  FExpandedHeight := 392;
   FConflict := AConflict;
   Dialog := TFileConflictForm.Create(FOwner);
   try
     FDialog := Dialog;
-    Dialog.Caption := UiText(FLanguage, 'conflict.caption', 'Name conflict');
-    Dialog.TitleLabel.Text := UiText(FLanguage, ConflictKindKey(AConflict.Kind),
-      ConflictKindText(AConflict));
+    Dialog.Caption := 'FF2P';
+    Dialog.ReplaceTitle.Text := UiText(FLanguage, 'conflict.replace_with', 'Replace:');
+    Dialog.SourceTitle.Text := UiText(FLanguage, 'conflict.with_file', 'with file:');
+    if AConflict.Kind <> ckSameFile then
+      Dialog.ReplaceTitle.Text := UiText(FLanguage,
+        ConflictKindKey(AConflict.Kind), ConflictKindText(AConflict));
+    Dialog.DestPathLabel.Text := AConflict.Destination.Path;
+    Dialog.SourcePathLabel.Text := AConflict.Source.Path;
+    Dialog.DestInfoLabel.Text := FormatConflictSize(AConflict.DestinationSize, FLanguage) +
+      ', ' + FormatDateTime('dd.mm.yyyy hh:nn:ss', AConflict.DestinationModified);
+    Dialog.SourceInfoLabel.Text := FormatConflictSize(AConflict.SourceSize, FLanguage) +
+      ', ' + FormatDateTime('dd.mm.yyyy hh:nn:ss', AConflict.SourceModified);
     Dialog.ReplaceButton.Text := UiText(FLanguage, 'conflict.replace', 'Replace');
-    Dialog.ReplaceOlderButton.Text := UiText(FLanguage, 'conflict.replace_older', 'Replace older');
+    Dialog.ReplaceAllButton.Text := UiText(FLanguage, 'conflict.replace_all', 'Replace all');
     Dialog.SkipButton.Text := UiText(FLanguage, 'conflict.skip', 'Skip');
-    Dialog.KeepBothButton.Text := UiText(FLanguage, 'conflict.rename_new',
-      'Rename new (auto)');
+    Dialog.SkipAllButton.Text := UiText(FLanguage, 'conflict.skip_all', 'Skip all');
     Dialog.CancelButton.Text := UiText(FLanguage, 'common.cancel', 'Cancel');
-    Dialog.ApplyAllCheck.Text := UiText(FLanguage, 'conflict.apply_all', 'Apply to all');
-    Dialog.DetailLabel.Text :=
-      SourceName + '  →  ' + DestinationName + sLineBreak +
-      UiText(FLanguage, 'conflict.source', 'Source: ') +
-        FormatSize(AConflict.SourceSize) + ', ' +
-        FormatDateTime('dd.mm.yyyy hh:nn', AConflict.SourceModified) + sLineBreak +
-      UiText(FLanguage, 'conflict.destination', 'Destination: ') +
-        FormatSize(AConflict.DestinationSize) + ', ' +
-        FormatDateTime('dd.mm.yyyy hh:nn', AConflict.DestinationModified);
+    Dialog.ReplaceOlderButton.Text := UiText(FLanguage, 'conflict.replace_older',
+      'Replace older');
+    Dialog.RenamePromptButton.Text := UiText(FLanguage, 'conflict.rename', 'Rename');
+    Dialog.AppendButton.Text := UiText(FLanguage, 'conflict.append', 'Append');
+    Dialog.MoreButton.Text := UiText(FLanguage, 'conflict.more', 'More >>');
+    Dialog.SuffixButton.Text := UiText(FLanguage, 'conflict.numeric_suffix',
+      'Numeric suffix');
+    Dialog.ThumbsCheck.Text := UiText(FLanguage, 'conflict.thumbs', 'Thumbnails');
+    Dialog.ExtraFieldsCheck.Text := UiText(FLanguage, 'conflict.extra_fields',
+      'Additional fields');
+    Dialog.ThumbsCheck.IsChecked := False;
+    Dialog.ExtraFieldsCheck.IsChecked := True;
     Dialog.RenameLabel.Text := UiText(FLanguage, 'conflict.rename.label', 'New name:');
     Dialog.RenameEdit.Text := SourceName;
-    Dialog.RenameButton.Text := UiText(FLanguage, 'conflict.rename.button', 'Rename');
+    Dialog.RenameButton.Text := UiText(FLanguage, 'common.ok', 'OK');
     Dialog.RenameErrorLabel.Text := '';
+    Dialog.MoreLabel.Text :=
+      UiText(FLanguage, 'conflict.source', 'Source: ') + AConflict.Source.Path + sLineBreak +
+      UiText(FLanguage, 'conflict.destination', 'Destination: ') + AConflict.Destination.Path;
+    Dialog.ReplaceButton.Enabled := TConflictResolver.CanReplace(AConflict);
+    Dialog.ReplaceAllButton.Enabled := Dialog.ReplaceButton.Enabled;
+    Dialog.ReplaceOlderButton.Enabled := Dialog.ReplaceButton.Enabled;
+    Dialog.AppendButton.Enabled := False;
     ApplyDialogFont(Dialog);
+    Scale := Dialog.ClientHeight / 340.0;
+    ScaleConflictControls(Dialog, Scale);
+    FNormalHeight := Round(Dialog.ClientHeight);
+    FExpandedHeight := Round(392 * Scale);
+    Dialog.ClientHeight := FNormalHeight;
+    Dialog.ReplaceTitle.TextSettings.Font.Style := [TFontStyle.fsBold];
+    Dialog.SourceTitle.TextSettings.Font.Style := [TFontStyle.fsBold];
+    Dialog.ArrowLabel.Text := #$25B2;
+    Dialog.ArrowLabel.TextSettings.FontColor := $FFF57C00;
+    Dialog.ArrowLabel.TextSettings.Font.Size := Round(16 * Scale);
+    Dialog.ArrowLabel.TextSettings.HorzAlign := TTextAlign.Center;
+    Dialog.RenameRow.Visible := False;
+    Dialog.RenameErrorLabel.Visible := False;
+    Dialog.MoreLabel.Visible := False;
     Dialog.RenameEdit.OnChange := RenameChanged;
     Dialog.RenameButton.OnClick := RenameClick;
     Dialog.RenameEdit.OnKeyDown := RenameKeyDown;
+    Dialog.RenamePromptButton.OnClick := RenamePromptClick;
+    Dialog.SuffixButton.OnClick := SuffixClick;
+    Dialog.ReplaceAllButton.OnClick := ReplaceAllClick;
+    Dialog.SkipAllButton.OnClick := SkipAllClick;
+    Dialog.MoreButton.OnClick := MoreClick;
     case FShowDialog(Dialog) of
       mrOk:
         if FRenameAccepted then
@@ -190,11 +409,10 @@ begin
           Result.Action := caReplace;
       mrNo: Result.Action := caSkip;
       mrYes: Result.Action := caReplaceOlder;
-      mrIgnore: Result.Action := caRename;
     else
       Result.Action := caCancel;
     end;
-    Result.ApplyToAll := Dialog.ApplyAllCheck.IsChecked and (Result.NewName = '');
+    Result.ApplyToAll := FApplyAll and (Result.NewName = '');
   finally
     FDialog := nil;
     Dialog.Free;

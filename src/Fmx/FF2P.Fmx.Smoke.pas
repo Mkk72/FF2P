@@ -2210,7 +2210,7 @@ begin
         (Dialog.Description.Text = 'Copy "fixture.txt" to:') and
         Dialog.QueueButton.Visible and (Dialog.QueueButton.Text = 'F2 Queue') and
         Dialog.TreeButton.Visible and Dialog.OptionsButton.Visible and
-        Dialog.DestinationDropButton.Visible and Dialog.NewFolderButton.Visible and
+        (Dialog.NameEdit.Items.Count > 0) and Dialog.NewFolderButton.Visible and
         Dialog.FilterLabel.Visible and Dialog.FilterEdit.Visible and
         Dialog.FilterMenuButton.Visible and Dialog.NtfsRightsCheck.Visible and
         Dialog.VerifyCrcCheck.Visible and Dialog.SummaryLabel.Visible and
@@ -2298,7 +2298,7 @@ var
   Prompt: IFileConflictPrompt;
   Decision: TConflictDecision;
   Folder, Existing: string;
-  InitialName, TakenError, StillOpen: Boolean;
+  InitialName, TakenError, StillOpen, LayoutOK: Boolean;
 begin
   Folder := TPath.Combine(ARoot, 'conflict-rename');
   TDirectory.CreateDirectory(Folder);
@@ -2315,10 +2315,33 @@ begin
   InitialName := False;
   TakenError := False;
   StillOpen := False;
+  LayoutOK := False;
   Prompt := TFileConflictPrompt.Create(AForm, nil,
     function(Dialog: TFileConflictForm): TModalResult
     begin
-      InitialName := Dialog.RenameEdit.Text = 'report.txt';
+      LayoutOK := (Dialog.Caption = 'FF2P') and
+        (Dialog.ReplaceTitle.Text = 'Replace:') and
+        (Dialog.SourceTitle.Text = 'with file:') and
+        (Dialog.DestPathLabel.Text = Conflict.Destination.Path) and
+        (Dialog.SourcePathLabel.Text = Conflict.Source.Path) and
+        (Dialog.DestInfoLabel.Text = '3 bytes, ' +
+          FormatDateTime('dd.mm.yyyy hh:nn:ss', Conflict.DestinationModified)) and
+        (Dialog.SourceInfoLabel.Text = '12 bytes, ' +
+          FormatDateTime('dd.mm.yyyy hh:nn:ss', Conflict.SourceModified)) and
+        (Dialog.ArrowLabel.Text = #$25B2) and Dialog.ThumbsCheck.Visible and
+        Dialog.ExtraFieldsCheck.Visible and Dialog.ExtraFieldsCheck.IsChecked and
+        (Dialog.ReplaceButton.Text = 'Replace') and
+        (Dialog.ReplaceAllButton.Text = 'Replace all') and
+        (Dialog.SkipButton.Text = 'Skip') and (Dialog.CancelButton.Text = 'Cancel') and
+        (Dialog.ReplaceOlderButton.Text = 'Replace older') and
+        (Dialog.SkipAllButton.Text = 'Skip all') and
+        (Dialog.RenamePromptButton.Text = 'Rename') and
+        (Dialog.AppendButton.Text = 'Append') and not Dialog.AppendButton.Enabled and
+        (Dialog.MoreButton.Text = 'More >>') and
+        (Dialog.SuffixButton.Text = 'Numeric suffix') and not Dialog.RenameRow.Visible;
+      Dialog.RenamePromptButton.OnClick(Dialog.RenamePromptButton);
+      InitialName := Dialog.RenameRow.Visible and
+        (Dialog.RenameEdit.Text = 'report.txt') and Dialog.RenameErrorLabel.Visible;
       Dialog.RenameEdit.Text := 'taken.txt';
       Dialog.RenameButton.OnClick(Dialog.RenameButton);
       TakenError := Dialog.RenameErrorLabel.Text <> '';
@@ -2328,10 +2351,42 @@ begin
       Result := Dialog.ModalResult;
     end);
   Decision := Prompt.Resolve(Conflict);
-  Check((Decision.Action = caRename) and (Decision.NewName = 'free.txt') and
+  Check(LayoutOK and (Decision.Action = caRename) and (Decision.NewName = 'free.txt') and
     not Decision.ApplyToAll and InitialName and TakenError and StillOpen,
-    'the conflict dialog validates a new name and returns the chosen rename');
-  Writeln('Conflict Rename Dialog FMX Tests Found: 1; Passed: 1');
+    'the Total Commander style conflict dialog validates a new name and returns the rename');
+
+  TFile.WriteAllText(TPath.Combine(Folder, 'report (2).txt'), 'taken', TEncoding.ASCII);
+  Prompt := TFileConflictPrompt.Create(AForm, nil,
+    function(Dialog: TFileConflictForm): TModalResult
+    begin
+      Dialog.SuffixButton.OnClick(Dialog.SuffixButton);
+      Result := Dialog.ModalResult;
+    end);
+  Decision := Prompt.Resolve(Conflict);
+  Check((Decision.Action = caRename) and (Decision.NewName = 'report (3).txt') and
+    not Decision.ApplyToAll,
+    'numeric suffix action picks the first free counter for the new file');
+
+  Prompt := TFileConflictPrompt.Create(AForm, nil,
+    function(Dialog: TFileConflictForm): TModalResult
+    begin
+      Dialog.ReplaceAllButton.OnClick(Dialog.ReplaceAllButton);
+      Result := Dialog.ModalResult;
+    end);
+  Decision := Prompt.Resolve(Conflict);
+  Check((Decision.Action = caReplace) and Decision.ApplyToAll,
+    'Replace all returns a replace decision applied to all remaining conflicts');
+
+  Prompt := TFileConflictPrompt.Create(AForm, nil,
+    function(Dialog: TFileConflictForm): TModalResult
+    begin
+      Dialog.SkipAllButton.OnClick(Dialog.SkipAllButton);
+      Result := Dialog.ModalResult;
+    end);
+  Decision := Prompt.Resolve(Conflict);
+  Check((Decision.Action = caSkip) and Decision.ApplyToAll,
+    'Skip all returns a skip decision applied to all remaining conflicts');
+  Writeln('Conflict Dialog FMX Tests Found: 4; Passed: 4');
 end;
 
 function TQueuePanelControlFixture.JobSnapshots: TArray<TFileJobSnapshot>;

@@ -143,6 +143,7 @@ type
     FQueueFrame: TQueuePanelFrame;
     FBars: TWorkspaceBars;
     FCommandBarHeight: Single;
+    FShutdown: Boolean;
     procedure ApplyTheme;
     procedure UpdateMenuQuickBarLayout;
     procedure CreateBarToggles;
@@ -425,6 +426,7 @@ destructor TWorkspaceForm.Destroy;
 var
   Icon: FMX.Graphics.TBitmap;
 begin
+  FShutdown := True;
   if Assigned(CommandLineEdit) and CommandLineEdit.DroppedDown then
     CommandLineEdit.CloseDropDown;
   if FAltSearchWindow <> 0 then
@@ -437,15 +439,15 @@ begin
   end;
   FreeAndNil(FModifierHook);
   FileProgressTimer.Enabled := False;
-  for Icon in FBarToggleIcons do
-    Icon.Free;
-  SetLength(FBarToggleIcons, 0);
   FCommandBar.Free;
   FreeAndNil(FCommandLine);
   FCopy.Free;
   FPresenter.Free;
   FHost.Free;
   inherited;
+  for Icon in FBarToggleIcons do
+    Icon.Free;
+  SetLength(FBarToggleIcons, 0);
 end;
 
 procedure TWorkspaceForm.AddTrayIcon;
@@ -595,6 +597,8 @@ end;
 
 procedure TWorkspaceForm.UpdateMenuQuickBarLayout;
 begin
+  if FShutdown or (csDestroying in ComponentState) then
+    Exit;
   if Assigned(WorkspaceMenu) and Assigned(MenuQuickBar) then
   begin
     MenuQuickBar.Position.X := ClientWidth - MenuQuickBar.Width;
@@ -878,10 +882,17 @@ end;
 
 procedure TWorkspaceForm.WorkspaceClosing(Sender: TObject; var Action: TCloseAction);
 begin
+  FShutdown := True;
   if not FGeneralSettings.SaveSessionOnExit then
+  begin
+    FShutdown := False;
     Exit;
+  end;
   if (Action = TCloseAction.caNone) or (FCurrentSkinPath = '') or not Assigned(FSessionStore) then
+  begin
+    FShutdown := False;
     Exit;
+  end;
   try
     FSessionStore.Save(FHost.CaptureSession(FCurrentSkinPath));
   except
