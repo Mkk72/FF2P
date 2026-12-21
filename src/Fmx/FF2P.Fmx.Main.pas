@@ -691,6 +691,7 @@ var
   Theme: TAppTheme;
   Active: Boolean;
   Glyph: string;
+  Saved: TCanvasSaveState;
 begin
   Button := TPaintBox(Sender);
   Index := Button.Tag;
@@ -698,7 +699,9 @@ begin
     Exit;
   Theme := AppTheme;
   Active := WorkspaceBarVisible(FBars, BarToggleBars[Index]);
-  Canvas.Fill.Kind := TBrushKind.Solid;
+  Saved := Canvas.SaveState;
+  try
+    Canvas.Fill.Kind := TBrushKind.Solid;
   if Button = FBarHoverButton then
   begin
     Canvas.Fill.Color := Theme.HoverSurface;
@@ -732,6 +735,9 @@ begin
   Glyph := WideChar(BarToggleGlyphs[Index]);
   Canvas.FillText(RectF(0, -2, Button.Width, Button.Height - 2), Glyph, False, 1, [],
     TTextAlign.Center, TTextAlign.Center);
+  finally
+    Canvas.RestoreState(Saved);
+  end;
 end;
 
 procedure TWorkspaceForm.Configure(AHost: TFrameHost; const ASource: ISkinSource);

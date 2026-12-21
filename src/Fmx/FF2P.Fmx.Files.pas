@@ -938,6 +938,8 @@ begin
   FPresenter.SortBy(SortColumn(Column), Additive);
 end;
 
+procedure ApplyCanvasFont(ACanvas: TCanvas; const ASpec: TFontSpec); forward;
+
 procedure TFilePanelFrame.GridHeaderDraw(Sender: TObject; const Canvas: TCanvas;
   const Column: TColumn; const Bounds: TRectF);
 const
@@ -958,6 +960,7 @@ begin
       Canvas.Fill.Color := FAppearance.BackgroundColor;
     Canvas.FillRect(Bounds, 0, 0, [], 1);
     Canvas.Fill.Color := FAppearance.HeaderTextColor;
+    ApplyCanvasFont(Canvas, GetCurrentUiFonts.Panel);
     if FileDetailHeaderAlignsCenter(SortColumn(Column)) then
       Canvas.FillText(TextBounds, Column.Header, False, 1, [], TTextAlign.Center,
         TTextAlign.Center)
