@@ -567,7 +567,7 @@ begin
     Button.Position.X := Index * 26;
     Button.Position.Y := 0;
     Button.Width := 26;
-    Button.Height := 24;
+    Button.Height := 20;
     Button.HitTest := True;
     Button.Cursor := crHandPoint;
     Button.ShowHint := True;
@@ -652,23 +652,23 @@ begin
   if Button = FBarHoverButton then
   begin
     Canvas.Fill.Color := Theme.HoverSurface;
-    Canvas.FillRect(RectF(2, 2, Button.Width - 2, Button.Height - 2), 4, 4, AllCorners, 1);
+    Canvas.FillRect(RectF(2, 0, Button.Width - 2, Button.Height - 1), 4, 4, AllCorners, 1);
   end;
   if Active then
   begin
-    Canvas.Fill.Color := Theme.Accent;
-    Canvas.FillRect(RectF(8, Button.Height - 3, Button.Width - 8, Button.Height - 1),
+    Canvas.Fill.Color := Theme.TextPrimary;
+    Canvas.FillRect(RectF(8, Button.Height - 4, Button.Width - 8, Button.Height - 2),
       1, 1, AllCorners, 1);
   end;
   Canvas.Font.Family := MenuBarIconFont;
   Canvas.Font.Size := 15;
   Canvas.Font.Style := [];
   if Active then
-    Canvas.Fill.Color := Theme.Accent
+    Canvas.Fill.Color := Theme.TextPrimary
   else
     Canvas.Fill.Color := Theme.SidebarMuted;
   Glyph := WideChar(BarToggleGlyphs[Index]);
-  Canvas.FillText(RectF(0, 0, Button.Width, Button.Height), Glyph, False, 1, [],
+  Canvas.FillText(RectF(0, -2, Button.Width, Button.Height - 2), Glyph, False, 1, [],
     TTextAlign.Center, TTextAlign.Center);
 end;
 
