@@ -331,6 +331,8 @@ var
   IconColor: TAlphaColor;
 begin
   FAppearance := AAppearance;
+  if Assigned(FStatus) then
+    FStatus.SetTextColor(TAlphaColor(AAppearance.StatusTextColor));
   AddressBackground.Fill.Color := AppTheme.Chrome;
   IconColor := AppTheme.TextPrimary;
   FilterToggleButton.TextSettings.FontColor := IconColor;
@@ -378,6 +380,7 @@ begin
   FPresenter := APresenter;
   FStatus := TFileStatusFrame.Create(Self);
   FStatus.Parent := StatusSlot;
+  FStatus.SetTextColor(TAlphaColor(FAppearance.StatusTextColor));
   FPresenter.ConfigureSummary(FStatus);
   FFolderDrag := TFileBookmarkDrag.Create(DetailGrid, StartBookmarkDrag);
   DetailGrid.AutoCapture := True;

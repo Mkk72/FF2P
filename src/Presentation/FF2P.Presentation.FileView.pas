@@ -44,7 +44,7 @@ type
     SelectedTextBold: Boolean;
     HeaderActiveColor: Cardinal;
     BackgroundColor, AlternateBackgroundColor: Cardinal;
-    TextColor, CursorTextColor, HeaderTextColor: Cardinal;
+    TextColor, CursorTextColor, HeaderTextColor, StatusTextColor: Cardinal;
     InverseCursor, InverseSelection, UseSystemCursor: Boolean;
     DarkTheme: Boolean;
   end;
@@ -286,6 +286,7 @@ begin
   Result.TextColor := $FF000000;
   Result.CursorTextColor := $FF000000;
   Result.HeaderTextColor := $FF1F2D48;
+  Result.StatusTextColor := $FF000000;
   Result.InverseCursor := True;
   Result.InverseSelection := True;
   Result.UseSystemCursor := False;
@@ -307,6 +308,7 @@ begin
   Result.TextColor := $FFE6EDF7;
   Result.CursorTextColor := $FFFFFFFF;
   Result.HeaderTextColor := $FFE6EDF7;
+  Result.StatusTextColor := $FFE6EDF7;
   Result.SelectedTextColor := $FFFFC857;
 end;
 
@@ -327,6 +329,7 @@ begin
   Result.TextColor := Dark.TextColor;
   Result.CursorTextColor := Dark.CursorTextColor;
   Result.HeaderTextColor := Dark.HeaderTextColor;
+  Result.StatusTextColor := Dark.StatusTextColor;
   Result.SelectedTextColor := Dark.SelectedTextColor;
   Result.DarkTheme := True;
 end;

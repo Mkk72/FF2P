@@ -4,6 +4,7 @@ interface
 
 uses
   System.Classes,
+  System.UITypes,
   FMX.Types,
   FMX.Forms,
   FMX.StdCtrls,
@@ -16,6 +17,7 @@ type
   public
     procedure ShowSummary(const AText: string);
     procedure ShowMessage(const AText: string);
+    procedure SetTextColor(const AColor: TAlphaColor);
   end;
 
 implementation
@@ -32,6 +34,12 @@ begin
   MessageText.Text := AText;
   MessageText.Visible := AText <> '';
   SummaryText.Visible := AText = '';
+end;
+
+procedure TFileStatusFrame.SetTextColor(const AColor: TAlphaColor);
+begin
+  SummaryText.TextSettings.FontColor := AColor;
+  MessageText.TextSettings.FontColor := AColor;
 end;
 
 end.

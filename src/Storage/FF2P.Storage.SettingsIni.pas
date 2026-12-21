@@ -794,6 +794,7 @@ begin
     EnsureSetting(Ini, FileSection, 'TextColor', '#' + IntToHex(Result.TextColor, 8));
     EnsureSetting(Ini, FileSection, 'CursorTextColor', '#' + IntToHex(Result.CursorTextColor, 8));
     EnsureSetting(Ini, FileSection, 'HeaderTextColor', '#' + IntToHex(Result.HeaderTextColor, 8));
+    EnsureSetting(Ini, FileSection, 'StatusTextColor', '#' + IntToHex(Result.StatusTextColor, 8));
     if Ini.Modified then
       Ini.UpdateFile;
     Result.RowHeight := EnsureRange(Ini.ReadInteger(FileSection, 'RowHeight', Result.RowHeight), 14, 80);
@@ -828,6 +829,8 @@ begin
       Result.CursorTextColor);
     Result.HeaderTextColor := ReadColor(Ini, FileSection, 'HeaderTextColor',
       Result.HeaderTextColor);
+    Result.StatusTextColor := ReadColor(Ini, FileSection, 'StatusTextColor',
+      Result.StatusTextColor);
   finally
     Ini.Free;
   end;
@@ -870,6 +873,8 @@ begin
     AAppearance.CursorTextColor);
   AAppearance.HeaderTextColor := ReadColor(AIni, ASection, 'HeaderTextColor',
     AAppearance.HeaderTextColor);
+  AAppearance.StatusTextColor := ReadColor(AIni, ASection, 'StatusTextColor',
+    AAppearance.StatusTextColor);
 end;
 
 procedure WriteAppearanceColors(AIni: TMemIniFile; const ASection: string;
@@ -903,6 +908,8 @@ begin
     IntToHex(AAppearance.CursorTextColor, 8));
   AIni.WriteString(ASection, 'HeaderTextColor', '#' +
     IntToHex(AAppearance.HeaderTextColor, 8));
+  AIni.WriteString(ASection, 'StatusTextColor', '#' +
+    IntToHex(AAppearance.StatusTextColor, 8));
 end;
 
 function LoadFilePanelAppearanceFor(const AFileName: string;

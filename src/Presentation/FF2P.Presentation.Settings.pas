@@ -978,6 +978,7 @@ begin
     (ALeft.TextColor = ARight.TextColor) and
     (ALeft.CursorTextColor = ARight.CursorTextColor) and
     (ALeft.HeaderTextColor = ARight.HeaderTextColor) and
+    (ALeft.StatusTextColor = ARight.StatusTextColor) and
     (ALeft.InverseCursor = ARight.InverseCursor) and
     (ALeft.InverseSelection = ARight.InverseSelection) and
     (ALeft.UseSystemCursor = ARight.UseSystemCursor) and
@@ -1143,6 +1144,7 @@ begin
   Updated.TextColor := Defaults.TextColor;
   Updated.CursorTextColor := Defaults.CursorTextColor;
   Updated.HeaderTextColor := Defaults.HeaderTextColor;
+  Updated.StatusTextColor := Defaults.StatusTextColor;
   Updated.InverseCursor := Defaults.InverseCursor;
   Updated.InverseSelection := Defaults.InverseSelection;
   Updated.UseSystemCursor := Defaults.UseSystemCursor;
