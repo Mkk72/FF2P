@@ -833,6 +833,7 @@ var
   MountedFrame: TFilePanelFrame;
   LeftDirectory, RightDirectory: string;
   InvalidType: TSkinDefinition;
+  Handled: Boolean;
 begin
   AForm.ApplyLanguage(LoadUiLanguage(TPath.Combine(ExtractFileDir(ParamStr(0)), 'languages'), 'ru'));
   Check(AForm.QueueFrame.PauseButton.Text =
@@ -882,6 +883,11 @@ begin
   RightPanel.Navigate(RightDirectory);
   Check(WaitForDirectory(LeftPanel, LeftDirectory) and WaitForDirectory(RightPanel, RightDirectory),
     'independent lookups and stale navigation cancellation');
+  MountedFrame.DetailGrid.TopRow := 0;
+  Handled := False;
+  MountedFrame.DetailGrid.OnMouseWheel(MountedFrame.DetailGrid, [], -120, Handled);
+  Check(Assigned(MountedFrame.DetailGrid.OnMouseWheel) and Handled,
+    'file panel handles mouse wheel scrolling directly');
   CheckAddressHistoryDropdown(MountedFrame, LeftPanel, LeftDirectory, RightDirectory);
   CheckExternalProgramKeys(AForm, LeftPanel);
 
@@ -5010,7 +5016,7 @@ begin
     CheckQueuePanel(AForm);
     CheckFlatListAndBars(AForm, AHost, ASkinDirectory, ASmokeRoot);
     CheckSettingsDialog(AForm, ASmokeRoot);
-    WriteSmokeLine('B1/B2 FMX Tests Found: 35; Passed: 35');
+    WriteSmokeLine('B1/B2 FMX Tests Found: 36; Passed: 36');
     WriteSmokeLine('Quick Folders FMX Tests Found: 5; Passed: 5');
     CheckSearchShortcutGoToFile(AForm, AHost, AActivity, Root);
     CheckSearchPanel(AForm, AHost, Root);

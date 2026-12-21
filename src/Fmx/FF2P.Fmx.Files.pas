@@ -142,6 +142,8 @@ type
     procedure FilterKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar; Shift: TShiftState);
     procedure FolderDragMove(Sender: TObject; Shift: TShiftState; X, Y: Single);
     procedure GridMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Single);
+    procedure GridMouseWheel(Sender: TObject; Shift: TShiftState;
+      WheelDelta: Integer; var Handled: Boolean);
     procedure AddressKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar; Shift: TShiftState);
     function CompleteAddressPath: Boolean;
     procedure ListKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar; Shift: TShiftState);
@@ -381,6 +383,7 @@ begin
   DetailGrid.AutoCapture := True;
   DetailGrid.OnMouseDown := GridMouseDown;
   DetailGrid.OnMouseUp := GridMouseUp;
+  DetailGrid.OnMouseWheel := GridMouseWheel;
   DetailGrid.OnMouseMove := FolderDragMove;
   DetailGrid.OnKeyDown := ListKeyDown;
   DetailGrid.OnDblClick := ListOpened;
@@ -1800,6 +1803,35 @@ begin
     else if not FContextSelectionOnly then
       ShowSystemContextMenu(Background, X, Y);
   end;
+end;
+
+procedure TFilePanelFrame.GridMouseWheel(Sender: TObject; Shift: TShiftState;
+  WheelDelta: Integer; var Handled: Boolean);
+const
+  RowsPerNotch = 3;
+var
+  Notches, Target: Integer;
+begin
+  if WheelDelta = 0 then
+    Exit;
+  Notches := WheelDelta div 120;
+  if Notches = 0 then
+  begin
+    if WheelDelta > 0 then
+      Notches := 1
+    else
+      Notches := -1;
+  end;
+  Target := DetailGrid.TopRow - Notches * RowsPerNotch;
+  if Target < 0 then
+    Target := 0
+  else if Target > DetailGrid.RowCount - 1 then
+    Target := DetailGrid.RowCount - 1;
+  if Target < 0 then
+    Target := 0;
+  if Target <> DetailGrid.TopRow then
+    DetailGrid.TopRow := Target;
+  Handled := True;
 end;
 
 procedure TFilePanelFrame.GridDragOver(Sender: TObject; const Data: TDragObject;
