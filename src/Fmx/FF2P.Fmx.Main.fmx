@@ -726,7 +726,7 @@ object WorkspaceForm: TWorkspaceForm
       Align = Client
       Padding.Left = 8.000000000000000000
       Padding.Right = 8.000000000000000000
-      Padding.Top = 8.000000000000000000
+      Padding.Top = 0.000000000000000000
       Padding.Bottom = 8.000000000000000000
     end
     object BookmarkEditorArea: TLayout

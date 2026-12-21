@@ -955,7 +955,13 @@ begin
       Canvas.Fill.Color := FAppearance.BackgroundColor;
     Canvas.FillRect(Bounds, 0, 0, [], 1);
     Canvas.Fill.Color := FAppearance.HeaderTextColor;
-    Canvas.FillText(TextBounds, Column.Header, False, 1, [], TTextAlign.Leading, TTextAlign.Center);
+    if FileDetailHeaderAlignsCenter(SortColumn(Column)) then
+      Canvas.FillText(TextBounds, Column.Header, False, 1, [], TTextAlign.Center,
+        TTextAlign.Center)
+    else if FileDetailHeaderAlignsTrailing(SortColumn(Column)) then
+      Canvas.FillText(TextBounds, Column.Header, False, 1, [], TTextAlign.Trailing, TTextAlign.Center)
+    else
+      Canvas.FillText(TextBounds, Column.Header, False, 1, [], TTextAlign.Leading, TTextAlign.Center);
     if Sorted then
       Canvas.FillText(ArrowBounds, Glyph[Reverse], False, 1, [], TTextAlign.Trailing, TTextAlign.Center);
   finally
@@ -1081,6 +1087,7 @@ var
   Marked, CursorActive, InactiveCursor: Boolean;
   Background, BaseBackground: TAlphaColor;
   FillBounds: TRectF;
+  ValueBounds: TRectF;
   Saved: TCanvasSaveState;
   Spec: TFontSpec;
   TextColor: TAlphaColor;
@@ -1157,11 +1164,13 @@ begin
         Canvas.Fill.Color := TextColor;
         ApplyCanvasFont(Canvas, Spec);
       end;
-      if FileFormatAlignValues and (Column <> NameColumn) then
-        Canvas.FillText(Bounds, Text, False, 1, [], TTextAlign.Trailing,
+      ValueBounds := FileDetailValueBounds(Bounds, SortColumn(Column),
+        FileFormatAlignValues);
+      if FileDetailValueAlignsTrailing(SortColumn(Column), FileFormatAlignValues) then
+        Canvas.FillText(ValueBounds, Text, False, 1, [], TTextAlign.Trailing,
           TTextAlign.Center)
       else
-        Canvas.FillText(Bounds, Text, False, 1, [], TTextAlign.Leading,
+        Canvas.FillText(ValueBounds, Text, False, 1, [], TTextAlign.Leading,
           TTextAlign.Center);
     end;
   finally

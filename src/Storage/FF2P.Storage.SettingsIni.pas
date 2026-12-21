@@ -155,6 +155,7 @@ const
   FormatsSection = 'FileFormats';
   DarkFileSection = 'FilePanelsDark';
   UiFontsVersion = '5';
+  BookmarkLayoutVersion = '2';
 
 function LegacyUiFontDefaults: TUiFontSettings;
 begin
@@ -651,6 +652,7 @@ end;
 function LoadBookmarkMenuSettings(const AFileName: string): TBookmarkMenuSettings;
 var
   Ini: TMemIniFile;
+  LayoutVersion: string;
 begin
   Result := DefaultBookmarkMenuSettings;
   Ini := TMemIniFile.Create(AFileName, TEncoding.UTF8);
@@ -689,6 +691,21 @@ begin
     Result.EditorButtonColor := ReadColor(Ini, Section, 'EditorButtonColor',
       Result.EditorButtonColor);
     Result.PanelGlowWidth := ReadGlowWidth(Ini, 'PanelGlowWidth', Result.PanelGlowWidth);
+    LayoutVersion := Ini.ReadString(Section, 'DefaultsVersion', '');
+    // Legacy INIs stored 2 px at the top and bottom; the compact layout is 1 px.
+    // Migrate only the old defaults so deliberately customised paddings survive.
+    if (LayoutVersion = '') and (Result.PaddingTop = 2) and (Result.PaddingBottom = 2) then
+    begin
+      Result.PaddingTop := 1;
+      Result.PaddingBottom := 1;
+      Ini.WriteInteger(Section, 'PaddingTop', Result.PaddingTop);
+      Ini.WriteInteger(Section, 'PaddingBottom', Result.PaddingBottom);
+    end;
+    if LayoutVersion = '' then
+    begin
+      Ini.WriteString(Section, 'DefaultsVersion', BookmarkLayoutVersion);
+      Ini.UpdateFile;
+    end;
     Result.ButtonGlowWidth := ReadGlowWidth(Ini, 'ButtonGlowWidth', Result.ButtonGlowWidth);
   finally
     Ini.Free;
@@ -707,6 +724,7 @@ begin
     Ini.WriteInteger(Section, 'MaxTopButtonWidth', ASettings.MaxTopButtonWidth);
     Ini.WriteInteger(Section, 'MaxRows', ASettings.MaxRows);
     Ini.WriteInteger(Section, 'RowHeight', ASettings.RowHeight);
+    Ini.WriteString(Section, 'DefaultsVersion', BookmarkLayoutVersion);
     Ini.WriteBool(Section, 'ButtonOutline', ASettings.ButtonOutline);
     Ini.WriteInteger(Section, 'PanelGap', ASettings.PanelGap);
     Ini.WriteInteger(Section, 'ButtonGap', ASettings.ButtonGap);

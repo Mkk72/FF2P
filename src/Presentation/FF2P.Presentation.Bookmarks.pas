@@ -121,8 +121,8 @@ begin
   Result.ButtonOutline := False;
   Result.PanelGap := 2;
   Result.ButtonGap := 2;
-  Result.PaddingTop := 2;
-  Result.PaddingBottom := 2;
+  Result.PaddingTop := 1;
+  Result.PaddingBottom := 1;
   Result.PaddingLeft := 2;
   Result.PaddingRight := 2;
   Result.PanelGlowColor := $FF858585;

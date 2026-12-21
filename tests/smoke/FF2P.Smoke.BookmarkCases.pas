@@ -302,7 +302,7 @@ begin
   Check(TFile.Exists(AFileName) and (Settings.MaxRows = 30) and (Settings.MaxWidth = 420) and
     (Settings.RowHeight = 27) and (LoadFileRowHeight(AFileName) = 19) and
     not Settings.ButtonOutline and (Settings.PanelGap = 2) and (Settings.ButtonGap = 2) and
-    (Settings.PaddingTop = 2) and (Settings.PaddingBottom = 2) and
+    (Settings.PaddingTop = 1) and (Settings.PaddingBottom = 1) and
     (Settings.PaddingLeft = 2) and (Settings.PaddingRight = 2),
     'INI initializes independent menu and file row heights');
   TFile.WriteAllBytes(AFileName, TEncoding.UTF8.GetBytes(
@@ -336,6 +336,17 @@ begin
   Check((Settings.MaxWidth = 315) and (Settings.PanelGap = 1) and
     TFile.ReadAllText(AFileName, TEncoding.UTF8).Contains('ButtonGap=2'),
     'existing INI receives missing layout keys and keeps existing choices');
+  TFile.WriteAllBytes(AFileName, TEncoding.UTF8.GetBytes(
+    '[BookmarkMenus]' + sLineBreak + 'PaddingTop=2' + sLineBreak + 'PaddingBottom=2'));
+  Settings := LoadBookmarkMenuSettings(AFileName);
+  Check((Settings.PaddingTop = 1) and (Settings.PaddingBottom = 1) and
+    TFile.ReadAllText(AFileName, TEncoding.UTF8).Contains('DefaultsVersion=2'),
+    'legacy default bookmark padding migrates to compact vertical insets');
+  TFile.WriteAllBytes(AFileName, TEncoding.UTF8.GetBytes(
+    '[BookmarkMenus]' + sLineBreak + 'PaddingTop=2' + sLineBreak + 'PaddingBottom=3' + sLineBreak + 'DefaultsVersion=2'));
+  Settings := LoadBookmarkMenuSettings(AFileName);
+  Check((Settings.PaddingTop = 2) and (Settings.PaddingBottom = 3),
+    'explicit custom bookmark padding is preserved');
 end;
 
 procedure CheckReorder(const AFileName: string);
@@ -502,7 +513,7 @@ begin
       'top bookmark layout uses real widths, gap and padding');
     CheckBookmarkIni(TPath.Combine(Root, 'ff2p.ini'));
     CheckLanguage(Root);
-    Writeln('Bookmark Headless Tests Found: 48; Passed: 48');
+    Writeln('Bookmark Headless Tests Found: 50; Passed: 50');
   finally
     RemoveSmokeRoot(Root);
   end;

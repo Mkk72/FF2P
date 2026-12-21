@@ -21,7 +21,7 @@
       },
       {
         "axis": "vertical",
-        "firstSize": 32,
+        "firstSize": 29,
         "children": [
           {
             "frame": "bookmarks.main",

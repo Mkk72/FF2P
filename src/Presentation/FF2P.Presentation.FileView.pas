@@ -187,6 +187,12 @@ function FileDetail(const AEntry: TFileEntry;
   const ARules: TArray<TRowColorRule> = nil): TFileDetailRow; overload;
 function FileDetail(const AEntry: TFileEntry; const ARules: TArray<TRowColorRule>;
   const AFormat: TFileFormatSettings; const ALanguage: IUiLanguage = nil): TFileDetailRow; overload;
+function FileDetailValueAlignsTrailing(const AColumn: TFileColumn;
+  AAlignValues: Boolean): Boolean;
+function FileDetailHeaderAlignsTrailing(const AColumn: TFileColumn): Boolean;
+function FileDetailHeaderAlignsCenter(const AColumn: TFileColumn): Boolean;
+function FileDetailValueBounds(const ABounds: TRectF; const AColumn: TFileColumn;
+  AAlignValues: Boolean): TRectF;
 function FileDetailLines(const AEntries: TArray<TFileEntry>;
   const AHeader: TArray<string>; const ALanguage: IUiLanguage = nil): TArray<string>;
 
@@ -194,10 +200,12 @@ implementation
 
 uses
   System.DateUtils,
+  System.Math,
   FF2P.Core.FileSelection;
 
 const
   MaxFileColumnWidth = 32767;
+  FileDetailValueRightPadding = 8;
 
 constructor TFileColumnWidthPresenter.Create(const AView: IFileColumnWidthView;
   const AStore: IFileColumnWidthStore; const ASkin, APanel: string);
@@ -706,6 +714,30 @@ begin
     (ALeft.StatusSize = ARight.StatusSize) and
     (ALeft.AlignValues = ARight.AlignValues) and
     (ALeft.ColumnSeparators = ARight.ColumnSeparators);
+end;
+
+function FileDetailValueAlignsTrailing(const AColumn: TFileColumn;
+  AAlignValues: Boolean): Boolean;
+begin
+  Result := (AColumn = fsSize) or (AAlignValues and (AColumn <> fsName));
+end;
+
+function FileDetailHeaderAlignsTrailing(const AColumn: TFileColumn): Boolean;
+begin
+  Result := False;
+end;
+
+function FileDetailHeaderAlignsCenter(const AColumn: TFileColumn): Boolean;
+begin
+  Result := AColumn = fsSize;
+end;
+
+function FileDetailValueBounds(const ABounds: TRectF; const AColumn: TFileColumn;
+  AAlignValues: Boolean): TRectF;
+begin
+  Result := ABounds;
+  if FileDetailValueAlignsTrailing(AColumn, AAlignValues) then
+    Result.Right := Max(Result.Left, Result.Right - FileDetailValueRightPadding);
 end;
 
 function ThousandSeparatorChar(const AFormat: TFileFormatSettings): Char;

@@ -956,6 +956,8 @@ begin
   NormalBar := TBookmarkBarFrame(FindFrameOfType(AForm.WorkspaceArea, TBookmarkBarFrame));
   NormalLeft := AHost.FindFilePanel('files.left');
   LeftPath := NormalLeft.CurrentLocation.Path;
+  Check(not NormalBar.EditButton.Visible,
+    'normal bookmark bar hides the edit button');
   NormalBar.EditButton.OnClick(NormalBar.EditButton);
   Editor := TBookmarkEditorFrame(FindFrameOfType(AForm.BookmarkEditorArea, TBookmarkEditorFrame));
   EditBar := TBookmarkBarFrame(FindFrameOfType(Editor.BarSlot, TBookmarkBarFrame));
@@ -1045,7 +1047,7 @@ begin
     SameText(NormalLeft.CurrentLocation.Path, LeftPath), 'closing bookmark editor restores the original file panels');
   AModel.Remove(Link2);
   AModel.Remove(Target);
-  WriteSmokeLine('Bookmark editor tests found: 12; passed: 12');
+  WriteSmokeLine('Bookmark editor tests found: 13; passed: 13');
 end;
 
 type

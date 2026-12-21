@@ -363,7 +363,7 @@ procedure TBookmarkBarFrame.ConfigureEditor(const AToggle: TProc; AEditing: Bool
 begin
   FToggleEditor := AToggle;
   FEditing := AEditing;
-  EditButton.Visible := Assigned(FToggleEditor);
+  EditButton.Visible := Assigned(FToggleEditor) and AEditing;
   EditButton.IsPressed := FEditing;
   EditGlow.Enabled := FEditing;
   ApplyEditButtonStyle;

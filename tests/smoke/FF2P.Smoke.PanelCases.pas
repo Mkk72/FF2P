@@ -4,6 +4,7 @@ interface
 
 uses
   System.SysUtils,
+  System.Types,
   FF2P.Smoke.Temp,
   System.IOUtils,
   FF2P.Storage.FileViewJson,
@@ -2124,6 +2125,7 @@ var
   Summary: string;
   Entries: TArray<TFileEntry>;
   Root, FileName: string;
+  Bounds: TRectF;
 begin
   Format := DefaultFileFormatSettings;
   Check((FileSizeText(1234567) = '1 234 567') and
@@ -2189,7 +2191,21 @@ begin
   finally
     RemoveSmokeRoot(Root);
   end;
-  Writeln('File Format Tests Found: 9; Passed: 9');
+  Check(FileDetailValueAlignsTrailing(fsSize, False) and
+    FileDetailValueAlignsTrailing(fsSize, True) and
+    not FileDetailHeaderAlignsTrailing(fsSize) and
+    FileDetailHeaderAlignsCenter(fsSize) and
+    not FileDetailValueAlignsTrailing(fsName, True) and
+    not FileDetailHeaderAlignsTrailing(fsName) and
+    not FileDetailValueAlignsTrailing(fsExtension, False) and
+    FileDetailValueAlignsTrailing(fsExtension, True) and
+    not FileDetailHeaderAlignsTrailing(fsModified) and
+    not FileDetailHeaderAlignsCenter(fsModified),
+    'size values are trailing with a centered header; other columns keep options');
+  Bounds := FileDetailValueBounds(RectF(0, 0, 100, 20), fsSize, False);
+  Check((Bounds.Left = 0) and (Bounds.Right = 92),
+    'size values keep 8 pixels of right padding');
+  Writeln('File Format Tests Found: 11; Passed: 11');
 end;
 
 procedure CheckProfileMigration;
