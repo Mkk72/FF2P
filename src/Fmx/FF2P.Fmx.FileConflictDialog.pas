@@ -8,6 +8,7 @@ uses
   FMX.Edit, FMX.Graphics, FMX.Objects,
   FF2P.Fmx.AppFonts,
   FF2P.Presentation.Language,
+  FF2P.Presentation.Fonts,
   FF2P.Presentation.TransferConflicts;
 
 type
@@ -108,30 +109,6 @@ begin
     UnitText := UiText(ALanguage, 'operation.unit_gb', 'GB');
   end;
   Result := Format('%.1f %s', [Value, UnitText]);
-end;
-
-procedure ScaleConflictControl(AControl: TControl; AScale: Single);
-var
-  Index: Integer;
-begin
-  AControl.Position.X := AControl.Position.X * AScale;
-  AControl.Position.Y := AControl.Position.Y * AScale;
-  AControl.Size.Width := AControl.Size.Width * AScale;
-  AControl.Size.Height := AControl.Size.Height * AScale;
-  for Index := 0 to AControl.ChildrenCount - 1 do
-    if AControl.Children[Index] is TControl then
-      ScaleConflictControl(TControl(AControl.Children[Index]), AScale);
-end;
-
-procedure ScaleConflictControls(AForm: TForm; AScale: Single);
-var
-  Index: Integer;
-begin
-  if Abs(AScale - 1.0) < 0.001 then
-    Exit;
-  for Index := 0 to AForm.ChildrenCount - 1 do
-    if AForm.Children[Index] is TControl then
-      ScaleConflictControl(TControl(AForm.Children[Index]), AScale);
 end;
 
 procedure TFileConflictForm.MarkPaint(Sender: TObject; Canvas: TCanvas);
@@ -316,7 +293,7 @@ function TFileConflictPrompt.Resolve(const AConflict: TTransferConflict): TConfl
 var
   Dialog: TFileConflictForm;
   SourceName: string;
-  Scale: Single;
+  CompactFont: TFontSpec;
 begin
   Result.Action := caCancel;
   Result.ApplyToAll := False;
@@ -329,8 +306,8 @@ begin
   FRenameName := '';
   FApplyAll := False;
   FMoreExpanded := False;
-  FNormalHeight := 340;
-  FExpandedHeight := 392;
+  FNormalHeight := 310;
+  FExpandedHeight := 364;
   FConflict := AConflict;
   Dialog := TFileConflictForm.Create(FOwner);
   try
@@ -376,16 +353,18 @@ begin
     Dialog.ReplaceOlderButton.Enabled := Dialog.ReplaceButton.Enabled;
     Dialog.AppendButton.Enabled := False;
     ApplyDialogFont(Dialog);
-    Scale := Dialog.ClientHeight / 340.0;
-    ScaleConflictControls(Dialog, Scale);
-    FNormalHeight := Round(Dialog.ClientHeight);
-    FExpandedHeight := Round(392 * Scale);
-    Dialog.ClientHeight := FNormalHeight;
+    CompactFont := GetCurrentUiFonts.Dialog;
+    CompactFont.Size := 8;
+    ApplyFontToControlTree(Dialog, CompactFont, False);
+    Dialog.ClientWidth := 454;
+    Dialog.ClientHeight := 310;
+    FNormalHeight := 310;
+    FExpandedHeight := 364;
     Dialog.ReplaceTitle.TextSettings.Font.Style := [TFontStyle.fsBold];
     Dialog.SourceTitle.TextSettings.Font.Style := [TFontStyle.fsBold];
     Dialog.ArrowLabel.Text := #$25B2;
     Dialog.ArrowLabel.TextSettings.FontColor := $FFF57C00;
-    Dialog.ArrowLabel.TextSettings.Font.Size := Round(16 * Scale);
+    Dialog.ArrowLabel.TextSettings.Font.Size := 13;
     Dialog.ArrowLabel.TextSettings.HorzAlign := TTextAlign.Center;
     Dialog.RenameRow.Visible := False;
     Dialog.RenameErrorLabel.Visible := False;
