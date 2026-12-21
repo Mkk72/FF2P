@@ -124,9 +124,9 @@ object FileConflictForm: TFileConflictForm
     Text = '+'
   end
   object ReplaceButton: TButton
-    Position.X = 8.000000000000000000
+    Position.X = 4.000000000000000000
     Position.Y = 194.000000000000000000
-    Size.Width = 142.000000000000000000
+    Size.Width = 124.000000000000000000
     Size.Height = 26.000000000000000000
     Size.PlatformDefault = False
     Text = 'Replace'
@@ -134,26 +134,26 @@ object FileConflictForm: TFileConflictForm
     Default = True
   end
   object ReplaceAllButton: TButton
-    Position.X = 156.000000000000000000
+    Position.X = 132.000000000000000000
     Position.Y = 194.000000000000000000
-    Size.Width = 142.000000000000000000
+    Size.Width = 176.000000000000000000
     Size.Height = 26.000000000000000000
     Size.PlatformDefault = False
     Text = 'Replace all'
   end
   object SkipButton: TButton
-    Position.X = 304.000000000000000000
+    Position.X = 312.000000000000000000
     Position.Y = 194.000000000000000000
-    Size.Width = 142.000000000000000000
+    Size.Width = 138.000000000000000000
     Size.Height = 26.000000000000000000
     Size.PlatformDefault = False
     Text = 'Skip'
     ModalResult = 7
   end
   object CancelButton: TButton
-    Position.X = 8.000000000000000000
+    Position.X = 4.000000000000000000
     Position.Y = 223.000000000000000000
-    Size.Width = 142.000000000000000000
+    Size.Width = 124.000000000000000000
     Size.Height = 26.000000000000000000
     Size.PlatformDefault = False
     Text = 'Cancel'
@@ -161,50 +161,50 @@ object FileConflictForm: TFileConflictForm
     Cancel = True
   end
   object ReplaceOlderButton: TButton
-    Position.X = 156.000000000000000000
+    Position.X = 132.000000000000000000
     Position.Y = 223.000000000000000000
-    Size.Width = 142.000000000000000000
+    Size.Width = 176.000000000000000000
     Size.Height = 26.000000000000000000
     Size.PlatformDefault = False
     Text = 'Replace older'
     ModalResult = 6
   end
   object SkipAllButton: TButton
-    Position.X = 304.000000000000000000
+    Position.X = 312.000000000000000000
     Position.Y = 223.000000000000000000
-    Size.Width = 142.000000000000000000
+    Size.Width = 138.000000000000000000
     Size.Height = 26.000000000000000000
     Size.PlatformDefault = False
     Text = 'Skip all'
   end
   object RenamePromptButton: TButton
-    Position.X = 8.000000000000000000
+    Position.X = 4.000000000000000000
     Position.Y = 252.000000000000000000
-    Size.Width = 142.000000000000000000
+    Size.Width = 124.000000000000000000
     Size.Height = 26.000000000000000000
     Size.PlatformDefault = False
     Text = 'Rename'
   end
   object AppendButton: TButton
-    Position.X = 156.000000000000000000
+    Position.X = 132.000000000000000000
     Position.Y = 252.000000000000000000
-    Size.Width = 142.000000000000000000
+    Size.Width = 176.000000000000000000
     Size.Height = 26.000000000000000000
     Size.PlatformDefault = False
     Text = 'Append'
   end
   object MoreButton: TButton
-    Position.X = 304.000000000000000000
+    Position.X = 312.000000000000000000
     Position.Y = 252.000000000000000000
-    Size.Width = 142.000000000000000000
+    Size.Width = 138.000000000000000000
     Size.Height = 26.000000000000000000
     Size.PlatformDefault = False
     Text = 'More >>'
   end
   object SuffixButton: TButton
-    Position.X = 8.000000000000000000
+    Position.X = 4.000000000000000000
     Position.Y = 281.000000000000000000
-    Size.Width = 438.000000000000000000
+    Size.Width = 446.000000000000000000
     Size.Height = 26.000000000000000000
     Size.PlatformDefault = False
     Text = 'Numeric suffix'

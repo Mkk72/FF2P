@@ -354,7 +354,7 @@ begin
     Dialog.AppendButton.Enabled := False;
     ApplyDialogFont(Dialog);
     CompactFont := GetCurrentUiFonts.Dialog;
-    CompactFont.Size := 8;
+    CompactFont.Size := 10;
     ApplyFontToControlTree(Dialog, CompactFont, False);
     Dialog.ClientWidth := 454;
     Dialog.ClientHeight := 310;
