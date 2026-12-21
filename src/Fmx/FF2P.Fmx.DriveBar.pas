@@ -44,9 +44,11 @@ type
     procedure DriveMenuClick(Sender: TObject);
     procedure RefreshClick(Sender: TObject);
     procedure ScrollResized(Sender: TObject);
+    procedure StripReserveChanged(AReserve: Single);
   private
     FPresenter: TDriveBarPresenter;
     FScroll: THorizontalStripScroll;
+    FHeightChanged: TProc<Single>;
     FButtons: TObjectList<TDriveButtonFrame>;
     FDriveItems: TArray<TDriveItem>;
     FMenuDriveIndex: Integer;
@@ -218,7 +220,22 @@ end;
 
 procedure TDriveBarFrame.BindStripHeight(const AChanged: TProc<Single>);
 begin
-  FScroll.BindHeight(AChanged);
+  FHeightChanged := AChanged;
+  FScroll.BindHeight(StripReserveChanged);
+end;
+
+procedure TDriveBarFrame.StripReserveChanged(AReserve: Single);
+begin
+  if Assigned(FHeightChanged) then
+    FHeightChanged(AReserve);
+  if Assigned(Parent) and (Parent is TControl) then
+  begin
+    if Abs(Height - TControl(Parent).Height) > 0.5 then
+      Height := TControl(Parent).Height;
+    if Assigned(DriveScroll) and
+      (Abs(DriveScroll.Height - Height) > 0.5) then
+      DriveScroll.Height := Height;
+  end;
 end;
 
 procedure TDriveBarFrame.ScrollResized(Sender: TObject);

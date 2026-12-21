@@ -460,6 +460,12 @@ begin
     Format('overflowing drive buttons reserve height for the scrollbar (visible=%s; bar=%g; slot=%g; base=%g; view=%g; content=%g)',
       [BoolToStr(Bar.DriveScroll.ShowScrollBars, True), Bar.Height, TControl(Bar.Parent).Height,
       BaseHeight, Bar.DriveScroll.Width, Bar.DriveButtons.Width]));
+  Check((Abs(Bar.Height - TControl(Bar.Parent).Height) < 0.5) and
+    (Abs(Bar.DriveScroll.Height - Bar.Height) < 0.5),
+    Format('drive strip fills the reserved height (bar=%g slot=%g view=%g top=%g bottom=%g refreshTop=%g)',
+      [Bar.Height, TControl(Bar.Parent).Height, Bar.DriveScroll.Height,
+       Bar.DriveScroll.AbsoluteRect.Top, Bar.DriveScroll.AbsoluteRect.Bottom,
+       Bar.RefreshButton.AbsoluteRect.Top]));
   Bar.ShowDrives(['Test drive']);
   Check(not Bar.DriveScroll.ShowScrollBars and (TControl(Bar.Parent).Height = BaseHeight),
     'the drive strip returns to its original height once content fits');
@@ -5016,7 +5022,7 @@ begin
     CheckQueuePanel(AForm);
     CheckFlatListAndBars(AForm, AHost, ASkinDirectory, ASmokeRoot);
     CheckSettingsDialog(AForm, ASmokeRoot);
-    WriteSmokeLine('B1/B2 FMX Tests Found: 36; Passed: 36');
+    WriteSmokeLine('B1/B2 FMX Tests Found: 37; Passed: 37');
     WriteSmokeLine('Quick Folders FMX Tests Found: 5; Passed: 5');
     CheckSearchShortcutGoToFile(AForm, AHost, AActivity, Root);
     CheckSearchPanel(AForm, AHost, Root);
