@@ -101,6 +101,7 @@ type
     FCommandRefreshTicks: Integer;
     FHost: TFrameHost;
     FBarToggles: TArray<TPaintBox>;
+    FBarToggleIcons: TArray<TBitmap>;
     FBarHoverButton: TControl;
     FPresenter: TWorkspacePresenter;
     FSessionStore: IWorkspaceSessionStore;
@@ -278,6 +279,7 @@ uses
   FF2P.Fmx.SettingsDialog,
   FF2P.Fmx.NetworkConnectionsForm,
   FF2P.Fmx.ThemeStyle,
+  FF2P.Fmx.ToolbarIcons,
   FF2P.Fmx.NtfsPermissionsForm,
   FF2P.Storage.KeyBindingsJson,
   FF2P.Presentation.Theme,
@@ -419,6 +421,8 @@ begin
 end;
 
 destructor TWorkspaceForm.Destroy;
+var
+  Icon: FMX.Graphics.TBitmap;
 begin
   if Assigned(CommandLineEdit) and CommandLineEdit.DroppedDown then
     CommandLineEdit.CloseDropDown;
@@ -432,6 +436,9 @@ begin
   end;
   FreeAndNil(FModifierHook);
   FileProgressTimer.Enabled := False;
+  for Icon in FBarToggleIcons do
+    Icon.Free;
+  SetLength(FBarToggleIcons, 0);
   FCommandBar.Free;
   FreeAndNil(FCommandLine);
   FCopy.Free;
@@ -539,6 +546,8 @@ const
   BarToggleNames: array[0..3] of string =
     ('BarToggleButtons', 'BarToggleDrives', 'BarToggleBookmarks', 'BarToggleQuickFolders');
   BarToggleGlyphs: array[0..3] of Word = ($E8A9, $EDA2, $E734, $E945);
+  BarToggleIconSources: array[0..3] of string =
+    ('wcmicons.dll,20', 'wcmikons.dll,12', 'wcmikons.dll,28', 'wcmicons.dll,21');
 
 function MenuBarIconFont: string;
 begin
@@ -549,14 +558,55 @@ begin
     Result := 'Segoe MDL2 Assets';
 end;
 
+function TotalCommanderIconPath(const ASource: string): string;
+var
+  BaseName, Index, Directory, Candidate: string;
+  Comma: Integer;
+  Directories: TArray<string>;
+begin
+  Result := '';
+  Comma := LastDelimiter(',', ASource);
+  if Comma > 0 then
+  begin
+    BaseName := Copy(ASource, 1, Comma - 1);
+    Index := Copy(ASource, Comma, MaxInt);
+  end
+  else
+  begin
+    BaseName := ASource;
+    Index := '';
+  end;
+  Directories := [GetEnvironmentVariable('ProgramFiles(x86)'),
+    GetEnvironmentVariable('ProgramFiles'), GetEnvironmentVariable('ProgramW6432')];
+  for Directory in Directories do
+    if Directory <> '' then
+    begin
+      Candidate := TPath.Combine(TPath.Combine(Directory, 'Total Commander'), BaseName);
+      if TFile.Exists(Candidate) then
+        Exit(Candidate + Index);
+    end;
+end;
+
 procedure TWorkspaceForm.CreateBarToggles;
 var
   Index: Integer;
   Button: TPaintBox;
+  Icon: FMX.Graphics.TBitmap;
 begin
   if Length(FBarToggles) > 0 then
     Exit;
   SetLength(FBarToggles, Length(BarToggleBars));
+  SetLength(FBarToggleIcons, Length(BarToggleBars));
+  for Index := 0 to High(FBarToggleIcons) do
+    FBarToggleIcons[Index] := nil;
+  for Index := 0 to High(BarToggleIconSources) do
+  begin
+    Icon := FMX.Graphics.TBitmap.Create;
+    if LoadToolbarIcon(TotalCommanderIconPath(BarToggleIconSources[Index]), Icon) then
+      FBarToggleIcons[Index] := Icon
+    else
+      Icon.Free;
+  end;
   FBarHoverButton := nil;
   for Index := 0 to High(BarToggleBars) do
   begin
@@ -659,6 +709,18 @@ begin
     Canvas.Fill.Color := Theme.TextPrimary;
     Canvas.FillRect(RectF(8, Button.Height - 4, Button.Width - 8, Button.Height - 2),
       1, 1, AllCorners, 1);
+  end;
+  if (Index <= High(FBarToggleIcons)) and Assigned(FBarToggleIcons[Index]) then
+  begin
+    if Active then
+      Canvas.DrawBitmap(FBarToggleIcons[Index],
+        RectF(0, 0, FBarToggleIcons[Index].Width, FBarToggleIcons[Index].Height),
+        RectF(4, 0, Button.Width - 4, Button.Height - 2), 1)
+    else
+      Canvas.DrawBitmap(FBarToggleIcons[Index],
+        RectF(0, 0, FBarToggleIcons[Index].Width, FBarToggleIcons[Index].Height),
+        RectF(4, 0, Button.Width - 4, Button.Height - 2), 0.32);
+    Exit;
   end;
   Canvas.Font.Family := MenuBarIconFont;
   Canvas.Font.Size := 15;
