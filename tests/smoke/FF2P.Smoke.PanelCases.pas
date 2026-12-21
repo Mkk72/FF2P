@@ -3696,12 +3696,12 @@ begin
         'mkdir without a name fails without touching the panel');
       Outcome := Executor.Execute('copy "Created Folder" copied', Root);
       Check((Outcome.Status = osSucceeded) and (Length(Shell.Commands) = 1) and
-        (Shell.Commands[0] = 'copy "Created Folder" copied') and
+        (Shell.Commands[0] = 'copy -Force "Created Folder" copied') and
         SameText(Shell.Directories[0], Root) and (Target.Refreshes = 4),
         'copy runs in the active panel directory and refreshes the panel');
       Outcome := Executor.Execute('move copied moved', Root);
       Check((Outcome.Status = osSucceeded) and (Length(Shell.Commands) = 2) and
-        (Shell.Commands[1] = 'move copied moved') and (Target.Refreshes = 5),
+        (Shell.Commands[1] = 'move -Force copied moved') and (Target.Refreshes = 5),
         'move runs in the active panel directory and refreshes the panel');
       Outcome := Executor.Execute('Get-Location', Root);
       Check((Outcome.Status = osSucceeded) and (Length(Shell.Commands) = 3) and

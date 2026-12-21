@@ -231,6 +231,23 @@ begin
     FTarget.RefreshActive;
 end;
 
+function EnsureTransferForce(const ACommand: string): string;
+var
+  First: string;
+  Space: Integer;
+begin
+  Space := 1;
+  while (Space <= Length(ACommand)) and (ACommand[Space] > ' ') do
+    Inc(Space);
+  First := LowerCase(Copy(ACommand, 1, Space - 1));
+  if ((First = 'copy') or (First = 'cp') or (First = 'copy-item') or
+    (First = 'move') or (First = 'mv') or (First = 'move-item')) and
+    (Pos(' -force', LowerCase(ACommand)) = 0) then
+    Result := Copy(ACommand, 1, Space - 1) + ' -Force' + Copy(ACommand, Space, MaxInt)
+  else
+    Result := ACommand;
+end;
+
 function TPanelCommandExecutor.Execute(const ACommand, ADirectory: string): TOperationOutcome;
 var
   Arguments: TArray<string>;
@@ -246,7 +263,7 @@ begin
     Exit(ExecuteChangeDirectory(Arguments, ADirectory));
   if (Verb = 'mkdir') or (Verb = 'md') then
     Exit(ExecuteMakeDirectory(Arguments, ADirectory));
-  Result := ExecuteShell(ACommand, ADirectory);
+  Result := ExecuteShell(EnsureTransferForce(ACommand), ADirectory);
   if Result.Status = osSucceeded then
     Result := TOperationOutcome.Create(osSucceeded, 'PowerShell: ' + ACommand);
 end;
