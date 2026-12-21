@@ -1,7 +1,7 @@
 object FileConflictForm: TFileConflictForm
   Caption = 'FF2P'
   ClientWidth = 454
-  ClientHeight = 310
+  ClientHeight = 350
   Position = OwnerFormCenter
   OnShow = FormShown
   object ReplaceGroup: TRectangle
@@ -99,23 +99,23 @@ object FileConflictForm: TFileConflictForm
     OnPaint = MarkPaint
   end
   object ThumbsCheck: TCheckBox
-    Position.X = 8.000000000000000000
+    Position.X = 4.000000000000000000
     Position.Y = 168.000000000000000000
-    Size.Width = 76.000000000000000000
+    Size.Width = 88.000000000000000000
     Size.Height = 20.000000000000000000
     Size.PlatformDefault = False
     Text = 'Thumbnails'
   end
   object ExtraFieldsCheck: TCheckBox
-    Position.X = 92.000000000000000000
+    Position.X = 94.000000000000000000
     Position.Y = 168.000000000000000000
-    Size.Width = 180.000000000000000000
+    Size.Width = 204.000000000000000000
     Size.Height = 20.000000000000000000
     Size.PlatformDefault = False
     Text = 'Additional fields'
   end
   object PlusButton: TButton
-    Position.X = 278.000000000000000000
+    Position.X = 302.000000000000000000
     Position.Y = 169.000000000000000000
     Size.Width = 24.000000000000000000
     Size.Height = 20.000000000000000000
@@ -126,94 +126,94 @@ object FileConflictForm: TFileConflictForm
   object ReplaceButton: TButton
     Position.X = 4.000000000000000000
     Position.Y = 194.000000000000000000
-    Size.Width = 124.000000000000000000
-    Size.Height = 26.000000000000000000
+    Size.Width = 144.000000000000000000
+    Size.Height = 30.000000000000000000
     Size.PlatformDefault = False
     Text = 'Replace'
     ModalResult = 1
     Default = True
   end
   object ReplaceAllButton: TButton
-    Position.X = 132.000000000000000000
+    Position.X = 152.000000000000000000
     Position.Y = 194.000000000000000000
-    Size.Width = 176.000000000000000000
-    Size.Height = 26.000000000000000000
+    Size.Width = 154.000000000000000000
+    Size.Height = 30.000000000000000000
     Size.PlatformDefault = False
     Text = 'Replace all'
   end
   object SkipButton: TButton
-    Position.X = 312.000000000000000000
+    Position.X = 310.000000000000000000
     Position.Y = 194.000000000000000000
-    Size.Width = 138.000000000000000000
-    Size.Height = 26.000000000000000000
+    Size.Width = 140.000000000000000000
+    Size.Height = 30.000000000000000000
     Size.PlatformDefault = False
     Text = 'Skip'
     ModalResult = 7
   end
   object CancelButton: TButton
     Position.X = 4.000000000000000000
-    Position.Y = 223.000000000000000000
-    Size.Width = 124.000000000000000000
-    Size.Height = 26.000000000000000000
+    Position.Y = 228.000000000000000000
+    Size.Width = 144.000000000000000000
+    Size.Height = 40.000000000000000000
     Size.PlatformDefault = False
     Text = 'Cancel'
     ModalResult = 2
     Cancel = True
   end
   object ReplaceOlderButton: TButton
-    Position.X = 132.000000000000000000
-    Position.Y = 223.000000000000000000
-    Size.Width = 176.000000000000000000
-    Size.Height = 26.000000000000000000
+    Position.X = 152.000000000000000000
+    Position.Y = 228.000000000000000000
+    Size.Width = 154.000000000000000000
+    Size.Height = 40.000000000000000000
     Size.PlatformDefault = False
     Text = 'Replace older'
     ModalResult = 6
   end
   object SkipAllButton: TButton
-    Position.X = 312.000000000000000000
-    Position.Y = 223.000000000000000000
-    Size.Width = 138.000000000000000000
-    Size.Height = 26.000000000000000000
+    Position.X = 310.000000000000000000
+    Position.Y = 228.000000000000000000
+    Size.Width = 140.000000000000000000
+    Size.Height = 40.000000000000000000
     Size.PlatformDefault = False
     Text = 'Skip all'
   end
   object RenamePromptButton: TButton
     Position.X = 4.000000000000000000
-    Position.Y = 252.000000000000000000
-    Size.Width = 124.000000000000000000
-    Size.Height = 26.000000000000000000
+    Position.Y = 272.000000000000000000
+    Size.Width = 144.000000000000000000
+    Size.Height = 40.000000000000000000
     Size.PlatformDefault = False
     Text = 'Rename'
   end
   object AppendButton: TButton
-    Position.X = 132.000000000000000000
-    Position.Y = 252.000000000000000000
-    Size.Width = 176.000000000000000000
-    Size.Height = 26.000000000000000000
+    Position.X = 152.000000000000000000
+    Position.Y = 272.000000000000000000
+    Size.Width = 154.000000000000000000
+    Size.Height = 40.000000000000000000
     Size.PlatformDefault = False
     Text = 'Append'
   end
   object MoreButton: TButton
-    Position.X = 312.000000000000000000
-    Position.Y = 252.000000000000000000
-    Size.Width = 138.000000000000000000
-    Size.Height = 26.000000000000000000
+    Position.X = 310.000000000000000000
+    Position.Y = 272.000000000000000000
+    Size.Width = 140.000000000000000000
+    Size.Height = 40.000000000000000000
     Size.PlatformDefault = False
     Text = 'More >>'
   end
   object SuffixButton: TButton
     Position.X = 4.000000000000000000
-    Position.Y = 281.000000000000000000
+    Position.Y = 316.000000000000000000
     Size.Width = 446.000000000000000000
-    Size.Height = 26.000000000000000000
+    Size.Height = 30.000000000000000000
     Size.PlatformDefault = False
     Text = 'Numeric suffix'
   end
   object MoreLabel: TLabel
     Position.X = 8.000000000000000000
-    Position.Y = 316.000000000000000000
+    Position.Y = 350.000000000000000000
     Size.Width = 438.000000000000000000
-    Size.Height = 40.000000000000000000
+    Size.Height = 36.000000000000000000
     Size.PlatformDefault = False
     TextSettings.WordWrap = True
     Text = ''
@@ -221,7 +221,7 @@ object FileConflictForm: TFileConflictForm
   end
   object RenameRow: TLayout
     Position.X = 8.000000000000000000
-    Position.Y = 316.000000000000000000
+    Position.Y = 350.000000000000000000
     Size.Width = 438.000000000000000000
     Size.Height = 26.000000000000000000
     Size.PlatformDefault = False
@@ -253,7 +253,7 @@ object FileConflictForm: TFileConflictForm
   end
   object RenameErrorLabel: TLabel
     Position.X = 8.000000000000000000
-    Position.Y = 344.000000000000000000
+    Position.Y = 378.000000000000000000
     Size.Width = 438.000000000000000000
     Size.Height = 16.000000000000000000
     Size.PlatformDefault = False

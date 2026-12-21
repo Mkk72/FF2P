@@ -8,7 +8,6 @@ uses
   FMX.Edit, FMX.Graphics, FMX.Objects,
   FF2P.Fmx.AppFonts,
   FF2P.Presentation.Language,
-  FF2P.Presentation.Fonts,
   FF2P.Presentation.TransferConflicts;
 
 type
@@ -132,8 +131,53 @@ begin
   end;
 end;
 
-procedure TFileConflictForm.FormShown(Sender: TObject);
+procedure WrapButtonCaption(ABox: TButton);
+var
+  I, MaxChars, BreakAt: Integer;
+  S: string;
 begin
+  if not Assigned(ABox) then
+    Exit;
+  S := ABox.Text;
+  if (S = '') or (Pos(sLineBreak, S) > 0) or (Pos(' ', S) = 0) then
+    Exit;
+  MaxChars := (Round(ABox.Width) - 12) div 9;
+  if (MaxChars <= 0) or (Length(S) <= MaxChars) then
+    Exit;
+  BreakAt := 0;
+  if MaxChars > Length(S) then
+    MaxChars := Length(S);
+  for I := 1 to MaxChars do
+    if S[I] = ' ' then
+      BreakAt := I;
+  if BreakAt > 1 then
+    ABox.Text := Copy(S, 1, BreakAt - 1) + sLineBreak +
+      Copy(S, BreakAt + 1, Length(S) - BreakAt);
+end;
+
+procedure TFileConflictForm.FormShown(Sender: TObject);
+var
+  I: Integer;
+  Buttons: array[0..9] of TButton;
+  TextObj: TText;
+begin
+  Buttons[0] := ReplaceButton;
+  Buttons[1] := ReplaceAllButton;
+  Buttons[2] := SkipButton;
+  Buttons[3] := CancelButton;
+  Buttons[4] := ReplaceOlderButton;
+  Buttons[5] := SkipAllButton;
+  Buttons[6] := RenamePromptButton;
+  Buttons[7] := AppendButton;
+  Buttons[8] := MoreButton;
+  Buttons[9] := SuffixButton;
+  for I := Low(Buttons) to High(Buttons) do
+  begin
+    Buttons[I].ApplyStyleLookup;
+    if Buttons[I].FindStyleResource<TText>('text', TextObj) then
+      TextObj.TextSettings.WordWrap := True;
+    WrapButtonCaption(Buttons[I]);
+  end;
   Invalidate;
 end;
 
@@ -293,7 +337,6 @@ function TFileConflictPrompt.Resolve(const AConflict: TTransferConflict): TConfl
 var
   Dialog: TFileConflictForm;
   SourceName: string;
-  CompactFont: TFontSpec;
 begin
   Result.Action := caCancel;
   Result.ApplyToAll := False;
@@ -306,8 +349,8 @@ begin
   FRenameName := '';
   FApplyAll := False;
   FMoreExpanded := False;
-  FNormalHeight := 310;
-  FExpandedHeight := 364;
+  FNormalHeight := 350;
+  FExpandedHeight := 398;
   FConflict := AConflict;
   Dialog := TFileConflictForm.Create(FOwner);
   try
@@ -353,18 +396,25 @@ begin
     Dialog.ReplaceOlderButton.Enabled := Dialog.ReplaceButton.Enabled;
     Dialog.AppendButton.Enabled := False;
     ApplyDialogFont(Dialog);
-    CompactFont := GetCurrentUiFonts.Dialog;
-    CompactFont.Size := 10;
-    ApplyFontToControlTree(Dialog, CompactFont, False);
     Dialog.ClientWidth := 454;
-    Dialog.ClientHeight := 310;
-    FNormalHeight := 310;
-    FExpandedHeight := 364;
+    Dialog.ClientHeight := 350;
+    FNormalHeight := 350;
+    FExpandedHeight := 398;
+    Dialog.ReplaceButton.TextSettings.WordWrap := True;
+    Dialog.ReplaceAllButton.TextSettings.WordWrap := True;
+    Dialog.SkipButton.TextSettings.WordWrap := True;
+    Dialog.CancelButton.TextSettings.WordWrap := True;
+    Dialog.ReplaceOlderButton.TextSettings.WordWrap := True;
+    Dialog.SkipAllButton.TextSettings.WordWrap := True;
+    Dialog.RenamePromptButton.TextSettings.WordWrap := True;
+    Dialog.AppendButton.TextSettings.WordWrap := True;
+    Dialog.MoreButton.TextSettings.WordWrap := True;
+    Dialog.SuffixButton.TextSettings.WordWrap := True;
     Dialog.ReplaceTitle.TextSettings.Font.Style := [TFontStyle.fsBold];
     Dialog.SourceTitle.TextSettings.Font.Style := [TFontStyle.fsBold];
     Dialog.ArrowLabel.Text := #$25B2;
     Dialog.ArrowLabel.TextSettings.FontColor := $FFF57C00;
-    Dialog.ArrowLabel.TextSettings.Font.Size := 13;
+    Dialog.ArrowLabel.TextSettings.Font.Size := 14;
     Dialog.ArrowLabel.TextSettings.HorzAlign := TTextAlign.Center;
     Dialog.RenameRow.Visible := False;
     Dialog.RenameErrorLabel.Visible := False;
