@@ -4953,6 +4953,9 @@ begin
     Format('the command line is below the panels and above the bottom command bar (panels %g, line %g..%g, bar %g)',
       [AForm.WorkspaceArea.AbsoluteRect.Bottom, AForm.CommandLineArea.AbsoluteRect.Top,
        AForm.CommandLineArea.AbsoluteRect.Bottom, AForm.CommandBarArea.AbsoluteRect.Top]));
+  Check((AForm.FindComponent('MenuCommandConsole') is TMenuItem) and
+    AForm.CommandLineLabel.HitTest and Assigned(AForm.CommandLineLabel.OnClick),
+    'the command line exposes the switch-to-PowerShell controls');
   Panel.Select(1);
   AForm.CommandLineEdit.Text := '';
   Press(vkReturn, [ssCtrl]);
@@ -5000,7 +5003,7 @@ begin
     'the first Escape keeps the command line draft');
   Press(vkEscape, []);
   Check(AForm.CommandLineEdit.Text = '', 'a double Escape clears the command line draft');
-  WriteSmokeLine('Command Line FMX Tests Found: 13; Passed: 13');
+  WriteSmokeLine('Command Line FMX Tests Found: 14; Passed: 14');
 end;
 
 procedure RunSelectionFmxSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;

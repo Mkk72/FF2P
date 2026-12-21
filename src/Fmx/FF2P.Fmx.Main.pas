@@ -86,7 +86,10 @@ type
   private
     FCommandBar: TCommandBarFrame;
     FCommandLine: TCommandLinePresenter;
-  FCommandLineEscapeTick: Cardinal;
+    FCommandLineEscapeTick: Cardinal;
+    FShowCommandConsole: TProc;
+    FCommandRefreshTimer: TTimer;
+    FCommandRefreshTicks: Integer;
     FHost: TFrameHost;
     FPresenter: TWorkspacePresenter;
     FSessionStore: IWorkspaceSessionStore;
@@ -157,7 +160,9 @@ type
     function ArchiveSelectionNames(APanel: TFilePanelPresenter; out ABaseDir: string): TArray<string>;
     function EnsureArchiveEngine: IArchiveEngine;
     function HandleCommandLineKey(AKey: Word; AShift: TShiftState): Boolean;
-  function HandleCommandLineEscape(AKey: Word): Boolean;
+    function HandleCommandLineEscape(AKey: Word): Boolean;
+    procedure CommandConsoleClick(Sender: TObject);
+    procedure CommandRefreshTimerTick(Sender: TObject);
     function ActiveFilePanel: TFilePanelPresenter;
     procedure RunMenuAction(AAction: NativeInt);
     procedure RunMenuShortcut(const AShortcut: string);
@@ -179,7 +184,8 @@ type
     destructor Destroy; override;
     procedure KeyDown(var Key: Word; var KeyChar: WideChar; Shift: TShiftState); override;
     procedure Configure(AHost: TFrameHost; const ASource: ISkinSource);
-    procedure ConfigureCommandLine(const AHistory: ICommandLineHistory; const ALauncher: TCommandLauncher);
+    procedure ConfigureCommandLine(const AHistory: ICommandLineHistory;
+      const ALauncher: TCommandLauncher; const AShowConsole: TProc = nil);
     procedure ConfigureMenuPaths(const ASkinDirectory, ASettingsDirectory: string);
     procedure ShowCommandDraft(const AText: string);
     procedure ShowCommandHistory(const AValues: TArray<string>);
@@ -792,11 +798,50 @@ begin
 end;
 
 procedure TWorkspaceForm.ConfigureCommandLine(const AHistory: ICommandLineHistory;
-  const ALauncher: TCommandLauncher);
+  const ALauncher: TCommandLauncher; const AShowConsole: TProc);
 begin
   FreeAndNil(FCommandLine);
   FCommandLine := TCommandLinePresenter.Create(Self, AHistory, ALauncher);
   FCommandLine.LoadHistory;
+  FShowCommandConsole := AShowConsole;
+  if Assigned(CommandLineLabel) then
+  begin
+    CommandLineLabel.HitTest := True;
+    CommandLineLabel.Cursor := crHandPoint;
+    CommandLineLabel.OnClick := CommandConsoleClick;
+  end;
+  if not Assigned(FCommandRefreshTimer) then
+  begin
+    FCommandRefreshTimer := TTimer.Create(Self);
+    FCommandRefreshTimer.Interval := 400;
+    FCommandRefreshTimer.Enabled := False;
+    FCommandRefreshTimer.OnTimer := CommandRefreshTimerTick;
+  end;
+end;
+
+procedure TWorkspaceForm.CommandConsoleClick(Sender: TObject);
+begin
+  if Assigned(FShowCommandConsole) then
+    FShowCommandConsole();
+end;
+
+procedure TWorkspaceForm.CommandRefreshTimerTick(Sender: TObject);
+var
+  Frame: TFilePanelFrame;
+  Panel: TFilePanelPresenter;
+begin
+  if FCommandRefreshTicks > 0 then
+    Dec(FCommandRefreshTicks);
+  if FCommandRefreshTicks <= 0 then
+    FCommandRefreshTimer.Enabled := False;
+  if not Assigned(FHost) then
+    Exit;
+  Frame := FHost.ActiveFileFrame;
+  if not Assigned(Frame) then
+    Exit;
+  Panel := FHost.FilePanelForList(Frame.DetailGrid);
+  if Assigned(Panel) then
+    Panel.Refresh;
 end;
 
 function TWorkspaceForm.HandleCommandLineEscape(AKey: Word): Boolean;
@@ -883,6 +928,12 @@ begin
     not CommandLineEdit.DroppedDown then
   begin
     FCommandLine.Submit(CommandLineEdit.Text, FHost.DirectoryPath('active'));
+    if Assigned(FShowCommandConsole) and Assigned(FCommandRefreshTimer) then
+    begin
+      FCommandRefreshTicks := 8;
+      FCommandRefreshTimer.Enabled := False;
+      FCommandRefreshTimer.Enabled := True;
+    end;
     Exit(True);
   end;
   if (AShift <> [ssCtrl]) or ((AKey <> Ord('P')) and (AKey <> vkReturn)) then
@@ -2563,6 +2614,12 @@ begin
           29: HandleCommandLineKey(vkReturn, [ssCtrl]);
           30: HandleCommandLineKey(vkReturn, []);
         end;
+        Exit;
+      end;
+    31:
+      begin
+        if Assigned(FShowCommandConsole) then
+          FShowCommandConsole();
         Exit;
       end;
   end;

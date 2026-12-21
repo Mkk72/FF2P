@@ -3,8 +3,10 @@ unit FF2P.Windows.ExternalPrograms;
 interface
 
 uses
+  Winapi.Windows,
   FF2P.Core.FilePorts,
   FF2P.Core.Operations,
+  FF2P.Presentation.CommandLine,
   FF2P.Presentation.ExternalPrograms;
 
 type
@@ -16,7 +18,23 @@ type
     function Launch(const AExecutable: string; const AFile: TFileLocation): TOperationOutcome;
   end;
 
-function LaunchPowerShellCommand(const AExecutable, ACommand, ADirectory: string): TOperationOutcome;
+  TPowerShellConsole = class(TInterfacedObject, IShellConsole)
+  private
+    FExecutable: string;
+    FProcess: THandle;
+    FProcessId: DWORD;
+    FWindow: HWND;
+    function ProcessAlive: Boolean;
+    function EnsureStarted: Boolean;
+    function InjectText(const AText: string): Boolean;
+  public
+    constructor Create(const AExecutable: string);
+    destructor Destroy; override;
+    function Send(const ACommand, ADirectory: string): TOperationOutcome;
+    procedure SyncDirectory(const ADirectory: string);
+    function ShowWindow: Boolean;
+  end;
+
 function SelectExistingExecutable(const AConfigured: string;
   const ACandidates: TArray<string>): string;
 function ResolvePowerShellExecutable(const AConfigured: string): string;
@@ -25,36 +43,190 @@ implementation
 
 uses
   System.IOUtils,
-  System.NetEncoding,
   System.SysUtils,
-  Winapi.Windows,
   FF2P.Windows.Paths;
 
-function LaunchPowerShellCommand(const AExecutable, ACommand, ADirectory: string): TOperationOutcome;
-var
-  Arguments, Encoded, Executable: string;
-  Startup: TStartupInfoW;
-  Process: TProcessInformation;
+type
+  TShellKeyEvent = record
+    KeyDown: BOOL;
+    RepeatCount: Word;
+    VirtualKeyCode: Word;
+    VirtualScanCode: Word;
+    UnicodeChar: WideChar;
+    ControlKeyState: DWORD;
+  end;
+
+  TShellInputRecord = record
+    EventType: Word;
+    Reserved: Word;
+    KeyEvent: TShellKeyEvent;
+  end;
+
+function WriteShellConsoleInput(h: THandle; const ARecords: TShellInputRecord;
+  ACount: DWORD; out AWritten: DWORD): BOOL; stdcall;
+  external 'kernel32.dll' name 'WriteConsoleInputW';
+
+function QuotePowerShellLiteral(const AValue: string): string;
 begin
-  Executable := ResolvePowerShellExecutable(AExecutable);
-  if (Executable = '') or not TPath.IsPathRooted(Executable) or
-    not TFile.Exists(Executable) then
-    Exit(TOperationOutcome.Create(osFailed,
-      'PowerShell 7 executable not found: ' + Executable));
-  if not TDirectory.Exists(ADirectory) then
-    Exit(TOperationOutcome.Create(osFailed, 'Open a folder before running a command'));
-  Encoded := TNetEncoding.Base64.EncodeBytesToString(TEncoding.Unicode.GetBytes(ACommand));
-  Arguments := '"' + Executable + '" -NoLogo -NoExit -EncodedCommand ' +
-    Encoded.Replace(#13, '').Replace(#10, '');
+  Result := '''' + StringReplace(AValue, '''', '''''', [rfReplaceAll]) + '''';
+end;
+
+function TPowerShellConsole.ProcessAlive: Boolean;
+var
+  Code: DWORD;
+begin
+  Result := False;
+  if (FProcess = 0) or (FProcess = INVALID_HANDLE_VALUE) then
+    Exit;
+  if GetExitCodeProcess(FProcess, Code) and (Code = STILL_ACTIVE) then
+    Result := True;
+end;
+
+constructor TPowerShellConsole.Create(const AExecutable: string);
+begin
+  inherited Create;
+  FExecutable := AExecutable;
+  FProcess := 0;
+  FProcessId := 0;
+  FWindow := 0;
+end;
+
+destructor TPowerShellConsole.Destroy;
+begin
+  if FProcess <> 0 then
+  begin
+    TerminateProcess(FProcess, 0);
+    WaitForSingleObject(FProcess, 500);
+    CloseHandle(FProcess);
+    FProcess := 0;
+  end;
+  inherited Destroy;
+end;
+
+function TPowerShellConsole.EnsureStarted: Boolean;
+var
+  Arguments: string;
+  Startup: TStartupInfo;
+  ProcessInfo: TProcessInformation;
+begin
+  if ProcessAlive then
+    Exit(True);
+  if FProcess <> 0 then
+  begin
+    CloseHandle(FProcess);
+    FProcess := 0;
+    FProcessId := 0;
+    FWindow := 0;
+  end;
+  if (FExecutable = '') or not TFile.Exists(FExecutable) then
+    Exit(False);
+  Arguments := '"' + FExecutable + '" -NoLogo -NoExit';
   UniqueString(Arguments);
-  Startup := Default(TStartupInfoW);
+  Startup := Default(TStartupInfo);
   Startup.cb := SizeOf(Startup);
-  if not CreateProcessW(PWideChar(Executable), PWideChar(Arguments), nil, nil, False,
-    CREATE_NEW_CONSOLE, nil, PWideChar(ADirectory), Startup, Process) then
-    Exit(TOperationOutcome.Create(osFailed, SysErrorMessage(GetLastError)));
-  CloseHandle(Process.hThread);
-  CloseHandle(Process.hProcess);
+  Startup.dwFlags := STARTF_USESHOWWINDOW;
+  Startup.wShowWindow := SW_SHOWMINNOACTIVE;
+  if not CreateProcessW(PWideChar(FExecutable), PWideChar(Arguments), nil, nil,
+    False, CREATE_NEW_CONSOLE, nil, nil, Startup, ProcessInfo) then
+    Exit(False);
+  FProcess := ProcessInfo.hProcess;
+  FProcessId := ProcessInfo.dwProcessId;
+  CloseHandle(ProcessInfo.hThread);
+  Sleep(350);
+  Result := ProcessAlive;
+end;
+
+function TPowerShellConsole.InjectText(const AText: string): Boolean;
+var
+  Index, Count: Integer;
+  Input: THandle;
+  Records: TArray<TShellInputRecord>;
+  Written: DWORD;
+  Down, Up: TShellInputRecord;
+begin
+  Result := False;
+  FreeConsole;
+  if not AttachConsole(FProcessId) then
+    Exit(False);
+  try
+    Input := CreateFileW(PWideChar('CONIN$'), GENERIC_READ or GENERIC_WRITE,
+      FILE_SHARE_READ or FILE_SHARE_WRITE, nil, OPEN_EXISTING, 0, 0);
+    if Input = INVALID_HANDLE_VALUE then
+      Exit;
+    try
+      Count := Length(AText) * 2;
+      SetLength(Records, Count);
+      for Index := 1 to Length(AText) do
+      begin
+        Down := Default(TShellInputRecord);
+        Down.EventType := 1;
+        Down.KeyEvent.KeyDown := True;
+        Down.KeyEvent.RepeatCount := 1;
+        if AText[Index] = #13 then
+          Down.KeyEvent.VirtualKeyCode := VK_RETURN;
+        Down.KeyEvent.UnicodeChar := AText[Index];
+        Records[(Index - 1) * 2] := Down;
+        Up := Down;
+        Up.KeyEvent.KeyDown := False;
+        Records[(Index - 1) * 2 + 1] := Up;
+      end;
+      Result := WriteShellConsoleInput(Input, Records[0], Count, Written);
+      if Result then
+        FWindow := GetConsoleWindow;
+    finally
+      CloseHandle(Input);
+    end;
+  finally
+    FreeConsole;
+  end;
+end;
+
+function TPowerShellConsole.Send(const ACommand, ADirectory: string): TOperationOutcome;
+var
+  Command: string;
+begin
+  if not EnsureStarted then
+    Exit(TOperationOutcome.Create(osFailed, 'PowerShell 7 could not be started'));
+  Command := ACommand.Replace(#13, ' ').Replace(#10, ' ');
+  if not InjectText('Set-Location -LiteralPath ' + QuotePowerShellLiteral(ADirectory) +
+    #13 + Command + #13) then
+    Exit(TOperationOutcome.Create(osFailed, 'PowerShell console is not available'));
   Result := TOperationOutcome.Create(osSucceeded);
+end;
+
+procedure TPowerShellConsole.SyncDirectory(const ADirectory: string);
+begin
+  if ProcessAlive then
+    InjectText('Set-Location -LiteralPath ' + QuotePowerShellLiteral(ADirectory) + #13);
+end;
+
+function TPowerShellConsole.ShowWindow: Boolean;
+var
+  Window: HWND;
+begin
+  if not EnsureStarted then
+    Exit(False);
+  Window := FWindow;
+  if (Window = 0) or not IsWindow(Window) then
+  begin
+    FreeConsole;
+    if AttachConsole(FProcessId) then
+    begin
+      Window := GetConsoleWindow;
+      FreeConsole;
+    end
+    else
+      Window := 0;
+    FWindow := Window;
+  end;
+  if Window = 0 then
+    Exit(False);
+  if IsIconic(Window) then
+    Winapi.Windows.ShowWindow(Window, SW_RESTORE)
+  else
+    Winapi.Windows.ShowWindow(Window, SW_SHOW);
+  SetForegroundWindow(Window);
+  Result := True;
 end;
 
 function SelectExistingExecutable(const AConfigured: string;

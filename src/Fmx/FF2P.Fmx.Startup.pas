@@ -113,6 +113,55 @@ procedure RunApplication;
 
 implementation
 
+type
+  TFmxPanelCommandTarget = class(TInterfacedObject, IPanelCommandTarget)
+  private
+    FHost: TFrameHost;
+  public
+    constructor Create(AHost: TFrameHost);
+    function NavigateActive(const APath: string): Boolean;
+    procedure RefreshActive;
+  end;
+
+constructor TFmxPanelCommandTarget.Create(AHost: TFrameHost);
+begin
+  inherited Create;
+  FHost := AHost;
+end;
+
+function TFmxPanelCommandTarget.NavigateActive(const APath: string): Boolean;
+var
+  Frame: TFilePanelFrame;
+  Panel: TFilePanelPresenter;
+begin
+  Result := False;
+  if not Assigned(FHost) then
+    Exit;
+  Frame := FHost.ActiveFileFrame;
+  if not Assigned(Frame) then
+    Exit;
+  Panel := FHost.FilePanelForList(Frame.DetailGrid);
+  if not Assigned(Panel) then
+    Exit;
+  Panel.Navigate(APath);
+  Result := True;
+end;
+
+procedure TFmxPanelCommandTarget.RefreshActive;
+var
+  Frame: TFilePanelFrame;
+  Panel: TFilePanelPresenter;
+begin
+  if not Assigned(FHost) then
+    Exit;
+  Frame := FHost.ActiveFileFrame;
+  if not Assigned(Frame) then
+    Exit;
+  Panel := FHost.FilePanelForList(Frame.DetailGrid);
+  if Assigned(Panel) then
+    Panel.Refresh;
+end;
+
 procedure RegisterFactories(AHost: TFrameHost; const AActivity: IPanelActivity;
   const ABookmarks: IBookmarks; const ANavigate, ANavigateDrive: TBookmarkNavigation;
   const AViewStore: IFileViewStore; const AActions: IActionDispatcher;
@@ -777,6 +826,10 @@ var
   SystemContextMenu: ISystemContextMenu;
   Existing: HWND;
   CommandShell, SmokeCommand, SmokeCommandDirectory: string;
+  CommandConsole: TPowerShellConsole;
+  CommandTarget: IPanelCommandTarget;
+  CommandExecutor: TPanelCommandExecutor;
+  ShowCommandConsole: TProc;
 begin
   if not ASmoke then
   begin
@@ -1013,13 +1066,24 @@ begin
   begin
     CommandShell := ResolvePowerShellExecutable(
       LoadCommandShell(SettingsName));
+    CommandConsole := TPowerShellConsole.Create(CommandShell);
+    CommandTarget := TFmxPanelCommandTarget.Create(Host);
+    CommandExecutor := TPanelCommandExecutor.Create(CommandTarget, CommandConsole);
     CommandLauncher :=
       function(const ACommand, ADirectory: string): TOperationOutcome
       begin
-        Result := LaunchPowerShellCommand(CommandShell, ACommand, ADirectory);
+        Result := CommandExecutor.Execute(ACommand, ADirectory);
       end;
   end;
-  WorkspaceForm.ConfigureCommandLine(TCommandLineHistoryIni.Create(SettingsName), CommandLauncher);
+  ShowCommandConsole := nil;
+  if Assigned(CommandExecutor) then
+    ShowCommandConsole :=
+      procedure
+      begin
+        CommandExecutor.ShowShellWindow;
+      end;
+  WorkspaceForm.ConfigureCommandLine(TCommandLineHistoryIni.Create(SettingsName),
+    CommandLauncher, ShowCommandConsole);
   SkinDirectory := TPath.Combine(ExtractFilePath(ParamStr(0)), 'skins');
   WorkspaceForm.ConfigureMenuPaths(SkinDirectory, ExtractFileDir(SettingsName));
   WorkspaceForm.SetWorkspaceBars(LoadWorkspaceBars(SettingsName));
@@ -1066,6 +1130,9 @@ begin
   WorkspaceForm.SetUiFontSettingsThemes(UiFontsLight, UiFontsDark,
     Appearance.DarkTheme);
   Application.Run;
+  FreeAndNil(CommandExecutor);
+  CommandTarget := nil;
+  FreeAndNil(CommandConsole);
 end;
 
 procedure RunApplication;

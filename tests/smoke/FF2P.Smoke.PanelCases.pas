@@ -46,6 +46,7 @@ uses
   FF2P.Core.Operations,
   FF2P.Presentation.Workspace,
   FF2P.Presentation.Language,
+  FF2P.Presentation.CommandLine,
   FF2P.Presentation.Settings,
   FF2P.Presentation.Fonts,
   FF2P.Presentation.KeyBindings,
@@ -67,6 +68,27 @@ type
   public
     Widths: TFileColumnWidths;
     procedure ShowColumnWidth(AColumn: TFileColumn; AWidth: Integer);
+  end;
+
+  TTestPanelCommandTarget = class(TInterfacedObject, IPanelCommandTarget)
+  public
+    Navigated: TArray<string>;
+    Refreshes: Integer;
+    AllowNavigate: Boolean;
+    function NavigateActive(const APath: string): Boolean;
+    procedure RefreshActive;
+  end;
+
+  TTestShellConsole = class(TInterfacedObject, IShellConsole)
+  public
+    Commands: TArray<string>;
+    Directories: TArray<string>;
+    SyncedDirectories: TArray<string>;
+    ShowCalls: Integer;
+    FailSend: Boolean;
+    function Send(const ACommand, ADirectory: string): TOperationOutcome;
+    procedure SyncDirectory(const ADirectory: string);
+    function ShowWindow: Boolean;
   end;
 
   TTestMovePort = class(TInterfacedObject, IFileMove)
@@ -2861,6 +2883,38 @@ begin
   Widths[AColumn] := AWidth;
 end;
 
+function TTestPanelCommandTarget.NavigateActive(const APath: string): Boolean;
+begin
+  Navigated := Navigated + [APath];
+  Result := AllowNavigate;
+end;
+
+procedure TTestPanelCommandTarget.RefreshActive;
+begin
+  Inc(Refreshes);
+end;
+
+function TTestShellConsole.Send(const ACommand, ADirectory: string): TOperationOutcome;
+begin
+  Commands := Commands + [ACommand];
+  Directories := Directories + [ADirectory];
+  if FailSend then
+    Result := TOperationOutcome.Create(osFailed, 'console unavailable')
+  else
+    Result := TOperationOutcome.Create(osSucceeded);
+end;
+
+procedure TTestShellConsole.SyncDirectory(const ADirectory: string);
+begin
+  SyncedDirectories := SyncedDirectories + [ADirectory];
+end;
+
+function TTestShellConsole.ShowWindow: Boolean;
+begin
+  Inc(ShowCalls);
+  Result := True;
+end;
+
 function TTestMovePort.Move(const ASources: TArray<TFileLocation>;
   const ADestination: TFileLocation;
   const AContext: TOperationContext): TOperationOutcome;
@@ -3599,6 +3653,79 @@ begin
   Writeln('File Compare Tests Found: 3; Passed: 3');
 end;
 
+procedure CheckPanelCommandRouting;
+var
+  Root, Sub, Created: string;
+  Target: TTestPanelCommandTarget;
+  Shell: TTestShellConsole;
+  Executor: TPanelCommandExecutor;
+  Outcome: TOperationOutcome;
+begin
+  Root := CreateSmokeRoot('ShellCommands');
+  try
+    Sub := TPath.Combine(Root, 'Sub Folder');
+    TDirectory.CreateDirectory(Sub);
+    Target := TTestPanelCommandTarget.Create;
+    Target.AllowNavigate := True;
+    Shell := TTestShellConsole.Create;
+    Executor := TPanelCommandExecutor.Create(Target, Shell);
+    try
+      Outcome := Executor.Execute('cd "Sub Folder"', Root);
+      Check((Outcome.Status = osSucceeded) and (Length(Target.Navigated) = 1) and
+        SameText(ExcludeTrailingPathDelimiter(Target.Navigated[0]), Sub) and
+        (Length(Shell.SyncedDirectories) = 1) and
+        SameText(ExcludeTrailingPathDelimiter(Shell.SyncedDirectories[0]), Sub),
+        'cd navigates the active panel and syncs the PowerShell directory');
+      Check(Target.Refreshes = 1, 'cd refreshes the active panel');
+      Outcome := Executor.Execute('cd ..', Sub);
+      Check((Outcome.Status = osSucceeded) and (Length(Target.Navigated) = 2) and
+        SameText(ExcludeTrailingPathDelimiter(Target.Navigated[1]), Root),
+        'cd resolves parent paths relative to the active panel');
+      Outcome := Executor.Execute('cd missing', Root);
+      Check((Outcome.Status = osFailed) and (Length(Target.Navigated) = 2) and
+        (Length(Shell.Commands) = 0),
+        'cd rejects a missing folder without sending a shell command');
+      Outcome := Executor.Execute('mkdir "Created Folder" second', Root);
+      Created := TPath.Combine(Root, 'Created Folder');
+      Check((Outcome.Status = osSucceeded) and TDirectory.Exists(Created) and
+        TDirectory.Exists(TPath.Combine(Root, 'second')),
+        'mkdir creates each folder in the active panel directory');
+      Check(Target.Refreshes = 3, 'mkdir refreshes the active panel');
+      Outcome := Executor.Execute('mkdir', Root);
+      Check((Outcome.Status = osFailed) and (Target.Refreshes = 3),
+        'mkdir without a name fails without touching the panel');
+      Outcome := Executor.Execute('copy "Created Folder" copied', Root);
+      Check((Outcome.Status = osSucceeded) and (Length(Shell.Commands) = 1) and
+        (Shell.Commands[0] = 'copy "Created Folder" copied') and
+        SameText(Shell.Directories[0], Root) and (Target.Refreshes = 4),
+        'copy runs in the active panel directory and refreshes the panel');
+      Outcome := Executor.Execute('move copied moved', Root);
+      Check((Outcome.Status = osSucceeded) and (Length(Shell.Commands) = 2) and
+        (Shell.Commands[1] = 'move copied moved') and (Target.Refreshes = 5),
+        'move runs in the active panel directory and refreshes the panel');
+      Outcome := Executor.Execute('Get-Location', Root);
+      Check((Outcome.Status = osSucceeded) and (Length(Shell.Commands) = 3) and
+        (Outcome.MessageText = 'PowerShell: Get-Location'),
+        'other commands are forwarded to PowerShell unchanged');
+      Target.AllowNavigate := False;
+      Outcome := Executor.Execute('cd "Sub Folder"', Root);
+      Check(Outcome.Status = osFailed, 'a rejected panel navigation reports failure');
+      Check(Executor.ShowShellWindow and (Shell.ShowCalls = 1),
+        'the command executor switches to the PowerShell window');
+      Shell.FailSend := True;
+      Outcome := Executor.Execute('Get-Item', Root);
+      Check((Outcome.Status = osFailed) and (Target.Refreshes = 6),
+        'a failed shell handoff does not refresh the panel');
+    finally
+      Executor.Free;
+    end;
+    Writeln('Panel Command Tests Found: 13; Passed: 13');
+  finally
+    RemoveSmokeRoot(Root);
+  end;
+end;
+
+
 procedure RunViewSmoke;
 var
   Tabs: TFolderTabs;
@@ -3705,6 +3832,7 @@ begin
   CheckFileViewerCore;
   CheckDjVuViewer;
   CheckFileCompare;
+  CheckPanelCommandRouting;
   CheckMultiRename;
   CheckKeyBindings;
   CheckSettingsSchema;

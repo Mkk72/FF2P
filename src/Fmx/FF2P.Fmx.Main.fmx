@@ -660,6 +660,11 @@ object WorkspaceForm: TWorkspaceForm
         Tag = 30
         OnClick = WorkspaceMenuClick
       end
+      object MenuCommandConsole: TMenuItem
+        Text = 'Switch to PowerShell'
+        Tag = 31
+        OnClick = WorkspaceMenuClick
+      end
     end
   end
   object WorkArea: TLayout
