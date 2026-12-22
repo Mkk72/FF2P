@@ -1288,7 +1288,7 @@ begin
     Exit;
   Directory := FHost.DirectoryPath('active');
   if AKey = Ord('P') then
-    FCommandLine.InsertDirectory(CommandLineEdit.Text, Directory)
+    FCommandLine.InsertDirectory(Directory)
   else if FHost.TryCursorEntry('active', Entry) then
     FCommandLine.InsertEntry(CommandLineEdit.Text, Directory, Entry.Name, Entry.Location.Path);
   Result := True;

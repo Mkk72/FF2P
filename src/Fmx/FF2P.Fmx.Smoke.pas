@@ -5183,21 +5183,21 @@ begin
 
   AForm.CommandLineEdit.Text := 'Get-Item';
   Press(Ord('P'), [ssCtrl]);
-  Check(AForm.CommandLineEdit.Text = 'Get-Item ' + IncludeTrailingPathDelimiter(Root),
-    'Ctrl+P appends the clean current directory to the typed command');
+  Check(AForm.CommandLineEdit.Text = IncludeTrailingPathDelimiter(Root),
+    'Ctrl+P clears the typed draft and leaves only the clean current directory');
   Press(vkReturn, [ssCtrl]);
-  Expected := 'Get-Item ' + Path;
+  Expected := Path;
   Check(AForm.CommandLineEdit.Text = Expected,
-    'Ctrl+P followed by Ctrl+Enter composes a single full path with spaces and apostrophes');
+    'Ctrl+P followed by Ctrl+Enter replaces the directory with the full cursor path');
   Press(vkReturn, []);
-  Check((AReadCommand() = 'Get-Item ' + QuotedStr(Path)) and (AReadDirectory() = Root) and
+  Check((AReadCommand() = QuotedStr(Path)) and (AReadDirectory() = Root) and
     (AForm.CommandLineEdit.Text = ''),
     'Enter quotes paths with spaces on submit, runs the command and clears the draft');
 
   History := TCommandLineHistoryIni.Create(TPath.Combine(ASmokeRoot, 'ff2p.ini'));
   Values := History.Values;
-  Check((Length(Values) = 1) and (Values[0] = 'Get-Item ' + QuotedStr(Path)) and
-    (AForm.CommandLineEdit.Items.IndexOf('Get-Item ' + QuotedStr(Path)) >= 0),
+  Check((Length(Values) = 1) and (Values[0] = QuotedStr(Path)) and
+    (AForm.CommandLineEdit.Items.IndexOf(QuotedStr(Path)) >= 0),
     'the quoted command appears in the combo and survives reopening the INI');
   AForm.CommandHistoryClick(nil);
   Check(AForm.CommandLineEdit.DroppedDown, 'the command history arrow opens the combo');

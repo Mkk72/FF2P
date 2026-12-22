@@ -57,7 +57,7 @@ type
     constructor Create(const AView: ICommandLineView; const AHistory: ICommandLineHistory;
       const ALaunch: TCommandLauncher);
     procedure LoadHistory;
-    procedure InsertDirectory(const ADraft, ADirectory: string);
+    procedure InsertDirectory(const ADirectory: string);
     procedure InsertEntry(const ADraft, ADirectory, AName, APath: string);
     procedure Submit(const ADraft, ADirectory: string);
     property InsertedPath: string read FInsertedPath;
@@ -310,15 +310,14 @@ begin
   end;
 end;
 
-procedure TCommandLinePresenter.InsertDirectory(const ADraft, ADirectory: string);
+procedure TCommandLinePresenter.InsertDirectory(const ADirectory: string);
 begin
   if ADirectory = '' then
     Exit;
-  if (FDirectory = '') or (ADraft <> FDirectoryDraft) then
-    FBaseDraft := ADraft;
+  FBaseDraft := '';
   FDirectory := ADirectory;
   FInsertedPath := IncludeTrailingPathDelimiter(ADirectory);
-  FDirectoryDraft := AppendPath(FBaseDraft, FInsertedPath);
+  FDirectoryDraft := FInsertedPath;
   FView.ShowCommandDraft(FDirectoryDraft);
 end;
 
