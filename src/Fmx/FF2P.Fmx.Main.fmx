@@ -712,6 +712,32 @@ object WorkspaceForm: TWorkspaceForm
           Size.PlatformDefault = False
           Text = 'PowerShell'
         end
+        object CommandLineClearButton: TButton
+          Align = Left
+          Margins.Left = 1.000000000000000000
+          Margins.Top = 2.000000000000000000
+          Margins.Right = 1.000000000000000000
+          Margins.Bottom = 2.000000000000000000
+          Size.Width = 28.000000000000000000
+          Size.PlatformDefault = False
+          TabStop = False
+          ShowHint = True
+          Text = 'C'
+          OnClick = ClearCommandLineClick
+        end
+        object CommandLinePasteButton: TButton
+          Align = Left
+          Margins.Left = 1.000000000000000000
+          Margins.Top = 2.000000000000000000
+          Margins.Right = 3.000000000000000000
+          Margins.Bottom = 2.000000000000000000
+          Size.Width = 28.000000000000000000
+          Size.PlatformDefault = False
+          TabStop = False
+          ShowHint = True
+          Text = 'V'
+          OnClick = PasteCommandLineClick
+        end
         object CommandLineEdit: TComboEdit
           Align = Client
           DropDownKind = Custom

@@ -70,9 +70,13 @@ type
     CommandLineBackground: TRectangle;
     CommandLineDivider: TRectangle;
     CommandLineLabel: TLabel;
+    CommandLineClearButton: TButton;
+    CommandLinePasteButton: TButton;
     StatusLabel: TLabel;
     FileProgressTimer: TTimer;
     procedure CommandHistoryClick(Sender: TObject);
+    procedure ClearCommandLineClick(Sender: TObject);
+    procedure PasteCommandLineClick(Sender: TObject);
     procedure WorkspaceMenuClick(Sender: TObject);
     procedure ToggleHiddenFilesClick(Sender: TObject);
     procedure ToggleSystemFilesClick(Sender: TObject);
@@ -145,6 +149,7 @@ type
     FCommandBarHeight: Single;
     FShutdown: Boolean;
     procedure ApplyTheme;
+    procedure ApplyCommandLineButtonStyle;
     procedure UpdateMenuQuickBarLayout;
     procedure CreateBarToggles;
     procedure UpdateBarToggles;
@@ -265,6 +270,8 @@ implementation
 uses
   System.IOUtils,
   System.StrUtils,
+  FMX.Platform,
+  FMX.Clipboard,
   FMX.Platform.Win,
   Winapi.Windows,
   Winapi.Messages,
@@ -535,8 +542,35 @@ begin
   StatusLabel.TextSettings.Font.Size := Theme.FontSmall;
   StatusLabel.TextSettings.FontColor := Theme.TextSecondary;
   StatusLabel.TextSettings.VertAlign := TTextAlign.Center;
+  ApplyCommandLineButtonStyle;
   Visit(Self);
   UpdateBarToggles;
+end;
+
+procedure TWorkspaceForm.ApplyCommandLineButtonStyle;
+var
+  Theme: TAppTheme;
+begin
+  Theme := AppTheme;
+  if Assigned(CommandLineClearButton) then
+  begin
+    CommandLineClearButton.StyledSettings := CommandLineClearButton.StyledSettings -
+      [TStyledSetting.Size, TStyledSetting.Style, TStyledSetting.FontColor];
+    CommandLineClearButton.TextSettings.Font.Size := Theme.FontSmall;
+    CommandLineClearButton.TextSettings.Font.Style := [TFontStyle.fsBold];
+    CommandLineClearButton.TextSettings.FontColor := $FFE53935;
+  end;
+  if Assigned(CommandLinePasteButton) then
+  begin
+    CommandLinePasteButton.StyledSettings := CommandLinePasteButton.StyledSettings -
+      [TStyledSetting.Size, TStyledSetting.Style, TStyledSetting.FontColor];
+    CommandLinePasteButton.TextSettings.Font.Size := Theme.FontSmall;
+    CommandLinePasteButton.TextSettings.Font.Style := [TFontStyle.fsBold];
+    if AppThemeMode = atmDark then
+      CommandLinePasteButton.TextSettings.FontColor := Theme.TextPrimary
+    else
+      CommandLinePasteButton.TextSettings.FontColor := $FF000000;
+  end;
 end;
 
 const
@@ -1170,6 +1204,58 @@ begin
   end;
 end;
 
+procedure TWorkspaceForm.ClearCommandLineClick(Sender: TObject);
+begin
+  if CommandLineEdit.DroppedDown then
+    CommandLineEdit.CloseDropDown;
+  CommandLineEdit.Text := '';
+  CommandLineEdit.SelStart := 0;
+  CommandLineEdit.SelLength := 0;
+  FCommandLineEscapeTick := 0;
+  CommandLineEdit.SetFocus;
+end;
+
+procedure TWorkspaceForm.PasteCommandLineClick(Sender: TObject);
+var
+  Clipboard: IFMXExtendedClipboardService;
+  Text, Current: string;
+  Start, Selected: Integer;
+begin
+  if not TPlatformServices.Current.SupportsPlatformService(
+    IFMXExtendedClipboardService, Clipboard) then
+    Exit;
+  if not Clipboard.HasText then
+    Exit;
+  try
+    Text := Clipboard.GetText;
+  except
+    Exit;
+  end;
+  Text := StringReplace(Text, #13#10, ' ', [rfReplaceAll]);
+  Text := StringReplace(Text, #13, ' ', [rfReplaceAll]);
+  Text := StringReplace(Text, #10, ' ', [rfReplaceAll]);
+  if Text = '' then
+    Exit;
+  if CommandLineEdit.DroppedDown then
+    CommandLineEdit.CloseDropDown;
+  Current := CommandLineEdit.Text;
+  Start := CommandLineEdit.SelStart;
+  if Start < 0 then
+    Start := Length(Current);
+  if Start > Length(Current) then
+    Start := Length(Current);
+  Selected := CommandLineEdit.SelLength;
+  if Selected < 0 then
+    Selected := 0;
+  if Start + Selected > Length(Current) then
+    Selected := Length(Current) - Start;
+  CommandLineEdit.Text := Copy(Current, 1, Start) + Text +
+    Copy(Current, Start + Selected + 1, MaxInt);
+  CommandLineEdit.SelStart := Start + Length(Text);
+  CommandLineEdit.SelLength := 0;
+  CommandLineEdit.SetFocus;
+end;
+
 function TWorkspaceForm.HandleCommandLineKey(AKey: Word; AShift: TShiftState): Boolean;
 var
   Directory: string;
@@ -1436,6 +1522,7 @@ var
 begin
   SetCurrentUiFonts(FUiFontSettings);
   ApplyMainWindowFont(Self);
+  ApplyCommandLineButtonStyle;
   ApplyFontToControlTree(WorkspaceMenu, FUiFontSettings.Menu);
   UpdateMenuQuickBarLayout;
   ApplyFrameFonts(Self, FUiFontSettings);
@@ -2988,6 +3075,10 @@ begin
   FMenuLanguage := ALanguage;
   SetCurrentUiLanguage(ALanguage);
   LocalizeMenu(WorkspaceMenu, ALanguage);
+  CommandLineClearButton.Hint := UiText(ALanguage, 'command_line.clear',
+    'Clear the command line');
+  CommandLinePasteButton.Hint := UiText(ALanguage, 'command_line.paste',
+    'Paste from clipboard');
   UpdateMenuQuickBarLayout;
   UpdateBarToggleHints;
   if Assigned(FQueueFrame) then

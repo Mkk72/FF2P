@@ -5157,6 +5157,17 @@ begin
   Check((AForm.FindComponent('MenuCommandConsole') is TMenuItem) and
     AForm.CommandLineLabel.HitTest and Assigned(AForm.CommandLineLabel.OnClick),
     'the command line exposes the switch-to-PowerShell controls');
+  Check(Assigned(AForm.CommandLineClearButton.OnClick) and
+    Assigned(AForm.CommandLinePasteButton.OnClick) and
+    (AForm.CommandLineClearButton.AbsoluteRect.Left <
+      AForm.CommandLinePasteButton.AbsoluteRect.Left) and
+    (AForm.CommandLinePasteButton.AbsoluteRect.Right <=
+      AForm.CommandLineEdit.AbsoluteRect.Left + 1),
+    'the command line exposes C clear and V paste buttons before the edit');
+  AForm.CommandLineEdit.Text := 'draft';
+  AForm.ClearCommandLineClick(nil);
+  Check(AForm.CommandLineEdit.Text = '',
+    'the red C button clears the command line');
   Panel.Select(1);
   AForm.CommandLineEdit.Text := '';
   Press(vkReturn, [ssCtrl]);
@@ -5204,7 +5215,7 @@ begin
     'the first Escape keeps the command line draft');
   Press(vkEscape, []);
   Check(AForm.CommandLineEdit.Text = '', 'a double Escape clears the command line draft');
-  WriteSmokeLine('Command Line FMX Tests Found: 14; Passed: 14');
+  WriteSmokeLine('Command Line FMX Tests Found: 16; Passed: 16');
 end;
 
 procedure RunSelectionFmxSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
