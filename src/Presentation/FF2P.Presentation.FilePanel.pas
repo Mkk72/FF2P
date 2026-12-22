@@ -1259,7 +1259,7 @@ begin
     NavigateUp
   else if Entry.IsDirectory then
     Navigate(Entry.Location.Path)
-  else if IsLocalArchiveFile(Entry.Location.Path) then
+  else if IsArchiveDirectoryTarget(Entry.Name, Entry.Location.Path) then
     Navigate(Entry.Location.Path)
   else
   begin

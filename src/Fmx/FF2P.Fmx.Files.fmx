@@ -323,6 +323,10 @@ object FilePanelFrame: TFilePanelFrame
       Text = 'Open with... (Ctrl+Shift+O)'
       OnClick = ContextOpenWithClick
     end
+    object ContextOpenArchiveItem: TMenuItem
+      Text = 'Open as archive'
+      OnClick = ContextOpenArchiveClick
+    end
     object ContextRunAsItem: TMenuItem
       Text = 'Run as administrator (Ctrl+Shift+R)'
       OnClick = ContextRunAsClick

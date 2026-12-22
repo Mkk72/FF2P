@@ -4467,6 +4467,9 @@ begin
     WaitForNamedRow(Panel, 2, BetaPath, False) and AHost.FocusFilePanel('files.left'),
     'the context menu fixtures are ready');
   Frame := AHost.ActiveFileFrame;
+  Check(Assigned(Frame.ContextOpenArchiveItem) and
+    Assigned(Frame.ContextOpenArchiveItem.OnClick),
+    'the FF2P file context menu offers Open as archive');
   ProbeObject := TContextMenuProbe.Create;
   Probe := ProbeObject;
   Frame.ConfigureSystemContextMenu(Probe);
@@ -4544,13 +4547,13 @@ begin
   finally
     Frame.ConfigureSystemContextMenu(nil);
   end;
-  WriteSmokeLine('Context Menu FMX Tests Found: 11; Passed: 11');
+  WriteSmokeLine('Context Menu FMX Tests Found: 12; Passed: 12');
 end;
 
 procedure RunArchiveBrowseSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
   const ASmokeRoot: string);
 var
-  Root, SourceDirectory, ArchivePath, LocalPath, Tool: string;
+  Root, SourceDirectory, ArchivePath, TarPath, TgzPath, LocalPath, Tool: string;
   Engine: IArchiveEngine;
   Catalog: IArchiveCatalog;
   Entries: TArray<TArchiveEntry>;
@@ -4645,7 +4648,45 @@ begin
     'an archive folder opens like a normal directory');
   Check(FindEntry(ArchivePath + '\sub\b.txt') >= 0,
     'the archive child folder lists its file');
-  WriteSmokeLine('Archive Browse FMX Tests Found: 12; Passed: 12');
+
+  TarPath := TPath.Combine(Root, 'inner.tar');
+  TgzPath := TPath.Combine(Root, 'outer.tgz');
+  Outcome := Engine.Pack(BuildPackRequest(SourceDirectory, TarPath,
+    ['a.txt', 'sub'], afTar, 0, True, False));
+  Check(Outcome.Status = osSucceeded, 'nested tar fixture is packed');
+  Outcome := Engine.Pack(BuildPackRequest(Root, TgzPath, ['inner.tar'],
+    afTgz, 5, False, False));
+  Check((Outcome.Status = osSucceeded) and TFile.Exists(TgzPath),
+    'nested tar is packed into a tgz wrapper');
+  Outcome := Catalog.ListEntries(TgzPath, Entries);
+  Found := False;
+  for I := 0 to High(Entries) do
+    if SameText(Entries[I].Path, 'inner.tar') then
+      Found := True;
+  Check((Outcome.Status = osSucceeded) and Found,
+    'tgz lists the wrapped tar archive as an entry');
+
+  Panel.Navigate(Root);
+  Check(WaitForDirectory(Panel, Root), 'the nested archive fixture folder opens');
+  Index := FindEntry(TgzPath);
+  Check(Index >= 0, 'the tgz wrapper is visible in its folder');
+  Panel.Select(Index);
+  Panel.OpenSelected;
+  Check(WaitForDirectory(Panel, TgzPath) and
+    (FindEntry(TgzPath + '\inner.tar') >= 0),
+    'Enter opens the tgz wrapper and shows the nested tar archive');
+  Panel.Select(FindEntry(TgzPath + '\inner.tar'));
+  Panel.OpenSelected;
+  Check(WaitForDirectory(Panel, TgzPath + '\inner.tar') and
+    (FindEntry(TgzPath + '\inner.tar\a.txt') >= 0) and
+    (FindEntry(TgzPath + '\inner.tar\sub') >= 0),
+    'Enter opens the nested tar archive as a directory');
+  Panel.Select(FindEntry(TgzPath + '\inner.tar\sub'));
+  Panel.OpenSelected;
+  Check(WaitForDirectory(Panel, TgzPath + '\inner.tar\sub') and
+    (FindEntry(TgzPath + '\inner.tar\sub\b.txt') >= 0),
+    'folders inside the nested tar archive open like normal folders');
+  WriteSmokeLine('Archive Browse FMX Tests Found: 20; Passed: 20');
 end;
 
 procedure RunViewerFormSmoke(AForm: TWorkspaceForm; const ASmokeRoot: string);

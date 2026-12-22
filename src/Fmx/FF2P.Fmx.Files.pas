@@ -26,6 +26,7 @@ uses
   FMX.TextLayout,
   FF2P.Core.FilePorts,
   FF2P.Core.FileCommands,
+  FF2P.Core.ArchiveFileSystem,
   FF2P.Presentation.FileView,
   FF2P.Presentation.Fonts,
   FF2P.Fmx.AppFonts,
@@ -81,6 +82,7 @@ type
     FileContextMenu: TPopupMenu;
     SaveClipboardItem: TMenuItem;
     ContextOpenWithItem: TMenuItem;
+    ContextOpenArchiveItem: TMenuItem;
     ContextRunAsItem: TMenuItem;
     ContextRunAsUserItem: TMenuItem;
     ContextPropertiesItem: TMenuItem;
@@ -103,6 +105,7 @@ type
     ModifiedCheck: TCheckBox;
     procedure SaveClipboardClick(Sender: TObject);
     procedure ContextOpenWithClick(Sender: TObject);
+    procedure ContextOpenArchiveClick(Sender: TObject);
     procedure ContextRunAsClick(Sender: TObject);
     procedure ContextRunAsUserClick(Sender: TObject);
     procedure ContextPropertiesClick(Sender: TObject);
@@ -1344,7 +1347,7 @@ end;
 procedure TFilePanelFrame.ApplyContextMenuItem(AItem: TMenuItem;
   const ALanguage: IUiLanguage);
 const
-  Captions: array[0..18] of record Name, Key: string; end = (
+  Captions: array[0..19] of record Name, Key: string; end = (
     (Name: 'ContextPlacesItem'; Key: 'menu.places'),
     (Name: 'ContextPlaceDesktop'; Key: 'menu.desktop'),
     (Name: 'ContextPlaceDocuments'; Key: 'menu.documents'),
@@ -1359,6 +1362,7 @@ const
     (Name: 'SaveClipboardItem'; Key: 'menu.saveclipboard'),
     (Name: 'ContextUncItem'; Key: 'menu.copyuncpaths'),
     (Name: 'ContextOpenWithItem'; Key: 'context.open_with'),
+    (Name: 'ContextOpenArchiveItem'; Key: 'context.open_archive'),
     (Name: 'ContextRunAsItem'; Key: 'context.run_as_admin'),
     (Name: 'ContextRunAsUserItem'; Key: 'menu.runasuser'),
     (Name: 'ContextPropertiesItem'; Key: 'menu.properties'),
@@ -1456,9 +1460,13 @@ end;
 procedure TFilePanelFrame.ShowFileContextMenu(AX, AY: Single);
 var
   ScreenPoint: TPointF;
+  Entry: TFileEntry;
 begin
   if not Assigned(FileContextMenu) then
     Exit;
+  ContextOpenArchiveItem.Visible := Assigned(FPresenter) and
+    FPresenter.TryCursorEntry(Entry) and not Entry.IsDirectory and
+    IsArchiveFileLocation(Entry.Location.Path);
   ScreenPoint := DetailGrid.LocalToScreen(PointF(AX, AY));
   FileContextMenu.Popup(Round(ScreenPoint.X), Round(ScreenPoint.Y));
 end;
@@ -1515,6 +1523,15 @@ end;
 procedure TFilePanelFrame.ContextOpenWithClick(Sender: TObject);
 begin
   InvokeContextCommand(OpenWithCommandId);
+end;
+
+procedure TFilePanelFrame.ContextOpenArchiveClick(Sender: TObject);
+var
+  Entry: TFileEntry;
+begin
+  if Assigned(FPresenter) and FPresenter.TryCursorEntry(Entry) and
+    (not Entry.IsDirectory) and IsArchiveFileLocation(Entry.Location.Path) then
+    FPresenter.Navigate(Entry.Location.Path);
 end;
 
 procedure TFilePanelFrame.ContextRunAsClick(Sender: TObject);

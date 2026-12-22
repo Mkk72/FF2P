@@ -655,13 +655,34 @@ begin
     Presenter.RefreshIfCurrent(Presenter.CurrentLocation);
     Presenter.Refresh;
     Check(not JobsObject.Cancelled(4), 'copy refresh does not interrupt navigation to another folder');
+
+    RegisterArchiveExtension('msi');
+    Presenter.Navigate('C:\msi');
+    JobsObject.Complete(5, osSucceeded, 'setup.msi');
+    Presenter.Select(2);
+    OpenerObject.OpenedPath := '';
+    Presenter.OpenSelected;
+    Check((OpenerObject.OpenedPath = 'C:\msi\setup.msi') and
+      (ViewObject.Path = 'C:\msi'),
+      'Enter launches an MSI package through the shell opener instead of browsing it');
+
+    Presenter.Navigate('C:\outer.tgz');
+    JobsObject.Complete(6, osSucceeded, 'inner.tar');
+    Presenter.Select(2);
+    OpenerObject.OpenedPath := '';
+    Presenter.OpenSelected;
+    JobsObject.Complete(7, osSucceeded);
+    Check((OpenerObject.OpenedPath = '') and
+      (ViewObject.Path = 'C:\outer.tgz\inner.tar'),
+      'a tar entry inside a tgz opens as an archive directory instead of the shell opener');
+    Presenter.Navigate('C:\pending');
   finally
     Presenter.Free;
   end;
   Check(JobsObject.Cancelled(4), 'closing panel cancels pending directory request');
   JobsObject.Complete(4, osSucceeded);
   Check(ViewObject.Status = 'Loading...', 'completion after destruction does not touch the view');
-  Writeln('A3 Headless Tests Found: 7; Passed: 7');
+  Writeln('A3 Headless Tests Found: 9; Passed: 9');
   Writeln('B3 Alias Navigation Tests Found: 1; Passed: 1');
 end;
 
@@ -3064,10 +3085,15 @@ begin
     Check(IsExecutableArchiveEntry('tools\launcher.exe') and
       not IsExecutableArchiveEntry('docs\readme.txt'),
       'executable archive entries are recognized for on-demand extraction');
+    RegisterArchiveExtension('msi');
+    Check(IsArchiveFile('setup.msi') and IsArchiveFileLocation(Root + '\setup.msi') and
+      not IsArchiveDirectoryTarget('setup.msi', Root + '\setup.msi') and
+      IsArchiveDirectoryTarget('inner.tar', ArchivePath + '\inner.tar'),
+      'MSI stays an explicit archive action while nested tar entries open as archives');
   finally
     RemoveSmokeRoot(Root);
   end;
-  Writeln('Archive File System Tests Found: 5; Passed: 5');
+  Writeln('Archive File System Tests Found: 6; Passed: 6');
 end;
 
 procedure CheckArchiveSearch;

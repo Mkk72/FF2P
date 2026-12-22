@@ -53,6 +53,7 @@ function ArchiveDirectoryEntries(const AEntries: TArray<TArchiveEntry>;
   const AInternalPath: string): TArray<TArchiveDirectoryEntry>;
 function IsExecutableArchiveEntry(const AInternalPath: string): Boolean;
 function IsArchiveFileLocation(const APath: string): Boolean;
+function IsArchiveDirectoryTarget(const AName, APath: string): Boolean;
 function ResolveArchiveLocation(const ACatalog: IArchiveCatalog;
   const APath: string; out ACurrentArchive, ARemaining,
   AInternalPrefix: string): Boolean;
@@ -162,6 +163,14 @@ begin
   Result := ParseArchiveLocation(APath, Location) and Location.IsArchive and
     (Location.InternalPath <> '') and
     IsArchiveFile(ExtractFileName(Location.InternalPath));
+end;
+
+function IsArchiveDirectoryTarget(const AName, APath: string): Boolean;
+begin
+  // MSI packages are installers first: Enter launches them. The explicit
+  // "Open as archive" context command navigates them as archives.
+  Result := IsArchiveFileLocation(APath) and
+    not SameText(ExtractFileExt(AName), '.msi');
 end;
 
 function ResolveArchiveLocation(const ACatalog: IArchiveCatalog;
