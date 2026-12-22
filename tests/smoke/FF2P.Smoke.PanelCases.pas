@@ -3236,7 +3236,7 @@ var
   Writer: TArchiveWriter;
   MovePort: IFileMove;
   ArchiveMove: TArchiveWriteFileMove;
-  NewFile, EmptySource, EmptyArchive, OutDir: string;
+  NewFile, EmptySource, EmptyArchive, OutDir, TgzSource, InnerTarPath, TgzPath, OuterTarName, NestedTarName: string;
   Query: TFileSearchRequest;
   Outcome: TOperationOutcome;
   Found: Boolean;
@@ -3351,12 +3351,54 @@ begin
       Default(TOperationContext));
     Check((Outcome.Status = osSucceeded) and not TFile.Exists(EmptyArchive),
       'deleting the last archive entry removes the empty archive');
+    // FF2P-142: a real tgz contains a real tar; both layers must be listed.
+    TgzSource := TPath.Combine(Root, 'tgz-source');
+    TDirectory.CreateDirectory(TgzSource);
+    InnerTarPath := TPath.Combine(TgzSource, 'inner.tar');
+    TgzPath := TPath.Combine(Root, 'outer.tgz');
+    Outcome := Engine.Pack(BuildPackRequest(InnerSource, InnerTarPath,
+      ['a.txt', 'sub'], afTar, 0, True, False));
+    Check(Outcome.Status = osSucceeded, 'real tgz fixture: inner tar is packed');
+    Outcome := Engine.Pack(BuildPackRequest(TgzSource, TgzPath,
+      ['inner.tar'], afTgz, 5, False, False));
+    Check(Outcome.Status = osSucceeded, 'real tgz fixture: outer tgz is packed');
+    Outcome := Reader.List(LocalLocation(TgzPath), Default(TOperationContext), Entries);
+    Found := False; OuterTarName := '';
+    for Index := 0 to High(Entries) do
+      if SameText(ExtractFileExt(Entries[Index].Name), '.tar') then
+      begin
+        Found := True; OuterTarName := Entries[Index].Name;
+      end;
+    Check((Outcome.Status = osSucceeded) and Found,
+      'real tgz lists its tar member');
+    Outcome := Reader.List(LocalLocation(TgzPath + '\' + OuterTarName),
+      Default(TOperationContext), Entries);
+    Found := False; NestedTarName := '';
+    for Index := 0 to High(Entries) do
+      if SameText(ExtractFileExt(Entries[Index].Name), '.tar') then
+      begin
+        Found := True; NestedTarName := Entries[Index].Name;
+      end;
+    Check((Outcome.Status = osSucceeded) and Found,
+      'tar member of a real tgz opens and lists the nested tar: '+Outcome.MessageText);
+    Outcome := Reader.List(LocalLocation(TgzPath + '\' + OuterTarName + '\' + NestedTarName),
+      Default(TOperationContext), Entries);
+    Found := False;
+    for Index := 0 to High(Entries) do
+      if SameText(Entries[Index].Name, 'a.txt') then
+        Found := True;
+    Check((Outcome.Status = osSucceeded) and Found,
+      'nested tar inside a tar inside a real tgz lists its files: '+Outcome.MessageText);
+    Outcome := MaterializeArchiveLocation(Catalog,
+      TgzPath + '\' + OuterTarName + '\' + NestedTarName + '\a.txt', False, LocalPath);
+    Check((Outcome.Status = osSucceeded) and (TFile.ReadAllText(LocalPath, TEncoding.ASCII) = 'alpha'),
+      'file inside nested tar of a real tgz materializes');
     ArchiveMove.Free;
     Writer.Free;
   finally
     RemoveSmokeRoot(Root);
   end;
-  Writeln('Nested Archive Tests Found: 13; Passed: 13');
+  Writeln('Nested Archive Tests Found: 19; Passed: 19');
 end;
 
 procedure CheckNtfsPermissions;

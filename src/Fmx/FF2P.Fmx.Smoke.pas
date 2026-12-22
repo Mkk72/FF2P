@@ -4553,7 +4553,7 @@ end;
 procedure RunArchiveBrowseSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
   const ASmokeRoot: string);
 var
-  Root, SourceDirectory, ArchivePath, TarPath, TgzPath, LocalPath, Tool: string;
+  Root, SourceDirectory, ArchivePath, TarPath, TgzPath, LocalPath, Tool, GzipTarMember: string;
   Engine: IArchiveEngine;
   Catalog: IArchiveCatalog;
   Entries: TArray<TArchiveEntry>;
@@ -4659,12 +4659,14 @@ begin
   Check((Outcome.Status = osSucceeded) and TFile.Exists(TgzPath),
     'nested tar is packed into a tgz wrapper');
   Outcome := Catalog.ListEntries(TgzPath, Entries);
-  Found := False;
+  Found := False; GzipTarMember := '';
   for I := 0 to High(Entries) do
-    if SameText(Entries[I].Path, 'inner.tar') then
-      Found := True;
-  Check((Outcome.Status = osSucceeded) and Found,
-    'tgz lists the wrapped tar archive as an entry');
+    if SameText(ExtractFileExt(Entries[I].Path), '.tar') then
+    begin
+      Found := True; GzipTarMember := Entries[I].Path;
+    end;
+  Check((Outcome.Status = osSucceeded) and Found and (GzipTarMember <> ''),
+    'tgz lists the tar stream as an entry');
 
   Panel.Navigate(Root);
   Check(WaitForDirectory(Panel, Root), 'the nested archive fixture folder opens');
@@ -4673,18 +4675,23 @@ begin
   Panel.Select(Index);
   Panel.OpenSelected;
   Check(WaitForDirectory(Panel, TgzPath) and
-    (FindEntry(TgzPath + '\inner.tar') >= 0),
-    'Enter opens the tgz wrapper and shows the nested tar archive');
-  Panel.Select(FindEntry(TgzPath + '\inner.tar'));
+    (FindEntry(TgzPath + '\' + GzipTarMember) >= 0),
+    'Enter opens the tgz and shows its tar stream entry');
+  Panel.Select(FindEntry(TgzPath + '\' + GzipTarMember));
   Panel.OpenSelected;
-  Check(WaitForDirectory(Panel, TgzPath + '\inner.tar') and
-    (FindEntry(TgzPath + '\inner.tar\a.txt') >= 0) and
-    (FindEntry(TgzPath + '\inner.tar\sub') >= 0),
+  Check(WaitForDirectory(Panel, TgzPath + '\' + GzipTarMember) and
+    (FindEntry(TgzPath + '\' + GzipTarMember + '\inner.tar') >= 0),
+    'Enter opens the tar from tgz and shows the nested tar archive');
+  Panel.Select(FindEntry(TgzPath + '\' + GzipTarMember + '\inner.tar'));
+  Panel.OpenSelected;
+  Check(WaitForDirectory(Panel, TgzPath + '\' + GzipTarMember + '\inner.tar') and
+    (FindEntry(TgzPath + '\' + GzipTarMember + '\inner.tar\a.txt') >= 0) and
+    (FindEntry(TgzPath + '\' + GzipTarMember + '\inner.tar\sub') >= 0),
     'Enter opens the nested tar archive as a directory');
-  Panel.Select(FindEntry(TgzPath + '\inner.tar\sub'));
+  Panel.Select(FindEntry(TgzPath + '\' + GzipTarMember + '\inner.tar\sub'));
   Panel.OpenSelected;
-  Check(WaitForDirectory(Panel, TgzPath + '\inner.tar\sub') and
-    (FindEntry(TgzPath + '\inner.tar\sub\b.txt') >= 0),
+  Check(WaitForDirectory(Panel, TgzPath + '\' + GzipTarMember + '\inner.tar\sub') and
+    (FindEntry(TgzPath + '\' + GzipTarMember + '\inner.tar\sub\b.txt') >= 0),
     'folders inside the nested tar archive open like normal folders');
   WriteSmokeLine('Archive Browse FMX Tests Found: 20; Passed: 20');
 end;
