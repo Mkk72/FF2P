@@ -873,18 +873,26 @@ begin
     Dialog.RunButton.Text := UiText(FLanguage, 'common.ok', 'OK');
     if IsDelete then
     begin
+      Dialog.ClientWidth := 300;
+      Dialog.ClientHeight := 108;
+      Dialog.Description.Position.X := 12;
+      Dialog.Description.Position.Y := 10;
       Dialog.Description.WordWrap := True;
-      Dialog.Description.Size.Height := 48;
+      Dialog.Description.Size.Width := 276;
+      Dialog.Description.Size.Height := 54;
       Dialog.Description.Text := DeleteQuestion(ARequest, FLanguage);
       Dialog.RunButton.Text := UiText(FLanguage, 'common.yes', 'Yes');
       Dialog.DeclineButton.Text := UiText(FLanguage, 'common.no', 'No');
       Dialog.CancelButton.Text := UiText(FLanguage, 'common.cancel', 'Cancel');
-      Dialog.RunButton.Position.X := 16;
-      Dialog.RunButton.Size.Width := 96;
-      Dialog.DeclineButton.Position.X := 120;
-      Dialog.DeclineButton.Size.Width := 96;
-      Dialog.CancelButton.Position.X := 224;
-      Dialog.CancelButton.Size.Width := 96;
+      Dialog.RunButton.Position.X := 12;
+      Dialog.RunButton.Position.Y := 72;
+      Dialog.RunButton.Size.Width := 84;
+      Dialog.DeclineButton.Position.X := 104;
+      Dialog.DeclineButton.Position.Y := 72;
+      Dialog.DeclineButton.Size.Width := 84;
+      Dialog.CancelButton.Position.X := 196;
+      Dialog.CancelButton.Position.Y := 72;
+      Dialog.CancelButton.Size.Width := 84;
       Dialog.ActiveControl := Dialog.RunButton;
     end
     else

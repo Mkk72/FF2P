@@ -2265,7 +2265,10 @@ begin
         not Dialog.ConflictCombo.Visible and not Dialog.TreeButton.Visible and
         not Dialog.OptionsButton.Visible and not Dialog.NtfsRightsCheck.Visible and
         not Dialog.FilterEdit.Visible and (Dialog.RunButton.Text = 'Yes') and
-        (Dialog.DeclineButton.Text = 'No') and (Dialog.CancelButton.Text = 'Cancel');
+        (Dialog.DeclineButton.Text = 'No') and (Dialog.CancelButton.Text = 'Cancel') and
+        (Dialog.ClientWidth <= 320) and (Dialog.ClientHeight <= 120) and
+        (Dialog.CancelButton.Position.X + Dialog.CancelButton.Width <= Dialog.ClientWidth) and
+        (Dialog.RunButton.Position.Y + Dialog.RunButton.Height <= Dialog.ClientHeight);
       DeleteQuestionMatches := Dialog.Description.Text =
         'Are you sure you want to delete the file "fixture.txt"?';
       PermanentQuestion := Dialog.Description.Text =
