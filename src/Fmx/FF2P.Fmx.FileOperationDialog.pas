@@ -80,7 +80,7 @@ type
     procedure FilterMenuButtonClick(Sender: TObject);
     procedure TreeButtonClick(Sender: TObject);
   private
-    FInitialFocusSet: Boolean;
+    FInitialFocusSet, FFocusRunOnActivate: Boolean;
     FCursorEntry: TAttributeEntrySource;
     FLoading: Boolean;
     FTransferLayout, FOptionsExpanded: Boolean;
@@ -280,7 +280,12 @@ begin
   if FInitialFocusSet then
     Exit;
   FInitialFocusSet := True;
-  if NameEdit.Visible then
+  if FFocusRunOnActivate and RunButton.Visible then
+  begin
+    ActiveControl := RunButton;
+    RunButton.SetFocus;
+  end
+  else if NameEdit.Visible then
   begin
     ActiveControl := NameEdit;
     NameEdit.SetFocus;
@@ -297,6 +302,24 @@ end;
 procedure TFileOperationForm.DialogKeyDown(Sender: TObject; var Key: Word;
   var KeyChar: WideChar; Shift: TShiftState);
 begin
+  if (Shift = []) and (Key = vkEscape) then
+  begin
+    ModalResult := mrCancel;
+    Key := 0;
+    KeyChar := #0;
+    Exit;
+  end;
+  if (Shift = []) and (Key = vkReturn) then
+  begin
+    if (ActiveControl is TButton) and TButton(ActiveControl).Visible and
+      TButton(ActiveControl).Enabled then
+      ModalResult := TButton(ActiveControl).ModalResult
+    else if RunButton.Default and RunButton.Visible and RunButton.Enabled then
+      ModalResult := RunButton.ModalResult;
+    Key := 0;
+    KeyChar := #0;
+    Exit;
+  end;
   if (Shift = []) and ((Key = vkLeft) or (Key = vkRight)) then
   begin
     MoveDialogFocus(Self, Key = vkRight);
@@ -664,6 +687,48 @@ begin
   end;
 end;
 
+function DeleteQuestion(const ARequest: TFileConfirmation;
+  const ALanguage: IUiLanguage): string;
+var
+  Count: Integer;
+  Key, Fallback: string;
+begin
+  Count := ARequest.Files + ARequest.Folders;
+  if Count = 1 then
+  begin
+    if ARequest.Folders = 1 then
+    begin
+      if ARequest.PermanentDelete then
+      begin
+        Key := 'operation.delete_permanent_folder_question';
+        Fallback := 'Are you sure you want to delete the folder "%s" permanently?';
+      end
+      else
+      begin
+        Key := 'operation.delete_folder_question';
+        Fallback := 'Are you sure you want to delete the folder "%s"?';
+      end;
+    end
+    else if ARequest.PermanentDelete then
+    begin
+      Key := 'operation.delete_permanent_file_question';
+      Fallback := 'Are you sure you want to delete the file "%s" permanently?';
+    end
+    else
+    begin
+      Key := 'operation.delete_file_question';
+      Fallback := 'Are you sure you want to delete the file "%s"?';
+    end;
+    Result := Format(UiText(ALanguage, Key, Fallback), [ARequest.ItemName]);
+  end
+  else if ARequest.PermanentDelete then
+    Result := Format(UiText(ALanguage, 'operation.delete_permanent_many_question',
+      'Are you sure you want to delete the selected %d items permanently?'), [Count])
+  else
+    Result := Format(UiText(ALanguage, 'operation.delete_many_question',
+      'Are you sure you want to delete the selected %d items?'), [Count]);
+end;
+
 function TFileCommandPrompt.Confirm(const ARequest: TFileConfirmation): TFileDecision;
 var
   Dialog: TFileOperationForm;
@@ -748,8 +813,8 @@ begin
     Dialog.AskConflictCheck.Visible := False;
     Dialog.AskConflictCheck.IsChecked := IsTransfer;
     Dialog.DeclineButton.Visible := IsDelete;
-    Dialog.RunButton.Default := not IsDelete;
-    Dialog.DeclineButton.Default := IsDelete;
+    Dialog.RunButton.Default := True;
+    Dialog.DeclineButton.Default := False;
     Dialog.SummaryLabel.Visible := IsTransfer;
     Dialog.ReadOnlyCheck.Visible := ARequest.Kind = fpAttributes;
     Dialog.HiddenCheck.Visible := ARequest.Kind = fpAttributes;
@@ -808,19 +873,28 @@ begin
     Dialog.RunButton.Text := UiText(FLanguage, 'common.ok', 'OK');
     if IsDelete then
     begin
-      if ARequest.PermanentDelete then
-        Dialog.Description.Text := Format(UiText(FLanguage,
-          'operation.delete_permanent_question',
-          'Delete permanently (without Recycle Bin): %s?'), [Items])
-      else
-        Dialog.Description.Text := Format(UiText(FLanguage, 'operation.recycle_question',
-          'Move to Recycle Bin: %s?'), [Items]);
+      Dialog.Description.WordWrap := True;
+      Dialog.Description.Size.Height := 48;
+      Dialog.Description.Text := DeleteQuestion(ARequest, FLanguage);
       Dialog.RunButton.Text := UiText(FLanguage, 'common.yes', 'Yes');
-      Dialog.ActiveControl := Dialog.DeclineButton;
+      Dialog.DeclineButton.Text := UiText(FLanguage, 'common.no', 'No');
+      Dialog.CancelButton.Text := UiText(FLanguage, 'common.cancel', 'Cancel');
+      Dialog.RunButton.Position.X := 16;
+      Dialog.RunButton.Size.Width := 96;
+      Dialog.DeclineButton.Position.X := 120;
+      Dialog.DeclineButton.Size.Width := 96;
+      Dialog.CancelButton.Position.X := 224;
+      Dialog.CancelButton.Size.Width := 96;
+      Dialog.ActiveControl := Dialog.RunButton;
     end
     else
     begin
       Dialog.ActiveControl := Dialog.NameEdit;
+      if IsTransfer then
+      begin
+        Dialog.FFocusRunOnActivate := True;
+        Dialog.ActiveControl := Dialog.RunButton;
+      end;
       if ARequest.Kind = fpName then
         if ARequest.CommandId = CopySameCommandId then
           Dialog.Description.Text := Format(UiText(FLanguage, 'operation.copy_here',

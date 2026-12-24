@@ -138,6 +138,7 @@ type
   public
     InitialValue, SelectedName: string;
     NameFocused: Boolean;
+    ShowCalls: Integer;
     procedure Next(AResponse: TFileModalResponse; const ADestination: string = '');
     function ShowDialog(ADialog: TFileOperationForm): TModalResult;
   end;
@@ -295,6 +296,7 @@ function TFileOperationModalDriver.ShowDialog(ADialog: TFileOperationForm): TMod
 var
   Timer: TTimer;
 begin
+  Inc(ShowCalls);
   FDialog := ADialog;
   InitialValue := ADialog.NameEdit.Text;
   Timer := TTimer.Create(nil);
@@ -1612,8 +1614,12 @@ const
   RenamedName = 'c renamed.txt';
 var
   Panel: TFilePanelPresenter;
+  Frame, Candidate: TFilePanelFrame;
+  Key: Word;
+  KeyChar: WideChar;
   Root, Folder, Marked, Original, Renamed: string;
   MarkedEntries: TArray<TFileEntry>;
+  DialogCalls: Integer;
 begin
   Root := TPath.Combine(ARoot, 'file names ' + APanelId);
   TDirectory.CreateDirectory(Root);
@@ -1625,6 +1631,13 @@ begin
   TFile.WriteAllText(Original, 'cursor', TEncoding.ASCII);
 
   Panel := AHost.FindFilePanel(APanelId);
+  Frame := nil;
+  for Candidate in AHost.FileFrames do
+    if AHost.FilePanelForList(Candidate.DetailGrid) = Panel then
+    begin
+      Frame := Candidate;
+      Break;
+    end;
   Panel.Navigate(Root);
   Check(WaitForDirectory(Panel, Root) and WaitForNamedRow(Panel, 2, Original, False) and
     AHost.FocusFilePanel(APanelId), 'the name operation fixtures are ready in ' + APanelId);
@@ -1642,21 +1655,39 @@ begin
   Panel.Select(2);
   Panel.SelectionPresenter.HandleKey('Insert');
   Panel.Select(3);
-  ADriver.Next(fmCancel, RenamedName);
+  DialogCalls := ADriver.ShowCalls;
   PressFileOperationKey(AForm, vkF2);
-  Check(ADriver.NameFocused and (ADriver.InitialValue = OriginalName) and
-    (ADriver.SelectedName = OriginalName) and TFile.Exists(Original) and not TFile.Exists(Renamed),
-    Format('F2 focuses and selects the cursor file name, and Cancel preserves it (focused %s, initial "%s", selected "%s", status "%s")',
-      [BoolToStr(ADriver.NameFocused, True), ADriver.InitialValue, ADriver.SelectedName, AForm.StatusLabel.Text]));
+  Application.ProcessMessages;
+  Check(Assigned(Frame) and Frame.InlineRenameEdit.Visible and
+    Frame.InlineRenameEdit.IsFocused and
+    (Frame.InlineRenameEdit.Text = OriginalName) and (Frame.InlineRenameEdit.SelStart = 0) and
+    (Frame.InlineRenameEdit.SelLength = Length('b cursor')) and
+    (ADriver.ShowCalls = DialogCalls) and TFile.Exists(Original) and not TFile.Exists(Renamed),
+    'F2 opens an in-place name edit with the base name selected and without a dialog');
+  Key := vkEscape;
+  KeyChar := #0;
+  Frame.InlineRenameKeyDown(Frame.InlineRenameEdit, Key, KeyChar, []);
+  Check((Key = 0) and not Frame.InlineRenameEdit.Visible and TFile.Exists(Original) and
+    not TFile.Exists(Renamed),
+    'Escape cancels the in-place rename and keeps the original file');
 
-  ADriver.Next(fmRun, MarkedName);
+  Panel.Select(3);
   PressFileOperationKey(AForm, vkF2);
+  Frame.InlineRenameEdit.Text := MarkedName;
+  Key := vkReturn;
+  KeyChar := #0;
+  Frame.InlineRenameKeyDown(Frame.InlineRenameEdit, Key, KeyChar, []);
   Check(WaitForOperationStatus(AForm, 'Rename failed  Destination already exists: ' + Marked) and
-    TFile.Exists(Original) and (TFile.ReadAllText(Marked, TEncoding.ASCII) = 'marked'),
+    not Frame.InlineRenameEdit.Visible and TFile.Exists(Original) and
+    (TFile.ReadAllText(Marked, TEncoding.ASCII) = 'marked'),
     'F2 reports an occupied name without replacing either file');
 
-  ADriver.Next(fmRun, RenamedName);
+  Panel.Select(3);
   PressFileOperationKey(AForm, vkF2);
+  Frame.InlineRenameEdit.Text := RenamedName;
+  Key := vkReturn;
+  KeyChar := #0;
+  Frame.InlineRenameKeyDown(Frame.InlineRenameEdit, Key, KeyChar, []);
   Check(WaitForOperationStatus(AForm, 'Rename complete') and not TFile.Exists(Original) and
     TFile.Exists(Renamed) and (TFile.ReadAllText(Renamed, TEncoding.ASCII) = 'cursor') and
     WaitForNamedRow(Panel, 3, Renamed, False), 'F2 renames the cursor file and refreshes the list');
@@ -2187,7 +2218,8 @@ var
   Request: TFileConfirmation;
   Decision: TFileDecision;
   Response: TModalResult;
-  Transfer, OptionsExpanded, DefaultDecline, PermanentQuestion: Boolean;
+  Transfer, OptionsExpanded, DefaultDelete, DeleteQuestionMatches,
+    PermanentQuestion: Boolean;
   WarningLayout: Boolean;
 begin
   Request := Default(TFileConfirmation);
@@ -2208,6 +2240,8 @@ begin
       Transfer := Dialog.NameEdit.Visible and
         (Dialog.NameEdit.Text = 'D:\original\fixture.txt') and
         (Dialog.Description.Text = 'Copy "fixture.txt" to:') and
+        (Dialog.ActiveControl = Dialog.RunButton) and Dialog.RunButton.Default and
+        not Dialog.DeclineButton.Default and
         Dialog.QueueButton.Visible and (Dialog.QueueButton.Text = 'F2 Queue') and
         Dialog.TreeButton.Visible and Dialog.OptionsButton.Visible and
         (Dialog.NameEdit.Items.Count > 0) and Dialog.NewFolderButton.Visible and
@@ -2224,14 +2258,18 @@ begin
         (Dialog.ConflictCombo.Items.Count = 4) and (Dialog.ConflictCombo.ItemIndex = 0) and
         Dialog.AskConflictCheck.Visible and Dialog.AskConflictCheck.IsChecked and
         (Dialog.OptionsButton.Text = 'Options <<');
-      DefaultDecline := Dialog.DeclineButton.Visible and Dialog.DeclineButton.Default and
-        not Dialog.RunButton.Default and not Dialog.NameEdit.Visible and
+      DefaultDelete := Dialog.DeclineButton.Visible and Dialog.CancelButton.Visible and
+        not Dialog.DeclineButton.Default and Dialog.RunButton.Default and
+        (Dialog.ActiveControl = Dialog.RunButton) and not Dialog.NameEdit.Visible and
         not Dialog.QueueButton.Visible and
         not Dialog.ConflictCombo.Visible and not Dialog.TreeButton.Visible and
         not Dialog.OptionsButton.Visible and not Dialog.NtfsRightsCheck.Visible and
-        not Dialog.FilterEdit.Visible;
+        not Dialog.FilterEdit.Visible and (Dialog.RunButton.Text = 'Yes') and
+        (Dialog.DeclineButton.Text = 'No') and (Dialog.CancelButton.Text = 'Cancel');
+      DeleteQuestionMatches := Dialog.Description.Text =
+        'Are you sure you want to delete the file "fixture.txt"?';
       PermanentQuestion := Dialog.Description.Text =
-        'Delete permanently (without Recycle Bin): fixture.txt?';
+        'Are you sure you want to delete the file "fixture.txt" permanently?';
       if Dialog.NameEdit.Visible then
         Dialog.NameEdit.Text := 'D:\edited path\renamed.txt';
       if Response = mrYes then
@@ -2267,14 +2305,44 @@ begin
   Request.ItemName := 'fixture.txt';
   Response := mrNo;
   Decision := Prompt.Confirm(Request);
-  Check(DefaultDecline and (Decision.Mode = tmCancel) and not PermanentQuestion,
-    'delete defaults to No and offers no background or queue actions');
+  Check(DefaultDelete and DeleteQuestionMatches and (Decision.Mode = tmCancel),
+    'delete asks the Total Commander question with Yes focused and Yes as the default');
   Request.CommandId := DeletePermanentCommandId;
   Request.Caption := 'Delete permanently';
   Request.PermanentDelete := True;
   Decision := Prompt.Confirm(Request);
-  Check(DefaultDecline and PermanentQuestion and (Decision.Mode = tmCancel),
-    'permanent delete asks to confirm deletion without the Recycle Bin');
+  Check(DefaultDelete and PermanentQuestion and (Decision.Mode = tmCancel),
+    'permanent delete keeps Yes focused and names permanent deletion in the question');
+  Prompt := TFileCommandPrompt.Create(nil, nil,
+    function(Dialog: TFileOperationForm): TModalResult
+    var
+      Key: Word;
+      KeyChar: WideChar;
+    begin
+      Key := vkReturn;
+      KeyChar := #0;
+      Dialog.DialogKeyDown(Dialog, Key, KeyChar, []);
+      Result := Dialog.ModalResult;
+    end);
+  Request.PermanentDelete := False;
+  Request.CommandId := 'files.delete';
+  Request.Caption := 'Delete';
+  Decision := Prompt.Confirm(Request);
+  Check(Decision.Mode = tmForeground,
+    'Enter on the focused Yes button confirms deletion');
+  Prompt := TFileCommandPrompt.Create(nil, nil,
+    function(Dialog: TFileOperationForm): TModalResult
+    var
+      Key: Word;
+      KeyChar: WideChar;
+    begin
+      Key := vkEscape;
+      KeyChar := #0;
+      Dialog.DialogKeyDown(Dialog, Key, KeyChar, []);
+      Result := Dialog.ModalResult;
+    end);
+  Decision := Prompt.Confirm(Request);
+  Check(Decision.Mode = tmCancel, 'Escape cancels the delete confirmation');
   WarningLayout := False;
   Prompt := TFileCommandPrompt.Create(nil, nil,
     function(Dialog: TFileOperationForm): TModalResult
@@ -2289,7 +2357,7 @@ begin
   Check((not Prompt.ConfirmWarning('files.copy', 'Copy', 'confirmation.drag_drop',
     'Perform?')) and WarningLayout,
     'warning confirmation shows Yes/No with a safe No default');
-  Writeln('Configured File Confirmation Tests Found: 6; Passed: 6');
+  Writeln('Configured File Confirmation Tests Found: 8; Passed: 8');
 end;
 
 procedure CheckConflictRenameDialog(AForm: TWorkspaceForm; const ARoot: string);
@@ -2588,8 +2656,10 @@ begin
     Check(Frame.CurrentFileProgress.Visible and
       (Abs(Frame.CurrentFileProgress.Value - 50) < 0.01) and
       Frame.TotalProgress.Visible and (Abs(Frame.TotalProgress.Value - 25) < 0.01) and
+      (Abs(Frame.CurrentFileProgress.Height - 16) < 0.1) and
+      (Abs(Frame.TotalProgress.Height - 16) < 0.1) and
       Frame.CurrentFileLabel.Text.Contains('a.bin'),
-      'current file and total progress bars sit above the summary');
+      'current file and total progress bars sit above the summary and are 16 px high');
     Check(Frame.SummaryLabel.Text =
       'Selected: 0 (0 B)   Transferred: 2 (250 B)   Remaining: 3 (4.4 KB)   ETA: 00:00:05',
       'queue summary shows selected, transferred, remaining and predicted time');

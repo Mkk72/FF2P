@@ -396,7 +396,9 @@ begin
       end;
     WM_ACTIVATE:
       if LoWord(AKey) = WA_INACTIVE then
-        Form.ResetAltSearch;
+        Form.ResetAltSearch
+      else
+        Form.UpdateDriveBars;
     WM_DEVICECHANGE:
       Form.UpdateDriveBars;
     WM_NCDESTROY:
@@ -973,12 +975,19 @@ begin
   FHost.ReplaceBindings(MergeKeyBindings(FSkinBindings, FKeyBindingOverrides));
   if Assigned(FCopy) then
     for Frame in FHost.FileFrames do
+    begin
       Frame.OnDropFiles :=
         procedure(const ARequest: TFileDragRequest; const ATargetPanelId: string;
           const ADestination: TFileLocation)
         begin
           FCopy.DropFiles(ARequest, ATargetPanelId, ADestination);
         end;
+      Frame.ConfigureInlineRename(
+        procedure(const APanelId, ANewName: string)
+        begin
+          FCopy.InvokeInlineRename(APanelId, ANewName);
+        end);
+    end;
   for Frame in FHost.FileFrames do
   begin
     AttachSyncFrame(Frame);
@@ -1298,10 +1307,20 @@ procedure TWorkspaceForm.KeyDown(var Key: Word; var KeyChar: WideChar; Shift: TS
 var
   Shortcut: string;
   Panel: TFilePanelPresenter;
+  Frame: TFilePanelFrame;
 begin
   if not BookmarkEditorArea.Visible and Assigned(FHost) and (Key <> 0) then
   begin
     Shortcut := ShortcutName(Key, Shift);
+    if (Key = vkF2) and (Shift = []) then
+      for Frame in FHost.FileFrames do
+        if Frame.DetailGrid = ActiveControl then
+        begin
+          Frame.StartInlineRename;
+          Key := 0;
+          KeyChar := #0;
+          Exit;
+        end;
     // FMX delivers non-dialog keys only to the focused control; handle the
     // selection mask keys at the form level so +/- always reach the panel.
     if ((Shortcut = 'Num+') or (Shortcut = 'Num-')) and Assigned(ActiveControl) then

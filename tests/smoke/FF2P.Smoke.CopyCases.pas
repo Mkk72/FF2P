@@ -4,6 +4,7 @@ interface
 
 uses
   System.SysUtils,
+  System.IOUtils,
   FF2P.Core.FilePorts,
   FF2P.Core.FileCommands,
   FF2P.Core.FileCommandContext,
@@ -770,6 +771,121 @@ begin
   Writeln('Queue Panel Integration Tests Found: 26; Passed: 26');
 end;
 
+procedure CheckQueueFolderExpansion;
+var
+  Panels: TPanelFixture;
+  View: TViewFixture;
+  ProgressView: TProgressViewFixture;
+  Jobs: TJobFixture;
+  Prompt: TPromptFixture;
+  Presenter: TWorkspaceCopyPresenter;
+  Control: IQueuePanelControl;
+  Binding: TSkinBinding;
+  Entry: TFileEntry;
+  Rows: TArray<TQueueFileSnapshot>;
+  Snapshots: TArray<TFileJobSnapshot>;
+  Root, Other, RootFile, NestedFile, OtherFile: string;
+  Index, FirstRowId, OtherRowId: Integer;
+  HasRoot, HasNested, HasOther: Boolean;
+begin
+  Root := TPath.Combine(TPath.GetTempPath, 'ff2p-queue-expand');
+  Other := TPath.Combine(TPath.GetTempPath, 'ff2p-queue-expand-other');
+  if TDirectory.Exists(Root) then
+    TDirectory.Delete(Root, True);
+  if TDirectory.Exists(Other) then
+    TDirectory.Delete(Other, True);
+  RootFile := TPath.Combine(Root, 'root.txt');
+  NestedFile := TPath.Combine(Root, 'sub', 'nested.txt');
+  OtherFile := TPath.Combine(Other, 'other.txt');
+  TDirectory.CreateDirectory(TPath.Combine(Root, 'sub'));
+  TDirectory.CreateDirectory(Other);
+  TFile.WriteAllText(RootFile, 'root', TEncoding.ASCII);
+  TFile.WriteAllText(NestedFile, 'nested', TEncoding.ASCII);
+  TFile.WriteAllText(OtherFile, 'other', TEncoding.ASCII);
+  Panels := TPanelFixture.Create;
+  View := TViewFixture.Create;
+  ProgressView := TProgressViewFixture.Create;
+  Jobs := TJobFixture.Create;
+  Prompt := TPromptFixture.Create;
+  Presenter := TWorkspaceCopyPresenter.Create(View, Panels, Jobs, Prompt, ProgressView);
+  try
+    Panels.Ids := ['files.left', 'files.right'];
+    Panels.Active := 'files.left';
+    Panels.Left.Directory := Location('C:\source');
+    Panels.Right.Directory := Location('D:\target');
+    Binding := Default(TSkinBinding);
+    Binding.Key := 'F5';
+    Binding.CommandId := CopyFilesCommandId;
+    Binding.Destination := 'peer';
+    Panels.Left.Selected := [Location(Root)];
+    Entry := Default(TFileEntry);
+    Entry.Location := Location(Root);
+    Entry.Name := ExtractFileName(Root);
+    Entry.SizeBytes := -1;
+    Entry.IsDirectory := True;
+    Panels.Left.SelectedEntries := [Entry];
+    Panels.Left.CursorEntry := Entry;
+    Prompt.Mode := tmQueue;
+    Presenter.Invoke(Binding);
+    Control := CreateQueueControl(Presenter);
+    Rows := Control.QueueFiles;
+    HasRoot := False;
+    HasNested := False;
+    FirstRowId := 0;
+    for Index := 0 to High(Rows) do
+    begin
+      if SameText(Rows[Index].SourcePath, RootFile) then
+      begin
+        HasRoot := (Rows[Index].Directory = Root) and (Rows[Index].Name = 'root.txt') and
+          (Rows[Index].SizeBytes = 4) and not Rows[Index].IsDirectory;
+        FirstRowId := Rows[Index].RowId;
+      end;
+      if SameText(Rows[Index].SourcePath, NestedFile) then
+        HasNested := (Rows[Index].Directory = TPath.Combine(Root, 'sub')) and
+          (Rows[Index].Name = 'nested.txt') and (Rows[Index].SizeBytes = 6) and
+          not Rows[Index].IsDirectory;
+    end;
+    Check((Length(Rows) = 2) and HasRoot and HasNested,
+      'an active folder source is shown as its files with containing paths and sizes');
+    Check((FirstRowId <> 0) and (Rows[0].RowId = Rows[1].RowId) and
+      (Rows[0].JobId = Rows[1].JobId) and Rows[0].Active and Rows[1].Active,
+      'expanded files of one folder share the queue row id and active state of that folder');
+
+    Panels.Left.Selected := [Location(Other)];
+    Entry.Location := Location(Other);
+    Entry.Name := ExtractFileName(Other);
+    Panels.Left.SelectedEntries := [Entry];
+    Panels.Left.CursorEntry := Entry;
+    Presenter.Invoke(Binding);
+    Rows := Control.QueueFiles;
+    HasOther := False;
+    OtherRowId := 0;
+    for Index := 0 to High(Rows) do
+      if SameText(Rows[Index].SourcePath, OtherFile) then
+      begin
+        HasOther := (Rows[Index].Directory = Other) and (Rows[Index].Name = 'other.txt') and
+          (Rows[Index].SizeBytes = 5) and not Rows[Index].IsDirectory and
+          Rows[Index].Removable and (Rows[Index].State = jsQueued);
+        OtherRowId := Rows[Index].RowId;
+      end;
+    Check(HasOther and (Length(Rows) = 3),
+      'a queued folder source is also shown as its queued files');
+    Snapshots := Presenter.JobSnapshots;
+    Check((OtherRowId <> 0) and Presenter.PauseJob(Snapshots[0].Id) and
+      Presenter.RemoveQueuedFiles([OtherRowId]),
+      'a queued folder file row can remove its queued folder job while paused');
+    Rows := Control.QueueFiles;
+    Check((Length(Rows) = 2) and (Length(Presenter.JobSnapshots) = 1),
+      'removing the queued folder leaves only the active folder files in the queue');
+    Jobs.Completion(TOperationOutcome.Create(osSucceeded));
+  finally
+    Presenter.Free;
+    TDirectory.Delete(Root, True);
+    TDirectory.Delete(Other, True);
+  end;
+  Writeln('Queue Folder Expansion Tests Found: 4; Passed: 4');
+end;
+
 procedure CheckConfirmationPrompts;
 var
   Panels: TPanelFixture;
@@ -1009,6 +1125,7 @@ begin
   CheckConfirmationPrompts;
   CheckBackgroundJobs;
   CheckPermanentDeleteAndQueueFiles;
+  CheckQueueFolderExpansion;
 end;
 
 end.

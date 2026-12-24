@@ -394,4 +394,9 @@ object FilePanelFrame: TFilePanelFrame
       OnResize = ColumnResized
     end
   end
+  object InlineRenameEdit: TEdit
+    Visible = False
+    TabStop = False
+    Text = ''
+  end
 end

@@ -144,6 +144,7 @@ begin
     Items[Index].IconPath := '';
     Items[Index].IconStock := 0;
     Items[Index].Title := DriveTitle(Volumes[Index].Root.Path, Volumes[Index].IsNetwork);
+    Items[Index].IsNetwork := Volumes[Index].IsNetwork;
     if Volumes[Index].Removable then
       Items[Index].IconStock := 7
     else
@@ -168,7 +169,8 @@ begin
   Same := Length(FItems) = Length(Volumes) + 1;
   if Same then
     for Index := 0 to High(Volumes) do
-      if not SameText(FItems[Index].Path, Volumes[Index].Root.Path) then
+      if not SameText(FItems[Index].Path, Volumes[Index].Root.Path) or
+        (FItems[Index].IsNetwork <> Volumes[Index].IsNetwork) then
       begin
         Same := False;
         Break;

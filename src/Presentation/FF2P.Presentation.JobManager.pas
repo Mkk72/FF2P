@@ -111,8 +111,13 @@ function QueueSummaryText(const ASummary: TQueuePanelSummary;
 function QueueJobStatusText(const AJob: TFileJobSnapshot;
   const ALanguage: IUiLanguage = nil): string;
 function FormatEstimate(const ASeconds: Double): string;
+function QueueFolderFiles(const APath: string): TArray<TQueueFileSnapshot>;
 
 implementation
+
+uses
+  System.IOUtils,
+  System.Generics.Collections;
 
 type
   TByteUnit = record
@@ -160,6 +165,45 @@ begin
     Result := ''
   else
     Result := FormatBytes(AFile.SizeBytes);
+end;
+
+function QueueFolderFiles(const APath: string): TArray<TQueueFileSnapshot>;
+var
+  Paths: TArray<string>;
+  Path: string;
+  Snapshot: TQueueFileSnapshot;
+  Size: Int64;
+  Count: Integer;
+begin
+  Result := nil;
+  if (APath = '') or not TDirectory.Exists(APath) then
+    Exit;
+  try
+    Paths := TDirectory.GetFiles(APath, '*', TSearchOption.soAllDirectories);
+  except
+    Exit;
+  end;
+  if Length(Paths) = 0 then
+    Exit;
+  TArray.Sort<string>(Paths);
+  SetLength(Result, Length(Paths));
+  Count := 0;
+  for Path in Paths do
+  begin
+    Snapshot := Default(TQueueFileSnapshot);
+    Snapshot.SourcePath := Path;
+    Snapshot.Directory := ExtractFileDir(Path);
+    Snapshot.Name := ExtractFileName(Path);
+    try
+      Size := TFile.GetSize(Path);
+    except
+      Size := -1;
+    end;
+    Snapshot.SizeBytes := Size;
+    Result[Count] := Snapshot;
+    Inc(Count);
+  end;
+  SetLength(Result, Count);
 end;
 
 function FormatEstimate(const ASeconds: Double): string;
@@ -394,7 +438,9 @@ begin
   end;
 
   Summary := Default(TQueuePanelSummary);
-  Summary.SelectedCount := Length(FSelectedIds);
+  for Index := 0 to High(Files) do
+    if Selected[Index] then
+      Inc(Summary.SelectedCount);
   Summary.SelectedBytes := SelectedBytes;
   if HasActive then
   begin

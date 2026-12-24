@@ -149,7 +149,9 @@ type
     FLastBatchStatus, FFirstBatchIssue: string;
     FBatchTotal: Integer;
     FBatchOutcomes: array[TOperationStatus] of Integer;
+    FInlineRenameName: string;
     FQueue: TList<TFileJob>;
+    FQueueFolderCache: TDictionary<string, TArray<TQueueFileSnapshot>>;
     FNextJobId, FNextRowId, FActiveJobId: Integer;
     FActiveJob: TFileJob;
     FBatchTransferredFiles: Integer;
@@ -159,6 +161,8 @@ type
     FSpeed: Double;
     function BatchSummary: string;
     procedure PrepareJobSources(var AJob: TFileJob; const AEntries: TArray<TFileEntry>);
+    function BuildQueueRows(const AJob: TFileJob; AIndex: Integer;
+      AState: TFileJobState; AActive, ARemovable: Boolean): TArray<TQueueFileSnapshot>;
     procedure Start(const AJob: TFileJob);
     function ResolveQueuedConflicts(var AJob: TFileJob): Boolean;
     procedure Complete(const AOutcome: TOperationOutcome; const AJob: TFileJob);
@@ -173,6 +177,7 @@ type
     procedure SetLanguage(const ALanguage: IUiLanguage);
     function InvokeKey(const AKey: string): Boolean;
     procedure Invoke(const ABinding: TSkinBinding);
+    procedure InvokeInlineRename(const APanelId, ANewName: string);
     procedure PollProgress;
     procedure CancelCurrent;
     procedure PauseCurrent;
@@ -377,6 +382,7 @@ begin
   FProgressView := AProgressView;
   FLifetime := TCancellationSource.Create;
   FQueue := TList<TFileJob>.Create;
+  FQueueFolderCache := TDictionary<string, TArray<TQueueFileSnapshot>>.Create;
   FNextJobId := 0;
   FActiveJobId := 0;
 end;
@@ -390,6 +396,7 @@ destructor TWorkspaceCopyPresenter.Destroy;
 begin
   FLifetime.Cancel;
   CancelCurrent;
+  FQueueFolderCache.Free;
   FQueue.Free;
   inherited;
 end;
@@ -599,6 +606,12 @@ begin
     Decision.Mode := tmForeground;
     Decision.Value := Target.Directory.Path;
   end
+  else if (Job.Spec.Id = RenameFileCommandId) and (FInlineRenameName <> '') then
+  begin
+    Decision := Default(TFileDecision);
+    Decision.Mode := tmForeground;
+    Decision.Value := FInlineRenameName;
+  end
   else if (Job.Spec.PromptKind = fpDelete) and
     not ShouldConfirmDelete(FConfirmations, Confirmation.PermanentDelete) then
   begin
@@ -766,6 +779,22 @@ begin
   FBatchTransferredBytes := 0;
   FillChar(FBatchOutcomes, SizeOf(FBatchOutcomes), 0);
   Start(Job);
+end;
+
+procedure TWorkspaceCopyPresenter.InvokeInlineRename(const APanelId, ANewName: string);
+var
+  Binding: TSkinBinding;
+begin
+  Binding := Default(TSkinBinding);
+  Binding.Key := 'F2';
+  Binding.CommandId := RenameFileCommandId;
+  Binding.Source := APanelId;
+  FInlineRenameName := ANewName;
+  try
+    Invoke(Binding);
+  finally
+    FInlineRenameName := '';
+  end;
 end;
 
 procedure TWorkspaceCopyPresenter.Start(const AJob: TFileJob);
@@ -1126,6 +1155,40 @@ begin
   Result.Removable := ARemovable;
 end;
 
+function TWorkspaceCopyPresenter.BuildQueueRows(const AJob: TFileJob; AIndex: Integer;
+  AState: TFileJobState; AActive, ARemovable: Boolean): TArray<TQueueFileSnapshot>;
+var
+  Base: TQueueFileSnapshot;
+  Files: TArray<TQueueFileSnapshot>;
+  CacheKey: string;
+  Index: Integer;
+  FileSnapshot: TQueueFileSnapshot;
+begin
+  Base := BuildQueueFile(AJob, AIndex, AState, AActive, ARemovable);
+  Result := [Base];
+  if not Base.IsDirectory or not TDirectory.Exists(Base.SourcePath) then
+    Exit;
+  CacheKey := Format('%d|%s', [AJob.Id, Base.SourcePath]);
+  if not FQueueFolderCache.TryGetValue(CacheKey, Files) then
+  begin
+    Files := QueueFolderFiles(Base.SourcePath);
+    FQueueFolderCache.Add(CacheKey, Files);
+  end;
+  if Length(Files) = 0 then
+    Exit;
+  SetLength(Result, Length(Files));
+  for Index := 0 to High(Files) do
+  begin
+    FileSnapshot := Files[Index];
+    FileSnapshot.RowId := Base.RowId;
+    FileSnapshot.JobId := Base.JobId;
+    FileSnapshot.State := AState;
+    FileSnapshot.Active := AActive;
+    FileSnapshot.Removable := ARemovable;
+    Result[Index] := FileSnapshot;
+  end;
+end;
+
 function TWorkspaceCopyPresenter.JobSnapshots: TArray<TFileJobSnapshot>;
 var
   Snapshot: TFileJobSnapshot;
@@ -1218,16 +1281,17 @@ begin
     Sources := FActiveJob.Request.CopyRequest.Sources;
     for Index := 0 to High(Sources) do
     begin
-      if Index < Processed then
+      if (Index < Processed) and not ((Index < Length(FActiveJob.SourceIsDirectories)) and
+        FActiveJob.SourceIsDirectories[Index]) then
         Continue;
-      Result := Result + [BuildQueueFile(FActiveJob, Index, State, True, False)];
+      Result := Result + BuildQueueRows(FActiveJob, Index, State, True, False);
     end;
   end;
   for Job in FQueue do
   begin
     Sources := Job.Request.CopyRequest.Sources;
     for Index := 0 to High(Sources) do
-      Result := Result + [BuildQueueFile(Job, Index, jsQueued, False, True)];
+      Result := Result + BuildQueueRows(Job, Index, jsQueued, False, True);
   end;
 end;
 

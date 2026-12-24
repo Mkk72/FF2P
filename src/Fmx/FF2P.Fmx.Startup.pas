@@ -398,12 +398,19 @@ begin
   AForm.ConfigureQueuePanel(QueuePanel);
   QueuePanel.Attach(CreateQueueControl(Copy), ALanguage);
   for Frame in AHost.FileFrames do
+  begin
     Frame.OnDropFiles :=
       procedure(const ARequest: TFileDragRequest; const ATargetPanelId: string;
         const ADestination: TFileLocation)
       begin
         Copy.DropFiles(ARequest, ATargetPanelId, ADestination);
       end;
+    Frame.ConfigureInlineRename(
+      procedure(const APanelId, ANewName: string)
+      begin
+        Copy.InvokeInlineRename(APanelId, ANewName);
+      end);
+  end;
   for Spec in FileCommandSpecs do
     AActions.RegisterCommand(Spec.Id, TBindingAction.Create(
     procedure(const ABinding: TSkinBinding)

@@ -56,6 +56,7 @@ type
   TDirectoryChangedEvent = reference to procedure(const APath: string);
   TPlaceChosenEvent = reference to procedure(const APlace: string);
   TFilePermissionsEvent = reference to procedure(const ALocations: TArray<TFileLocation>);
+  TInlineRenameEvent = reference to procedure(const APanelId, ANewName: string);
 
   TFilePanelFrame = class(TFrame, IFilePanelView, ISelectionView, IFileDetailsView,
     ISearchResultsView, IFileColumnWidthView)
@@ -69,6 +70,7 @@ type
     RefreshButton: TButton;
     ReturnToFilesButton: TButton;
     AddressEdit: TEdit;
+    InlineRenameEdit: TEdit;
     AddressHistoryButton: TButton;
     DirectoryUpButton, DirectoryRootButton: TSpeedButton;
     StatusSlot: TLayout;
@@ -150,6 +152,9 @@ type
     procedure AddressKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar; Shift: TShiftState);
     function CompleteAddressPath: Boolean;
     procedure ListKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar; Shift: TShiftState);
+    procedure InlineRenameKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar;
+      Shift: TShiftState);
+    procedure InlineRenameExit(Sender: TObject);
     procedure PanelEntered(Sender: TObject);
     procedure ListOpened(Sender: TObject);
     procedure RefreshClick(Sender: TObject);
@@ -199,6 +204,10 @@ type
     FContextSelectionOnly: Boolean;
     FChrome: TPanelChromeState;
     FPathBarVisible, FSearchActive: Boolean;
+    FOnInlineRename: TInlineRenameEvent;
+    FInlineRenaming: Boolean;
+    FInlineRenameOriginal: string;
+    FInlineRenameSelLength: Integer;
     procedure ApplyChromeVisibility;
     function EnsureAddressHistoryList: TPathHistoryListFrame;
     procedure CloseAddressHistory;
@@ -238,6 +247,10 @@ type
     procedure ConfigureFilter(const AHistory: IFileMaskHistory; const APresets: IFileFilterPresetStore;
       const ALanguage: IUiLanguage);
     procedure FocusFileList;
+    procedure ConfigureInlineRename(const AEvent: TInlineRenameEvent);
+    function StartInlineRename: Boolean;
+    procedure CancelInlineRename;
+    procedure CommitInlineRename;
     procedure ShowAddressHistory;
     procedure ShowHistoryList;
     procedure ShowDirectory(const APath: string; const ARows: TArray<string>);
@@ -272,6 +285,7 @@ var
 implementation
 
 uses
+  System.Math,
   System.IOUtils,
   FF2P.Fmx.FilterPresets,
   FF2P.Fmx.SelectionMaskDialog,
@@ -302,6 +316,8 @@ end;
 constructor TFilePanelFrame.Create(AOwner: TComponent);
 begin
   inherited;
+  InlineRenameEdit.OnKeyDown := InlineRenameKeyDown;
+  InlineRenameEdit.OnExit := InlineRenameExit;
   FIconCache := TDictionary<string, FMX.Graphics.TBitmap>.Create;
   FCursor := -1;
   FAddressHistory := TStringList.Create;
@@ -405,6 +421,135 @@ procedure TFilePanelFrame.FocusFileList;
 begin
   FPresenter.Activate;
   FocusRows;
+end;
+
+procedure TFilePanelFrame.ConfigureInlineRename(const AEvent: TInlineRenameEvent);
+begin
+  FOnInlineRename := AEvent;
+end;
+
+function TFilePanelFrame.StartInlineRename: Boolean;
+var
+  Entry: TFileEntry;
+  Row, SelectLength: Integer;
+  Ext: string;
+  Cell: TRect;
+  Origin: TPointF;
+  IconOffset: Single;
+begin
+  Result := False;
+  if FInlineRenaming or not Assigned(FPresenter) then
+    Exit;
+  if not FPresenter.TryCursorEntry(Entry) then
+    Exit;
+  if (Entry.Name = '') or (Entry.Name = '..') or (Entry.Location.Path = '') then
+    Exit;
+  Row := DetailGrid.Row;
+  if (Row < 0) or (Row >= DetailGrid.RowCount) then
+    Row := FCursor;
+  if (Row < 0) or (Row >= DetailGrid.RowCount) then
+    Exit;
+  InlineRenameEdit.StyledSettings := InlineRenameEdit.StyledSettings -
+    [TStyledSetting.Size, TStyledSetting.Style, TStyledSetting.FontColor];
+  InlineRenameEdit.TextSettings.Font.Assign(DetailGrid.TextSettings.Font);
+  InlineRenameEdit.TextSettings.FontColor := FAppearance.TextColor;
+  InlineRenameEdit.Text := Entry.Name;
+  Cell := DetailGrid.CellRect(0, Row);
+  Origin := AbsoluteToLocal(DetailGrid.LocalToAbsolute(PointF(Cell.Left, Cell.Top)));
+  IconOffset := 22;
+  InlineRenameEdit.Position.X := Origin.X + IconOffset;
+  InlineRenameEdit.Position.Y := Origin.Y;
+  InlineRenameEdit.Width := Cell.Right - Cell.Left - IconOffset;
+  if InlineRenameEdit.Width < 48 then
+    InlineRenameEdit.Width := 48;
+  InlineRenameEdit.Height := Cell.Bottom - Cell.Top;
+  if InlineRenameEdit.Height < 22 then
+    InlineRenameEdit.Height := 22;
+  if Entry.IsDirectory then
+    SelectLength := Length(Entry.Name)
+  else
+  begin
+    Ext := ExtractFileExt(Entry.Name);
+    SelectLength := Length(Entry.Name) - Length(Ext);
+    if SelectLength <= 0 then
+      SelectLength := Length(Entry.Name);
+  end;
+  FInlineRenameOriginal := Entry.Name;
+  FInlineRenameSelLength := SelectLength;
+  FInlineRenaming := True;
+  InlineRenameEdit.Visible := True;
+  InlineRenameEdit.BringToFront;
+  InlineRenameEdit.SetFocus;
+  InlineRenameEdit.SelStart := 0;
+  InlineRenameEdit.SelLength := SelectLength;
+  TThread.ForceQueue(nil,
+    procedure
+    begin
+      if FInlineRenaming and InlineRenameEdit.Visible then
+      begin
+        InlineRenameEdit.SetFocus;
+        InlineRenameEdit.SelStart := 0;
+        InlineRenameEdit.SelLength := FInlineRenameSelLength;
+      end;
+    end);
+  Result := True;
+end;
+
+procedure TFilePanelFrame.CancelInlineRename;
+begin
+  if not FInlineRenaming then
+    Exit;
+  FInlineRenaming := False;
+  InlineRenameEdit.Visible := False;
+  InlineRenameEdit.Text := '';
+  FInlineRenameOriginal := '';
+  FInlineRenameSelLength := 0;
+  if Assigned(FPresenter) then
+    DetailGrid.SetFocus;
+end;
+
+procedure TFilePanelFrame.CommitInlineRename;
+var
+  NewName: string;
+begin
+  if not FInlineRenaming then
+    Exit;
+  NewName := InlineRenameEdit.Text.Trim;
+  FInlineRenaming := False;
+  InlineRenameEdit.Visible := False;
+  InlineRenameEdit.Text := '';
+  if Assigned(FPresenter) then
+    DetailGrid.SetFocus;
+  if (NewName <> '') and not SameText(NewName, FInlineRenameOriginal) and
+    Assigned(FOnInlineRename) then
+    FOnInlineRename(FPanelId, NewName);
+  FInlineRenameOriginal := '';
+  FInlineRenameSelLength := 0;
+end;
+
+procedure TFilePanelFrame.InlineRenameKeyDown(Sender: TObject; var Key: Word;
+  var KeyChar: WideChar; Shift: TShiftState);
+begin
+  if Shift <> [] then
+    Exit;
+  if Key = vkEscape then
+  begin
+    Key := 0;
+    KeyChar := #0;
+    CancelInlineRename;
+  end
+  else if Key = vkReturn then
+  begin
+    Key := 0;
+    KeyChar := #0;
+    CommitInlineRename;
+  end;
+end;
+
+procedure TFilePanelFrame.InlineRenameExit(Sender: TObject);
+begin
+  if FInlineRenaming then
+    CancelInlineRename;
 end;
 
 procedure TFilePanelFrame.FocusRows;
@@ -665,6 +810,8 @@ procedure TFilePanelFrame.ShowDetails(const ARows: TArray<TFileDetailRow>);
 var
   Index: Integer;
 begin
+  if FInlineRenaming then
+    CancelInlineRename;
   FUpdating := True;
   FDetails := ARows;
   FMarks := nil;
