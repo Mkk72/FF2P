@@ -4892,8 +4892,9 @@ begin
     Check(Viewer.MarkdownScroll.Visible and not Viewer.ContentMemo.Visible and
       (Viewer.MarkdownPaint.Height > 120) and
       (Viewer.ModeButton.Text = 'Source') and
+      (Viewer.MarkdownHighlightedBlocks >= 1) and
       Viewer.StatusLabel.Text.StartsWith('Markdown:'),
-      'Markdown opens as a rendered document with a block summary');
+      'Markdown opens as a rendered document with highlighted code and a block summary');
     Viewer.ModeButtonClick(Viewer.ModeButton);
     Check(Viewer.ContentMemo.Visible and not Viewer.MarkdownScroll.Visible and
       (Pos('# Heading', Viewer.ContentMemo.Text) > 0) and

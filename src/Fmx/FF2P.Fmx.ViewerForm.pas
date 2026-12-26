@@ -91,6 +91,7 @@ type
     destructor Destroy; override;
     function Attach(const ALanguage: IUiLanguage; const AFilePath,
       ADisplayPath: string): Boolean;
+    function MarkdownHighlightedBlocks: Integer;
     procedure SearchInitial(const AText: string;
       const AOptions: TContentSearchOptions; AMatchCase: Boolean);
     property ErrorText: string read FErrorText;
@@ -608,6 +609,14 @@ begin
     ContentMemo.SelLength := 0;
     FindText(True, False);
   end;
+end;
+
+function TViewerForm.MarkdownHighlightedBlocks: Integer;
+begin
+  if Assigned(FMarkdownRenderer) then
+    Result := FMarkdownRenderer.HighlightedCodeBlocks
+  else
+    Result := 0;
 end;
 
 procedure TViewerForm.LoadPage(AOffset: Int64);

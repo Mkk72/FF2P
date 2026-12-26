@@ -10,7 +10,8 @@ uses
   FMX.Types,
   FMX.Graphics,
   FMX.TextLayout,
-  FF2P.Core.Markdown;
+  FF2P.Core.Markdown,
+  FF2P.Core.SyntaxHighlight;
 
 type
   TMarkdownLinkHit = record
@@ -55,6 +56,7 @@ type
     FOps: TArray<TMarkdownPaintOp>;
     FLinks: TArray<TMarkdownLinkHit>;
     FBitmaps: TArray<TBitmap>;
+    FHighlightedCodeBlocks: Integer;
     procedure Clear;
     procedure AddRect(const ARect: TRectF; AColor: TAlphaColor; ARadius: Single = 0);
     procedure AddText(const ARect: TRectF; const AText, AFamily: string; ASize: Single;
@@ -81,6 +83,7 @@ type
     function LinkAt(const AX, AY: Single): string;
     property Height: Single read FHeight;
     property Width: Single read FWidth;
+    property HighlightedCodeBlocks: Integer read FHighlightedCodeBlocks;
   end;
 
 implementation
@@ -144,6 +147,49 @@ begin
   end;
 end;
 
+function HighlightKindColor(AKind: THighlightKind): TAlphaColor;
+begin
+  case AKind of
+    hlkKeyword: Result := TAlphaColor($FFCF222E);
+    hlkType: Result := TAlphaColor($FF8250DF);
+    hlkBuiltin: Result := TAlphaColor($FF0550AE);
+    hlkString: Result := TAlphaColor($FF0A3069);
+    hlkNumber: Result := TAlphaColor($FF0550AE);
+    hlkComment: Result := TAlphaColor($FF6E7781);
+    hlkOperator: Result := TAlphaColor($FF57606A);
+    hlkPunctuation: Result := TAlphaColor($FF57606A);
+    hlkVariable: Result := TAlphaColor($FF953800);
+    hlkAttributeName: Result := TAlphaColor($FF0550AE);
+    hlkAttributeValue: Result := TAlphaColor($FF0A3069);
+    hlkTag: Result := TAlphaColor($FF116329);
+    hlkKey: Result := TAlphaColor($FF0550AE);
+    hlkPreprocessor: Result := TAlphaColor($FF8250DF);
+    hlkConstant: Result := TAlphaColor($FF0550AE);
+    hlkDecorator: Result := TAlphaColor($FF8250DF);
+    hlkFunction: Result := TAlphaColor($FF8250DF);
+    hlkInserted: Result := TAlphaColor($FF116329);
+    hlkDeleted: Result := TAlphaColor($FF82071E);
+    hlkMeta: Result := TAlphaColor($FF8250DF);
+    hlkDirective: Result := TAlphaColor($FF8250DF);
+    hlkProperty: Result := TAlphaColor($FF0550AE);
+    hlkSelector: Result := TAlphaColor($FF116329);
+  else
+    Result := TAlphaColor($FF1F2328);
+  end;
+end;
+
+function ExpandCodeTabs(const AText: string): string;
+var
+  Index: Integer;
+begin
+  Result := '';
+  for Index := 1 to Length(AText) do
+    if AText[Index] = #9 then
+      Result := Result + '    '
+    else
+      Result := Result + AText[Index];
+end;
+
 function SplitTextLines(const AText: string): TArray<string>;
 var
   Normalized: string;
@@ -185,6 +231,7 @@ begin
   for Bitmap in FBitmaps do
     Bitmap.Free;
   SetLength(FBitmaps, 0);
+  FHighlightedCodeBlocks := 0;
   FHeight := 0;
 end;
 
@@ -446,20 +493,62 @@ end;
 procedure TMarkdownRenderer.RenderCode(const ABlock: TMarkdownBlock;
   ALeft, AAvail: Single; var AY: Single);
 var
+  CodeText, Lang: string;
+  Highlighted: THighlightLines;
+  Token: THighlightToken;
   Lines: TArray<string>;
-  Index, LineHeight: Integer;
-  BlockTop, BlockHeight: Single;
+  Index, LineHeight, TokenIndex: Integer;
+  BlockTop, BlockHeight, X, TokenWidth, TokenHeight: Single;
+  TokenBold, TokenItalic: Boolean;
 begin
   LineHeight := 18;
-  Lines := SplitTextLines(ABlock.Text);
+  CodeText := ExpandCodeTabs(ABlock.Text);
+  Lines := SplitTextLines(CodeText);
+  Lang := HighlightLanguageFor(CodeText, ABlock.Info);
+  Highlighted := nil;
+  if Lang <> '' then
+  begin
+    Highlighted := HighlightCode(CodeText, Lang);
+    Inc(FHighlightedCodeBlocks);
+  end;
   BlockTop := AY;
-  BlockHeight := Length(Lines) * LineHeight + 16;
+  if Length(Highlighted) > Length(Lines) then
+    BlockHeight := Length(Highlighted) * LineHeight + 16
+  else
+    BlockHeight := Length(Lines) * LineHeight + 16;
   AddRect(RectF(ALeft, BlockTop, ALeft + AAvail, BlockTop + BlockHeight),
     ColorCodeBg, 6);
   for Index := 0 to High(Lines) do
-    AddText(RectF(ALeft + 10, BlockTop + 8 + Index * LineHeight,
-      ALeft + AAvail - 10, BlockTop + 8 + (Index + 1) * LineHeight),
-      Lines[Index], CodeFont, 12, False, False, ColorCodeText, TTextAlign.Leading);
+  begin
+    if (Lang <> '') and (Index <= High(Highlighted)) then
+    begin
+      X := ALeft + 10;
+      for TokenIndex := 0 to High(Highlighted[Index]) do
+      begin
+        Token := Highlighted[Index][TokenIndex];
+        if Token.Text = '' then
+          Continue;
+        TokenBold := Token.Kind in [hlkKeyword, hlkDirective, hlkPreprocessor];
+        TokenItalic := Token.Kind in [hlkComment, hlkMeta];
+        MeasureText(Token.Text, CodeFont, 12, TokenBold, TokenItalic,
+          TokenWidth, TokenHeight);
+        if Token.Text.Trim = '' then
+          TokenWidth := Length(Token.Text) * 6.6
+        else if TokenWidth <= 0 then
+          TokenWidth := Length(Token.Text) * 6.6;
+        if Token.Text.Trim <> '' then
+          AddText(RectF(X, BlockTop + 8 + Index * LineHeight,
+            X + TokenWidth + 1, BlockTop + 8 + (Index + 1) * LineHeight),
+            Token.Text, CodeFont, 12, TokenBold, TokenItalic,
+            HighlightKindColor(Token.Kind), TTextAlign.Leading);
+        X := X + TokenWidth;
+      end;
+    end
+    else
+      AddText(RectF(ALeft + 10, BlockTop + 8 + Index * LineHeight,
+        ALeft + AAvail - 10, BlockTop + 8 + (Index + 1) * LineHeight),
+        Lines[Index], CodeFont, 12, False, False, ColorCodeText, TTextAlign.Leading);
+  end;
   AY := BlockTop + BlockHeight + 10;
 end;
 
