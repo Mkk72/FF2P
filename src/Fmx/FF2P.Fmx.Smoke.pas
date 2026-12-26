@@ -4771,7 +4771,7 @@ end;
 
 procedure RunViewerFormSmoke(AForm: TWorkspaceForm; const ASmokeRoot: string);
 var
-  Root, Path, ImagePath: string;
+  Root, Path, ImagePath, MarkdownPath: string;
   Viewer: TViewerForm;
   Bitmap: FMX.Graphics.TBitmap;
   Surface: TBitmapSurface;
@@ -4871,7 +4871,50 @@ begin
   finally
     Viewer.Free;
   end;
-  WriteSmokeLine('Internal Viewer FMX Tests Found: 8; Passed: 8');
+  MarkdownPath := TPath.Combine(Root, 'sample.md');
+  TFile.WriteAllText(MarkdownPath,
+    '# Heading' + sLineBreak + sLineBreak +
+    'Hello **bold** and `code` with [link](https://example.com).' + sLineBreak + sLineBreak +
+    '- item one' + sLineBreak + '- item two' + sLineBreak + sLineBreak +
+    '| A | B |' + sLineBreak + '| --- | ---: |' + sLineBreak +
+    '| 1 | 2 |' + sLineBreak + sLineBreak +
+    '```pascal' + sLineBreak + 'WriteLn(1);' + sLineBreak + '```' + sLineBreak + sLineBreak +
+    '> quote' + sLineBreak + sLineBreak + '---' + sLineBreak + sLineBreak +
+    'needle in paragraph', TEncoding.UTF8);
+  Viewer := TViewerForm.Create(Application);
+  try
+    Check(Viewer.Attach(nil, MarkdownPath, MarkdownPath),
+      'internal viewer opens Markdown');
+    Viewer.Show;
+    Application.ProcessMessages;
+    Viewer.MarkdownPaint.Repaint;
+    Application.ProcessMessages;
+    Check(Viewer.MarkdownScroll.Visible and not Viewer.ContentMemo.Visible and
+      (Viewer.MarkdownPaint.Height > 120) and
+      (Viewer.ModeButton.Text = 'Source') and
+      Viewer.StatusLabel.Text.StartsWith('Markdown:'),
+      'Markdown opens as a rendered document with a block summary');
+    Viewer.ModeButtonClick(Viewer.ModeButton);
+    Check(Viewer.ContentMemo.Visible and not Viewer.MarkdownScroll.Visible and
+      (Pos('# Heading', Viewer.ContentMemo.Text) > 0) and
+      (Viewer.ModeButton.Text = 'Hex'),
+      'Markdown mode switches to the raw UTF-8 source');
+    Viewer.ModeButtonClick(Viewer.ModeButton);
+    Check(Viewer.ContentMemo.Visible and (Pos('23 20 48 65', Viewer.ContentMemo.Text) > 0),
+      'Markdown source can be viewed as hexadecimal');
+    Viewer.ModeButtonClick(Viewer.ModeButton);
+    Check(Viewer.MarkdownScroll.Visible and not Viewer.ContentMemo.Visible and
+      (Viewer.ModeButton.Text = 'Source'),
+      'Markdown mode returns to the rendered view after hexadecimal');
+    SearchOptions := Default(TContentSearchOptions);
+    Viewer.SearchInitial('needle', SearchOptions, False);
+    Check(Viewer.ContentMemo.Visible and not Viewer.MarkdownScroll.Visible and
+      (Viewer.ContentMemo.SelLength = 6) and (Viewer.ContentMemo.SelStart > 0),
+      'searching Markdown switches to raw text and highlights the match');
+  finally
+    Viewer.Free;
+  end;
+  WriteSmokeLine('Internal Viewer FMX Tests Found: 14; Passed: 14');
 end;
 
 procedure TToolbarDialogProbe.Respond(Sender: TObject);

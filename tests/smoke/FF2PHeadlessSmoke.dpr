@@ -18,6 +18,7 @@ uses
   FF2P.Core.Archives in '..\..\src\Core\FF2P.Core.Archives.pas',
   FF2P.Core.ArchiveFileSystem in '..\..\src\Core\FF2P.Core.ArchiveFileSystem.pas',
   FF2P.Core.Lister in '..\..\src\Core\FF2P.Core.Lister.pas',
+  FF2P.Core.Markdown in '..\..\src\Core\FF2P.Core.Markdown.pas',
   FF2P.Windows.Paths in '..\..\src\Platform\Windows\FF2P.Windows.Paths.pas',
   FF2P.Windows.FileSources in '..\..\src\Platform\Windows\FF2P.Windows.FileSources.pas',
   FF2P.Windows.ArchiveSearch in '..\..\src\Platform\Windows\FF2P.Windows.ArchiveSearch.pas',
@@ -94,7 +95,8 @@ uses
   FF2P.Smoke.FileClipboardCases in 'FF2P.Smoke.FileClipboardCases.pas',
   FF2P.Presentation.ContextMenu in '..\..\src\Presentation\FF2P.Presentation.ContextMenu.pas',
   FF2P.Windows.ShellContextMenu in '..\..\src\Platform\Windows\FF2P.Windows.ShellContextMenu.pas',
-  FF2P.Smoke.ContextMenuCases in 'FF2P.Smoke.ContextMenuCases.pas';
+  FF2P.Smoke.ContextMenuCases in 'FF2P.Smoke.ContextMenuCases.pas',
+  FF2P.Smoke.MarkdownCases in 'FF2P.Smoke.MarkdownCases.pas';
 
 begin
   try
@@ -117,6 +119,7 @@ begin
     RunBookmarkSmoke;
     RunCopySmoke;
     RunSelectionSmoke;
+    RunMarkdownSmoke;
   except
     on Error: Exception do
     begin

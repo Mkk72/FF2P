@@ -33,6 +33,7 @@ type
   public
     constructor Create(const AFileName: string);
     function ReadPage(AOffset: Int64; out APage: TViewerPage): Boolean;
+    function ReadAllText(out AText: string): Boolean;
     function PageSize: Integer;
     property FileName: string read FFileName;
     property Mode: TViewerMode read FMode write FMode;
@@ -341,6 +342,33 @@ begin
       APage.Content := FormatHex(Bytes, AOffset)
     else
       APage.Content := DecodeText(Bytes, EffectiveEncoding);
+    Result := True;
+  finally
+    Stream.Free;
+  end;
+end;
+
+function TFileViewer.ReadAllText(out AText: string): Boolean;
+var
+  Stream: TFileStream;
+  Bytes: TBytes;
+  EffectiveEncoding: TViewerEncoding;
+begin
+  AText := '';
+  Result := False;
+  if not FileExists(FFileName) then
+    Exit;
+  Stream := TFileStream.Create(FFileName, fmOpenRead or fmShareDenyNone);
+  try
+    if Stream.Size > High(Integer) then
+      Exit;
+    EffectiveEncoding := ResolveEncoding(Stream, 0);
+    SetLength(Bytes, Stream.Size);
+    Stream.Position := 0;
+    if Length(Bytes) > 0 then
+      Stream.ReadBuffer(Bytes[0], Length(Bytes));
+    AText := DecodeText(Bytes, EffectiveEncoding);
+    FTotalSize := Stream.Size;
     Result := True;
   finally
     Stream.Free;

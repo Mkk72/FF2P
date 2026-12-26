@@ -36,6 +36,7 @@
     <DCCReference Include="src\Core\FF2P.Core.Archives.pas"/>
     <DCCReference Include="src\Core\FF2P.Core.ArchiveFileSystem.pas"/>
     <DCCReference Include="src\Core\FF2P.Core.Lister.pas"/>
+    <DCCReference Include="src\Core\FF2P.Core.Markdown.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.Archives.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.ArchiveFileSystem.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.ArchiveSearch.pas"/>
@@ -126,6 +127,7 @@
       <FormType>fmx</FormType>
       <DesignClass>TForm</DesignClass>
     </DCCReference>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.MarkdownView.pas"/>
     <DCCReference Include="src\Fmx\FF2P.Fmx.PluginViewerForm.pas">
       <Form>PluginViewerForm</Form>
       <FormType>fmx</FormType>

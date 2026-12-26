@@ -123,4 +123,24 @@ object ViewerForm: TViewerForm
     WrapMode = Fit
     Visible = False
   end
+  object MarkdownScroll: TVertScrollBox
+    Align = Client
+    Margins.Left = 2.000000000000000000
+    Margins.Top = 2.000000000000000000
+    Margins.Right = 2.000000000000000000
+    Margins.Bottom = 2.000000000000000000
+    Size.Width = 900.000000000000000000
+    Size.Height = 588.000000000000000000
+    Size.PlatformDefault = False
+    Visible = False
+    OnResize = MarkdownScrollResized
+    object MarkdownPaint: TPaintBox
+      Align = Top
+      Size.Width = 900.000000000000000000
+      Size.Height = 1.000000000000000000
+      Size.PlatformDefault = False
+      OnPaint = MarkdownPaintPaint
+      OnMouseDown = MarkdownPaintMouseDown
+    end
+  end
 end

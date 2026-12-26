@@ -18,11 +18,13 @@ uses
   FMX.Graphics,
   FMX.Objects,
   FF2P.Core.Lister,
+  FF2P.Core.Markdown,
   FF2P.Core.FileSearch,
   FF2P.Core.SearchText,
   FF2P.Windows.Pdfium,
   FF2P.Windows.Djvu,
   FF2P.Fmx.ViewerSearchForm,
+  FF2P.Fmx.MarkdownView,
   FF2P.Presentation.Language;
 
 type
@@ -38,6 +40,8 @@ type
     StatusLabel: TLabel;
     ContentMemo: TMemo;
     ContentImage: TImage;
+    MarkdownScroll: TVertScrollBox;
+    MarkdownPaint: TPaintBox;
     procedure ViewerClose(Sender: TObject; var Action: TCloseAction);
     procedure ViewerKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar; Shift: TShiftState);
     procedure ModeButtonClick(Sender: TObject);
@@ -46,6 +50,10 @@ type
     procedure NextClick(Sender: TObject);
     procedure CloseClick(Sender: TObject);
     procedure SearchClick(Sender: TObject);
+    procedure MarkdownPaintPaint(Sender: TObject; ACanvas: TCanvas);
+    procedure MarkdownPaintMouseDown(Sender: TObject; Button: TMouseButton;
+      Shift: TShiftState; X, Y: Single);
+    procedure MarkdownScrollResized(Sender: TObject);
   private
     FViewer: TFileViewer;
     FLanguage: IUiLanguage;
@@ -60,7 +68,17 @@ type
     FSearchText: string;
     FSearchOptions: TContentSearchOptions;
     FSearchMatchCase, FSearchReverse: Boolean;
+    FFilePath: string;
+    FMarkdown, FMarkdownRendered: Boolean;
+    FMarkdownRenderer: TMarkdownRenderer;
+    FMarkdownDoc: TMarkdownDocument;
     procedure ApplyLanguage;
+    procedure UpdateModeButton;
+    procedure ShowMarkdownView;
+    procedure LayoutMarkdown;
+    procedure RefreshMarkdown;
+    procedure SwitchMarkdownRaw;
+    procedure OpenMarkdownLink(const AUrl: string);
     procedure LoadPage(AOffset: Int64);
     procedure RenderPdfPage(AIndex: Integer);
     procedure RenderDjvuPage(AIndex: Integer);
@@ -82,16 +100,26 @@ implementation
 
 {$R *.fmx}
 
+uses
+  System.IOUtils,
+  Winapi.Windows,
+  Winapi.ShellAPI;
+
 constructor TViewerForm.Create(AOwner: TComponent);
 begin
   inherited;
   OnClose := ViewerClose;
   OnKeyDown := ViewerKeyDown;
   ContentMemo.OnKeyDown := ViewerKeyDown;
+  MarkdownPaint.OnPaint := MarkdownPaintPaint;
+  MarkdownPaint.OnMouseDown := MarkdownPaintMouseDown;
+  MarkdownScroll.OnResize := MarkdownScrollResized;
+  FMarkdownRenderer := TMarkdownRenderer.Create;
 end;
 
 destructor TViewerForm.Destroy;
 begin
+  FMarkdownRenderer.Free;
   FViewer.Free;
   FPdf.Free;
   FDjvu.Free;
@@ -122,15 +150,133 @@ begin
   NextButton.Text := UiText(FLanguage, 'viewer.next', 'Next');
   SearchButton.Text := UiText(FLanguage, 'viewer.search.button', 'Search');
   FillEncodingItems;
-  if Assigned(FViewer) then
+  UpdateModeButton;
+end;
+
+procedure TViewerForm.UpdateModeButton;
+begin
+  if Assigned(FViewer) and (FViewer.Mode = vmHex) then
   begin
-    if FViewer.Mode = vmHex then
-      ModeButton.Text := UiText(FLanguage, 'viewer.mode.text', 'Text')
+    if FMarkdown then
+      ModeButton.Text := UiText(FLanguage, 'viewer.mode.markdown', 'Markdown')
     else
-      ModeButton.Text := UiText(FLanguage, 'viewer.mode.hex', 'Hex');
+      ModeButton.Text := UiText(FLanguage, 'viewer.mode.text', 'Text');
   end
+  else if FMarkdown and FMarkdownRendered then
+    ModeButton.Text := UiText(FLanguage, 'viewer.mode.source', 'Source')
   else
     ModeButton.Text := UiText(FLanguage, 'viewer.mode.hex', 'Hex');
+end;
+
+procedure TViewerForm.ShowMarkdownView;
+begin
+  MarkdownScroll.Visible := FMarkdown and FMarkdownRendered;
+  ContentMemo.Visible := (FKind = vfkText) and not FMarkdownRendered;
+  ContentImage.Visible := False;
+  if FMarkdownRendered then
+  begin
+    PreviousButton.Enabled := False;
+    NextButton.Enabled := False;
+  end;
+end;
+
+procedure TViewerForm.LayoutMarkdown;
+var
+  W: Single;
+begin
+  if not Assigned(FMarkdownRenderer) or not FMarkdownRendered then
+    Exit;
+  W := MarkdownPaint.Width;
+  if W < 120 then
+    W := 820;
+  FMarkdownRenderer.Layout(W);
+  MarkdownPaint.Height := Max(FMarkdownRenderer.Height, Single(1));
+end;
+
+procedure TViewerForm.RefreshMarkdown;
+var
+  Text: string;
+  Count: Integer;
+begin
+  if not Assigned(FViewer) or not Assigned(FMarkdownRenderer) then
+    Exit;
+  FErrorText := '';
+  if not FViewer.ReadAllText(Text) then
+  begin
+    FErrorText := UiText(FLanguage, 'viewer.cannot_open', 'Cannot open file');
+    StatusLabel.Text := FErrorText;
+    Exit;
+  end;
+  FMarkdownDoc := ParseMarkdown(Text);
+  FMarkdownRenderer.SetDocument(FMarkdownDoc, ExtractFileDir(FFilePath));
+  MarkdownScroll.ViewportPosition := PointF(0, 0);
+  MarkdownScroll.Visible := True;
+  ContentMemo.Visible := False;
+  ContentImage.Visible := False;
+  MarkdownPaint.Height := 1;
+  LayoutMarkdown;
+  Count := Length(FMarkdownDoc.Blocks);
+  StatusLabel.Text := Format(UiText(FLanguage, 'viewer.markdown.status',
+    'Markdown: %d blocks'), [Count]);
+end;
+
+procedure TViewerForm.SwitchMarkdownRaw;
+begin
+  if not FMarkdown or not Assigned(FViewer) then
+    Exit;
+  FMarkdownRendered := False;
+  FViewer.Mode := vmText;
+  ShowMarkdownView;
+  LoadPage(0);
+  UpdateModeButton;
+end;
+
+function IsWebUrl(const AUrl: string): Boolean;
+begin
+  Result := AUrl.StartsWith('http://', True) or AUrl.StartsWith('https://', True) or
+    AUrl.StartsWith('mailto:', True);
+end;
+
+procedure TViewerForm.OpenMarkdownLink(const AUrl: string);
+var
+  Target: string;
+begin
+  Target := AUrl.Trim;
+  if (Target = '') or Target.StartsWith('#') then
+    Exit;
+  if not IsWebUrl(Target) then
+  begin
+    if Target.StartsWith('file://', True) then
+      Target := Copy(Target, 8, MaxInt)
+    else if not TPath.IsPathRooted(Target) then
+      Target := TPath.Combine(ExtractFileDir(FFilePath), Target.Replace('/', PathDelim));
+    Target := Target.Replace('/', PathDelim);
+  end;
+  ShellExecuteW(0, 'open', PWideChar(Target), nil, nil, SW_SHOWNORMAL);
+end;
+
+procedure TViewerForm.MarkdownPaintPaint(Sender: TObject; ACanvas: TCanvas);
+begin
+  if FMarkdown and FMarkdownRendered and Assigned(FMarkdownRenderer) then
+    FMarkdownRenderer.Paint(ACanvas, MarkdownPaint.Width);
+end;
+
+procedure TViewerForm.MarkdownPaintMouseDown(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Single);
+var
+  Url: string;
+begin
+  if (Button <> TMouseButton.mbLeft) or not Assigned(FMarkdownRenderer) then
+    Exit;
+  Url := FMarkdownRenderer.LinkAt(X, Y);
+  if Url <> '' then
+    OpenMarkdownLink(Url);
+end;
+
+procedure TViewerForm.MarkdownScrollResized(Sender: TObject);
+begin
+  if FMarkdown and FMarkdownRendered then
+    LayoutMarkdown;
 end;
 
 function TViewerForm.Attach(const ALanguage: IUiLanguage; const AFilePath,
@@ -140,6 +286,7 @@ begin
   FErrorText := '';
   FLanguage := ALanguage;
   FDisplayPath := ADisplayPath;
+  FFilePath := AFilePath;
   FViewer.Free;
   FViewer := nil;
   FPdf.Free;
@@ -153,10 +300,17 @@ begin
   FSearchMatchCase := False;
   FSearchReverse := False;
   FKind := ViewerFileKind(AFilePath);
+  FMarkdown := FKind = vfkText;
+  if FMarkdown then
+    FMarkdown := IsMarkdownFileName(AFilePath);
+  FMarkdownRendered := FMarkdown;
   FileLabel.Text := ADisplayPath;
   EncodingCombo.ItemIndex := 0;
   ContentMemo.Text := '';
   ContentImage.Bitmap.SetSize(0, 0);
+  MarkdownScroll.Visible := False;
+  MarkdownPaint.Height := 1;
+  FMarkdownRenderer.SetDocument(Default(TMarkdownDocument), '');
   ApplyLanguage;
   ModeButton.Visible := FKind = vfkText;
   EncodingCombo.Visible := FKind = vfkText;
@@ -170,9 +324,20 @@ begin
           FViewer := TFileViewer.Create(AFilePath);
           EncodingCombo.ItemIndex := ViewerEncodingIndex(veAuto);
           ContentMemo.TextSettings.Font.Family := 'Consolas';
-          ContentMemo.Visible := True;
           ContentImage.Visible := False;
-          LoadPage(0);
+          if FMarkdownRendered then
+          begin
+            ShowMarkdownView;
+            RefreshMarkdown;
+            UpdateModeButton;
+          end
+          else
+          begin
+            ContentMemo.Visible := True;
+            MarkdownScroll.Visible := False;
+            LoadPage(0);
+            UpdateModeButton;
+          end;
           Result := FErrorText = '';
         end;
       vfkImage:
@@ -181,6 +346,7 @@ begin
           ContentImage.WrapMode := TImageWrapMode.Fit;
           ContentImage.Visible := True;
           ContentMemo.Visible := False;
+          MarkdownScroll.Visible := False;
           PreviousButton.Enabled := False;
           NextButton.Enabled := False;
           StatusLabel.Text := Format(UiText(FLanguage, 'viewer.image.status',
@@ -192,6 +358,7 @@ begin
           FPdf := TWindowsPdfiumDocument.Create(AFilePath);
           ContentImage.Visible := True;
           ContentMemo.Visible := False;
+          MarkdownScroll.Visible := False;
           RenderPdfPage(0);
           Result := FErrorText = '';
         end;
@@ -200,6 +367,7 @@ begin
           FDjvu := TWindowsDjvuDocument.Create(AFilePath);
           ContentImage.Visible := True;
           ContentMemo.Visible := False;
+          MarkdownScroll.Visible := False;
           RenderDjvuPage(0);
           Result := FErrorText = '';
         end;
@@ -314,6 +482,8 @@ procedure TViewerForm.OpenSearchDialog;
 var
   Dialog: TViewerSearchForm;
 begin
+  if FMarkdown and FMarkdownRendered then
+    SwitchMarkdownRaw;
   if (FKind <> vfkText) or not Assigned(FViewer) then
   begin
     StatusLabel.Text := UiText(FLanguage, 'viewer.search.text_only',
@@ -348,6 +518,8 @@ var
   PageCount, Step: Integer;
 begin
   Result := False;
+  if FMarkdown and FMarkdownRendered then
+    SwitchMarkdownRaw;
   if (FKind <> vfkText) or not Assigned(FViewer) or (FViewer.Mode <> vmText) then
   begin
     if AOpenDialogIfEmpty then
@@ -424,6 +596,8 @@ end;
 procedure TViewerForm.SearchInitial(const AText: string;
   const AOptions: TContentSearchOptions; AMatchCase: Boolean);
 begin
+  if FMarkdown and FMarkdownRendered then
+    SwitchMarkdownRaw;
   FSearchText := AText;
   FSearchOptions := AOptions;
   FSearchMatchCase := AMatchCase;
@@ -443,6 +617,11 @@ begin
   FErrorText := '';
   if not Assigned(FViewer) then
     Exit;
+  if FMarkdown and FMarkdownRendered then
+  begin
+    RefreshMarkdown;
+    Exit;
+  end;
   try
     if not FViewer.ReadPage(AOffset, Page) then
     begin
@@ -470,14 +649,32 @@ procedure TViewerForm.ModeButtonClick(Sender: TObject);
 begin
   if (FKind <> vfkText) or not Assigned(FViewer) then
     Exit;
+  if FMarkdown then
+  begin
+    if FMarkdownRendered then
+      SwitchMarkdownRaw
+    else if FViewer.Mode = vmText then
+    begin
+      FViewer.Mode := vmHex;
+      LoadPage(0);
+      UpdateModeButton;
+    end
+    else
+    begin
+      FViewer.Mode := vmText;
+      FMarkdownRendered := True;
+      MarkdownScroll.Visible := True;
+      ContentMemo.Visible := False;
+      RefreshMarkdown;
+      UpdateModeButton;
+    end;
+    Exit;
+  end;
   if FViewer.Mode = vmText then
     FViewer.Mode := vmHex
   else
     FViewer.Mode := vmText;
-  if FViewer.Mode = vmHex then
-    ModeButton.Text := UiText(FLanguage, 'viewer.mode.text', 'Text')
-  else
-    ModeButton.Text := UiText(FLanguage, 'viewer.mode.hex', 'Hex');
+  UpdateModeButton;
   LoadPage(0);
 end;
 
@@ -542,7 +739,20 @@ end;
 
 procedure TViewerForm.ViewerKeyDown(Sender: TObject; var Key: Word;
   var KeyChar: WideChar; Shift: TShiftState);
+var
+  ScrollY: Single;
 begin
+  if FMarkdown and FMarkdownRendered and ((Key = vkPrior) or (Key = vkNext)) then
+  begin
+    ScrollY := MarkdownScroll.ViewportPosition.Y;
+    if Key = vkPrior then
+      ScrollY := Max(Single(0), ScrollY - MarkdownScroll.Height * 0.85)
+    else
+      ScrollY := ScrollY + MarkdownScroll.Height * 0.85;
+    MarkdownScroll.ViewportPosition := PointF(0, ScrollY);
+    Key := 0;
+    Exit;
+  end;
   if Key = vkEscape then
   begin
     Key := 0;
