@@ -24,6 +24,7 @@ uses
   FF2P.Core.Lister in 'src\Core\FF2P.Core.Lister.pas',
   FF2P.Core.Markdown in 'src\Core\FF2P.Core.Markdown.pas',
   FF2P.Core.SyntaxHighlight in 'src\Core\FF2P.Core.SyntaxHighlight.pas',
+  FF2P.Core.Html in 'src\Core\FF2P.Core.Html.pas',
   FF2P.Windows.Archives in 'src\Platform\Windows\FF2P.Windows.Archives.pas',
   FF2P.Windows.ArchiveFileSystem in 'src\Platform\Windows\FF2P.Windows.ArchiveFileSystem.pas',
   FF2P.Windows.ArchiveSearch in 'src\Platform\Windows\FF2P.Windows.ArchiveSearch.pas',

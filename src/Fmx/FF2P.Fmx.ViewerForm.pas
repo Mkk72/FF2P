@@ -19,6 +19,7 @@ uses
   FMX.Objects,
   FF2P.Core.Lister,
   FF2P.Core.Markdown,
+  FF2P.Core.Html,
   FF2P.Core.FileSearch,
   FF2P.Core.SearchText,
   FF2P.Windows.Pdfium,
@@ -28,14 +29,17 @@ uses
   FF2P.Presentation.Language;
 
 type
+  TViewerDocumentKind = (tdPlain, tdMarkdown, tdHtml);
+  TViewerPresentationMode = (vpmFormatted, vpmText, vpmHex);
+
   TViewerForm = class(TForm)
     TopBar: TLayout;
     CloseButton: TButton;
     SearchButton: TButton;
     NextButton: TButton;
     PreviousButton: TButton;
-    ModeButton: TButton;
     EncodingCombo: TComboBox;
+    ViewModeCombo: TComboBox;
     FileLabel: TLabel;
     StatusLabel: TLabel;
     ContentMemo: TMemo;
@@ -44,7 +48,7 @@ type
     MarkdownPaint: TPaintBox;
     procedure ViewerClose(Sender: TObject; var Action: TCloseAction);
     procedure ViewerKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar; Shift: TShiftState);
-    procedure ModeButtonClick(Sender: TObject);
+    procedure ViewModeChange(Sender: TObject);
     procedure EncodingChange(Sender: TObject);
     procedure PreviousClick(Sender: TObject);
     procedure NextClick(Sender: TObject);
@@ -69,15 +73,20 @@ type
     FSearchOptions: TContentSearchOptions;
     FSearchMatchCase, FSearchReverse: Boolean;
     FFilePath: string;
-    FMarkdown, FMarkdownRendered: Boolean;
+    FDocumentKind: TViewerDocumentKind;
+    FViewMode: TViewerPresentationMode;
+    FViewModeUpdating: Boolean;
     FMarkdownRenderer: TMarkdownRenderer;
     FMarkdownDoc: TMarkdownDocument;
     procedure ApplyLanguage;
-    procedure UpdateModeButton;
-    procedure ShowMarkdownView;
-    procedure LayoutMarkdown;
-    procedure RefreshMarkdown;
-    procedure SwitchMarkdownRaw;
+    function IsRichDocument: Boolean;
+    function IsFormattedDocument: Boolean;
+    function ViewModeComboIndex(AMode: TViewerPresentationMode): Integer;
+    procedure FillViewModeItems;
+    procedure ShowDocumentView;
+    procedure LayoutDocument;
+    procedure RefreshDocument;
+    procedure EnsureRawTextForSearch;
     procedure OpenMarkdownLink(const AUrl: string);
     procedure LoadPage(AOffset: Int64);
     procedure RenderPdfPage(AIndex: Integer);
@@ -92,6 +101,7 @@ type
     function Attach(const ALanguage: IUiLanguage; const AFilePath,
       ADisplayPath: string): Boolean;
     function MarkdownHighlightedBlocks: Integer;
+    procedure SelectViewIndex(AIndex: Integer);
     procedure SearchInitial(const AText: string;
       const AOptions: TContentSearchOptions; AMatchCase: Boolean);
     property ErrorText: string read FErrorText;
@@ -151,41 +161,80 @@ begin
   NextButton.Text := UiText(FLanguage, 'viewer.next', 'Next');
   SearchButton.Text := UiText(FLanguage, 'viewer.search.button', 'Search');
   FillEncodingItems;
-  UpdateModeButton;
+  FillViewModeItems;
+  ViewModeCombo.Hint := UiText(FLanguage, 'viewer.view.hint',
+    'View: formatted, text or hex');
 end;
 
-procedure TViewerForm.UpdateModeButton;
+function TViewerForm.IsRichDocument: Boolean;
 begin
-  if Assigned(FViewer) and (FViewer.Mode = vmHex) then
+  Result := FDocumentKind in [tdMarkdown, tdHtml];
+end;
+
+function TViewerForm.IsFormattedDocument: Boolean;
+begin
+  Result := IsRichDocument and (FViewMode = vpmFormatted);
+end;
+
+function TViewerForm.ViewModeComboIndex(AMode: TViewerPresentationMode): Integer;
+begin
+  if IsRichDocument then
   begin
-    if FMarkdown then
-      ModeButton.Text := UiText(FLanguage, 'viewer.mode.markdown', 'Markdown')
+    case AMode of
+      vpmFormatted: Result := 0;
+      vpmText: Result := 1;
     else
-      ModeButton.Text := UiText(FLanguage, 'viewer.mode.text', 'Text');
+      Result := 2;
+    end;
   end
-  else if FMarkdown and FMarkdownRendered then
-    ModeButton.Text := UiText(FLanguage, 'viewer.mode.source', 'Source')
   else
-    ModeButton.Text := UiText(FLanguage, 'viewer.mode.hex', 'Hex');
+  begin
+    if AMode = vpmHex then
+      Result := 1
+    else
+      Result := 0;
+  end;
 end;
 
-procedure TViewerForm.ShowMarkdownView;
+procedure TViewerForm.FillViewModeItems;
 begin
-  MarkdownScroll.Visible := FMarkdown and FMarkdownRendered;
-  ContentMemo.Visible := (FKind = vfkText) and not FMarkdownRendered;
+  FViewModeUpdating := True;
+  try
+    ViewModeCombo.Items.Clear;
+    if IsRichDocument then
+    begin
+      ViewModeCombo.Items.Add(UiText(FLanguage, 'viewer.view.formatted', 'Formatted'));
+      ViewModeCombo.Items.Add(UiText(FLanguage, 'viewer.view.text', 'Text'));
+      ViewModeCombo.Items.Add(UiText(FLanguage, 'viewer.view.hex', 'Hex'));
+    end
+    else
+    begin
+      ViewModeCombo.Items.Add(UiText(FLanguage, 'viewer.view.text', 'Text'));
+      ViewModeCombo.Items.Add(UiText(FLanguage, 'viewer.view.hex', 'Hex'));
+    end;
+    ViewModeCombo.ItemIndex := ViewModeComboIndex(FViewMode);
+  finally
+    FViewModeUpdating := False;
+  end;
+end;
+
+procedure TViewerForm.ShowDocumentView;
+begin
+  MarkdownScroll.Visible := (FKind = vfkText) and IsFormattedDocument;
+  ContentMemo.Visible := (FKind = vfkText) and not MarkdownScroll.Visible;
   ContentImage.Visible := False;
-  if FMarkdownRendered then
+  if MarkdownScroll.Visible then
   begin
     PreviousButton.Enabled := False;
     NextButton.Enabled := False;
   end;
 end;
 
-procedure TViewerForm.LayoutMarkdown;
+procedure TViewerForm.LayoutDocument;
 var
   W: Single;
 begin
-  if not Assigned(FMarkdownRenderer) or not FMarkdownRendered then
+  if not Assigned(FMarkdownRenderer) or not IsFormattedDocument then
     Exit;
   W := MarkdownPaint.Width;
   if W < 120 then
@@ -194,7 +243,7 @@ begin
   MarkdownPaint.Height := Max(FMarkdownRenderer.Height, Single(1));
 end;
 
-procedure TViewerForm.RefreshMarkdown;
+procedure TViewerForm.RefreshDocument;
 var
   Text: string;
   Count: Integer;
@@ -208,28 +257,30 @@ begin
     StatusLabel.Text := FErrorText;
     Exit;
   end;
-  FMarkdownDoc := ParseMarkdown(Text);
+  if FDocumentKind = tdHtml then
+    FMarkdownDoc := ParseHtml(Text)
+  else
+    FMarkdownDoc := ParseMarkdown(Text);
   FMarkdownRenderer.SetDocument(FMarkdownDoc, ExtractFileDir(FFilePath));
   MarkdownScroll.ViewportPosition := PointF(0, 0);
   MarkdownScroll.Visible := True;
   ContentMemo.Visible := False;
   ContentImage.Visible := False;
   MarkdownPaint.Height := 1;
-  LayoutMarkdown;
+  LayoutDocument;
   Count := Length(FMarkdownDoc.Blocks);
-  StatusLabel.Text := Format(UiText(FLanguage, 'viewer.markdown.status',
-    'Markdown: %d blocks'), [Count]);
+  if FDocumentKind = tdHtml then
+    StatusLabel.Text := Format(UiText(FLanguage, 'viewer.html.status',
+      'HTML: %d blocks'), [Count])
+  else
+    StatusLabel.Text := Format(UiText(FLanguage, 'viewer.markdown.status',
+      'Markdown: %d blocks'), [Count]);
 end;
 
-procedure TViewerForm.SwitchMarkdownRaw;
+procedure TViewerForm.EnsureRawTextForSearch;
 begin
-  if not FMarkdown or not Assigned(FViewer) then
-    Exit;
-  FMarkdownRendered := False;
-  FViewer.Mode := vmText;
-  ShowMarkdownView;
-  LoadPage(0);
-  UpdateModeButton;
+  if IsFormattedDocument then
+    SelectViewIndex(ViewModeComboIndex(vpmText));
 end;
 
 function IsWebUrl(const AUrl: string): Boolean;
@@ -258,7 +309,7 @@ end;
 
 procedure TViewerForm.MarkdownPaintPaint(Sender: TObject; ACanvas: TCanvas);
 begin
-  if FMarkdown and FMarkdownRendered and Assigned(FMarkdownRenderer) then
+  if IsFormattedDocument and Assigned(FMarkdownRenderer) then
     FMarkdownRenderer.Paint(ACanvas, MarkdownPaint.Width);
 end;
 
@@ -267,7 +318,8 @@ procedure TViewerForm.MarkdownPaintMouseDown(Sender: TObject; Button: TMouseButt
 var
   Url: string;
 begin
-  if (Button <> TMouseButton.mbLeft) or not Assigned(FMarkdownRenderer) then
+  if (Button <> TMouseButton.mbLeft) or not IsFormattedDocument or
+    not Assigned(FMarkdownRenderer) then
     Exit;
   Url := FMarkdownRenderer.LinkAt(X, Y);
   if Url <> '' then
@@ -276,8 +328,8 @@ end;
 
 procedure TViewerForm.MarkdownScrollResized(Sender: TObject);
 begin
-  if FMarkdown and FMarkdownRendered then
-    LayoutMarkdown;
+  if IsFormattedDocument then
+    LayoutDocument;
 end;
 
 function TViewerForm.Attach(const ALanguage: IUiLanguage; const AFilePath,
@@ -301,10 +353,19 @@ begin
   FSearchMatchCase := False;
   FSearchReverse := False;
   FKind := ViewerFileKind(AFilePath);
-  FMarkdown := FKind = vfkText;
-  if FMarkdown then
-    FMarkdown := IsMarkdownFileName(AFilePath);
-  FMarkdownRendered := FMarkdown;
+  FDocumentKind := tdPlain;
+  if FKind = vfkText then
+  begin
+    if IsMarkdownFileName(AFilePath) then
+      FDocumentKind := tdMarkdown
+    else if IsHtmlFileName(AFilePath) then
+      FDocumentKind := tdHtml;
+  end;
+  if FDocumentKind in [tdMarkdown, tdHtml] then
+    FViewMode := vpmFormatted
+  else
+    FViewMode := vpmText;
+  FViewModeUpdating := False;
   FileLabel.Text := ADisplayPath;
   EncodingCombo.ItemIndex := 0;
   ContentMemo.Text := '';
@@ -313,7 +374,7 @@ begin
   MarkdownPaint.Height := 1;
   FMarkdownRenderer.SetDocument(Default(TMarkdownDocument), '');
   ApplyLanguage;
-  ModeButton.Visible := FKind = vfkText;
+  ViewModeCombo.Visible := FKind = vfkText;
   EncodingCombo.Visible := FKind = vfkText;
   PreviousButton.Visible := FKind in [vfkText, vfkPdf, vfkDjVu];
   NextButton.Visible := FKind in [vfkText, vfkPdf, vfkDjVu];
@@ -326,19 +387,11 @@ begin
           EncodingCombo.ItemIndex := ViewerEncodingIndex(veAuto);
           ContentMemo.TextSettings.Font.Family := 'Consolas';
           ContentImage.Visible := False;
-          if FMarkdownRendered then
-          begin
-            ShowMarkdownView;
-            RefreshMarkdown;
-            UpdateModeButton;
-          end
+          ShowDocumentView;
+          if FViewMode = vpmFormatted then
+            RefreshDocument
           else
-          begin
-            ContentMemo.Visible := True;
-            MarkdownScroll.Visible := False;
             LoadPage(0);
-            UpdateModeButton;
-          end;
           Result := FErrorText = '';
         end;
       vfkImage:
@@ -483,8 +536,7 @@ procedure TViewerForm.OpenSearchDialog;
 var
   Dialog: TViewerSearchForm;
 begin
-  if FMarkdown and FMarkdownRendered then
-    SwitchMarkdownRaw;
+  EnsureRawTextForSearch;
   if (FKind <> vfkText) or not Assigned(FViewer) then
   begin
     StatusLabel.Text := UiText(FLanguage, 'viewer.search.text_only',
@@ -519,8 +571,7 @@ var
   PageCount, Step: Integer;
 begin
   Result := False;
-  if FMarkdown and FMarkdownRendered then
-    SwitchMarkdownRaw;
+  EnsureRawTextForSearch;
   if (FKind <> vfkText) or not Assigned(FViewer) or (FViewer.Mode <> vmText) then
   begin
     if AOpenDialogIfEmpty then
@@ -597,8 +648,7 @@ end;
 procedure TViewerForm.SearchInitial(const AText: string;
   const AOptions: TContentSearchOptions; AMatchCase: Boolean);
 begin
-  if FMarkdown and FMarkdownRendered then
-    SwitchMarkdownRaw;
+  EnsureRawTextForSearch;
   FSearchText := AText;
   FSearchOptions := AOptions;
   FSearchMatchCase := AMatchCase;
@@ -626,9 +676,9 @@ begin
   FErrorText := '';
   if not Assigned(FViewer) then
     Exit;
-  if FMarkdown and FMarkdownRendered then
+  if IsFormattedDocument then
   begin
-    RefreshMarkdown;
+    RefreshDocument;
     Exit;
   end;
   try
@@ -654,37 +704,51 @@ begin
   end;
 end;
 
-procedure TViewerForm.ModeButtonClick(Sender: TObject);
+procedure TViewerForm.ViewModeChange(Sender: TObject);
 begin
-  if (FKind <> vfkText) or not Assigned(FViewer) then
+  if FViewModeUpdating then
     Exit;
-  if FMarkdown then
+  SelectViewIndex(ViewModeCombo.ItemIndex);
+end;
+
+procedure TViewerForm.SelectViewIndex(AIndex: Integer);
+var
+  Mode: TViewerPresentationMode;
+begin
+  if (FKind <> vfkText) or not Assigned(FViewer) or (AIndex < 0) then
+    Exit;
+  if IsRichDocument then
   begin
-    if FMarkdownRendered then
-      SwitchMarkdownRaw
-    else if FViewer.Mode = vmText then
-    begin
-      FViewer.Mode := vmHex;
-      LoadPage(0);
-      UpdateModeButton;
-    end
+    case AIndex of
+      0: Mode := vpmFormatted;
+      1: Mode := vpmText;
+      2: Mode := vpmHex;
     else
-    begin
-      FViewer.Mode := vmText;
-      FMarkdownRendered := True;
-      MarkdownScroll.Visible := True;
-      ContentMemo.Visible := False;
-      RefreshMarkdown;
-      UpdateModeButton;
+      Exit;
     end;
-    Exit;
+  end
+  else
+  begin
+    case AIndex of
+      0: Mode := vpmText;
+      1: Mode := vpmHex;
+    else
+      Exit;
+    end;
   end;
-  if FViewer.Mode = vmText then
+  FViewMode := Mode;
+  if Mode = vpmHex then
     FViewer.Mode := vmHex
   else
     FViewer.Mode := vmText;
-  UpdateModeButton;
-  LoadPage(0);
+  FViewModeUpdating := True;
+  ViewModeCombo.ItemIndex := ViewModeComboIndex(Mode);
+  FViewModeUpdating := False;
+  ShowDocumentView;
+  if Mode = vpmFormatted then
+    RefreshDocument
+  else
+    LoadPage(0);
 end;
 
 procedure TViewerForm.EncodingChange(Sender: TObject);
@@ -697,6 +761,8 @@ end;
 
 procedure TViewerForm.PreviousClick(Sender: TObject);
 begin
+  if IsFormattedDocument then
+    Exit;
   if FKind = vfkDjVu then
   begin
     if Assigned(FDjvu) and (FDjvuPage > 0) then
@@ -715,6 +781,8 @@ end;
 
 procedure TViewerForm.NextClick(Sender: TObject);
 begin
+  if IsFormattedDocument then
+    Exit;
   if FKind = vfkDjVu then
   begin
     if Assigned(FDjvu) and (FDjvuPage + 1 < FDjvu.PageCount) then
@@ -751,7 +819,7 @@ procedure TViewerForm.ViewerKeyDown(Sender: TObject; var Key: Word;
 var
   ScrollY: Single;
 begin
-  if FMarkdown and FMarkdownRendered and ((Key = vkPrior) or (Key = vkNext)) then
+  if IsFormattedDocument and ((Key = vkPrior) or (Key = vkNext)) then
   begin
     ScrollY := MarkdownScroll.ViewportPosition.Y;
     if Key = vkPrior then

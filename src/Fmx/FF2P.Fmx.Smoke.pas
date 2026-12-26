@@ -391,7 +391,7 @@ end;
 procedure PressDriveButton(ABar: TDriveBarFrame; const ADriveRoot: string);
 var
   Child: TFmxObject;
-  Button: TButton;
+  Button: TSpeedButton;
 begin
   for Child in ABar.DriveButtons.Children do
     if Child.ClassType = TDriveButtonFrame then
@@ -407,6 +407,24 @@ begin
   raise Exception.Create('FAIL: the application drive button is missing');
 end;
 
+function PressedDriveCount(ABar: TDriveBarFrame): Integer;
+var
+  Child: TFmxObject;
+begin
+  Result := 0;
+  for Child in ABar.DriveButtons.Children do
+    if (Child is TDriveButtonFrame) and TDriveButtonFrame(Child).ChooseDrive.IsPressed then
+      Inc(Result);
+end;
+
+function SelectedDriveCaption(ABar: TDriveBarFrame): string;
+begin
+  Result := '';
+  if (ABar.SelectedDriveIndex >= 0) and
+    (ABar.SelectedDriveIndex < ABar.DriveButtons.ChildrenCount) then
+    Result := TDriveButtonFrame(ABar.DriveButtons.Children[ABar.SelectedDriveIndex]).DriveCaption.Text;
+end;
+
 procedure CheckDriveBars(AForm: TWorkspaceForm; ALeft, ARight: TFilePanelPresenter;
   const ARightPath: string);
 var
@@ -418,11 +436,21 @@ begin
   Check(Assigned(LeftBar) and Assigned(RightBar) and (LeftBar <> RightBar) and
     (LeftBar.DriveButtons.ChildrenCount > 0) and (RightBar.DriveButtons.ChildrenCount > 0),
     'commander mounts a row of system drive buttons for each file panel');
+  Check((PressedDriveCount(LeftBar) = 1) and (PressedDriveCount(RightBar) = 1) and
+    (SelectedDriveCaption(LeftBar) <> '') and (SelectedDriveCaption(RightBar) <> ''),
+    Format('each drive bar presses exactly one current drive button (left idx=%d pressed=%d caption=%s path=%s; right idx=%d pressed=%d caption=%s path=%s)',
+      [LeftBar.SelectedDriveIndex, PressedDriveCount(LeftBar), SelectedDriveCaption(LeftBar),
+       ALeft.CurrentLocation.Path, RightBar.SelectedDriveIndex, PressedDriveCount(RightBar),
+       SelectedDriveCaption(RightBar), ARight.CurrentLocation.Path]));
   LeftPath := ALeft.CurrentLocation.Path;
   DriveRoot := IncludeTrailingPathDelimiter(ExtractFileDrive(ARightPath));
   PressDriveButton(LeftBar, DriveRoot);
   Check(WaitForDirectory(ALeft, ARightPath) and WaitForDirectory(ARight, ARightPath),
     'left drive buttons navigate the left panel while the right panel is active');
+  Check((PressedDriveCount(LeftBar) = 1) and (PressedDriveCount(RightBar) = 1) and
+    (SelectedDriveCaption(LeftBar) <> '') and
+    (SelectedDriveCaption(LeftBar) = SelectedDriveCaption(RightBar)),
+    'after a drive jump both drive bars press the same selected drive');
 
   ALeft.Navigate(LeftPath);
   Check(WaitForDirectory(ALeft, LeftPath), 'left panel restores its distinct test directory');
@@ -431,6 +459,9 @@ begin
   PressDriveButton(RightBar, DriveRoot);
   Check(WaitForDirectory(ARight, LeftPath) and WaitForDirectory(ALeft, LeftPath),
     'right drive buttons use the adjacent directory while the left panel is active');
+  Check((PressedDriveCount(LeftBar) = 1) and (PressedDriveCount(RightBar) = 1) and
+    (SelectedDriveCaption(RightBar) <> ''),
+    'the right drive bar keeps one pressed drive after navigation');
 end;
 
 procedure CheckDriveStripOverflow(AForm: TWorkspaceForm);
@@ -2127,7 +2158,7 @@ procedure CheckQuickFolders(AForm: TWorkspaceForm; ASource: TFilePanelPresenter;
   const ASourcePath, AOtherPath: string);
 var
   Bar: TQuickFoldersFrame;
-  Button: TButton;
+  Button: TSpeedButton;
   DragData: TDragObject;
   Point: TPointF;
   Op: TDragOperation;
@@ -4771,7 +4802,7 @@ end;
 
 procedure RunViewerFormSmoke(AForm: TWorkspaceForm; const ASmokeRoot: string);
 var
-  Root, Path, ImagePath, MarkdownPath: string;
+  Root, Path, ImagePath, MarkdownPath, HtmlPath: string;
   Viewer: TViewerForm;
   Bitmap: FMX.Graphics.TBitmap;
   Surface: TBitmapSurface;
@@ -4794,7 +4825,7 @@ begin
       'internal viewer toolbar uses compact buttons');
     Check(Viewer.ContentMemo.Text = 'hello', 'internal viewer form shows text');
     Check(Viewer.SearchButton.Visible, 'internal viewer text mode offers a search button');
-    Viewer.ModeButtonClick(Viewer.ModeButton);
+    Viewer.SelectViewIndex(1);
     Check(Pos('68 65 6C 6C 6F', Viewer.ContentMemo.Text) > 0,
       'internal viewer form switches to hexadecimal mode');
   finally
@@ -4889,33 +4920,82 @@ begin
     Application.ProcessMessages;
     Viewer.MarkdownPaint.Repaint;
     Application.ProcessMessages;
+    Check(Viewer.ViewModeCombo.Visible and (Viewer.ViewModeCombo.Items.Count = 3) and
+      (Viewer.ViewModeCombo.Text = 'Formatted') and
+      (Viewer.EncodingCombo.AbsoluteRect.Right <= Viewer.ViewModeCombo.AbsoluteRect.Left + 1),
+      'Markdown exposes the Formatted/Text/Hex dropdown to the right of the encoding');
     Check(Viewer.MarkdownScroll.Visible and not Viewer.ContentMemo.Visible and
       (Viewer.MarkdownPaint.Height > 120) and
-      (Viewer.ModeButton.Text = 'Source') and
+      (Viewer.ViewModeCombo.ItemIndex = 0) and
       (Viewer.MarkdownHighlightedBlocks >= 1) and
       Viewer.StatusLabel.Text.StartsWith('Markdown:'),
       'Markdown opens as a rendered document with highlighted code and a block summary');
-    Viewer.ModeButtonClick(Viewer.ModeButton);
+    Viewer.SelectViewIndex(1);
     Check(Viewer.ContentMemo.Visible and not Viewer.MarkdownScroll.Visible and
       (Pos('# Heading', Viewer.ContentMemo.Text) > 0) and
-      (Viewer.ModeButton.Text = 'Hex'),
+      (Viewer.ViewModeCombo.Text = 'Text'),
       'Markdown mode switches to the raw UTF-8 source');
-    Viewer.ModeButtonClick(Viewer.ModeButton);
-    Check(Viewer.ContentMemo.Visible and (Pos('23 20 48 65', Viewer.ContentMemo.Text) > 0),
+    Viewer.SelectViewIndex(2);
+    Check(Viewer.ContentMemo.Visible and (Pos('23 20 48 65', Viewer.ContentMemo.Text) > 0) and
+      (Viewer.ViewModeCombo.Text = 'Hex'),
       'Markdown source can be viewed as hexadecimal');
-    Viewer.ModeButtonClick(Viewer.ModeButton);
+    Viewer.SelectViewIndex(0);
     Check(Viewer.MarkdownScroll.Visible and not Viewer.ContentMemo.Visible and
-      (Viewer.ModeButton.Text = 'Source'),
+      (Viewer.ViewModeCombo.Text = 'Formatted'),
       'Markdown mode returns to the rendered view after hexadecimal');
     SearchOptions := Default(TContentSearchOptions);
     Viewer.SearchInitial('needle', SearchOptions, False);
     Check(Viewer.ContentMemo.Visible and not Viewer.MarkdownScroll.Visible and
-      (Viewer.ContentMemo.SelLength = 6) and (Viewer.ContentMemo.SelStart > 0),
+      (Viewer.ContentMemo.SelLength = 6) and (Viewer.ContentMemo.SelStart > 0) and
+      (Viewer.ViewModeCombo.Text = 'Text'),
       'searching Markdown switches to raw text and highlights the match');
   finally
     Viewer.Free;
   end;
-  WriteSmokeLine('Internal Viewer FMX Tests Found: 14; Passed: 14');
+  HtmlPath := TPath.Combine(Root, 'sample.html');
+  TFile.WriteAllText(HtmlPath,
+    '<!DOCTYPE html><html><head><title>HTML Demo</title>' +
+    '<style>h1 { color: red; }</style></head><body>' +
+    '<h1>HTML Page</h1>' +
+    '<p>Hello <b>bold</b> and <a href="https://example.com">link</a>.</p>' +
+    '<ul><li>one</li><li>two</li></ul>' +
+    '<table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table>' +
+    '</body></html>', TEncoding.UTF8);
+  Viewer := TViewerForm.Create(Application);
+  try
+    Check(Viewer.Attach(nil, HtmlPath, HtmlPath), 'internal viewer opens HTML');
+    Viewer.Show;
+    Application.ProcessMessages;
+    Viewer.MarkdownPaint.Repaint;
+    Application.ProcessMessages;
+    Check(Viewer.MarkdownScroll.Visible and not Viewer.ContentMemo.Visible and
+      (Viewer.MarkdownPaint.Height > 100) and
+      (Viewer.ViewModeCombo.Items.Count = 3) and
+      (Viewer.ViewModeCombo.Text = 'Formatted') and
+      Viewer.StatusLabel.Text.StartsWith('HTML:'),
+      'HTML opens as a formatted page with a block summary');
+    Viewer.SelectViewIndex(1);
+    Check(Viewer.ContentMemo.Visible and not Viewer.MarkdownScroll.Visible and
+      (Pos('<h1>HTML Page</h1>', Viewer.ContentMemo.Text) > 0) and
+      (Viewer.ViewModeCombo.Text = 'Text'),
+      'HTML switches to the raw source text like an editor');
+    Viewer.SelectViewIndex(2);
+    Check(Viewer.ContentMemo.Visible and (Pos('3C 68 31 3E', Viewer.ContentMemo.Text) > 0),
+      'HTML source can be viewed as hexadecimal');
+    Viewer.SelectViewIndex(0);
+    Check(Viewer.MarkdownScroll.Visible and not Viewer.ContentMemo.Visible and
+      (Viewer.ViewModeCombo.Text = 'Formatted'),
+      'HTML returns to the formatted page after text and hexadecimal views');
+    SearchOptions := Default(TContentSearchOptions);
+    Viewer.SearchInitial('bold', SearchOptions, False);
+    Check(Viewer.ContentMemo.Visible and not Viewer.MarkdownScroll.Visible and
+      (Viewer.ContentMemo.SelLength = 4) and (Viewer.ContentMemo.SelStart > 0) and
+      (Viewer.ViewModeCombo.Text = 'Text'),
+      'searching formatted HTML switches to the raw text and highlights the match');
+  finally
+    Viewer.Free;
+  end;
+  WriteSmokeLine('Internal Viewer FMX Tests Found: 26; Passed: 26');
 end;
 
 procedure TToolbarDialogProbe.Respond(Sender: TObject);
@@ -5282,12 +5362,10 @@ begin
     AForm.CommandLineLabel.HitTest and Assigned(AForm.CommandLineLabel.OnClick),
     'the command line exposes the switch-to-PowerShell controls');
   Check(Assigned(AForm.CommandLineClearButton.OnClick) and
-    Assigned(AForm.CommandLinePasteButton.OnClick) and
-    (AForm.CommandLineClearButton.AbsoluteRect.Left <
-      AForm.CommandLinePasteButton.AbsoluteRect.Left) and
-    (AForm.CommandLinePasteButton.AbsoluteRect.Right <=
+    (AForm.FindComponent('CommandLinePasteButton') = nil) and
+    (AForm.CommandLineClearButton.AbsoluteRect.Right <=
       AForm.CommandLineEdit.AbsoluteRect.Left + 1),
-    'the command line exposes C clear and V paste buttons before the edit');
+    'the command line exposes only the C clear button before the edit');
   AForm.CommandLineEdit.Text := 'draft';
   AForm.ClearCommandLineClick(nil);
   Check(AForm.CommandLineEdit.Text = '',

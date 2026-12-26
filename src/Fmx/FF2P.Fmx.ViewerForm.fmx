@@ -61,24 +61,21 @@ object ViewerForm: TViewerForm
       Text = 'Previous'
       OnClick = PreviousClick
     end
-    object ModeButton: TButton
-      Align = Left
-      Size.Width = 52.000000000000000000
-      Size.Height = 24.000000000000000000
-      Size.PlatformDefault = False
-      StyledSettings = [Family, Style]
-      TextSettings.Font.Size = 11.000000000000000000
-      Text = 'Text'
-      OnClick = ModeButtonClick
-    end
     object EncodingCombo: TComboBox
       Align = Left
       Size.Width = 96.000000000000000000
       Size.Height = 24.000000000000000000
       Size.PlatformDefault = False
-      Margins.Left = 4.000000000000000000
       Margins.Right = 4.000000000000000000
       OnChange = EncodingChange
+    end
+    object ViewModeCombo: TComboBox
+      Align = Left
+      Size.Width = 118.000000000000000000
+      Size.Height = 24.000000000000000000
+      Size.PlatformDefault = False
+      Margins.Right = 6.000000000000000000
+      OnChange = ViewModeChange
     end
     object FileLabel: TLabel
       Align = Client

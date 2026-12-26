@@ -586,8 +586,8 @@ begin
   begin
     Row := ABlock.Rows[RowIndex];
     Style := BodyStyle;
-    Style.Bold := RowIndex = 0;
-    if RowIndex = 0 then
+    Style.Bold := (RowIndex = 0) and ABlock.TableHasHeader;
+    if Style.Bold then
       Style.Color := ColorHeading;
     for ColIndex := 0 to High(Row) do
     begin
@@ -644,7 +644,7 @@ begin
   begin
     Row := ABlock.Rows[RowIndex];
     Style := BodyStyle;
-    Style.Bold := RowIndex = 0;
+    Style.Bold := (RowIndex = 0) and ABlock.TableHasHeader;
     CellHeight := 0;
     for ColIndex := 0 to High(Row) do
     begin
@@ -657,13 +657,14 @@ begin
     RowHeights[RowIndex] := CellHeight + 12;
   end;
   Y := AY;
-  AddRect(RectF(ALeft, Y, ALeft + Total, Y + RowHeights[0]), ColorHeaderBg);
+  if ABlock.TableHasHeader then
+    AddRect(RectF(ALeft, Y, ALeft + Total, Y + RowHeights[0]), ColorHeaderBg);
   for RowIndex := 0 to High(ABlock.Rows) do
   begin
     Row := ABlock.Rows[RowIndex];
     Style := BodyStyle;
-    Style.Bold := RowIndex = 0;
-    if RowIndex = 0 then
+    Style.Bold := (RowIndex = 0) and ABlock.TableHasHeader;
+    if Style.Bold then
       Style.Color := ColorHeading;
     X := ALeft;
     for ColIndex := 0 to High(Row) do

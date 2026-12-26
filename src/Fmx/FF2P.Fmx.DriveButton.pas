@@ -12,7 +12,7 @@ uses
 
 type
   TDriveButtonFrame = class(TFrame)
-    ChooseDrive: TButton;
+    ChooseDrive: TSpeedButton;
     DriveContent: TLayout;
     DriveIcon: TImage;
     DriveCaption: TLabel;

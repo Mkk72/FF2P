@@ -2,12 +2,13 @@ object DriveButtonFrame: TDriveButtonFrame
   Size.Width = 55.000000000000000000
   Size.Height = 27.000000000000000000
   Size.PlatformDefault = False
-  object ChooseDrive: TButton
+  object ChooseDrive: TSpeedButton
     Align = Client
     Margins.Left = 2.000000000000000000
     Margins.Right = 2.000000000000000000
     Margins.Top = 2.000000000000000000
     Margins.Bottom = 2.000000000000000000
+    StaysPressed = True
   end
   object DriveContent: TLayout
     Align = Client

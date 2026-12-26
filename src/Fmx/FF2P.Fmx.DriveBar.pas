@@ -52,6 +52,7 @@ type
     FButtons: TObjectList<TDriveButtonFrame>;
     FDriveItems: TArray<TDriveItem>;
     FMenuDriveIndex: Integer;
+    FSelectedDriveIndex: Integer;
     FPaddingTop, FPaddingBottom: Integer;
     FLanguage: IUiLanguage;
   public
@@ -60,8 +61,10 @@ type
     procedure BindStripHeight(const AChanged: TProc<Single>);
     procedure ShowDrives(const AItems: TArray<TDriveItem>); overload;
     procedure ShowDrives(const ATitles: TArray<string>); overload;
+    procedure ShowSelectedDrive(const APath: string);
     procedure ShowDriveStatus(const AMessage: string);
     procedure ApplyLanguage(const ALanguage: IUiLanguage);
+    property SelectedDriveIndex: Integer read FSelectedDriveIndex;
   end;
 
   TDriveBarFactory = class(TInterfacedObject, IFrameFactory)
@@ -70,9 +73,11 @@ type
     FPaddingTop, FPaddingBottom: Integer;
     FOpenLocation: TSkinOpenLocation;
     FLanguage: IUiLanguage;
+    FPathProvider: TDrivePathProvider;
   public
     constructor Create(const AReader: IVolumeReader; const AOpenLocation: TSkinOpenLocation;
-      APaddingTop, APaddingBottom: Integer; const ALanguage: IUiLanguage);
+      APaddingTop, APaddingBottom: Integer; const ALanguage: IUiLanguage;
+      const APathProvider: TDrivePathProvider = nil);
     function MakeFrame(const ASpec: TFrameSpec): TFrameInstance;
   end;
 
@@ -146,6 +151,7 @@ var
 begin
   Widths := nil;
   FDriveItems := AItems;
+  FSelectedDriveIndex := -1;
   DriveButtons.BeginUpdate;
   try
     FButtons.Clear;
@@ -201,6 +207,29 @@ begin
     DriveButtons.EndUpdate;
   end;
   FScroll.Refresh;
+end;
+
+procedure TDriveBarFrame.ShowSelectedDrive(const APath: string);
+var
+  Index: Integer;
+begin
+  FSelectedDriveIndex := -1;
+  for Index := 0 to FButtons.Count - 1 do
+  begin
+    if (Index <= High(FDriveItems)) and DrivePathMatches(FDriveItems[Index].Path, APath) then
+    begin
+      FSelectedDriveIndex := Index;
+      FButtons[Index].ChooseDrive.IsPressed := True;
+      FButtons[Index].DriveCaption.TextSettings.Font.Style :=
+        FButtons[Index].DriveCaption.TextSettings.Font.Style + [TFontStyle.fsBold];
+    end
+    else
+    begin
+      FButtons[Index].ChooseDrive.IsPressed := False;
+      FButtons[Index].DriveCaption.TextSettings.Font.Style :=
+        FButtons[Index].DriveCaption.TextSettings.Font.Style - [TFontStyle.fsBold];
+    end;
+  end;
 end;
 
 procedure TDriveBarFrame.ShowDrives(const ATitles: TArray<string>);
@@ -263,7 +292,7 @@ end;
 
 procedure TDriveBarFrame.DriveClick(Sender: TObject);
 begin
-  FPresenter.OpenDrive(TButton(Sender).Tag);
+  FPresenter.OpenDrive(TControl(Sender).Tag);
 end;
 
 procedure TDriveBarFrame.DriveMouseDown(Sender: TObject; Button: TMouseButton;
@@ -276,13 +305,13 @@ begin
     Exit;
   if not Assigned(DriveMenu) then
     Exit;
-  FMenuDriveIndex := TButton(Sender).Tag;
+  FMenuDriveIndex := TControl(Sender).Tag;
   if (FMenuDriveIndex < 0) or (FMenuDriveIndex >= Length(FDriveItems)) then
     Exit;
   MenuDisconnectDrive.Visible := NetworkDriveRemote(
     FDriveItems[FMenuDriveIndex].Path, RemoteName);
   MenuDiskManagement.Visible := True;
-  ScreenPoint := TButton(Sender).LocalToScreen(PointF(X, Y));
+  ScreenPoint := TControl(Sender).LocalToScreen(PointF(X, Y));
   DriveMenu.Popup(Round(ScreenPoint.X), Round(ScreenPoint.Y));
 end;
 
@@ -318,7 +347,8 @@ begin
 end;
 
 constructor TDriveBarFactory.Create(const AReader: IVolumeReader; const AOpenLocation: TSkinOpenLocation;
-      APaddingTop, APaddingBottom: Integer; const ALanguage: IUiLanguage);
+      APaddingTop, APaddingBottom: Integer; const ALanguage: IUiLanguage;
+      const APathProvider: TDrivePathProvider);
 begin
   inherited Create;
   FReader := AReader;
@@ -326,6 +356,7 @@ begin
   FPaddingBottom := APaddingBottom;
   FOpenLocation := AOpenLocation;
   FLanguage := ALanguage;
+  FPathProvider := APathProvider;
 end;
 
 function TDriveBarFactory.MakeFrame(const ASpec: TFrameSpec): TFrameInstance;
@@ -337,7 +368,8 @@ begin
   try
     View.ApplyLanguage(FLanguage);
     View.TagString := ASpec.Id;
-    View.Attach(TDriveBarPresenter.Create(ASpec.Id, View, FReader, FOpenLocation),
+    View.Attach(TDriveBarPresenter.Create(ASpec.Id, View, FReader, FOpenLocation,
+      FPathProvider),
       FPaddingTop, FPaddingBottom);
     ApplyFontToControlTree(View, GetCurrentUiFonts.Drives);
     Result.View := View;

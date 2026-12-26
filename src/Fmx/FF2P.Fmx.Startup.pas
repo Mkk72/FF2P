@@ -200,8 +200,20 @@ begin
     ANavigate, AToggleBookmarkEditor, AMenuSettings, ALanguage));
   AHost.RegisterFrameType('quickfolders.bar',
     TQuickFoldersFactory.Create(AQuickStore, ANavigate, ALanguage));
-  AHost.RegisterFrameType('drives.bar', TDriveBarFactory.Create(TWindowsVolumeReader.Create, ANavigateDrive,
-    ADriveTop, ADriveBottom, ALanguage));
+  AHost.RegisterFrameType('drives.bar', TDriveBarFactory.Create(TWindowsVolumeReader.Create,
+    ANavigateDrive, ADriveTop, ADriveBottom, ALanguage,
+    function(const AFrameId: string): string
+    var
+      Id: string;
+      Panel: TFilePanelPresenter;
+    begin
+      Id := OpenLocationDestination(AHost.Bindings, AFrameId, AActivity.ActiveFrameId);
+      Panel := AHost.FindFilePanel(Id);
+      if Assigned(Panel) then
+        Result := Panel.CurrentLocation.Path
+      else
+        Result := '';
+    end));
   ToolbarRuns[tkProgram] := RunToolbarProgram;
   ToolbarRuns[tkWindows] := RunToolbarWindows;
   ToolbarRuns[tkFF2P] :=
@@ -885,6 +897,7 @@ begin
     procedure
     begin
       WorkspaceForm.RepaintPanels;
+      WorkspaceForm.UpdateDriveBars;
     end;
   WorkspaceForm.ConfigureSession(TWorkspaceSessionIni.Create(
     TPath.Combine(ExtractFileDir(SettingsName), 'workspace-session.ini')));

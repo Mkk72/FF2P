@@ -18,8 +18,11 @@ type
     IsNetwork: Boolean;
   end;
 
+  TDrivePathProvider = reference to function(const AFrameId: string): string;
+
   IDriveBarView = interface
     procedure ShowDrives(const AItems: TArray<TDriveItem>);
+    procedure ShowSelectedDrive(const APath: string);
     procedure ShowDriveStatus(const AMessage: string);
   end;
 
@@ -30,20 +33,26 @@ type
     FOpenLocation: TSkinOpenLocation;
     FFrameId: string;
     FItems: TArray<TDriveItem>;
+    FPathProvider: TDrivePathProvider;
+    FSelectedPath: string;
   public
     constructor Create(const AFrameId: string; const AView: IDriveBarView;
-      const AReader: IVolumeReader; const AOpenLocation: TSkinOpenLocation);
+      const AReader: IVolumeReader; const AOpenLocation: TSkinOpenLocation;
+      const APathProvider: TDrivePathProvider = nil);
     destructor Destroy; override;
     procedure Refresh;
     procedure RefreshIfChanged;
+    procedure RefreshSelection;
     procedure OpenDrive(AIndex: Integer);
   end;
 
 function DriveTitle(const ARootPath: string; AIsNetwork: Boolean): string;
 function DriveButtonWidth(ATextWidth, ALabelPadding, AControlMargin: Single): Single;
 function DriveButtonsSpan(const AWidths: TArray<Single>): Single;
+function DrivePathMatches(const ADrivePath, APanelPath: string): Boolean;
 function NetworkDriveItem: TDriveItem;
 procedure RefreshDriveBars;
+procedure RefreshDriveBarSelections;
 
 implementation
 
@@ -61,14 +70,24 @@ begin
     DriveBars[Index].RefreshIfChanged;
 end;
 
+procedure RefreshDriveBarSelections;
+var
+  Index: Integer;
+begin
+  for Index := 0 to High(DriveBars) do
+    DriveBars[Index].RefreshSelection;
+end;
+
 constructor TDriveBarPresenter.Create(const AFrameId: string; const AView: IDriveBarView;
-  const AReader: IVolumeReader; const AOpenLocation: TSkinOpenLocation);
+  const AReader: IVolumeReader; const AOpenLocation: TSkinOpenLocation;
+  const APathProvider: TDrivePathProvider);
 begin
   inherited Create;
   FFrameId := AFrameId;
   FView := AView;
   FReader := AReader;
   FOpenLocation := AOpenLocation;
+  FPathProvider := APathProvider;
   SetLength(DriveBars, Length(DriveBars) + 1);
   DriveBars[High(DriveBars)] := Self;
 end;
@@ -115,6 +134,21 @@ begin
     Result := Result + Width;
 end;
 
+function DrivePathMatches(const ADrivePath, APanelPath: string): Boolean;
+var
+  DriveRoot, PanelRoot: string;
+begin
+  Result := False;
+  if (ADrivePath = '') or (APanelPath = '') then
+    Exit;
+  DriveRoot := ExtractFileDrive(ADrivePath);
+  PanelRoot := ExtractFileDrive(APanelPath);
+  if (DriveRoot = '') or (PanelRoot = '') then
+    Exit;
+  Result := SameText(IncludeTrailingPathDelimiter(DriveRoot),
+    IncludeTrailingPathDelimiter(PanelRoot));
+end;
+
 function NetworkDriveItem: TDriveItem;
 begin
   Result.Path := NetworkRoot;
@@ -153,7 +187,16 @@ begin
   Items[High(Items)] := NetworkDriveItem;
   FItems := Items;
   FView.ShowDrives(FItems);
+  RefreshSelection;
   FView.ShowDriveStatus('');
+end;
+
+procedure TDriveBarPresenter.RefreshSelection;
+begin
+  FSelectedPath := '';
+  if Assigned(FPathProvider) then
+    FSelectedPath := FPathProvider(FFrameId);
+  FView.ShowSelectedDrive(FSelectedPath);
 end;
 
 procedure TDriveBarPresenter.RefreshIfChanged;
@@ -165,7 +208,10 @@ var
 begin
   Outcome := FReader.ListVolumes(Volumes);
   if Outcome.Status <> osSucceeded then
+  begin
+    RefreshSelection;
     Exit;
+  end;
   Same := Length(FItems) = Length(Volumes) + 1;
   if Same then
     for Index := 0 to High(Volumes) do
@@ -176,7 +222,10 @@ begin
         Break;
       end;
   if Same then
+  begin
+    RefreshSelection;
     Exit;
+  end;
   Refresh;
 end;
 
@@ -185,7 +234,10 @@ begin
   if (AIndex < 0) or (AIndex >= Length(FItems)) then
     Exit;
   if FOpenLocation(FFrameId, FItems[AIndex].Path) then
-    FView.ShowDriveStatus('')
+  begin
+    FView.ShowDriveStatus('');
+    RefreshSelection;
+  end
   else
     FView.ShowDriveStatus('No file panel is bound to this drive bar');
 end;

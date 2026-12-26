@@ -20,6 +20,7 @@ uses
   FF2P.Core.Lister in '..\..\src\Core\FF2P.Core.Lister.pas',
   FF2P.Core.Markdown in '..\..\src\Core\FF2P.Core.Markdown.pas',
   FF2P.Core.SyntaxHighlight in '..\..\src\Core\FF2P.Core.SyntaxHighlight.pas',
+  FF2P.Core.Html in '..\..\src\Core\FF2P.Core.Html.pas',
   FF2P.Windows.Paths in '..\..\src\Platform\Windows\FF2P.Windows.Paths.pas',
   FF2P.Windows.FileSources in '..\..\src\Platform\Windows\FF2P.Windows.FileSources.pas',
   FF2P.Windows.ArchiveSearch in '..\..\src\Platform\Windows\FF2P.Windows.ArchiveSearch.pas',
@@ -98,7 +99,8 @@ uses
   FF2P.Windows.ShellContextMenu in '..\..\src\Platform\Windows\FF2P.Windows.ShellContextMenu.pas',
   FF2P.Smoke.ContextMenuCases in 'FF2P.Smoke.ContextMenuCases.pas',
   FF2P.Smoke.MarkdownCases in 'FF2P.Smoke.MarkdownCases.pas',
-  FF2P.Smoke.HighlightCases in 'FF2P.Smoke.HighlightCases.pas';
+  FF2P.Smoke.HighlightCases in 'FF2P.Smoke.HighlightCases.pas',
+  FF2P.Smoke.HtmlCases in 'FF2P.Smoke.HtmlCases.pas';
 
 begin
   try
@@ -123,6 +125,7 @@ begin
     RunSelectionSmoke;
     RunMarkdownSmoke;
     RunHighlightSmoke;
+    RunHtmlSmoke;
   except
     on Error: Exception do
     begin

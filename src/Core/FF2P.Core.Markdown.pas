@@ -41,6 +41,7 @@ type
     Inlines: TMarkdownInlines;
     Url: string;
     Rows: TArray<TMarkdownTableRow>;
+    TableHasHeader: Boolean;
   end;
 
   TMarkdownDocument = record
@@ -1000,6 +1001,7 @@ begin
       Block := Default(TMarkdownBlock);
       Block.Kind := mbTable;
       Block.QuoteLevel := AQuoteLevel;
+      Block.TableHasHeader := True;
       SetLength(Block.Rows, 1);
       SetLength(Block.Rows[0], Length(HeaderCells));
       for J := 0 to High(HeaderCells) do

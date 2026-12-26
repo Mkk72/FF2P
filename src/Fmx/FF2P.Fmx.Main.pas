@@ -71,12 +71,10 @@ type
     CommandLineDivider: TRectangle;
     CommandLineLabel: TLabel;
     CommandLineClearButton: TButton;
-    CommandLinePasteButton: TButton;
     StatusLabel: TLabel;
     FileProgressTimer: TTimer;
     procedure CommandHistoryClick(Sender: TObject);
     procedure ClearCommandLineClick(Sender: TObject);
-    procedure PasteCommandLineClick(Sender: TObject);
     procedure WorkspaceMenuClick(Sender: TObject);
     procedure ToggleHiddenFilesClick(Sender: TObject);
     procedure ToggleSystemFilesClick(Sender: TObject);
@@ -562,17 +560,6 @@ begin
     CommandLineClearButton.TextSettings.Font.Style := [TFontStyle.fsBold];
     CommandLineClearButton.TextSettings.FontColor := $FFE53935;
   end;
-  if Assigned(CommandLinePasteButton) then
-  begin
-    CommandLinePasteButton.StyledSettings := CommandLinePasteButton.StyledSettings -
-      [TStyledSetting.Size, TStyledSetting.Style, TStyledSetting.FontColor];
-    CommandLinePasteButton.TextSettings.Font.Size := Theme.FontSmall;
-    CommandLinePasteButton.TextSettings.Font.Style := [TFontStyle.fsBold];
-    if AppThemeMode = atmDark then
-      CommandLinePasteButton.TextSettings.FontColor := Theme.TextPrimary
-    else
-      CommandLinePasteButton.TextSettings.FontColor := $FF000000;
-  end;
 end;
 
 const
@@ -1005,6 +992,7 @@ begin
   FCommandBar.ApplySkin(FHost.Bindings);
   ApplyWorkspaceBars;
   ShowCopyStatus('');
+  UpdateDriveBars;
 end;
 
 procedure TWorkspaceForm.ShowSkinError(const AMessage: string);
@@ -1221,47 +1209,6 @@ begin
   CommandLineEdit.SelStart := 0;
   CommandLineEdit.SelLength := 0;
   FCommandLineEscapeTick := 0;
-  CommandLineEdit.SetFocus;
-end;
-
-procedure TWorkspaceForm.PasteCommandLineClick(Sender: TObject);
-var
-  Clipboard: IFMXExtendedClipboardService;
-  Text, Current: string;
-  Start, Selected: Integer;
-begin
-  if not TPlatformServices.Current.SupportsPlatformService(
-    IFMXExtendedClipboardService, Clipboard) then
-    Exit;
-  if not Clipboard.HasText then
-    Exit;
-  try
-    Text := Clipboard.GetText;
-  except
-    Exit;
-  end;
-  Text := StringReplace(Text, #13#10, ' ', [rfReplaceAll]);
-  Text := StringReplace(Text, #13, ' ', [rfReplaceAll]);
-  Text := StringReplace(Text, #10, ' ', [rfReplaceAll]);
-  if Text = '' then
-    Exit;
-  if CommandLineEdit.DroppedDown then
-    CommandLineEdit.CloseDropDown;
-  Current := CommandLineEdit.Text;
-  Start := CommandLineEdit.SelStart;
-  if Start < 0 then
-    Start := Length(Current);
-  if Start > Length(Current) then
-    Start := Length(Current);
-  Selected := CommandLineEdit.SelLength;
-  if Selected < 0 then
-    Selected := 0;
-  if Start + Selected > Length(Current) then
-    Selected := Length(Current) - Start;
-  CommandLineEdit.Text := Copy(Current, 1, Start) + Text +
-    Copy(Current, Start + Selected + 1, MaxInt);
-  CommandLineEdit.SelStart := Start + Length(Text);
-  CommandLineEdit.SelLength := 0;
   CommandLineEdit.SetFocus;
 end;
 
@@ -2096,10 +2043,12 @@ begin
   if FSyncSuppress = AFrame then
   begin
     FSyncSuppress := nil;
+    RefreshDriveBarSelections;
     Exit;
   end;
   if FSyncBrowsing and (Old <> '') then
     SyncPeerPanel(AFrame, Old, APath);
+  RefreshDriveBarSelections;
 end;
 
 procedure TWorkspaceForm.SyncPeerPanel(AFrame: TFilePanelFrame;
@@ -3096,8 +3045,6 @@ begin
   LocalizeMenu(WorkspaceMenu, ALanguage);
   CommandLineClearButton.Hint := UiText(ALanguage, 'command_line.clear',
     'Clear the command line');
-  CommandLinePasteButton.Hint := UiText(ALanguage, 'command_line.paste',
-    'Paste from clipboard');
   UpdateMenuQuickBarLayout;
   UpdateBarToggleHints;
   if Assigned(FQueueFrame) then

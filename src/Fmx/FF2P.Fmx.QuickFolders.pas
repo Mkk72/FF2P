@@ -251,9 +251,9 @@ end;
 
 procedure TQuickFoldersFrame.Pick(Sender: TObject);
 begin
-  if TButton(Sender).TagString = FRemoveId then
+    if TControl(Sender).TagString = FRemoveId then
     Exit;
-  FOpenId := TButton(Sender).TagString;
+    FOpenId := TControl(Sender).TagString;
   OpenPending(nil);
 end;
 
@@ -272,7 +272,7 @@ procedure TQuickFoldersFrame.CloseFolder(Sender: TObject);
 begin
   ClickTimer.Enabled := False;
   FOpenId := '';
-  FRemoveId := TButton(Sender).TagString;
+    FRemoveId := TControl(Sender).TagString;
   TThread.ForceQueue(nil, RemovePending);
 end;
 
