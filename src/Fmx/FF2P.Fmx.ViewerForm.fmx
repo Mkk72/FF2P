@@ -108,17 +108,24 @@ object ViewerForm: TViewerForm
     ReadOnly = True
     Text = ''
   end
-  object ContentImage: TImage
+  object ImageScroll: TScrollBox
     Align = Client
-    Margins.Left = 4.000000000000000000
-    Margins.Top = 4.000000000000000000
-    Margins.Right = 4.000000000000000000
-    Margins.Bottom = 4.000000000000000000
+    Margins.Left = 2.000000000000000000
+    Margins.Top = 2.000000000000000000
+    Margins.Right = 2.000000000000000000
+    Margins.Bottom = 2.000000000000000000
     Size.Width = 900.000000000000000000
     Size.Height = 588.000000000000000000
     Size.PlatformDefault = False
-    WrapMode = Fit
     Visible = False
+    object ContentImage: TImage
+      Position.X = 0.000000000000000000
+      Position.Y = 0.000000000000000000
+      Size.Width = 100.000000000000000000
+      Size.Height = 100.000000000000000000
+      Size.PlatformDefault = False
+      WrapMode = Fit
+    end
   end
   object MarkdownScroll: TVertScrollBox
     Align = Client

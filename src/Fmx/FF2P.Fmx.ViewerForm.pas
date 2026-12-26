@@ -20,6 +20,8 @@ uses
   FF2P.Core.Lister,
   FF2P.Core.Markdown,
   FF2P.Core.Html,
+  FF2P.Core.StructuredFormat,
+  FF2P.Core.ViewerZoom,
   FF2P.Core.FileSearch,
   FF2P.Core.SearchText,
   FF2P.Windows.Pdfium,
@@ -29,7 +31,7 @@ uses
   FF2P.Presentation.Language;
 
 type
-  TViewerDocumentKind = (tdPlain, tdMarkdown, tdHtml);
+  TViewerDocumentKind = (tdPlain, tdMarkdown, tdHtml, tdJson, tdXml);
   TViewerPresentationMode = (vpmFormatted, vpmText, vpmHex);
 
   TViewerForm = class(TForm)
@@ -44,6 +46,7 @@ type
     StatusLabel: TLabel;
     ContentMemo: TMemo;
     ContentImage: TImage;
+    ImageScroll: TScrollBox;
     MarkdownScroll: TVertScrollBox;
     MarkdownPaint: TPaintBox;
     procedure ViewerClose(Sender: TObject; var Action: TCloseAction);
@@ -58,6 +61,10 @@ type
     procedure MarkdownPaintMouseDown(Sender: TObject; Button: TMouseButton;
       Shift: TShiftState; X, Y: Single);
     procedure MarkdownScrollResized(Sender: TObject);
+    procedure ImageScrollResized(Sender: TObject);
+    procedure ViewerShow(Sender: TObject);
+    procedure ViewerMouseWheel(Sender: TObject; Shift: TShiftState;
+      WheelDelta: Integer; var Handled: Boolean);
   private
     FViewer: TFileViewer;
     FLanguage: IUiLanguage;
@@ -76,8 +83,13 @@ type
     FDocumentKind: TViewerDocumentKind;
     FViewMode: TViewerPresentationMode;
     FViewModeUpdating: Boolean;
+    FTextZoom, FImageZoom: Single;
+    FImageUpdating: Boolean;
+    FPrevWndProc: NativeInt;
+    FWndProcHooked: Boolean;
     FMarkdownRenderer: TMarkdownRenderer;
     FMarkdownDoc: TMarkdownDocument;
+    procedure InstallViewerWheelHook;
     procedure ApplyLanguage;
     function IsRichDocument: Boolean;
     function IsFormattedDocument: Boolean;
@@ -85,6 +97,10 @@ type
     procedure FillViewModeItems;
     procedure ShowDocumentView;
     procedure LayoutDocument;
+    procedure LayoutImage;
+    procedure LayoutRasterImage;
+    procedure SetImageDisplaySize(AWidth, AHeight: Single);
+    procedure ApplyTextZoom;
     procedure RefreshDocument;
     procedure EnsureRawTextForSearch;
     procedure OpenMarkdownLink(const AUrl: string);
@@ -105,6 +121,8 @@ type
     procedure SearchInitial(const AText: string;
       const AOptions: TContentSearchOptions; AMatchCase: Boolean);
     property ErrorText: string read FErrorText;
+    property TextZoom: Single read FTextZoom;
+    property ImageZoom: Single read FImageZoom;
   end;
 
 implementation
@@ -113,28 +131,103 @@ implementation
 
 uses
   System.IOUtils,
+  FMX.Platform.Win,
   Winapi.Windows,
+  Winapi.Messages,
   Winapi.ShellAPI;
+
+var
+  WheelHookOwner: TViewerForm;
+
+function ViewerWindowProc(AWnd: HWND; AMsg: UINT; AWParam: WPARAM;
+  ALParam: LPARAM): LRESULT; stdcall;
+var
+  Owner: TViewerForm;
+  Handled: Boolean;
+  WheelDelta: Integer;
+begin
+  Owner := WheelHookOwner;
+  if Assigned(Owner) and Owner.Visible and (AMsg = WM_MOUSEWHEEL) and
+    ((AWParam and MK_CONTROL) <> 0) then
+  begin
+    WheelDelta := SmallInt((AWParam shr 16) and $FFFF);
+    Handled := False;
+    Owner.ViewerMouseWheel(Owner, [ssCtrl], WheelDelta, Handled);
+    if Handled then
+      Exit(0);
+  end;
+  if Assigned(Owner) and (Owner.FPrevWndProc <> 0) then
+    Result := CallWindowProc(Pointer(Owner.FPrevWndProc), AWnd, AMsg, AWParam,
+      ALParam)
+  else
+    Result := DefWindowProc(AWnd, AMsg, AWParam, ALParam);
+end;
 
 constructor TViewerForm.Create(AOwner: TComponent);
 begin
   inherited;
   OnClose := ViewerClose;
   OnKeyDown := ViewerKeyDown;
+  OnShow := ViewerShow;
   ContentMemo.OnKeyDown := ViewerKeyDown;
   MarkdownPaint.OnPaint := MarkdownPaintPaint;
   MarkdownPaint.OnMouseDown := MarkdownPaintMouseDown;
   MarkdownScroll.OnResize := MarkdownScrollResized;
+  ImageScroll.OnResize := ImageScrollResized;
+  ImageScroll.OnMouseWheel := ViewerMouseWheel;
+  ContentImage.OnMouseWheel := ViewerMouseWheel;
+  ContentMemo.OnMouseWheel := ViewerMouseWheel;
+  MarkdownScroll.OnMouseWheel := ViewerMouseWheel;
+  MarkdownPaint.OnMouseWheel := ViewerMouseWheel;
+  OnMouseWheel := ViewerMouseWheel;
+  FTextZoom := 1;
+  FImageZoom := 1;
+  FImageUpdating := False;
+  FPrevWndProc := 0;
+  FWndProcHooked := False;
+  InstallViewerWheelHook;
   FMarkdownRenderer := TMarkdownRenderer.Create;
 end;
 
 destructor TViewerForm.Destroy;
 begin
+  if FWndProcHooked then
+  begin
+    SetWindowLongPtr(WindowHandleToPlatform(Handle).Wnd, GWLP_WNDPROC,
+      FPrevWndProc);
+    FWndProcHooked := False;
+  end;
+  if WheelHookOwner = Self then
+    WheelHookOwner := nil;
   FMarkdownRenderer.Free;
   FViewer.Free;
   FPdf.Free;
   FDjvu.Free;
   inherited;
+end;
+
+procedure TViewerForm.InstallViewerWheelHook;
+var
+  Wnd: HWND;
+  Old: NativeInt;
+begin
+  if FWndProcHooked then
+    Exit;
+  Wnd := WindowHandleToPlatform(Handle).Wnd;
+  if Wnd = 0 then
+    Exit;
+  Old := SetWindowLongPtr(Wnd, GWLP_WNDPROC, NativeInt(@ViewerWindowProc));
+  if Old <> 0 then
+  begin
+    FPrevWndProc := Old;
+    FWndProcHooked := True;
+    WheelHookOwner := Self;
+  end;
+end;
+
+procedure TViewerForm.ViewerShow(Sender: TObject);
+begin
+  InstallViewerWheelHook;
 end;
 
 procedure TViewerForm.FillEncodingItems;
@@ -168,7 +261,7 @@ end;
 
 function TViewerForm.IsRichDocument: Boolean;
 begin
-  Result := FDocumentKind in [tdMarkdown, tdHtml];
+  Result := FDocumentKind <> tdPlain;
 end;
 
 function TViewerForm.IsFormattedDocument: Boolean;
@@ -223,6 +316,7 @@ begin
   MarkdownScroll.Visible := (FKind = vfkText) and IsFormattedDocument;
   ContentMemo.Visible := (FKind = vfkText) and not MarkdownScroll.Visible;
   ContentImage.Visible := False;
+  ImageScroll.Visible := False;
   if MarkdownScroll.Visible then
   begin
     PreviousButton.Enabled := False;
@@ -239,14 +333,121 @@ begin
   W := MarkdownPaint.Width;
   if W < 120 then
     W := 820;
+  FMarkdownRenderer.Zoom := FTextZoom;
   FMarkdownRenderer.Layout(W);
   MarkdownPaint.Height := Max(FMarkdownRenderer.Height, Single(1));
+end;
+
+procedure TViewerForm.ApplyTextZoom;
+begin
+  if FKind <> vfkText then
+    Exit;
+  if IsFormattedDocument then
+  begin
+    if Assigned(FMarkdownRenderer) then
+    begin
+      FMarkdownRenderer.Zoom := FTextZoom;
+      LayoutDocument;
+      MarkdownPaint.Repaint;
+    end;
+  end
+  else
+  begin
+    ContentMemo.TextSettings.Font.Size := TextFontSizeForZoom(FTextZoom);
+    ContentMemo.Repaint;
+  end;
+end;
+
+procedure TViewerForm.SetImageDisplaySize(AWidth, AHeight: Single);
+var
+  ViewW, ViewH: Single;
+begin
+  ViewW := ImageScroll.Width - 20;
+  ViewH := ImageScroll.Height - 20;
+  if ViewW < 64 then
+    ViewW := 820;
+  if ViewH < 64 then
+    ViewH := 620;
+  ContentImage.Width := Max(1, AWidth);
+  ContentImage.Height := Max(1, AHeight);
+  ContentImage.Position.X := Max(0, (ViewW - ContentImage.Width) / 2);
+  ContentImage.Position.Y := Max(0, (ViewH - ContentImage.Height) / 2);
+end;
+
+procedure TViewerForm.LayoutRasterImage;
+var
+  ViewW, ViewH, DisplayW, DisplayH: Single;
+begin
+  if (FKind <> vfkImage) or (ContentImage.Bitmap.Width <= 0) or
+    (ContentImage.Bitmap.Height <= 0) then
+    Exit;
+  ViewW := ImageScroll.Width - 20;
+  ViewH := ImageScroll.Height - 20;
+  if ViewW < 64 then
+    ViewW := 820;
+  if ViewH < 64 then
+    ViewH := 620;
+  ImageFitSize(ViewW, ViewH, ContentImage.Bitmap.Width,
+    ContentImage.Bitmap.Height, FImageZoom, DisplayW, DisplayH);
+  if (DisplayW <= 0) or (DisplayH <= 0) then
+    Exit;
+  SetImageDisplaySize(DisplayW, DisplayH);
+end;
+
+procedure TViewerForm.LayoutImage;
+begin
+  case FKind of
+    vfkImage: LayoutRasterImage;
+    vfkPdf: RenderPdfPage(FPdfPage);
+    vfkDjVu: RenderDjvuPage(FDjvuPage);
+  end;
+end;
+
+procedure TViewerForm.ImageScrollResized(Sender: TObject);
+begin
+  if FImageUpdating or not ImageScroll.Visible then
+    Exit;
+  if not (FKind in [vfkImage, vfkPdf, vfkDjVu]) then
+    Exit;
+  FImageUpdating := True;
+  try
+    LayoutImage;
+  finally
+    FImageUpdating := False;
+  end;
+end;
+
+procedure TViewerForm.ViewerMouseWheel(Sender: TObject; Shift: TShiftState;
+  WheelDelta: Integer; var Handled: Boolean);
+begin
+  Handled := False;
+  if not (ssCtrl in Shift) or (WheelDelta = 0) then
+    Exit;
+  if FKind in [vfkImage, vfkPdf, vfkDjVu] then
+  begin
+    FImageZoom := NextZoom(ImageZoomLimits, FImageZoom, WheelDelta);
+    FImageUpdating := True;
+    try
+      LayoutImage;
+    finally
+      FImageUpdating := False;
+    end;
+  end
+  else if FKind = vfkText then
+  begin
+    FTextZoom := NextZoom(TextZoomLimits, FTextZoom, WheelDelta);
+    ApplyTextZoom;
+  end
+  else
+    Exit;
+  Handled := True;
 end;
 
 procedure TViewerForm.RefreshDocument;
 var
   Text: string;
   Count: Integer;
+  IsFormatted: Boolean;
 begin
   if not Assigned(FViewer) or not Assigned(FMarkdownRenderer) then
     Exit;
@@ -257,10 +458,16 @@ begin
     StatusLabel.Text := FErrorText;
     Exit;
   end;
-  if FDocumentKind = tdHtml then
-    FMarkdownDoc := ParseHtml(Text)
+  IsFormatted := True;
+  case FDocumentKind of
+    tdHtml: FMarkdownDoc := ParseHtml(Text);
+    tdJson:
+      FMarkdownDoc := FormatStructuredDocument(Text, sfJson, IsFormatted);
+    tdXml:
+      FMarkdownDoc := FormatStructuredDocument(Text, sfXml, IsFormatted);
   else
     FMarkdownDoc := ParseMarkdown(Text);
+  end;
   FMarkdownRenderer.SetDocument(FMarkdownDoc, ExtractFileDir(FFilePath));
   MarkdownScroll.ViewportPosition := PointF(0, 0);
   MarkdownScroll.Visible := True;
@@ -269,12 +476,28 @@ begin
   MarkdownPaint.Height := 1;
   LayoutDocument;
   Count := Length(FMarkdownDoc.Blocks);
-  if FDocumentKind = tdHtml then
-    StatusLabel.Text := Format(UiText(FLanguage, 'viewer.html.status',
-      'HTML: %d blocks'), [Count])
+  case FDocumentKind of
+    tdHtml:
+      StatusLabel.Text := Format(UiText(FLanguage, 'viewer.html.status',
+        'HTML: %d blocks'), [Count]);
+    tdJson:
+      if IsFormatted then
+        StatusLabel.Text := UiText(FLanguage, 'viewer.json.status',
+          'JSON: formatted')
+      else
+        StatusLabel.Text := UiText(FLanguage, 'viewer.json.invalid',
+          'JSON: format error - showing source');
+    tdXml:
+      if IsFormatted then
+        StatusLabel.Text := UiText(FLanguage, 'viewer.xml.status',
+          'XML: formatted')
+      else
+        StatusLabel.Text := UiText(FLanguage, 'viewer.xml.invalid',
+          'XML: format error - showing source');
   else
     StatusLabel.Text := Format(UiText(FLanguage, 'viewer.markdown.status',
       'Markdown: %d blocks'), [Count]);
+  end;
 end;
 
 procedure TViewerForm.EnsureRawTextForSearch;
@@ -337,6 +560,7 @@ function TViewerForm.Attach(const ALanguage: IUiLanguage; const AFilePath,
 begin
   Result := False;
   FErrorText := '';
+  InstallViewerWheelHook;
   FLanguage := ALanguage;
   FDisplayPath := ADisplayPath;
   FFilePath := AFilePath;
@@ -352,6 +576,9 @@ begin
   FSearchOptions := Default(TContentSearchOptions);
   FSearchMatchCase := False;
   FSearchReverse := False;
+  FTextZoom := 1;
+  FImageZoom := 1;
+  FImageUpdating := False;
   FKind := ViewerFileKind(AFilePath);
   FDocumentKind := tdPlain;
   if FKind = vfkText then
@@ -359,9 +586,13 @@ begin
     if IsMarkdownFileName(AFilePath) then
       FDocumentKind := tdMarkdown
     else if IsHtmlFileName(AFilePath) then
-      FDocumentKind := tdHtml;
+      FDocumentKind := tdHtml
+    else if IsJsonFileName(AFilePath) then
+      FDocumentKind := tdJson
+    else if IsXmlFileName(AFilePath) then
+      FDocumentKind := tdXml;
   end;
-  if FDocumentKind in [tdMarkdown, tdHtml] then
+  if FDocumentKind <> tdPlain then
     FViewMode := vpmFormatted
   else
     FViewMode := vpmText;
@@ -370,6 +601,7 @@ begin
   EncodingCombo.ItemIndex := 0;
   ContentMemo.Text := '';
   ContentImage.Bitmap.SetSize(0, 0);
+  ImageScroll.Visible := False;
   MarkdownScroll.Visible := False;
   MarkdownPaint.Height := 1;
   FMarkdownRenderer.SetDocument(Default(TMarkdownDocument), '');
@@ -385,7 +617,9 @@ begin
         begin
           FViewer := TFileViewer.Create(AFilePath);
           EncodingCombo.ItemIndex := ViewerEncodingIndex(veAuto);
+          ContentMemo.StyledSettings := [];
           ContentMemo.TextSettings.Font.Family := 'Consolas';
+          ContentMemo.TextSettings.Font.Size := 11;
           ContentImage.Visible := False;
           ShowDocumentView;
           if FViewMode = vpmFormatted then
@@ -398,11 +632,13 @@ begin
         begin
           ContentImage.Bitmap.LoadFromFile(AFilePath);
           ContentImage.WrapMode := TImageWrapMode.Fit;
+          ImageScroll.Visible := True;
           ContentImage.Visible := True;
           ContentMemo.Visible := False;
           MarkdownScroll.Visible := False;
           PreviousButton.Enabled := False;
           NextButton.Enabled := False;
+          LayoutRasterImage;
           StatusLabel.Text := Format(UiText(FLanguage, 'viewer.image.status',
             'Image %d x %d'), [ContentImage.Bitmap.Width, ContentImage.Bitmap.Height]);
           Result := True;
@@ -410,6 +646,7 @@ begin
       vfkPdf:
         begin
           FPdf := TWindowsPdfiumDocument.Create(AFilePath);
+          ImageScroll.Visible := True;
           ContentImage.Visible := True;
           ContentMemo.Visible := False;
           MarkdownScroll.Visible := False;
@@ -419,6 +656,7 @@ begin
       vfkDjVu:
         begin
           FDjvu := TWindowsDjvuDocument.Create(AFilePath);
+          ImageScroll.Visible := True;
           ContentImage.Visible := True;
           ContentMemo.Visible := False;
           MarkdownScroll.Visible := False;
@@ -444,16 +682,18 @@ var
   Data: TBitmapData;
   Rendered: TPdfRenderResult;
   MaxWidth, MaxHeight, Row: Integer;
+  ViewW, ViewH: Single;
 begin
   FErrorText := '';
   if not Assigned(FPdf) then
     Exit;
-  MaxWidth := Round(ContentImage.Width);
-  MaxHeight := Round(ContentImage.Height);
-  if MaxWidth < 32 then
-    MaxWidth := 1600;
-  if MaxHeight < 32 then
-    MaxHeight := 1200;
+  ViewW := ImageScroll.Width - 20;
+  ViewH := ImageScroll.Height - 20;
+  if ViewW < 64 then
+    ViewW := 820;
+  if ViewH < 64 then
+    ViewH := 620;
+  PdfRenderTarget(ViewW, ViewH, FImageZoom, MaxWidth, MaxHeight);
   if not FPdf.RenderPage(AIndex, MaxWidth, MaxHeight, Rendered) then
   begin
     FErrorText := UiText(FLanguage, 'viewer.pdf.render_failed',
@@ -470,6 +710,7 @@ begin
     finally
       ContentImage.Bitmap.Unmap(Data);
     end;
+  SetImageDisplaySize(Rendered.Width, Rendered.Height);
   FPdfPage := AIndex;
   PreviousButton.Enabled := FPdfPage > 0;
   NextButton.Enabled := FPdfPage + 1 < FPdf.PageCount;
@@ -483,16 +724,18 @@ var
   Rendered: TDjVuRenderResult;
   MaxWidth, MaxHeight, Row, Column: Integer;
   Source, Destination: PByte;
+  ViewW, ViewH: Single;
 begin
   FErrorText := '';
   if not Assigned(FDjvu) then
     Exit;
-  MaxWidth := Round(ContentImage.Width);
-  MaxHeight := Round(ContentImage.Height);
-  if MaxWidth < 32 then
-    MaxWidth := 1600;
-  if MaxHeight < 32 then
-    MaxHeight := 1200;
+  ViewW := ImageScroll.Width - 20;
+  ViewH := ImageScroll.Height - 20;
+  if ViewW < 64 then
+    ViewW := 820;
+  if ViewH < 64 then
+    ViewH := 620;
+  PdfRenderTarget(ViewW, ViewH, FImageZoom, MaxWidth, MaxHeight);
   if not FDjvu.RenderPage(AIndex, MaxWidth, MaxHeight, Rendered) then
   begin
     FErrorText := UiText(FLanguage, 'viewer.djvu.render_failed',
@@ -518,6 +761,7 @@ begin
     finally
       ContentImage.Bitmap.Unmap(Data);
     end;
+  SetImageDisplaySize(Rendered.Width, Rendered.Height);
   FDjvuPage := AIndex;
   PreviousButton.Enabled := FDjvuPage > 0;
   NextButton.Enabled := FDjvuPage + 1 < FDjvu.PageCount;
@@ -748,7 +992,10 @@ begin
   if Mode = vpmFormatted then
     RefreshDocument
   else
+  begin
+    ApplyTextZoom;
     LoadPage(0);
+  end;
 end;
 
 procedure TViewerForm.EncodingChange(Sender: TObject);

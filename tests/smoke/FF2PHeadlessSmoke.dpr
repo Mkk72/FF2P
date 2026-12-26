@@ -21,6 +21,8 @@ uses
   FF2P.Core.Markdown in '..\..\src\Core\FF2P.Core.Markdown.pas',
   FF2P.Core.SyntaxHighlight in '..\..\src\Core\FF2P.Core.SyntaxHighlight.pas',
   FF2P.Core.Html in '..\..\src\Core\FF2P.Core.Html.pas',
+  FF2P.Core.StructuredFormat in '..\..\src\Core\FF2P.Core.StructuredFormat.pas',
+  FF2P.Core.ViewerZoom in '..\..\src\Core\FF2P.Core.ViewerZoom.pas',
   FF2P.Windows.Paths in '..\..\src\Platform\Windows\FF2P.Windows.Paths.pas',
   FF2P.Windows.FileSources in '..\..\src\Platform\Windows\FF2P.Windows.FileSources.pas',
   FF2P.Windows.ArchiveSearch in '..\..\src\Platform\Windows\FF2P.Windows.ArchiveSearch.pas',
@@ -100,7 +102,9 @@ uses
   FF2P.Smoke.ContextMenuCases in 'FF2P.Smoke.ContextMenuCases.pas',
   FF2P.Smoke.MarkdownCases in 'FF2P.Smoke.MarkdownCases.pas',
   FF2P.Smoke.HighlightCases in 'FF2P.Smoke.HighlightCases.pas',
-  FF2P.Smoke.HtmlCases in 'FF2P.Smoke.HtmlCases.pas';
+  FF2P.Smoke.HtmlCases in 'FF2P.Smoke.HtmlCases.pas',
+  FF2P.Smoke.StructuredCases in 'FF2P.Smoke.StructuredCases.pas',
+  FF2P.Smoke.ViewerZoomCases in 'FF2P.Smoke.ViewerZoomCases.pas';
 
 begin
   try
@@ -126,6 +130,8 @@ begin
     RunMarkdownSmoke;
     RunHighlightSmoke;
     RunHtmlSmoke;
+    RunStructuredSmoke;
+    RunViewerZoomSmoke;
   except
     on Error: Exception do
     begin

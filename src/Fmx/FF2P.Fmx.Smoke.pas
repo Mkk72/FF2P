@@ -4802,7 +4802,7 @@ end;
 
 procedure RunViewerFormSmoke(AForm: TWorkspaceForm; const ASmokeRoot: string);
 var
-  Root, Path, ImagePath, MarkdownPath, HtmlPath: string;
+  Root, Path, ImagePath, MarkdownPath, HtmlPath, JsonPath, XmlPath: string;
   Viewer: TViewerForm;
   Bitmap: FMX.Graphics.TBitmap;
   Surface: TBitmapSurface;
@@ -4812,6 +4812,8 @@ var
   Key: Word;
   KeyChar: WideChar;
   SearchDialog: TViewerSearchForm;
+  Handled: Boolean;
+  HeightBefore, WidthBefore: Single;
 begin
   Root := TPath.Combine(ASmokeRoot, 'viewer form');
   TDirectory.CreateDirectory(Root);
@@ -4825,9 +4827,24 @@ begin
       'internal viewer toolbar uses compact buttons');
     Check(Viewer.ContentMemo.Text = 'hello', 'internal viewer form shows text');
     Check(Viewer.SearchButton.Visible, 'internal viewer text mode offers a search button');
+    Viewer.ViewerMouseWheel(Viewer, [ssCtrl], 120, Handled);
+    Check(Handled and (Viewer.TextZoom > 1.0) and
+      (Viewer.ContentMemo.TextSettings.Font.Size > 11),
+      'Ctrl+wheel up increases the text font size in plain text mode');
+    Viewer.ViewerMouseWheel(Viewer, [ssCtrl], -120, Handled);
+    Check(Handled and (Abs(Viewer.TextZoom - 1.0) < 0.001) and
+      (Abs(Viewer.ContentMemo.TextSettings.Font.Size - 11) < 0.01),
+      'Ctrl+wheel down restores the plain text font size');
+    Viewer.ViewerMouseWheel(Viewer, [], 120, Handled);
+    Check(not Handled and (Abs(Viewer.TextZoom - 1.0) < 0.001),
+      'a mouse wheel without Ctrl does not zoom the viewer');
     Viewer.SelectViewIndex(1);
     Check(Pos('68 65 6C 6C 6F', Viewer.ContentMemo.Text) > 0,
       'internal viewer form switches to hexadecimal mode');
+    Viewer.ViewerMouseWheel(Viewer, [ssCtrl], 120, Handled);
+    Check(Handled and (Viewer.ContentMemo.TextSettings.Font.Size > 11),
+      'Ctrl+wheel changes the font size in hexadecimal mode');
+    Viewer.ViewerMouseWheel(Viewer, [ssCtrl], -120, Handled);
   finally
     Viewer.Free;
   end;
@@ -4899,6 +4916,17 @@ begin
       (Viewer.ContentImage.Bitmap.Width = 4),
       'internal viewer shows PNG images');
     Check(not Viewer.SearchButton.Visible, 'image viewer hides the text search button');
+    Viewer.Show;
+    Application.ProcessMessages;
+    WidthBefore := Viewer.ContentImage.Width;
+    Viewer.ViewerMouseWheel(Viewer, [ssCtrl], 120, Handled);
+    Check(Handled and (Viewer.ImageZoom > 1.0) and Viewer.ImageScroll.Visible and
+      (Viewer.ContentImage.Width > WidthBefore + 1),
+      'Ctrl+wheel enlarges PNG images inside the scrollable image area');
+    Viewer.ViewerMouseWheel(Viewer, [ssCtrl], -120, Handled);
+    Check(Handled and (Abs(Viewer.ImageZoom - 1.0) < 0.001) and
+      (Abs(Viewer.ContentImage.Width - WidthBefore) < 2),
+      'Ctrl+wheel down restores the PNG image size');
   finally
     Viewer.Free;
   end;
@@ -4930,6 +4958,17 @@ begin
       (Viewer.MarkdownHighlightedBlocks >= 1) and
       Viewer.StatusLabel.Text.StartsWith('Markdown:'),
       'Markdown opens as a rendered document with highlighted code and a block summary');
+    HeightBefore := Viewer.MarkdownPaint.Height;
+    Viewer.ViewerMouseWheel(Viewer, [ssCtrl], 120, Handled);
+    Application.ProcessMessages;
+    Check(Handled and (Viewer.TextZoom > 1.0) and
+      (Viewer.MarkdownPaint.Height > HeightBefore + 1),
+      'Ctrl+wheel increases the font size and height of a rendered Markdown page');
+    Viewer.ViewerMouseWheel(Viewer, [ssCtrl], -120, Handled);
+    Application.ProcessMessages;
+    Check(Handled and (Abs(Viewer.TextZoom - 1.0) < 0.001) and
+      (Abs(Viewer.MarkdownPaint.Height - HeightBefore) < 2),
+      'Ctrl+wheel down restores the Markdown page size');
     Viewer.SelectViewIndex(1);
     Check(Viewer.ContentMemo.Visible and not Viewer.MarkdownScroll.Visible and
       (Pos('# Heading', Viewer.ContentMemo.Text) > 0) and
@@ -4974,6 +5013,14 @@ begin
       (Viewer.ViewModeCombo.Text = 'Formatted') and
       Viewer.StatusLabel.Text.StartsWith('HTML:'),
       'HTML opens as a formatted page with a block summary');
+    HeightBefore := Viewer.MarkdownPaint.Height;
+    Viewer.ViewerMouseWheel(Viewer, [ssCtrl], 120, Handled);
+    Application.ProcessMessages;
+    Check(Handled and (Viewer.TextZoom > 1.0) and
+      (Viewer.MarkdownPaint.Height > HeightBefore + 1),
+      'Ctrl+wheel changes the font size of a rendered HTML page');
+    Viewer.ViewerMouseWheel(Viewer, [ssCtrl], -120, Handled);
+    Application.ProcessMessages;
     Viewer.SelectViewIndex(1);
     Check(Viewer.ContentMemo.Visible and not Viewer.MarkdownScroll.Visible and
       (Pos('<h1>HTML Page</h1>', Viewer.ContentMemo.Text) > 0) and
@@ -4995,7 +5042,74 @@ begin
   finally
     Viewer.Free;
   end;
-  WriteSmokeLine('Internal Viewer FMX Tests Found: 26; Passed: 26');
+  JsonPath := TPath.Combine(Root, 'sample.json');
+  TFile.WriteAllText(JsonPath,
+    '{"name":"FF2P","items":[1,2],"nested":{"ok":true}}', TEncoding.UTF8);
+  Viewer := TViewerForm.Create(Application);
+  try
+    Check(Viewer.Attach(nil, JsonPath, JsonPath), 'internal viewer opens JSON');
+    Viewer.Show;
+    Application.ProcessMessages;
+    Viewer.MarkdownPaint.Repaint;
+    Application.ProcessMessages;
+    Check(Viewer.MarkdownScroll.Visible and not Viewer.ContentMemo.Visible and
+      (Viewer.MarkdownPaint.Height > 80) and
+      (Viewer.ViewModeCombo.Items.Count = 3) and
+      (Viewer.ViewModeCombo.Text = 'Formatted') and
+      Viewer.StatusLabel.Text.StartsWith('JSON:') and
+      (Viewer.MarkdownHighlightedBlocks >= 1),
+      'JSON opens as a pretty-printed highlighted document');
+    Viewer.SelectViewIndex(1);
+    Check(Viewer.ContentMemo.Visible and not Viewer.MarkdownScroll.Visible and
+      (Pos('{"name":"FF2P","items":[1,2]', Viewer.ContentMemo.Text) > 0) and
+      (Viewer.ViewModeCombo.Text = 'Text'),
+      'JSON text mode keeps the original compact source');
+    Viewer.SelectViewIndex(0);
+    Check(Viewer.MarkdownScroll.Visible and not Viewer.ContentMemo.Visible and
+      Viewer.StatusLabel.Text.StartsWith('JSON:'),
+      'JSON returns to the formatted view after raw text');
+  finally
+    Viewer.Free;
+  end;
+  XmlPath := TPath.Combine(Root, 'sample.xml');
+  TFile.WriteAllText(XmlPath,
+    '<root><item id="1"><name>A</name></item><item id="2"><name>B</name></item></root>',
+    TEncoding.UTF8);
+  Viewer := TViewerForm.Create(Application);
+  try
+    Check(Viewer.Attach(nil, XmlPath, XmlPath), 'internal viewer opens XML');
+    Viewer.Show;
+    Application.ProcessMessages;
+    Viewer.MarkdownPaint.Repaint;
+    Application.ProcessMessages;
+    Check(Viewer.MarkdownScroll.Visible and not Viewer.ContentMemo.Visible and
+      (Viewer.MarkdownPaint.Height > 80) and
+      (Viewer.ViewModeCombo.Items.Count = 3) and
+      (Viewer.ViewModeCombo.Text = 'Formatted') and
+      Viewer.StatusLabel.Text.StartsWith('XML:') and
+      (Viewer.MarkdownHighlightedBlocks >= 1),
+      'XML opens as a pretty-printed highlighted document');
+    Viewer.SelectViewIndex(1);
+    Check(Viewer.ContentMemo.Visible and not Viewer.MarkdownScroll.Visible and
+      (Pos('<root><item id="1">', Viewer.ContentMemo.Text) > 0) and
+      (Viewer.ViewModeCombo.Text = 'Text'),
+      'XML text mode keeps the original source');
+  finally
+    Viewer.Free;
+  end;
+  JsonPath := TPath.Combine(Root, 'broken.json');
+  TFile.WriteAllText(JsonPath, '{"broken": [1, 2}', TEncoding.UTF8);
+  Viewer := TViewerForm.Create(Application);
+  try
+    Check(Viewer.Attach(nil, JsonPath, JsonPath) and
+      Viewer.MarkdownScroll.Visible and
+      Viewer.StatusLabel.Text.StartsWith('JSON:') and
+      (Pos('format error', Viewer.StatusLabel.Text) > 0),
+      'invalid JSON opens in a safe fallback view with the source visible');
+  finally
+    Viewer.Free;
+  end;
+  WriteSmokeLine('Internal Viewer FMX Tests Found: 43; Passed: 43');
 end;
 
 procedure TToolbarDialogProbe.Respond(Sender: TObject);

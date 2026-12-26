@@ -53,6 +53,7 @@ type
     FDocument: TMarkdownDocument;
     FBaseDirectory: string;
     FWidth, FHeight: Single;
+    FZoom: Single;
     FOps: TArray<TMarkdownPaintOp>;
     FLinks: TArray<TMarkdownLinkHit>;
     FBitmaps: TArray<TBitmap>;
@@ -75,7 +76,10 @@ type
     procedure RenderCode(const ABlock: TMarkdownBlock; ALeft, AAvail: Single; var AY: Single);
     procedure RenderTable(const ABlock: TMarkdownBlock; ALeft, AAvail: Single; var AY: Single);
     procedure RenderImage(const ABlock: TMarkdownBlock; ALeft, AAvail: Single; var AY: Single);
+    function BodyStyle: TMarkdownTextStyle;
+    function HeadingStyle(ALevel: Integer): TMarkdownTextStyle;
   public
+    constructor Create;
     destructor Destroy; override;
     procedure SetDocument(const ADocument: TMarkdownDocument; const ABaseDirectory: string);
     procedure Layout(const AWidth: Single);
@@ -84,6 +88,7 @@ type
     property Height: Single read FHeight;
     property Width: Single read FWidth;
     property HighlightedCodeBlocks: Integer read FHighlightedCodeBlocks;
+    property Zoom: Single read FZoom write FZoom;
   end;
 
 implementation
@@ -112,28 +117,34 @@ type
     Atom: Integer;
   end;
 
-function BodyStyle: TMarkdownTextStyle;
+function TMarkdownRenderer.BodyStyle: TMarkdownTextStyle;
+var
+  Z: Single;
 begin
+  Z := Max(FZoom, 0.2);
   Result.Family := BodyFont;
-  Result.Size := 13;
+  Result.Size := 13 * Z;
   Result.Bold := False;
   Result.Italic := False;
   Result.Color := ColorText;
 end;
 
-function HeadingStyle(ALevel: Integer): TMarkdownTextStyle;
+function TMarkdownRenderer.HeadingStyle(ALevel: Integer): TMarkdownTextStyle;
+var
+  Z: Single;
 begin
   Result := BodyStyle;
+  Z := Max(FZoom, 0.2);
   Result.Bold := True;
   Result.Color := ColorHeading;
   case ALevel of
-    1: Result.Size := 24;
-    2: Result.Size := 20;
-    3: Result.Size := 17;
-    4: Result.Size := 15;
-    5: Result.Size := 14;
+    1: Result.Size := 24 * Z;
+    2: Result.Size := 20 * Z;
+    3: Result.Size := 17 * Z;
+    4: Result.Size := 15 * Z;
+    5: Result.Size := 14 * Z;
   else
-    Result.Size := 13;
+    Result.Size := 13 * Z;
   end;
 end;
 
@@ -214,6 +225,12 @@ begin
   end;
   if Length(Result) = 0 then
     Result := [''];
+end;
+
+constructor TMarkdownRenderer.Create;
+begin
+  inherited Create;
+  FZoom := 1;
 end;
 
 destructor TMarkdownRenderer.Destroy;
@@ -401,11 +418,12 @@ end;
 procedure TMarkdownRenderer.RenderBlock(const ABlock: TMarkdownBlock;
   ALeft, AAvail: Single; var AY: Single);
 var
-  X, W, Bottom, QuoteTop, Indent, MarkerLeft: Single;
+  X, W, Bottom, QuoteTop, Indent, MarkerLeft, Z: Single;
   Style: TMarkdownTextStyle;
   Marker, MarkerFamily: string;
   Level, Index: Integer;
 begin
+  Z := Max(FZoom, 0.2);
   X := ALeft + ABlock.QuoteLevel * 16;
   W := AAvail - ABlock.QuoteLevel * 16;
   if W < 80 then
@@ -452,9 +470,9 @@ begin
         Style := BodyStyle;
         if ABlock.QuoteLevel > 0 then
           Style.Color := ColorMuted;
-        Indent := 28 + ABlock.Level * 20;
+        Indent := (28 + ABlock.Level * 20) * Z;
         if Indent > W - 80 then
-          Indent := Max(Single(28), W - 80);
+          Indent := Max(Single(28) * Z, W - 80);
         Marker := '';
         MarkerFamily := BodyFont;
         if ABlock.TaskState = 2 then
@@ -471,8 +489,8 @@ begin
           Marker := IntToStr(ABlock.Ordinal) + '.'
         else
           Marker := #$2022;
-        MarkerLeft := X + Indent - 26;
-        AddText(RectF(MarkerLeft, AY, MarkerLeft + 22, AY + 21), Marker, MarkerFamily,
+        MarkerLeft := X + Indent - 26 * Z;
+        AddText(RectF(MarkerLeft, AY, MarkerLeft + 22 * Z, AY + 21 * Z), Marker, MarkerFamily,
           Style.Size, False, False, ColorMuted, TTextAlign.Trailing);
         AY := LayoutInlines(ABlock.Inlines, X + Indent, AY, W - Indent, Style,
           TTextAlign.Leading, True) + 4;
@@ -498,10 +516,13 @@ var
   Token: THighlightToken;
   Lines: TArray<string>;
   Index, LineHeight, TokenIndex: Integer;
-  BlockTop, BlockHeight, X, TokenWidth, TokenHeight: Single;
+  BlockTop, BlockHeight, X, TokenWidth, TokenHeight, Z, CodeSize, Pad: Single;
   TokenBold, TokenItalic: Boolean;
 begin
-  LineHeight := 18;
+  Z := Max(FZoom, 0.2);
+  LineHeight := Round(18 * Z);
+  CodeSize := 12 * Z;
+  Pad := 8 * Z;
   CodeText := ExpandCodeTabs(ABlock.Text);
   Lines := SplitTextLines(CodeText);
   Lang := HighlightLanguageFor(CodeText, ABlock.Info);
@@ -513,9 +534,9 @@ begin
   end;
   BlockTop := AY;
   if Length(Highlighted) > Length(Lines) then
-    BlockHeight := Length(Highlighted) * LineHeight + 16
+    BlockHeight := Length(Highlighted) * LineHeight + 2 * Pad
   else
-    BlockHeight := Length(Lines) * LineHeight + 16;
+    BlockHeight := Length(Lines) * LineHeight + 2 * Pad;
   AddRect(RectF(ALeft, BlockTop, ALeft + AAvail, BlockTop + BlockHeight),
     ColorCodeBg, 6);
   for Index := 0 to High(Lines) do
@@ -530,24 +551,24 @@ begin
           Continue;
         TokenBold := Token.Kind in [hlkKeyword, hlkDirective, hlkPreprocessor];
         TokenItalic := Token.Kind in [hlkComment, hlkMeta];
-        MeasureText(Token.Text, CodeFont, 12, TokenBold, TokenItalic,
+        MeasureText(Token.Text, CodeFont, CodeSize, TokenBold, TokenItalic,
           TokenWidth, TokenHeight);
         if Token.Text.Trim = '' then
-          TokenWidth := Length(Token.Text) * 6.6
+          TokenWidth := Length(Token.Text) * 6.6 * Z
         else if TokenWidth <= 0 then
-          TokenWidth := Length(Token.Text) * 6.6;
+          TokenWidth := Length(Token.Text) * 6.6 * Z;
         if Token.Text.Trim <> '' then
-          AddText(RectF(X, BlockTop + 8 + Index * LineHeight,
-            X + TokenWidth + 1, BlockTop + 8 + (Index + 1) * LineHeight),
-            Token.Text, CodeFont, 12, TokenBold, TokenItalic,
+          AddText(RectF(X, BlockTop + Pad + Index * LineHeight,
+            X + TokenWidth + 1, BlockTop + Pad + (Index + 1) * LineHeight),
+            Token.Text, CodeFont, CodeSize, TokenBold, TokenItalic,
             HighlightKindColor(Token.Kind), TTextAlign.Leading);
         X := X + TokenWidth;
       end;
     end
     else
-      AddText(RectF(ALeft + 10, BlockTop + 8 + Index * LineHeight,
-        ALeft + AAvail - 10, BlockTop + 8 + (Index + 1) * LineHeight),
-        Lines[Index], CodeFont, 12, False, False, ColorCodeText, TTextAlign.Leading);
+      AddText(RectF(ALeft + 10, BlockTop + Pad + Index * LineHeight,
+        ALeft + AAvail - 10, BlockTop + Pad + (Index + 1) * LineHeight),
+        Lines[Index], CodeFont, CodeSize, False, False, ColorCodeText, TTextAlign.Leading);
   end;
   AY := BlockTop + BlockHeight + 10;
 end;
