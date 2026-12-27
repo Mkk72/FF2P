@@ -6921,12 +6921,14 @@ const
   FirstTitle = 'Bookmark Shortcut One';
   SecondTitle = 'Bookmark Shortcut Two';
   ThirdTitle = 'Bookmark Shortcut Three';
+  FourthTitle = 'Bookmark Shortcut Four';
+  FifthTitle = 'Bookmark Shortcut Five';
 var
   En: IUiLanguage;
   Bar: TBookmarkBarFrame;
   Panel: TFilePanelPresenter;
   Item: TMenuItem;
-  Root, FirstFolder, SecondFolder, ThirdFolder, StatusText: string;
+  Root, FirstFolder, SecondFolder, ThirdFolder, FourthFolder, FifthFolder, StatusText: string;
   Before, After: Integer;
 
   function LastCaption: string;
@@ -6937,7 +6939,7 @@ var
         Bar.TopButtons.Children[Bar.TopButtons.ChildrenCount - 1]).Caption.Text;
   end;
 
-  procedure PressCtrlD;
+  procedure PressCtrlKey(AKey: Word; AScan: Byte);
   var
     PriorState, State: TKeyboardState;
   begin
@@ -6954,11 +6956,16 @@ var
     State[VK_RMENU] := 0;
     Win32Check(SetKeyboardState(State));
     try
-      SendMessage(WindowHandleToPlatform(AForm.Handle).Wnd, WM_KEYDOWN, Ord('D'),
-        LPARAM(1 or (MapVirtualKey(Ord('D'), MAPVK_VK_TO_VSC) shl 16)));
+      SendMessage(WindowHandleToPlatform(AForm.Handle).Wnd, WM_KEYDOWN, AKey,
+        LPARAM(1 or (Integer(AScan) shl 16)));
     finally
       Win32Check(SetKeyboardState(PriorState));
     end;
+  end;
+
+  procedure PressCtrlD;
+  begin
+    PressCtrlKey(Ord('D'), Byte(MapVirtualKey(Ord('D'), MAPVK_VK_TO_VSC)));
   end;
 
 begin
@@ -6971,9 +6978,13 @@ begin
   FirstFolder := TPath.Combine(Root, FirstTitle);
   SecondFolder := TPath.Combine(Root, SecondTitle);
   ThirdFolder := TPath.Combine(Root, ThirdTitle);
+  FourthFolder := TPath.Combine(Root, FourthTitle);
+  FifthFolder := TPath.Combine(Root, FifthTitle);
   TDirectory.CreateDirectory(FirstFolder);
   TDirectory.CreateDirectory(SecondFolder);
   TDirectory.CreateDirectory(ThirdFolder);
+  TDirectory.CreateDirectory(FourthFolder);
+  TDirectory.CreateDirectory(FifthFolder);
   AHost.FocusFilePanel('files.left');
   Panel := AHost.FindFilePanel('files.left');
   Panel.Activate;
@@ -7018,11 +7029,31 @@ begin
     (Pos(ThirdFolder, AForm.StatusLabel.Text) > 0) and
     (Pos('added', AForm.StatusLabel.Text) > 0),
     'Ctrl+D uses the active panel folder even when keyboard focus is outside the file list');
+  Panel := AHost.FindFilePanel('files.left');
+  Panel.Activate;
+  Panel.Navigate(FourthFolder);
+  Check(WaitForDirectory(Panel, FourthFolder), 'bookmark shortcut test opens the fourth folder');
+  AHost.FocusFilePanel('files.left');
+  PressCtrlKey(Ord('C'), 0);
+  Check(
+    (Bar.TopButtons.ChildrenCount = After + 3) and (LastCaption = FourthTitle) and
+    (Pos(FourthFolder, AForm.StatusLabel.Text) > 0) and
+    (Pos('added', AForm.StatusLabel.Text) > 0),
+    'a scan-less synthetic Ctrl+D delivered as VK_C with a zero scan code still bookmarks the folder');
+  Panel.Navigate(FifthFolder);
+  Check(WaitForDirectory(Panel, FifthFolder), 'bookmark shortcut test opens the fifth folder');
+  AHost.FocusFilePanel('files.left');
+  PressCtrlKey(Ord('C'), Byte(MapVirtualKey(Ord('D'), MAPVK_VK_TO_VSC)));
+  Check(
+    (Bar.TopButtons.ChildrenCount = After + 4) and (LastCaption = FifthTitle) and
+    (Pos(FifthFolder, AForm.StatusLabel.Text) > 0) and
+    (Pos('added', AForm.StatusLabel.Text) > 0),
+    'hardware scan code identifies the D key even when the virtual key arrives as VK_C');
   Item := TMenuItem(AForm.FindComponent('MenuAddBookmark'));
   Check(Assigned(Item) and (Item.Text = 'Add current folder to bookmarks (Ctrl+D)') and
     (Item.Tag = 181) and Assigned(Item.OnClick),
     'the Add bookmark menu item is wired with tag 181 and the Ctrl+D hint');
-  WriteSmokeLine('Add Bookmark Shortcut FMX Tests Found: 6; Passed: 6');
+  WriteSmokeLine('Add Bookmark Shortcut FMX Tests Found: 8; Passed: 8');
 end;
 
 procedure RunSelectionFmxSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;

@@ -31,6 +31,33 @@ uses
 
 const
   AltKeyContext = $20000000;
+  VkOem3 = $C0;
+
+var
+  UsLayoutHandle: NativeUInt = 0;
+
+function LoadKeyboardLayoutW(APkInputLocaleID: PWideChar; AFlags: UINT): NativeUInt;
+  stdcall; external 'user32.dll' name 'LoadKeyboardLayoutW';
+function MapVirtualKeyExW(AUCode, AUMapType: UINT; AHkl: NativeUInt): UINT;
+  stdcall; external 'user32.dll' name 'MapVirtualKeyExW';
+
+function IsLetterKey(AKey: Word): Boolean;
+begin
+  Result := (AKey >= Ord('A')) and (AKey <= Ord('Z'));
+end;
+
+function PhysicalKeyForScan(AScan: Word): Word;
+begin
+  Result := 0;
+  if AScan = 0 then
+    Exit;
+  if UsLayoutHandle = 0 then
+    UsLayoutHandle := LoadKeyboardLayoutW(PWideChar('00000409'), 0);
+  if UsLayoutHandle <> 0 then
+    Result := Word(MapVirtualKeyExW(AScan, 3, UsLayoutHandle))
+  else
+    Result := Word(MapVirtualKey(AScan, 1));
+end;
 
 function ModifierSubclassProc(AWindow: HWND; AMessage: UINT; AWParam: WPARAM;
   ALParam: LPARAM; AId: UINT_PTR; AReference: DWORD_PTR): LRESULT; stdcall;
@@ -76,12 +103,13 @@ end;
 function TModifierShortcutHook.HandleKeyMessage(AMessage: UINT; AWParam: WPARAM;
   ALParam: LPARAM): Boolean;
 var
-  Key: Word;
+  Key, RawKey, ScanCode, PhysicalKey: Word;
   Shift: TShiftState;
   Shortcut: string;
 begin
   Result := False;
-  Key := Word(AWParam);
+  RawKey := Word(AWParam);
+  Key := RawKey;
   if Key = 0 then
     Exit;
   if Key in [VK_CONTROL, VK_LCONTROL, VK_RCONTROL, VK_MENU, VK_LMENU, VK_RMENU,
@@ -96,6 +124,23 @@ begin
     Include(Shift, ssAlt);
   if (AMessage = WM_SYSKEYDOWN) and ((ALParam and AltKeyContext) <> 0) then
     Include(Shift, ssAlt);
+  // Identify letter keys by their hardware scan code mapped through the US layout.
+  // This keeps Ctrl+D tied to the physical D key even when the active layout or an input tool
+  // reports a different virtual key (for example VK_C for the Yo/tilde key or for D).
+  ScanCode := Word((ALParam shr 16) and $FF);
+  PhysicalKey := 0;
+  if ScanCode <> 0 then
+  begin
+    PhysicalKey := PhysicalKeyForScan(ScanCode);
+    if (PhysicalKey <> 0) and (IsLetterKey(RawKey) or IsLetterKey(PhysicalKey) or
+      (PhysicalKey = VkOem3)) then
+      Key := PhysicalKey;
+  end;
+  // Some remote/automation input layers deliver Ctrl+D on a Russian layout as VK_C with a zero scan code.
+  // Only the scan-less synthetic form is remapped; a real keyboard Ctrl+C carries the C scan code (0x2E).
+  if (Key = Ord('C')) and (ScanCode = 0) and (ssCtrl in Shift) and not (ssAlt in Shift) and
+    not (ssShift in Shift) then
+    Key := Ord('D');
   if FSuppressEnter and (Key = VK_RETURN) then
   begin
     // Ignore Enter repeats/auto-repeat until the key is released after a handled combo.
