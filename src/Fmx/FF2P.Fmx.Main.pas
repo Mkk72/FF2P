@@ -7,6 +7,7 @@ uses
   System.SysUtils,
   System.Types,
   System.UITypes,
+  System.Generics.Collections,
   FF2P.Fmx.Shortcuts,
   FF2P.Fmx.ModifierShortcuts,
   FF2P.Fmx.Files,
@@ -47,6 +48,7 @@ uses
   FF2P.Presentation.Toolbar,
   FF2P.Presentation.Language,
   FF2P.Presentation.KeyBindings,
+  FF2P.Presentation.MenuShortcuts,
   FF2P.Presentation.Skin,
   FF2P.Fmx.CommandBar,
   FF2P.Fmx.QueuePanel,
@@ -116,6 +118,8 @@ type
     FStartSearch: TBindingCallback;
     FActions: IActionDispatcher;
     FMenuLanguage: IUiLanguage;
+    FMenuBaseCaptions: TDictionary<string, string>;
+    FMenuHints: TMenuShortcutHints;
     FSkinDirectory, FSettingsDirectory: string;
     FAltSearchWindow: NativeUInt;
     FTrayWindow: NativeUInt;
@@ -187,7 +191,11 @@ type
     procedure CommandRefreshTimerTick(Sender: TObject);
     function ActiveFilePanel: TFilePanelPresenter;
     procedure RunMenuAction(AAction: NativeInt);
-    procedure RunMenuShortcut(const AShortcut: string);
+    function RunMenuShortcut(const AShortcut: string): Boolean;
+    function InvokeMenuTriggers(const AItemName, AFallback: string): Boolean;
+    procedure CaptureMenuBaseCaptions(AParent: TFmxObject);
+    procedure LocalizeMenu(AParent: TFmxObject; const ALanguage: IUiLanguage);
+    procedure RefreshMenuShortcuts;
     procedure RunSelectionCommand(const ACommandId: string);
     procedure ShowDriveList(const ASource: string);
     procedure ShowNetworkConnections;
@@ -450,6 +458,7 @@ begin
   FCommandBar.Free;
   FreeAndNil(FCommandLine);
   FCopy.Free;
+  FreeAndNil(FMenuBaseCaptions);
   FPresenter.Free;
   FHost.Free;
   inherited;
@@ -1007,6 +1016,7 @@ begin
   ApplyWorkspaceBars;
   ShowCopyStatus('');
   UpdateDriveBars;
+  RefreshMenuShortcuts;
 end;
 
 procedure TWorkspaceForm.ShowSkinError(const AMessage: string);
@@ -1808,6 +1818,7 @@ begin
       if Assigned(FHost) then
         FHost.ReplaceBindings(MergeKeyBindings(FSkinBindings, FKeyBindingOverrides));
       FCommandBar.ApplySkin(FHost.Bindings);
+      RefreshMenuShortcuts;
       if FSettingsDirectory <> '' then
         try
           KeyStore := TKeyBindingsJsonStore.Create(TPath.Combine(FSettingsDirectory,
@@ -2728,7 +2739,7 @@ begin
   if Item.Tag = MeasureSizeMenuTag then
   begin
     if not BookmarkEditorArea.Visible then
-      RunMenuShortcut('Shift+Enter');
+      InvokeMenuTriggers('MenuCalculateSize', 'Shift+Enter');
   end
   else if (Item.Tag >= Low(MenuCommands)) and (Item.Tag <= High(MenuCommands)) then
   begin
@@ -2738,26 +2749,42 @@ begin
   else if (Item.Tag >= Low(MenuShortcuts)) and (Item.Tag <= High(MenuShortcuts)) then
   begin
     if not BookmarkEditorArea.Visible then
-      RunMenuShortcut(MenuShortcuts[Item.Tag]);
+      InvokeMenuTriggers(Item.Name, MenuShortcuts[Item.Tag]);
   end
   else
     RunMenuAction(Item.Tag);
 end;
 
-procedure TWorkspaceForm.RunMenuShortcut(const AShortcut: string);
+function TWorkspaceForm.InvokeMenuTriggers(const AItemName,
+  AFallback: string): Boolean;
+var
+  Triggers: TArray<string>;
+  Trigger: string;
+begin
+  Result := False;
+  Triggers := MenuShortcutTriggers(FMenuHints, AItemName);
+  for Trigger in Triggers do
+    if RunMenuShortcut(Trigger) then
+      Exit(True);
+  if (not Result) and (AFallback <> '') then
+    Result := RunMenuShortcut(AFallback);
+end;
+
+function TWorkspaceForm.RunMenuShortcut(const AShortcut: string): Boolean;
 var
   Frame: TFilePanelFrame;
   Panel: TFilePanelPresenter;
 begin
+  Result := False;
   if FHost.FocusForKey(AShortcut) or FHost.OpenTabForKey(AShortcut) or FHost.PinForKey(AShortcut) or
     FCopy.InvokeKey(AShortcut) or InvokeSearchKey(AShortcut) or InvokeActionKey(AShortcut) then
-    Exit;
+    Exit(True);
   Frame := FHost.ActiveFileFrame;
   if not Assigned(Frame) then
     Exit;
   Panel := FHost.FilePanelForList(Frame.DetailGrid);
   if Assigned(Panel) then
-    Panel.SelectionPresenter.HandleKey(AShortcut);
+    Result := Panel.SelectionPresenter.HandleKey(AShortcut);
 end;
 
 procedure TWorkspaceForm.RunSelectionCommand(const ACommandId: string);
@@ -2950,11 +2977,29 @@ begin
   case AAction of
     2: begin Close; Exit; end;
     6: begin ToggleBookmarkEditor; Exit; end;
-    147: begin ShowMultiRenameDialog; Exit; end;
+    174: begin ShowMultiRenameDialog; Exit; end;
   end;
   if BookmarkEditorArea.Visible then
     Exit;
   case AAction of
+    175: begin InvokeMenuTriggers('MenuDeletePermanent', 'Shift+Delete'); Exit; end;
+    176: begin InvokeMenuTriggers('MenuOpenWith', 'Ctrl+Shift+O'); Exit; end;
+    177: begin InvokeMenuTriggers('MenuRunAs', 'Ctrl+Shift+R'); Exit; end;
+    178: begin TestSelectedArchives; Exit; end;
+    179:
+      begin
+        Frame := FHost.ActiveFileFrame;
+        if Assigned(Frame) then
+          Frame.ShowAddressHistory;
+        Exit;
+      end;
+    180:
+      begin
+        Frame := FHost.ActiveFileFrame;
+        if Assigned(Frame) then
+          Frame.ShowHistoryList;
+        Exit;
+      end;
     21: begin LoadSkin(TPath.Combine(FSkinDirectory, 'commander.json')); Exit; end;
     22: begin LoadSkin(TPath.Combine(FSkinDirectory, 'three-files.json')); Exit; end;
     26: begin CommandLineEdit.SetFocus; Exit; end;
@@ -3006,9 +3051,9 @@ begin
     34: Panel.SortBy(fsModified, False);
     147: Panel.NavigateBack;
     148: Panel.NavigateForward;
-    149: InvokeActionKey('Ctrl+U');
-    150: InvokeActionKey('Ctrl+Left');
-    153: InvokeActionKey('Ctrl+Shift+W');
+    149: InvokeMenuTriggers('MenuSwapPanels', 'Ctrl+U');
+    150: InvokeMenuTriggers('MenuOpenInPeer', 'Ctrl+Left');
+    153: InvokeMenuTriggers('MenuRunAsUser', 'Ctrl+Shift+W');
     154: ShowDriveList('active');
     155: ShowDriveList('peer');
     156: MoveDrive(1);
@@ -3057,24 +3102,64 @@ begin
   end;
 end;
 
-procedure LocalizeMenu(AParent: TFmxObject; const ALanguage: IUiLanguage);
+procedure TWorkspaceForm.CaptureMenuBaseCaptions(AParent: TFmxObject);
+var
+  Index: Integer;
+  procedure CaptureItem(AItem: TMenuItem);
+  var
+    ChildIndex: Integer;
+  begin
+    if not FMenuBaseCaptions.ContainsKey(AItem.Name) then
+      FMenuBaseCaptions.Add(AItem.Name, AItem.Text);
+    for ChildIndex := 0 to AItem.ItemsCount - 1 do
+      CaptureItem(AItem.Items[ChildIndex]);
+  end;
+begin
+  if not Assigned(FMenuBaseCaptions) then
+    FMenuBaseCaptions := TDictionary<string, string>.Create;
+  if AParent is TMenuBar then
+    for Index := 0 to TMenuBar(AParent).ItemsCount - 1 do
+      CaptureItem(TMenuBar(AParent).Items[Index])
+  else if AParent is TMenuItem then
+    CaptureItem(TMenuItem(AParent));
+end;
+
+procedure TWorkspaceForm.LocalizeMenu(AParent: TFmxObject;
+  const ALanguage: IUiLanguage);
 var
   Index: Integer;
   procedure LocalizeItem(AItem: TMenuItem);
   var
     ChildIndex: Integer;
+    Base, Hint: string;
   begin
+    if not FMenuBaseCaptions.TryGetValue(AItem.Name, Base) then
+      Base := AItem.Text;
     AItem.Text := UiText(ALanguage, 'menu.' + LowerCase(Copy(AItem.Name, 5, MaxInt)),
-      AItem.Text);
+      Base);
+    Hint := MenuShortcutHintText(FMenuHints, AItem.Name);
+    if Hint <> '' then
+      AItem.Text := AItem.Text + ' (' + Hint + ')';
     for ChildIndex := 0 to AItem.ItemsCount - 1 do
       LocalizeItem(AItem.Items[ChildIndex]);
   end;
 begin
+  CaptureMenuBaseCaptions(AParent);
   if AParent is TMenuBar then
     for Index := 0 to TMenuBar(AParent).ItemsCount - 1 do
       LocalizeItem(TMenuBar(AParent).Items[Index])
   else if AParent is TMenuItem then
     LocalizeItem(TMenuItem(AParent));
+end;
+
+procedure TWorkspaceForm.RefreshMenuShortcuts;
+begin
+  if Assigned(FHost) then
+    FMenuHints := BuildMenuShortcutHints(FHost.Bindings, FMenuLanguage)
+  else
+    FMenuHints := BuildMenuShortcutHints(FSkinBindings, FMenuLanguage);
+  if Assigned(WorkspaceMenu) then
+    LocalizeMenu(WorkspaceMenu, FMenuLanguage);
 end;
 
 procedure TWorkspaceForm.ApplyLanguage(const ALanguage: IUiLanguage);
@@ -3083,7 +3168,7 @@ var
 begin
   FMenuLanguage := ALanguage;
   SetCurrentUiLanguage(ALanguage);
-  LocalizeMenu(WorkspaceMenu, ALanguage);
+  RefreshMenuShortcuts;
   CommandLineClearButton.Hint := UiText(ALanguage, 'command_line.clear',
     'Clear the command line');
   UpdateMenuQuickBarLayout;

@@ -21,13 +21,18 @@ object WorkspaceForm: TWorkspaceForm
     object MenuFiles: TMenuItem
       Text = 'Files'
       object MenuPack: TMenuItem
-        Text = 'Pack files... (Alt+F5)'
+        Text = 'Pack files...'
         Tag = 159
         OnClick = WorkspaceMenuClick
       end
       object MenuUnpack: TMenuItem
-        Text = 'Unpack files... (Alt+F9)'
+        Text = 'Unpack files...'
         Tag = 160
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuTestArchives: TMenuItem
+        Text = 'Test archives'
+        Tag = 178
         OnClick = WorkspaceMenuClick
       end
       object MenuOpen: TMenuItem
@@ -36,27 +41,37 @@ object WorkspaceForm: TWorkspaceForm
         OnClick = WorkspaceMenuClick
       end
       object MenuViewFile: TMenuItem
-        Text = 'View (F3)'
+        Text = 'View'
         Tag = 101
         OnClick = WorkspaceMenuClick
       end
       object MenuEditFile: TMenuItem
-        Text = 'Edit (F4)'
+        Text = 'Edit'
         Tag = 102
         OnClick = WorkspaceMenuClick
       end
+      object MenuOpenWith: TMenuItem
+        Text = 'Open with...'
+        Tag = 176
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuRunAs: TMenuItem
+        Text = 'Run as administrator'
+        Tag = 177
+        OnClick = WorkspaceMenuClick
+      end
       object MenuRunAsUser: TMenuItem
-        Text = 'Run as different user (Ctrl+Shift+W)'
+        Text = 'Run as different user'
         Tag = 153
         OnClick = WorkspaceMenuClick
       end
       object MenuDriveList: TMenuItem
-        Text = 'Drive list (Alt+F1)'
+        Text = 'Drive list'
         Tag = 154
         OnClick = WorkspaceMenuClick
       end
       object MenuDriveListPeer: TMenuItem
-        Text = 'Drive list for other panel (Alt+F2)'
+        Text = 'Drive list for other panel'
         Tag = 155
         OnClick = WorkspaceMenuClick
       end
@@ -71,107 +86,112 @@ object WorkspaceForm: TWorkspaceForm
         OnClick = WorkspaceMenuClick
       end
       object MenuCopy: TMenuItem
-        Text = 'Copy (F5)'
+        Text = 'Copy'
         Tag = 103
         OnClick = WorkspaceMenuClick
       end
       object MenuMove: TMenuItem
-        Text = 'Move (F6)'
+        Text = 'Move'
         Tag = 104
         OnClick = WorkspaceMenuClick
       end
       object MenuRename: TMenuItem
-        Text = 'Rename (F2)'
+        Text = 'Rename'
         Tag = 105
         OnClick = WorkspaceMenuClick
       end
       object MenuMultiRename: TMenuItem
-        Text = 'Multi-rename (Ctrl+M)'
-        Tag = 147
+        Text = 'Multi-rename'
+        Tag = 174
         OnClick = WorkspaceMenuClick
       end
       object MenuDirectory: TMenuItem
-        Text = 'New folder (F7)'
+        Text = 'New folder'
         Tag = 106
         OnClick = WorkspaceMenuClick
       end
       object MenuRecycle: TMenuItem
-        Text = 'Move to Recycle Bin (F8)'
+        Text = 'Move to Recycle Bin'
         Tag = 107
         OnClick = WorkspaceMenuClick
       end
+      object MenuDeletePermanent: TMenuItem
+        Text = 'Delete permanently'
+        Tag = 175
+        OnClick = WorkspaceMenuClick
+      end
       object MenuCopyNames: TMenuItem
-        Text = 'Copy names (Ctrl+Shift+N)'
+        Text = 'Copy names'
         Tag = 108
         OnClick = WorkspaceMenuClick
       end
       object MenuCopyPaths: TMenuItem
-        Text = 'Copy full paths (Ctrl+Shift+C)'
+        Text = 'Copy full paths'
         Tag = 109
         OnClick = WorkspaceMenuClick
       end
       object MenuCopySource: TMenuItem
-        Text = 'Copy current folder path (Ctrl+Shift+P)'
+        Text = 'Copy current folder path'
         Tag = 110
         OnClick = WorkspaceMenuClick
       end
       object MenuCopyDestination: TMenuItem
-        Text = 'Copy destination path (Ctrl+Shift+D)'
+        Text = 'Copy destination path'
         Tag = 111
         OnClick = WorkspaceMenuClick
       end
       object MenuClipboardCopy: TMenuItem
-        Text = 'Copy to clipboard (Ctrl+C)'
+        Text = 'Copy to clipboard'
         Tag = 129
         OnClick = WorkspaceMenuClick
       end
       object MenuClipboardCut: TMenuItem
-        Text = 'Cut to clipboard (Ctrl+X)'
+        Text = 'Cut to clipboard'
         Tag = 130
         OnClick = WorkspaceMenuClick
       end
       object MenuClipboardPaste: TMenuItem
-        Text = 'Paste from clipboard (Ctrl+V)'
+        Text = 'Paste from clipboard'
         Tag = 131
         OnClick = WorkspaceMenuClick
       end
       object MenuCopyUncPaths: TMenuItem
-        Text = 'Copy UNC paths (Ctrl+Shift+U)'
+        Text = 'Copy UNC paths'
         Tag = 132
         OnClick = WorkspaceMenuClick
       end
       object MenuCopyDetails: TMenuItem
-        Text = 'Copy file details (Ctrl+Shift+E)'
+        Text = 'Copy file details'
         Tag = 133
         OnClick = WorkspaceMenuClick
       end
       object MenuCopyDetailsNoHeader: TMenuItem
-        Text = 'Copy file details without header (Ctrl+Shift+F)'
+        Text = 'Copy file details without header'
         Tag = 134
         OnClick = WorkspaceMenuClick
       end
       object MenuCopyHere: TMenuItem
-        Text = 'Copy here (Shift+F5)'
+        Text = 'Copy here'
         Tag = 135
         OnClick = WorkspaceMenuClick
       end
       object MenuCreateText: TMenuItem
-        Text = 'New text file (Shift+F4)'
+        Text = 'New text file'
         Tag = 136
         OnClick = WorkspaceMenuClick
       end
       object MenuCreateShortcut: TMenuItem
-        Text = 'Create shortcut (Ctrl+Shift+F5)'
+        Text = 'Create shortcut'
         Tag = 137
         OnClick = WorkspaceMenuClick
       end
       object MenuAttributes: TMenuItem
-        Text = 'Attributes (Alt+Shift+A)'
+        Text = 'Attributes'
         Tag = 138
         OnClick = WorkspaceMenuClick
       end
       object MenuProperties: TMenuItem
-        Text = 'Properties (Alt+Enter)'
+        Text = 'Properties'
         Tag = 139
         OnClick = WorkspaceMenuClick
       end
@@ -180,7 +200,7 @@ object WorkspaceForm: TWorkspaceForm
         OnClick = SaveClipboardClick
       end
       object MenuExit: TMenuItem
-        Text = 'Exit (Alt+F4)'
+        Text = 'Exit'
         Tag = 2
         OnClick = WorkspaceMenuClick
       end
@@ -258,7 +278,7 @@ object WorkspaceForm: TWorkspaceForm
         OnClick = WorkspaceMenuClick
       end
       object MenuCalculateSize: TMenuItem
-        Text = 'Calculate selected size (Shift+Enter)'
+        Text = 'Calculate selected size'
         Tag = 146
         OnClick = WorkspaceMenuClick
       end
@@ -276,33 +296,43 @@ object WorkspaceForm: TWorkspaceForm
     object MenuNavigation: TMenuItem
       Text = 'Navigation'
       object MenuParent: TMenuItem
-        Text = 'Up one level (Backspace)'
+        Text = 'Up one level'
         Tag = 3
         OnClick = WorkspaceMenuClick
       end
       object MenuBack: TMenuItem
-        Text = 'Back (Alt+Left)'
+        Text = 'Back'
         Tag = 147
         OnClick = WorkspaceMenuClick
       end
       object MenuForward: TMenuItem
-        Text = 'Forward (Alt+Right)'
+        Text = 'Forward'
         Tag = 148
         OnClick = WorkspaceMenuClick
       end
       object MenuSwapPanels: TMenuItem
-        Text = 'Swap panels (Ctrl+U)'
+        Text = 'Swap panels'
         Tag = 149
         OnClick = WorkspaceMenuClick
       end
       object MenuOpenInPeer: TMenuItem
-        Text = 'Open folder in other panel (Ctrl+Left)'
+        Text = 'Open folder in other panel'
         Tag = 150
         OnClick = WorkspaceMenuClick
       end
       object MenuAddress: TMenuItem
         Text = 'Enter folder path'
         Tag = 4
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuAddressHistory: TMenuItem
+        Text = 'Address history'
+        Tag = 179
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuHistory: TMenuItem
+        Text = 'Folder history'
+        Tag = 180
         OnClick = WorkspaceMenuClick
       end
       object MenuRefresh: TMenuItem
@@ -321,7 +351,7 @@ object WorkspaceForm: TWorkspaceForm
         OnClick = WorkspaceMenuClick
       end
       object MenuPin: TMenuItem
-        Text = 'Pin current folder (Ctrl+T)'
+        Text = 'Pin current folder'
         Tag = 124
         OnClick = WorkspaceMenuClick
       end
@@ -336,7 +366,7 @@ object WorkspaceForm: TWorkspaceForm
         OnClick = WorkspaceMenuClick
       end
       object MenuCompareDirectories: TMenuItem
-        Text = 'Compare directories (Shift+F2)'
+        Text = 'Compare directories'
         Tag = 172
         OnClick = WorkspaceMenuClick
       end
@@ -480,7 +510,7 @@ object WorkspaceForm: TWorkspaceForm
         OnClick = WorkspaceMenuClick
       end
       object MenuBranchView: TMenuItem
-        Text = 'Flat list (Ctrl+B)'
+        Text = 'Flat list'
         OnClick = ToggleBranchViewClick
       end
       object MenuBars: TMenuItem
@@ -614,22 +644,22 @@ object WorkspaceForm: TWorkspaceForm
     object MenuTools: TMenuItem
       Text = 'Tools'
       object MenuSearch: TMenuItem
-        Text = 'Find files and text (Alt+F7)'
+        Text = 'Find files and text'
         Tag = 127
         OnClick = WorkspaceMenuClick
       end
       object MenuQuickFile: TMenuItem
-        Text = 'Quick find files (Alt+letters)'
+        Text = 'Quick find files'
         Tag = 24
         OnClick = WorkspaceMenuClick
       end
       object MenuQuickFolder: TMenuItem
-        Text = 'Quick find folders (Alt+Shift+letters)'
+        Text = 'Quick find folders'
         Tag = 25
         OnClick = WorkspaceMenuClick
       end
       object MenuMeasure: TMenuItem
-        Text = 'Folder size or mark file (Space)'
+        Text = 'Folder size or mark file'
         Tag = 128
         OnClick = WorkspaceMenuClick
       end
@@ -647,12 +677,12 @@ object WorkspaceForm: TWorkspaceForm
         OnClick = WorkspaceMenuClick
       end
       object MenuCommandDirectory: TMenuItem
-        Text = 'Insert current path (Ctrl+P)'
+        Text = 'Insert current path'
         Tag = 28
         OnClick = WorkspaceMenuClick
       end
       object MenuCommandName: TMenuItem
-        Text = 'Insert cursor name (Ctrl+Enter)'
+        Text = 'Insert cursor name'
         Tag = 29
         OnClick = WorkspaceMenuClick
       end

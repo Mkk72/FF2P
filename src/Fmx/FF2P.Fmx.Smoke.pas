@@ -70,6 +70,7 @@ uses
   FF2P.Presentation.ClipboardSave,
   FF2P.Presentation.Copy,
   FF2P.Presentation.NetworkConnections,
+  FF2P.Presentation.MenuShortcuts,
   FF2P.Presentation.Language,
   FF2P.Presentation.TransferConflicts,
   FF2P.Presentation.FilePanel,
@@ -6780,6 +6781,140 @@ begin
   WriteSmokeLine('Command Line FMX Tests Found: 16; Passed: 16');
 end;
 
+procedure CheckMenuShortcutsInWorkspace(AForm: TWorkspaceForm; AHost: TFrameHost;
+  const ASkinDirectory, ASmokeRoot: string);
+var
+  Ru, En: IUiLanguage;
+  Skin, Three: TSkinDefinition;
+  CommanderBindings: TArray<TSkinBinding>;
+  Hints: TMenuShortcutHints;
+  Missing: TArray<string>;
+  Panel: TFilePanelPresenter;
+  Root, Sub: string;
+
+  function FindItem(const AName: string): TMenuItem;
+  begin
+    Result := TMenuItem(AForm.FindComponent(AName));
+  end;
+
+  procedure CheckHints(const AHints: TMenuShortcutHints; const ALabel: string);
+  var
+    Hint: TMenuShortcutHint;
+    Item: TMenuItem;
+    Failure: string;
+  begin
+    Failure := '';
+    for Hint in AHints do
+    begin
+      Item := FindItem(Hint.ItemName);
+      if not Assigned(Item) or not Assigned(Item.OnClick) then
+      begin
+        Failure := Hint.ItemName + ' (menu item missing)';
+        Break;
+      end;
+      if Hint.Text = '' then
+      begin
+        Failure := Hint.ItemName + ' (no hotkey text)';
+        Break;
+      end;
+      if not Item.Text.EndsWith(' (' + Hint.Text + ')') then
+      begin
+        Failure := Hint.ItemName + ' text="' + Item.Text + '" hint="' + Hint.Text + '"';
+        Break;
+      end;
+    end;
+    Check(Failure = '', ALabel + ': ' + Failure);
+  end;
+
+begin
+  Ru := LoadUiLanguage(TPath.Combine(ExtractFileDir(ParamStr(0)), 'languages'), 'ru');
+  En := LoadUiLanguage(TPath.Combine(ExtractFileDir(ParamStr(0)), 'languages'), 'en');
+  RequireSkin(AForm, TPath.Combine(ASkinDirectory, 'commander.json'));
+  AForm.ApplyLanguage(Ru);
+  Check(Assigned(FindItem('MenuCopy')) and
+    (FindItem('MenuCopy').Text = UiText(Ru, 'menu.copy', '') + ' (F5)') and
+    (FindItem('MenuRecycle').Text = UiText(Ru, 'menu.recycle', '') + ' (F8 / Delete)') and
+    (FindItem('MenuOpenInPeer').Text = UiText(Ru, 'menu.openinpeer', '') +
+      ' (Ctrl+Left / Ctrl+Right)') and
+    (FindItem('MenuCalculateSize').Text = UiText(Ru, 'menu.calculatesize', '') +
+      ' (Shift+Enter / Alt+Shift+Enter)') and
+    (FindItem('MenuQuickFile').Text = UiText(Ru, 'menu.quickfile', '') + ' (' +
+      UiText(Ru, 'menu.hint.quickfile', '') + ')') and
+    (FindItem('MenuDeletePermanent').Text = UiText(Ru, 'menu.deletepermanent', '') +
+      ' (Shift+Delete)') and
+    (FindItem('MenuOpenWith').Text = UiText(Ru, 'menu.openwith', '') + ' (Ctrl+Shift+O)') and
+    (FindItem('MenuRunAs').Text = UiText(Ru, 'menu.runas', '') + ' (Ctrl+Shift+R)') and
+    (FindItem('MenuTestArchives').Text = UiText(Ru, 'menu.testarchives', '') +
+      ' (Alt+Shift+F9)') and
+    (FindItem('MenuAddressHistory').Text = UiText(Ru, 'menu.addresshistory', '') +
+      ' (Ctrl+Down)') and
+    (FindItem('MenuHistory').Text = UiText(Ru, 'menu.history', '') + ' (Alt+Down)'),
+    'Russian menu items show single and alternative hotkeys through the separator');
+  Check((FindItem('MenuMultiRename').Tag = 174) and (FindItem('MenuBack').Tag = 147) and
+    (FindItem('MenuBack').Tag <> FindItem('MenuMultiRename').Tag) and
+    (FindItem('MenuDeletePermanent').Tag = 175) and (FindItem('MenuOpenWith').Tag = 176) and
+    (FindItem('MenuRunAs').Tag = 177) and (FindItem('MenuTestArchives').Tag = 178) and
+    (FindItem('MenuAddressHistory').Tag = 179) and (FindItem('MenuHistory').Tag = 180) and
+    Assigned(FindItem('MenuDeletePermanent').OnClick) and
+    Assigned(FindItem('MenuOpenWith').OnClick) and Assigned(FindItem('MenuRunAs').OnClick) and
+    Assigned(FindItem('MenuTestArchives').OnClick) and
+    Assigned(FindItem('MenuAddressHistory').OnClick) and Assigned(FindItem('MenuHistory').OnClick),
+    'new actions have menu items with unique tags and Back no longer shares the Multi-rename tag');
+  Skin := TJsonSkinSource.Parse(TFile.ReadAllText(
+    TPath.Combine(ASkinDirectory, 'commander.json'), TEncoding.UTF8));
+  try
+    CommanderBindings := Skin.Bindings;
+    Hints := BuildMenuShortcutHints(Skin.Bindings, Ru);
+    CheckHints(Hints, 'every commander menu hotkey is shown on its menu item');
+    Check(AuditMenuShortcutCoverage(Skin.Bindings, Missing) and (Length(Missing) = 0),
+      'every key-bound commander action has a menu item (cursor keys are exempt)');
+  finally
+    Skin.Free;
+  end;
+  RequireSkin(AForm, TPath.Combine(ASkinDirectory, 'three-files.json'));
+  Three := TJsonSkinSource.Parse(TFile.ReadAllText(
+    TPath.Combine(ASkinDirectory, 'three-files.json'), TEncoding.UTF8));
+  try
+    Hints := BuildMenuShortcutHints(Three.Bindings, Ru);
+    CheckHints(Hints, 'every three-panel menu hotkey is shown on its menu item');
+    Check(AuditMenuShortcutCoverage(Three.Bindings, Missing) and (Length(Missing) = 0) and
+      FindItem('MenuCopyDestination').Text.EndsWith(' (Ctrl+Shift+D)') and
+      FindItem('MenuOpenOtherBackgroundTab').Text.EndsWith(' (Ctrl+Shift+Up)'),
+      'three-panel key actions are covered by menus and keep their role-specific hotkeys');
+  finally
+    Three.Free;
+  end;
+  RequireSkin(AForm, TPath.Combine(ASkinDirectory, 'commander.json'));
+  AForm.ApplyLanguage(En);
+  Check((FindItem('MenuCopy').Text = 'Copy (F5)') and
+    (FindItem('MenuRecycle').Text = 'Move to Recycle Bin (F8 / Delete)') and
+    (FindItem('MenuQuickFile').Text = 'Quick find files (Alt+letters)') and
+    (FindItem('MenuOpenWith').Text = 'Open with... (Ctrl+Shift+O)') and
+    (FindItem('MenuRunAs').Text = 'Run as administrator (Ctrl+Shift+R)') and
+    (FindItem('MenuTestArchives').Text = 'Test archives (Alt+Shift+F9)') and
+    (FindItem('MenuAddressHistory').Text = 'Address history (Ctrl+Down)') and
+    (FindItem('MenuHistory').Text = 'Folder history (Alt+Down)') and
+    (FindItem('MenuDeletePermanent').Text = 'Delete permanently (Shift+Delete)'),
+    'English menu labels get the same single and alternative hotkeys');
+  Hints := BuildMenuShortcutHints(CommanderBindings, En);
+  CheckHints(Hints, 'English menu hotkeys match the loaded commander skin');
+  Root := TPath.Combine(ASmokeRoot, 'menu-history');
+  Sub := TPath.Combine(Root, 'child');
+  TDirectory.CreateDirectory(Sub);
+  AHost.FocusFilePanel('files.left');
+  Panel := AHost.FindFilePanel('files.left');
+  Panel.Activate;
+  Panel.Navigate(Root);
+  Check(WaitForDirectory(Panel, Root), 'menu history test opens the parent folder');
+  Panel.Navigate(Sub);
+  Check(WaitForDirectory(Panel, Sub), 'menu history test opens the child folder');
+  AHost.FocusFilePanel('files.left');
+  ClickWorkspaceMenu(AForm, 'MenuBack');
+  Check(WaitForDirectory(Panel, Root),
+    'the Back menu item navigates back instead of opening Multi-rename');
+  WriteSmokeLine('Menu Shortcut FMX Tests Found: 9; Passed: 9');
+end;
+
 procedure RunSelectionFmxSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
   AActivity: TWorkspaceActivity; const ASkinDirectory, ASmokeRoot: string);
 var
@@ -6814,6 +6949,7 @@ begin
     CheckRefreshWithFilter(AForm, AHost, Root);
     CheckAltNameSearch(AForm, AHost, Root);
     CheckCommandBarExit(AForm, ASkinDirectory, Root);
+    CheckMenuShortcutsInWorkspace(AForm, AHost, ASkinDirectory, ASmokeRoot);
 
 end;
 

@@ -71,6 +71,7 @@ uses
   FF2P.Presentation.Settings in '..\..\src\Presentation\FF2P.Presentation.Settings.pas',
   FF2P.Presentation.Fonts in '..\..\src\Presentation\FF2P.Presentation.Fonts.pas',
   FF2P.Presentation.KeyBindings in '..\..\src\Presentation\FF2P.Presentation.KeyBindings.pas',
+  FF2P.Presentation.MenuShortcuts in '..\..\src\Presentation\FF2P.Presentation.MenuShortcuts.pas',
   FF2P.Storage.KeyBindingsJson in '..\..\src\Storage\FF2P.Storage.KeyBindingsJson.pas',
   FF2P.Storage.SettingsSchema in '..\..\src\Storage\FF2P.Storage.SettingsSchema.pas',
   FF2P.Presentation.Theme in '..\..\src\Presentation\FF2P.Presentation.Theme.pas',

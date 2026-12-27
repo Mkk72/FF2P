@@ -12,7 +12,9 @@ uses
   FF2P.Core.FilePorts,
   FF2P.Core.Operations,
   FF2P.Presentation.Drives,
+  FF2P.Presentation.MenuShortcuts,
   FF2P.Presentation.NetworkConnections,
+  FF2P.Presentation.Skin,
   FF2P.Storage.NetworkConnectionsIni,
   FF2P.Smoke.Temp;
 
@@ -446,11 +448,89 @@ begin
   end;
 end;
 
+function MenuBinding(const ACommandId, AKey, ASource, ADestination: string): TSkinBinding;
+begin
+  Result := Default(TSkinBinding);
+  Result.CommandId := ACommandId;
+  Result.Key := AKey;
+  Result.Source := ASource;
+  Result.Destination := ADestination;
+end;
+
+procedure CheckMenuShortcuts;
+var
+  Bindings, WithUnknown: TArray<TSkinBinding>;
+  Hints: TMenuShortcutHints;
+  Missing: TArray<string>;
+begin
+  Bindings := [
+    MenuBinding('files.copy', 'F5', 'active', 'peer'),
+    MenuBinding('files.delete', 'F8', 'active', ''),
+    MenuBinding('files.delete', 'Delete', 'active', ''),
+    MenuBinding('panel.open-in-peer', 'Ctrl+Left', 'active', ''),
+    MenuBinding('panel.open-in-peer', 'Ctrl+Right', 'active', ''),
+    MenuBinding('files.copy-directory-path', 'Ctrl+Shift+P', 'active', ''),
+    MenuBinding('files.copy-directory-path', 'Ctrl+Shift+D', 'peer', ''),
+    MenuBinding('panel.open-in-tab', 'Ctrl+Up', 'active', 'active'),
+    MenuBinding('panel.open-in-tab', 'Ctrl+Shift+Up', 'active', 'peer'),
+    MenuBinding('selection.measure-selection', 'Alt+Shift+Enter', 'active', ''),
+    MenuBinding('selection.measure-selection', 'Shift+Enter', 'active', ''),
+    MenuBinding('selection.mark-all', 'Ctrl+Num+', '', ''),
+    MenuBinding('selection.mark-all', 'Ctrl+A', '', ''),
+    MenuBinding('files.delete-permanent', 'Shift+Delete', 'active', ''),
+    MenuBinding('files.open-with', 'Ctrl+Shift+O', 'active', ''),
+    MenuBinding('files.run-as', 'Ctrl+Shift+R', 'active', ''),
+    MenuBinding('selection.up', 'Up', '', '')
+  ];
+  Hints := BuildMenuShortcutHints(Bindings);
+  Check((MenuShortcutHintText(Hints, 'MenuCopy') = 'F5') and
+    (MenuShortcutHintText(Hints, 'MenuRecycle') = 'F8 / Delete'),
+    'menu hints show one hotkey or several alternatives through a separator');
+  Check(MenuShortcutHintText(Hints, 'MenuOpenInPeer') = 'Ctrl+Left / Ctrl+Right',
+    'both open-in-peer keys are shown together');
+  Check((MenuShortcutHintText(Hints, 'MenuCopySource') = 'Ctrl+Shift+P') and
+    (MenuShortcutHintText(Hints, 'MenuCopyDestination') = 'Ctrl+Shift+D'),
+    'current and destination folder-path shortcuts use their own source role');
+  Check((MenuShortcutHintText(Hints, 'MenuOpenOtherTab') = 'Ctrl+Up') and
+    (MenuShortcutHintText(Hints, 'MenuOpenOtherBackgroundTab') = 'Ctrl+Shift+Up'),
+    'new-tab menu items show their active and other-panel keys separately');
+  Check((MenuShortcutHintText(Hints, 'MenuCalculateSize') = 'Shift+Enter / Alt+Shift+Enter') and
+    (MenuShortcutHintText(Hints, 'MenuMarkAll') = 'Ctrl+A / Ctrl+Num+'),
+    'alternatives are deduplicated and ordered with the shorter primary key first');
+  Check((MenuShortcutHintText(Hints, 'MenuExit') = 'Alt+F4') and
+    (MenuShortcutHintText(Hints, 'MenuTestArchives') = 'Alt+Shift+F9') and
+    (MenuShortcutHintText(Hints, 'MenuAddressHistory') = 'Ctrl+Down') and
+    (MenuShortcutHintText(Hints, 'MenuHistory') = 'Alt+Down') and
+    (MenuShortcutHintText(Hints, 'MenuParent') = 'Backspace') and
+    (MenuShortcutHintText(Hints, 'MenuOpen') = 'Enter') and
+    (MenuShortcutHintText(Hints, 'MenuMultiRename') = 'Ctrl+M') and
+    (MenuShortcutHintText(Hints, 'MenuQuickFile') = 'Alt+letters') and
+    (MenuShortcutHintText(Hints, 'MenuQuickFolder') = 'Alt+Shift+letters'),
+    'fixed and pattern hotkeys are shown on their menu items');
+  Check((MenuShortcutCommandId('MenuCopy') = 'files.copy') and
+    (MenuShortcutCommandId('MenuDeletePermanent') = 'files.delete-permanent') and
+    (MenuShortcutCommandId('MenuOpenWith') = 'files.open-with') and
+    (MenuShortcutCommandId('MenuRunAs') = 'files.run-as') and
+    (MenuShortcutCommandId('MenuOpenOtherBackgroundTab') = 'panel.open-in-tab') and
+    (MenuShortcutCommandId('MenuExit') = '') and
+    (Length(MenuShortcutTriggers(Hints, 'MenuRecycle')) = 2) and
+    (MenuShortcutHintText(Hints, 'MenuFiles') = ''),
+    'menu shortcuts resolve by item name and expose their command ids and trigger lists');
+  Check(AuditMenuShortcutCoverage(Bindings, Missing) and (Length(Missing) = 0),
+    'every global key binding has a menu item (cursor movement keys are exempt)');
+  WithUnknown := Bindings + [MenuBinding('files.unknown', 'Ctrl+Alt+Q', 'active', '')];
+  Check(not AuditMenuShortcutCoverage(WithUnknown, Missing) and
+    (Length(Missing) = 1) and (Missing[0] = 'files.unknown'),
+    'the menu audit reports a key-bound command that has no menu item');
+  Writeln('Menu Shortcut Tests Found: 9; Passed: 9');
+end;
+
 procedure RunDriveSmoke;
 begin
   CheckDriveLabels;
   CheckDriveBarAdditionalItems;
   CheckNetworkConnections;
+  CheckMenuShortcuts;
 end;
 
 end.
