@@ -149,6 +149,17 @@ var
         Succeeded, Skipped, Failed);
   end;
 
+  function ExcludedPath(const APath: string): Boolean;
+  var
+    Index: Integer;
+  begin
+    for Index := 0 to High(ARequest.ExcludedPaths) do
+      if SameText(ExcludeTrailingPathDelimiter(ARequest.ExcludedPaths[Index]),
+        ExcludeTrailingPathDelimiter(APath)) then
+        Exit(True);
+    Result := False;
+  end;
+
   function EnsureDirectory(const APath: string; out AError: DWORD): Boolean;
   var
     Attributes: DWORD;
@@ -250,6 +261,8 @@ var
         end;
         SourceChild := IncludeTrailingPathDelimiter(ASourceDirectory) + Search.Name;
         DestinationChild := IncludeTrailingPathDelimiter(ADestinationDirectory) + Search.Name;
+        if ExcludedPath(SourceChild) then
+          Continue;
         if not ResolveNestedConflict(SourceChild, DestinationChild, APolicy, TargetPath) then
         begin
           Inc(OutcomeSkipped);
@@ -303,6 +316,12 @@ begin
     end;
     Source := ARequest.Sources[Index];
     SourcePath := RequireLocalPath(Source);
+    if ExcludedPath(SourcePath) then
+    begin
+      Inc(Processed);
+      ReportItems;
+      Continue;
+    end;
     SourceAttributes := GetFileAttributesW(PWideChar(ExcludeTrailingPathDelimiter(SourcePath)));
     IsDirectory := (SourceAttributes <> INVALID_FILE_ATTRIBUTES) and
       ((SourceAttributes and FILE_ATTRIBUTE_DIRECTORY) <> 0);

@@ -22,6 +22,8 @@ type
     Percent: Single;
     HasPercent: Boolean;
     SpeedBytesPerSecond: Double;
+    FileTotal, FilesDone: Integer;
+    FileBytesTotal, FileBytesDone: Int64;
   end;
 
   TQueueFileSnapshot = record
@@ -35,6 +37,8 @@ type
   TQueueTransferTotals = record
     TransferredFiles: Integer;
     TransferredBytes: Int64;
+    CompletedFiles: Integer;
+    CompletedBytes: Int64;
   end;
 
   IQueuePanelControl = interface
@@ -48,8 +52,10 @@ type
   end;
 
   TQueuePanelSummary = record
-    SelectedCount, TransferredCount, RemainingCount: Integer;
-    SelectedBytes, TransferredBytes, RemainingBytes: Int64;
+    TotalCount, DoneCount, RemainingCount: Integer;
+    TotalBytes, CopiedBytes, RemainingBytes: Int64;
+    SelectedCount, DeleteCount: Integer;
+    SelectedBytes, DeleteBytes: Int64;
     SpeedBytesPerSecond: Double;
     EstimatedSeconds: Double;
     HasEstimate: Boolean;
@@ -62,11 +68,14 @@ type
     CursorIndex: Integer;
     HasActive: Boolean;
     Paused, Pausable, CanDelete: Boolean;
-    ActiveCaption, CurrentFileName: string;
-    ActivePercent, CurrentFilePercent: Single;
-    HasActivePercent, HasCurrentFilePercent: Boolean;
+    ActiveCaption, CurrentFileName, CurrentFilePath: string;
+    CurrentFileCompleted, CurrentFileTotal: Int64;
+    HasCurrentFileBytes: Boolean;
+    ActivePercent, CurrentFilePercent, TotalPercent: Single;
+    HasActivePercent, HasCurrentFilePercent, HasTotalPercent: Boolean;
     Summary: TQueuePanelSummary;
-    SummaryText, StatusText: string;
+    SummaryText, StatusText, CurrentFileText, CurrentFileInfoText,
+    TotalProgressText: string;
   end;
 
   IQueuePanelView = interface
@@ -116,6 +125,7 @@ function QueueFolderFiles(const APath: string): TArray<TQueueFileSnapshot>;
 implementation
 
 uses
+  System.Math,
   System.IOUtils,
   System.Generics.Collections;
 
@@ -226,22 +236,32 @@ function QueueSummaryText(const ASummary: TQueuePanelSummary;
   const ALanguage: IUiLanguage): string;
 var
   Estimate: string;
+  Lines: TArray<string>;
 begin
   if ASummary.HasEstimate then
     Estimate := FormatEstimate(ASummary.EstimatedSeconds)
   else
     Estimate := '--';
-  Result := Format(UiText(ALanguage, 'jobs.summary',
-    'Selected: %d (%s)   Transferred: %d (%s)   Remaining: %d (%s)   ETA: %s'),
-    [ASummary.SelectedCount, FormatBytes(ASummary.SelectedBytes),
-     ASummary.TransferredCount, FormatBytes(ASummary.TransferredBytes),
-     ASummary.RemainingCount, FormatBytes(ASummary.RemainingBytes), Estimate]);
+  Lines := [
+    Format(UiText(ALanguage, 'jobs.summary_queue',
+      'Files in queue: %d | size: %s'),
+      [ASummary.TotalCount, FormatBytes(ASummary.TotalBytes)]),
+    Format(UiText(ALanguage, 'jobs.summary_done',
+      'Done: %d | files left: %d'), [ASummary.DoneCount, ASummary.RemainingCount]),
+    Format(UiText(ALanguage, 'jobs.summary_remaining',
+      'Left to copy: %s | time left: %s'),
+      [FormatBytes(ASummary.RemainingBytes), Estimate])
+  ];
+  if ASummary.DeleteCount > 0 then
+    Lines[1] := Lines[1] + ' | ' + Format(UiText(ALanguage, 'jobs.summary_delete',
+      'To delete: %d (%s)'), [ASummary.DeleteCount, FormatBytes(ASummary.DeleteBytes)]);
+  Result := string.Join(#13#10, Lines);
 end;
 
 function QueueJobStatusText(const AJob: TFileJobSnapshot;
   const ALanguage: IUiLanguage): string;
 var
-  Caption, Counters: string;
+  Caption: string;
 begin
   if AJob.State = jsPaused then
     Caption := UiText(ALanguage, 'jobs.paused', 'Paused')
@@ -250,16 +270,6 @@ begin
   else
     Caption := AJob.Caption;
   Result := Caption;
-  if AJob.Total > 0 then
-  begin
-    Counters := Format(UiText(ALanguage, 'jobs.counters',
-      '%d processed, %d left (%d done, %d skipped, %d failed)'),
-      [AJob.Processed, AJob.Total - AJob.Processed, AJob.Succeeded,
-       AJob.Skipped, AJob.Failed]);
-    if Result <> '' then
-      Result := Result + '   ';
-    Result := Result + Counters;
-  end;
   if AJob.SpeedBytesPerSecond > 0 then
   begin
     if Result <> '' then
@@ -343,8 +353,6 @@ var
   Index: Integer;
 begin
   Result := nil;
-  if not FState.Paused then
-    Exit;
   for Index := 0 to High(FFiles) do
     if FFiles[Index].Removable then
       for Id in FSelectedIds do
@@ -360,6 +368,40 @@ begin
   Result := FSelectedIds;
 end;
 
+function FallbackJobFileTotal(const AJob: TFileJobSnapshot;
+  const AFiles: TArray<TQueueFileSnapshot>): Integer;
+var
+  Index: Integer;
+begin
+  Result := 0;
+  for Index := 0 to High(AFiles) do
+    if AFiles[Index].JobId = AJob.Id then
+      Inc(Result);
+end;
+
+function JobFileTotalOf(const AJob: TFileJobSnapshot;
+  const AFiles: TArray<TQueueFileSnapshot>): Integer;
+begin
+  if AJob.FileTotal > 0 then
+    Result := AJob.FileTotal
+  else
+    Result := FallbackJobFileTotal(AJob, AFiles);
+end;
+
+function JobFileBytesTotalOf(const AJob: TFileJobSnapshot;
+  const AFiles: TArray<TQueueFileSnapshot>): Int64;
+var
+  Index: Integer;
+begin
+  if AJob.FileTotal > 0 then
+    Exit(AJob.FileBytesTotal);
+  Result := 0;
+  for Index := 0 to High(AFiles) do
+    if (AFiles[Index].JobId = AJob.Id) and not AFiles[Index].IsDirectory and
+      (AFiles[Index].SizeBytes > 0) then
+      Inc(Result, AFiles[Index].SizeBytes);
+end;
+
 procedure TQueuePanelPresenter.Refresh;
 var
   Files: TArray<TQueueFileSnapshot>;
@@ -367,16 +409,15 @@ var
   Totals: TQueueTransferTotals;
   Active: TFileJobSnapshot;
   HasActive: Boolean;
-  Index, J, Cursor: Integer;
+  Index, J, Cursor, JobTotal, JobDone: Integer;
   Keep: TArray<Integer>;
   Selected: TArray<Boolean>;
   Summary: TQueuePanelSummary;
-  KnownBytes: Int64;
-  SelectedBytes, RemainingBytes: Int64;
+  JobBytes: Int64;
   Found: Boolean;
   Id: Integer;
   Percent: Double;
-  Removable: Boolean;
+  CurrentPath, DisplayName: string;
 begin
   if not Assigned(FControl) then
     Exit;
@@ -418,8 +459,6 @@ begin
   end;
 
   SetLength(Selected, Length(Files));
-  SelectedBytes := 0;
-  KnownBytes := 0;
   for Index := 0 to High(Files) do
   begin
     Selected[Index] := False;
@@ -429,51 +468,60 @@ begin
         Selected[Index] := True;
         Break;
       end;
-    if (not Files[Index].IsDirectory) and (Files[Index].SizeBytes >= 0) then
-    begin
-      Inc(KnownBytes, Files[Index].SizeBytes);
-      if Selected[Index] then
-        Inc(SelectedBytes, Files[Index].SizeBytes);
-    end;
   end;
 
   Summary := Default(TQueuePanelSummary);
   for Index := 0 to High(Files) do
+  begin
     if Selected[Index] then
       Inc(Summary.SelectedCount);
-  Summary.SelectedBytes := SelectedBytes;
-  if HasActive then
-  begin
-    Summary.TransferredCount := Totals.TransferredFiles + Active.Succeeded;
-    Summary.TransferredBytes := Totals.TransferredBytes + Active.WorkCompleted;
-    Summary.SpeedBytesPerSecond := Active.SpeedBytesPerSecond;
-  end
-  else
-  begin
-    Summary.TransferredCount := Totals.TransferredFiles;
-    Summary.TransferredBytes := Totals.TransferredBytes;
-  end;
-  Summary.RemainingCount := Length(Files);
-  RemainingBytes := KnownBytes;
-  if HasActive and (Active.CurrentWorkCompleted > 0) then
-  begin
-    Found := Active.CurrentFile = '';
-    for Index := 0 to High(Files) do
-      if Files[Index].Active and (Active.CurrentFile <> '') and
-        SameText(Files[Index].SourcePath, Active.CurrentFile) then
-      begin
-        Found := True;
-        Break;
-      end;
-    if Found then
+    if Selected[Index] and not Files[Index].IsDirectory and
+      (Files[Index].SizeBytes > 0) then
+      Inc(Summary.SelectedBytes, Files[Index].SizeBytes);
+    if Selected[Index] and Files[Index].Removable then
     begin
-      if Active.CurrentWorkCompleted >= RemainingBytes then
-        RemainingBytes := 0
-      else
-        Dec(RemainingBytes, Active.CurrentWorkCompleted);
+      Inc(Summary.DeleteCount);
+      if not Files[Index].IsDirectory and (Files[Index].SizeBytes > 0) then
+        Inc(Summary.DeleteBytes, Files[Index].SizeBytes);
     end;
   end;
-  Summary.RemainingBytes := RemainingBytes;
+  Summary.TotalCount := Totals.CompletedFiles;
+  Summary.DoneCount := Totals.CompletedFiles;
+  Summary.TotalBytes := Totals.CompletedBytes;
+  Summary.CopiedBytes := Totals.TransferredBytes;
+  for J := 0 to High(Jobs) do
+  begin
+    if not Jobs[J].Background then
+      Continue;
+    JobTotal := JobFileTotalOf(Jobs[J], Files);
+    JobBytes := JobFileBytesTotalOf(Jobs[J], Files);
+    if Jobs[J].State in [jsRunning, jsPaused] then
+    begin
+      JobDone := EnsureRange(Jobs[J].FilesDone, 0, JobTotal);
+      Inc(Summary.TotalCount, JobTotal);
+      Inc(Summary.DoneCount, JobDone);
+      Inc(Summary.TotalBytes, JobBytes);
+      Inc(Summary.CopiedBytes, Max(0, Jobs[J].FileBytesDone));
+    end
+    else if Jobs[J].State = jsQueued then
+    begin
+      Inc(Summary.TotalCount, JobTotal);
+      Inc(Summary.TotalBytes, JobBytes);
+    end;
+  end;
+  if Summary.TotalCount < 0 then
+    Summary.TotalCount := 0;
+  if Summary.TotalBytes < 0 then
+    Summary.TotalBytes := 0;
+  if Summary.CopiedBytes < 0 then
+    Summary.CopiedBytes := 0;
+  if Summary.CopiedBytes > Summary.TotalBytes then
+    Summary.CopiedBytes := Summary.TotalBytes;
+  Summary.DoneCount := EnsureRange(Summary.DoneCount, 0, Summary.TotalCount);
+  Summary.RemainingCount := Summary.TotalCount - Summary.DoneCount;
+  Summary.RemainingBytes := Summary.TotalBytes - Summary.CopiedBytes;
+  if HasActive then
+    Summary.SpeedBytesPerSecond := Active.SpeedBytesPerSecond;
   if Summary.SpeedBytesPerSecond > 0 then
   begin
     Summary.HasEstimate := True;
@@ -485,32 +533,62 @@ begin
 
   FState := Default(TQueuePanelState);
   FState.Visible := (Length(Files) > 0) or HasActive;
+  if not FState.Visible then
+    Summary := Default(TQueuePanelSummary);
   FState.Files := Files;
   FState.Selected := Selected;
   FState.CursorIndex := Cursor;
   FState.HasActive := HasActive;
   FState.Paused := HasActive and (Active.State = jsPaused);
   FState.Pausable := HasActive and Active.Pausable;
-  Removable := False;
-  if FState.Paused then
-    for Index := 0 to High(Files) do
-      if Selected[Index] and Files[Index].Removable then
-      begin
-        Removable := True;
-        Break;
-      end;
-  FState.CanDelete := Removable;
+  FState.CanDelete := Summary.DeleteCount > 0;
+
   if HasActive then
   begin
     FState.ActiveCaption := Active.Caption;
-    FState.CurrentFileName := Active.CurrentFile;
-    if FState.CurrentFileName = '' then
+    CurrentPath := Active.CurrentFile;
+    if CurrentPath = '' then
       for Index := 0 to High(Files) do
         if Files[Index].Active then
         begin
-          FState.CurrentFileName := Files[Index].Name;
+          CurrentPath := Files[Index].SourcePath;
+          if CurrentPath = '' then
+            CurrentPath := Files[Index].Name;
           Break;
         end;
+    FState.CurrentFileName := CurrentPath;
+    FState.CurrentFilePath := CurrentPath;
+    if CurrentPath <> '' then
+      DisplayName := ExtractFileName(ExcludeTrailingPathDelimiter(CurrentPath))
+    else
+      DisplayName := '';
+    if DisplayName <> '' then
+      FState.CurrentFileText := Format(UiText(FLanguage, 'jobs.current_file_value',
+        'Current file: %s'), [DisplayName])
+    else
+      FState.CurrentFileText := UiText(FLanguage, 'jobs.current_file_none',
+        'Current file: -');
+    FState.CurrentFileCompleted := Max(0, Active.CurrentWorkCompleted);
+    FState.CurrentFileTotal := Max(0, Active.CurrentWorkTotal);
+    FState.HasCurrentFileBytes := Active.CurrentWorkTotal > 0;
+    if FState.HasCurrentFileBytes then
+    begin
+      Percent := 100 * Active.CurrentWorkCompleted / Active.CurrentWorkTotal;
+      if Percent < 0 then
+        Percent := 0
+      else if Percent > 100 then
+        Percent := 100;
+      FState.CurrentFilePercent := Percent;
+      FState.HasCurrentFilePercent := True;
+      FState.CurrentFileInfoText := Format(UiText(FLanguage,
+        'jobs.current_file_progress', 'Copied: %s of %s (%d%%)'),
+        [FormatBytes(FState.CurrentFileCompleted),
+         FormatBytes(FState.CurrentFileTotal), Round(Percent)]);
+    end
+    else if FState.CurrentFileCompleted > 0 then
+      FState.CurrentFileInfoText := Format(UiText(FLanguage,
+        'jobs.current_file_copied', 'Copied: %s'),
+        [FormatBytes(FState.CurrentFileCompleted)]);
     FState.HasActivePercent := Active.WorkTotal > 0;
     if FState.HasActivePercent then
     begin
@@ -521,17 +599,29 @@ begin
         Percent := 100;
       FState.ActivePercent := Percent;
     end;
-    FState.HasCurrentFilePercent := Active.CurrentWorkTotal > 0;
-    if FState.HasCurrentFilePercent then
-    begin
-      Percent := 100 * Active.CurrentWorkCompleted / Active.CurrentWorkTotal;
-      if Percent < 0 then
-        Percent := 0
-      else if Percent > 100 then
-        Percent := 100;
-      FState.CurrentFilePercent := Percent;
-    end;
-  end;
+  end
+  else
+    FState.CurrentFileText := UiText(FLanguage, 'jobs.current_file_none',
+      'Current file: -');
+
+  if Summary.TotalBytes > 0 then
+  begin
+    FState.HasTotalPercent := True;
+    Percent := 100 * Summary.CopiedBytes / Summary.TotalBytes;
+    if Percent < 0 then
+      Percent := 0
+    else if Percent > 100 then
+      Percent := 100;
+    FState.TotalPercent := Percent;
+    FState.TotalProgressText := Format(UiText(FLanguage,
+      'jobs.total_progress_line', 'Total copied: %s of %s (%d%%)'),
+      [FormatBytes(Summary.CopiedBytes), FormatBytes(Summary.TotalBytes),
+       Round(Percent)]);
+  end
+  else
+    FState.TotalProgressText := UiText(FLanguage, 'jobs.total_progress_zero',
+      'Total copied: 0 B');
+
   FState.Summary := Summary;
   FState.SummaryText := QueueSummaryText(Summary, FLanguage);
   if HasActive then
@@ -646,7 +736,8 @@ var
 begin
   FSelectedIds := nil;
   for Index := 0 to High(FFiles) do
-    FSelectedIds := FSelectedIds + [FFiles[Index].RowId];
+    if FFiles[Index].Removable then
+      FSelectedIds := FSelectedIds + [FFiles[Index].RowId];
   Refresh;
 end;
 
@@ -658,37 +749,76 @@ end;
 
 function TQueuePanelPresenter.DeleteSelected: Boolean;
 var
-  Ids, Keep: TArray<Integer>;
-  Id, RemovedId: Integer;
-  Index, RemovedIndex: Integer;
-  Removed: Boolean;
+  Ids: TArray<Integer>;
+  Index, Cursor, NewCursor, J: Integer;
+  NewFiles: TArray<TQueueFileSnapshot>;
+  CursorId: Integer;
+  Found: Boolean;
 begin
   Result := False;
-  if not Assigned(FControl) or not FState.Paused then
+  if not Assigned(FControl) then
     Exit;
   Ids := RemovableSelectedIds;
   if Length(Ids) = 0 then
     Exit;
+  Cursor := IndexOfRow(FCursorRowId);
   if not FControl.RemoveQueuedFiles(Ids) then
     Exit;
-  Keep := nil;
-  for Index := 0 to High(FSelectedIds) do
+  NewFiles := FControl.QueueFiles;
+  NewCursor := -1;
+  if Cursor >= 0 then
   begin
-    Id := FSelectedIds[Index];
-    Removed := False;
-    for RemovedIndex := 0 to High(Ids) do
+    for Index := Cursor to High(FFiles) do
     begin
-      RemovedId := Ids[RemovedIndex];
-      if RemovedId = Id then
-      begin
-        Removed := True;
+      CursorId := FFiles[Index].RowId;
+      Found := False;
+      for J := 0 to High(Ids) do
+        if Ids[J] = CursorId then
+        begin
+          Found := True;
+          Break;
+        end;
+      if Found then
+        Continue;
+      for J := 0 to High(NewFiles) do
+        if NewFiles[J].RowId = CursorId then
+        begin
+          NewCursor := J;
+          Break;
+        end;
+      if NewCursor >= 0 then
         Break;
-      end;
     end;
-    if not Removed then
-      Keep := Keep + [Id];
+    if NewCursor < 0 then
+      for Index := Cursor - 1 downto 0 do
+      begin
+        CursorId := FFiles[Index].RowId;
+        Found := False;
+        for J := 0 to High(Ids) do
+          if Ids[J] = CursorId then
+          begin
+            Found := True;
+            Break;
+          end;
+        if Found then
+          Continue;
+        for J := 0 to High(NewFiles) do
+          if NewFiles[J].RowId = CursorId then
+          begin
+            NewCursor := J;
+            Break;
+          end;
+        if NewCursor >= 0 then
+          Break;
+      end;
   end;
-  FSelectedIds := Keep;
+  FSelectedIds := nil;
+  if NewCursor < 0 then
+    NewCursor := 0;
+  if (NewCursor >= 0) and (NewCursor < Length(NewFiles)) then
+    FCursorRowId := NewFiles[NewCursor].RowId
+  else
+    FCursorRowId := 0;
   Result := True;
   Refresh;
 end;

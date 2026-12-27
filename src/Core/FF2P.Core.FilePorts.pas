@@ -36,6 +36,7 @@ type
     Sources: TArray<TFileLocation>;
     Destination: TFileLocation;
     Name: string;
+    ExcludedPaths: TArray<string>;
   end;
 
   IFileCopy = interface

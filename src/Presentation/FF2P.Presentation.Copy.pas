@@ -6,6 +6,7 @@ uses
   System.SysUtils,
   System.IOUtils,
   System.Diagnostics,
+  System.Math,
   System.Generics.Collections,
   FF2P.Core.FilePorts,
   FF2P.Core.FileCommands,
@@ -97,6 +98,7 @@ type
     SourceSizes: TArray<Int64>;
     SourceIsDirectories: TArray<Boolean>;
     SourceRowIds: TArray<Integer>;
+    ExcludedPaths: TArray<string>;
     AskOnConflict: Boolean;
   end;
 
@@ -105,6 +107,8 @@ type
     CurrentWorkCompleted, CurrentWorkTotal: Int64;
     CurrentFile: string;
     Processed, Total, Succeeded, Skipped, Failed: Integer;
+    CompletedFiles: Integer;
+    CompletedFilePaths: TArray<string>;
   end;
 
   IFileJobProgress = interface
@@ -152,10 +156,13 @@ type
     FInlineRenameName: string;
     FQueue: TList<TFileJob>;
     FQueueFolderCache: TDictionary<string, TArray<TQueueFileSnapshot>>;
+    FQueueFileRowIds: TDictionary<string, Integer>;
     FNextJobId, FNextRowId, FActiveJobId: Integer;
     FActiveJob: TFileJob;
     FBatchTransferredFiles: Integer;
     FBatchTransferredBytes: Int64;
+    FBatchCompletedFiles: Integer;
+    FBatchCompletedBytes: Int64;
     FProgressWatch: TStopwatch;
     FLastWork, FLastMs: Int64;
     FSpeed: Double;
@@ -163,6 +170,8 @@ type
     procedure PrepareJobSources(var AJob: TFileJob; const AEntries: TArray<TFileEntry>);
     function BuildQueueRows(const AJob: TFileJob; AIndex: Integer;
       AState: TFileJobState; AActive, ARemovable: Boolean): TArray<TQueueFileSnapshot>;
+    function RowIdForQueueFile(const AJob: TFileJob; const APath: string): Integer;
+    procedure JobFileStats(const AJob: TFileJob; out ACount: Integer; out ABytes: Int64);
     procedure Start(const AJob: TFileJob);
     function ResolveQueuedConflicts(var AJob: TFileJob): Boolean;
     procedure Complete(const AOutcome: TOperationOutcome; const AJob: TFileJob);
@@ -252,6 +261,8 @@ type
     FBaseCompleted, FBaseTotal: Int64;
     FCurrentCompleted, FCurrentTotal: Int64;
     FCurrentFile: string;
+    FCompletedFiles: Integer;
+    FCompletedFilePaths: TArray<string>;
   public
     function WorkSink: IOperationProgress;
     function ItemSink: IOperationItemProgress;
@@ -326,11 +337,18 @@ begin
       begin
         Inc(FBaseCompleted, FCurrentCompleted);
         Inc(FBaseTotal, FCurrentTotal);
+        if (FCurrentTotal > 0) and (FCurrentCompleted >= FCurrentTotal) then
+        begin
+          Inc(FCompletedFiles);
+          FCompletedFilePaths := FCompletedFilePaths + [FCurrentFile];
+        end;
       end;
       FCurrentFile := AName;
     end;
     FCurrentCompleted := ACompleted;
     FCurrentTotal := ATotal;
+    FSnapshot.CompletedFiles := FCompletedFiles;
+    FSnapshot.CompletedFilePaths := FCompletedFilePaths;
     FSnapshot.CurrentFile := FCurrentFile;
     FSnapshot.CurrentWorkCompleted := FCurrentCompleted;
     FSnapshot.CurrentWorkTotal := FCurrentTotal;
@@ -383,6 +401,7 @@ begin
   FLifetime := TCancellationSource.Create;
   FQueue := TList<TFileJob>.Create;
   FQueueFolderCache := TDictionary<string, TArray<TQueueFileSnapshot>>.Create;
+  FQueueFileRowIds := TDictionary<string, Integer>.Create;
   FNextJobId := 0;
   FActiveJobId := 0;
 end;
@@ -396,6 +415,7 @@ destructor TWorkspaceCopyPresenter.Destroy;
 begin
   FLifetime.Cancel;
   CancelCurrent;
+  FQueueFileRowIds.Free;
   FQueueFolderCache.Free;
   FQueue.Free;
   inherited;
@@ -488,6 +508,7 @@ var
   IsDirectory, Found: Boolean;
 begin
   Sources := AJob.Request.CopyRequest.Sources;
+  AJob.ExcludedPaths := nil;
   SetLength(AJob.SourceSizes, Length(Sources));
   SetLength(AJob.SourceIsDirectories, Length(Sources));
   SetLength(AJob.SourceRowIds, Length(Sources));
@@ -777,6 +798,8 @@ begin
   FBatchTotal := 1;
   FBatchTransferredFiles := 0;
   FBatchTransferredBytes := 0;
+  FBatchCompletedFiles := 0;
+  FBatchCompletedBytes := 0;
   FillChar(FBatchOutcomes, SizeOf(FBatchOutcomes), 0);
   Start(Job);
 end;
@@ -973,12 +996,29 @@ var
   MessageText: string;
   NextJob: TFileJob;
   ProgressSnapshot: TFileProgressSnapshot;
+  FileCount, DoneFiles: Integer;
+  FileBytes: Int64;
 begin
   if Assigned(FProgress) then
   begin
     ProgressSnapshot := FProgress.Snapshot;
     Inc(FBatchTransferredFiles, ProgressSnapshot.Succeeded);
     Inc(FBatchTransferredBytes, ProgressSnapshot.WorkCompleted);
+    JobFileStats(AJob, FileCount, FileBytes);
+    DoneFiles := ProgressSnapshot.CompletedFiles;
+    if (ProgressSnapshot.CurrentFile <> '') and
+      (ProgressSnapshot.CurrentWorkTotal > 0) and
+      (ProgressSnapshot.CurrentWorkCompleted >= ProgressSnapshot.CurrentWorkTotal) then
+      Inc(DoneFiles);
+    if AOutcome.Status = osSucceeded then
+      DoneFiles := FileCount
+    else
+      DoneFiles := EnsureRange(DoneFiles, 0, FileCount);
+    Inc(FBatchCompletedFiles, DoneFiles);
+    if AOutcome.Status in [osSucceeded, osPartial] then
+      Inc(FBatchCompletedBytes, Max(FileBytes, ProgressSnapshot.WorkCompleted))
+    else
+      Inc(FBatchCompletedBytes, ProgressSnapshot.WorkCompleted);
   end;
   FRequest := nil;
   FActiveJobId := 0;
@@ -1119,6 +1159,27 @@ begin
   end;
 end;
 
+function PathIsExcluded(const APaths: TArray<string>; const APath: string): Boolean;
+var
+  Index: Integer;
+begin
+  for Index := 0 to High(APaths) do
+    if SameText(ExcludeTrailingPathDelimiter(APaths[Index]),
+      ExcludeTrailingPathDelimiter(APath)) then
+      Exit(True);
+  Result := False;
+end;
+
+function IsRowSelected(const ARowIds: TArray<Integer>; ARowId: Integer): Boolean;
+var
+  Index: Integer;
+begin
+  for Index := 0 to High(ARowIds) do
+    if ARowIds[Index] = ARowId then
+      Exit(True);
+  Result := False;
+end;
+
 function JobSourceAt(const AJob: TFileJob; AIndex: Integer): TFileLocation;
 var
   Sources: TArray<TFileLocation>;
@@ -1163,6 +1224,7 @@ var
   CacheKey: string;
   Index: Integer;
   FileSnapshot: TQueueFileSnapshot;
+  Visible: TArray<TQueueFileSnapshot>;
 begin
   Base := BuildQueueFile(AJob, AIndex, AState, AActive, ARemovable);
   Result := [Base];
@@ -1176,16 +1238,54 @@ begin
   end;
   if Length(Files) = 0 then
     Exit;
-  SetLength(Result, Length(Files));
+  Visible := nil;
   for Index := 0 to High(Files) do
   begin
+    if PathIsExcluded(AJob.ExcludedPaths, Files[Index].SourcePath) then
+      Continue;
     FileSnapshot := Files[Index];
-    FileSnapshot.RowId := Base.RowId;
+    if AJob.Spec.Id = CopyFilesCommandId then
+      FileSnapshot.RowId := RowIdForQueueFile(AJob, FileSnapshot.SourcePath)
+    else
+      FileSnapshot.RowId := Base.RowId;
     FileSnapshot.JobId := Base.JobId;
     FileSnapshot.State := AState;
     FileSnapshot.Active := AActive;
     FileSnapshot.Removable := ARemovable;
-    Result[Index] := FileSnapshot;
+    Visible := Visible + [FileSnapshot];
+  end;
+  Result := Visible;
+end;
+
+function TWorkspaceCopyPresenter.RowIdForQueueFile(const AJob: TFileJob;
+  const APath: string): Integer;
+var
+  Key: string;
+begin
+  Key := IntToStr(AJob.Id) + '|' + APath.ToLowerInvariant;
+  if not FQueueFileRowIds.TryGetValue(Key, Result) then
+  begin
+    Inc(FNextRowId);
+    Result := FNextRowId;
+    FQueueFileRowIds.Add(Key, Result);
+  end;
+end;
+
+procedure TWorkspaceCopyPresenter.JobFileStats(const AJob: TFileJob;
+  out ACount: Integer; out ABytes: Int64);
+var
+  Index, RowIndex: Integer;
+  Rows: TArray<TQueueFileSnapshot>;
+begin
+  ACount := 0;
+  ABytes := 0;
+  for Index := 0 to High(AJob.Request.CopyRequest.Sources) do
+  begin
+    Rows := BuildQueueRows(AJob, Index, jsQueued, False, True);
+    Inc(ACount, Length(Rows));
+    for RowIndex := 0 to High(Rows) do
+      if not Rows[RowIndex].IsDirectory and (Rows[RowIndex].SizeBytes > 0) then
+        Inc(ABytes, Rows[RowIndex].SizeBytes);
   end;
 end;
 
@@ -1195,8 +1295,9 @@ var
   Progress: TFileProgressSnapshot;
   Job: TFileJob;
   KnownTotal: Int64;
-  CurrentIndex: Integer;
+  CurrentIndex, FileCount, ActiveDone: Integer;
   CurrentSource: TFileLocation;
+  FileBytes: Int64;
 begin
   Result := nil;
   if (FActiveJobId <> 0) and Assigned(FRequest) then
@@ -1215,6 +1316,9 @@ begin
     else
       Snapshot.State := jsRunning;
     Snapshot.Pausable := FActiveJob.Spec.Pausable;
+    JobFileStats(FActiveJob, FileCount, FileBytes);
+    Snapshot.FileTotal := FileCount;
+    Snapshot.FileBytesTotal := FileBytes;
     if Assigned(FProgress) then
     begin
       Progress := FProgress.Snapshot;
@@ -1240,7 +1344,13 @@ begin
       Snapshot.HasPercent := Snapshot.WorkTotal > 0;
       if Snapshot.HasPercent then
         Snapshot.Percent := 100 * Snapshot.WorkCompleted / Snapshot.WorkTotal;
+      ActiveDone := Progress.CompletedFiles;
+      if (Progress.CurrentFile <> '') and (Progress.CurrentWorkTotal > 0) and
+        (Progress.CurrentWorkCompleted >= Progress.CurrentWorkTotal) then
+        Inc(ActiveDone);
+      Snapshot.FilesDone := EnsureRange(ActiveDone, 0, Snapshot.FileTotal);
     end;
+    Snapshot.FileBytesDone := Max(0, Snapshot.WorkCompleted);
     Snapshot.SpeedBytesPerSecond := FSpeed;
     Result := Result + [Snapshot];
   end;
@@ -1256,24 +1366,40 @@ begin
     Snapshot.TargetPath := Job.Request.DestinationDirectory.Path;
     Snapshot.State := jsQueued;
     Snapshot.Pausable := Job.Spec.Pausable;
+    JobFileStats(Job, FileCount, FileBytes);
+    Snapshot.FileTotal := FileCount;
+    Snapshot.FileBytesTotal := FileBytes;
     Result := Result + [Snapshot];
   end;
 end;
 
 function TWorkspaceCopyPresenter.QueueFiles: TArray<TQueueFileSnapshot>;
 var
-  Index: Integer;
+  Index, RowIndex: Integer;
   Job: TFileJob;
   Sources: TArray<TFileLocation>;
   Processed: Integer;
   State: TFileJobState;
+  Progress: TFileProgressSnapshot;
+  DonePaths: TArray<string>;
+  Rows: TArray<TQueueFileSnapshot>;
+  DonePath: string;
+  IsDone: Boolean;
 begin
   Result := nil;
   if (FActiveJobId <> 0) and Assigned(FRequest) and FActiveJob.Request.Background then
   begin
     Processed := 0;
+    DonePaths := nil;
     if Assigned(FProgress) then
+    begin
+      Progress := FProgress.Snapshot;
       Processed := FProgress.Snapshot.Processed;
+      DonePaths := Copy(Progress.CompletedFilePaths);
+      if (Progress.CurrentFile <> '') and (Progress.CurrentWorkTotal > 0) and
+        (Progress.CurrentWorkCompleted >= Progress.CurrentWorkTotal) then
+        DonePaths := DonePaths + [Progress.CurrentFile];
+    end;
     if FRequest.IsPaused then
       State := jsPaused
     else
@@ -1284,7 +1410,19 @@ begin
       if (Index < Processed) and not ((Index < Length(FActiveJob.SourceIsDirectories)) and
         FActiveJob.SourceIsDirectories[Index]) then
         Continue;
-      Result := Result + BuildQueueRows(FActiveJob, Index, State, True, False);
+      Rows := BuildQueueRows(FActiveJob, Index, State, True, False);
+      for RowIndex := 0 to High(Rows) do
+      begin
+        IsDone := False;
+        for DonePath in DonePaths do
+          if SameText(Rows[RowIndex].SourcePath, DonePath) then
+          begin
+            IsDone := True;
+            Break;
+          end;
+        if not IsDone then
+          Result := Result + [Rows[RowIndex]];
+      end;
     end;
   end;
   for Job in FQueue do
@@ -1300,6 +1438,8 @@ begin
   Result := Default(TQueueTransferTotals);
   Result.TransferredFiles := FBatchTransferredFiles;
   Result.TransferredBytes := FBatchTransferredBytes;
+  Result.CompletedFiles := FBatchCompletedFiles;
+  Result.CompletedBytes := FBatchCompletedBytes;
 end;
 
 function TWorkspaceCopyPresenter.PauseJob(AId: Integer): Boolean;
@@ -1372,17 +1512,19 @@ end;
 
 function TWorkspaceCopyPresenter.RemoveQueuedFiles(const ARowIds: TArray<Integer>): Boolean;
 var
-  JobIndex, Index, IdIndex: Integer;
-  Job: TFileJob;
+  JobIndex, Index, RowIndex: Integer;
+  Job, TempJob: TFileJob;
   Sources: TArray<TFileLocation>;
+  Rows: TArray<TQueueFileSnapshot>;
   KeepLocations: TArray<TFileLocation>;
   KeepSizes: TArray<Int64>;
   KeepDirectories: TArray<Boolean>;
   KeepRowIds: TArray<Integer>;
-  Removed, Changed: Boolean;
+  KeepExcluded, NewExcluded: TArray<string>;
+  Removed, Changed, FolderChanged: Boolean;
 begin
   Result := False;
-  if (not Paused) or (Length(ARowIds) = 0) then
+  if (Length(ARowIds) = 0) then
     Exit;
   for JobIndex := FQueue.Count - 1 downto 0 do
   begin
@@ -1392,21 +1534,40 @@ begin
     KeepSizes := nil;
     KeepDirectories := nil;
     KeepRowIds := nil;
+    KeepExcluded := Job.ExcludedPaths;
     Changed := False;
     for Index := 0 to High(Sources) do
     begin
-      Removed := False;
-      if Index < Length(Job.SourceRowIds) then
-        for IdIndex := 0 to High(ARowIds) do
-          if Job.SourceRowIds[Index] = ARowIds[IdIndex] then
-          begin
-            Removed := True;
-            Break;
-          end;
+      Removed := (Index < Length(Job.SourceRowIds)) and
+        IsRowSelected(ARowIds, Job.SourceRowIds[Index]);
       if Removed then
       begin
         Changed := True;
         Continue;
+      end;
+      if (Job.Spec.Id = CopyFilesCommandId) and
+        (Index < Length(Job.SourceIsDirectories)) and Job.SourceIsDirectories[Index] and
+        TDirectory.Exists(Sources[Index].Path) then
+      begin
+        Rows := BuildQueueRows(Job, Index, jsQueued, False, True);
+        NewExcluded := KeepExcluded;
+        FolderChanged := False;
+        for RowIndex := 0 to High(Rows) do
+          if not Rows[RowIndex].IsDirectory and
+            IsRowSelected(ARowIds, Rows[RowIndex].RowId) then
+          begin
+            NewExcluded := NewExcluded + [Rows[RowIndex].SourcePath];
+            FolderChanged := True;
+          end;
+        if FolderChanged then
+        begin
+          Changed := True;
+          TempJob := Job;
+          TempJob.ExcludedPaths := NewExcluded;
+          if Length(BuildQueueRows(TempJob, Index, jsQueued, False, True)) = 0 then
+            Continue;
+          KeepExcluded := NewExcluded;
+        end;
       end;
       KeepLocations := KeepLocations + [Sources[Index]];
       if Index < Length(Job.SourceSizes) then
@@ -1427,9 +1588,11 @@ begin
     else
     begin
       Job.Request.ConfigureSources(KeepLocations);
+      Job.Request.ConfigureExcludedPaths(KeepExcluded);
       Job.SourceSizes := KeepSizes;
       Job.SourceIsDirectories := KeepDirectories;
       Job.SourceRowIds := KeepRowIds;
+      Job.ExcludedPaths := KeepExcluded;
       FQueue[JobIndex] := Job;
     end;
   end;
@@ -1495,6 +1658,8 @@ begin
   FBatchTotal := 1;
   FBatchTransferredFiles := 0;
   FBatchTransferredBytes := 0;
+  FBatchCompletedFiles := 0;
+  FBatchCompletedBytes := 0;
   FillChar(FBatchOutcomes, SizeOf(FBatchOutcomes), 0);
   Start(Job);
 end;

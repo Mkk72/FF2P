@@ -550,6 +550,47 @@ begin
   Writeln('Background Directory Copy Tests Found: 5; Passed: 5');
 end;
 
+procedure CheckBackgroundExcludedCopy(const ATempRoot: string);
+var
+  Settings: TShellSettings;
+  Context: TOperationContext;
+  Operations: TCopyFileEx;
+  Copier: IFileCopy;
+  Progress: TProgressRecorder;
+  SourceFolder, TargetRoot, TargetFolder: string;
+  CopyRequest: TCopyRequest;
+  Outcome: TOperationOutcome;
+begin
+  Settings := Default(TShellSettings);
+  Settings.UiMode := suInteractive;
+  Settings.MutationRoot := ATempRoot;
+  Operations := TCopyFileEx.Create(Settings);
+  Copier := Operations;
+  SourceFolder := TPath.Combine(ATempRoot, 'excluded copy source');
+  TargetRoot := TPath.Combine(ATempRoot, 'excluded copy target');
+  TargetFolder := TPath.Combine(TargetRoot, 'excluded copy source');
+  TDirectory.CreateDirectory(SourceFolder);
+  TDirectory.CreateDirectory(TargetRoot);
+  TFile.WriteAllText(TPath.Combine(SourceFolder, 'keep.txt'), 'keep', TEncoding.ASCII);
+  TFile.WriteAllText(TPath.Combine(SourceFolder, 'drop.txt'), 'drop', TEncoding.ASCII);
+  CopyRequest := Default(TCopyRequest);
+  CopyRequest.Sources := [LocalLocation(SourceFolder)];
+  CopyRequest.Destination := LocalLocation(TargetRoot);
+  CopyRequest.ExcludedPaths := [TPath.Combine(SourceFolder, 'drop.txt')];
+  Progress := TProgressRecorder.Create;
+  Context := Default(TOperationContext);
+  Context.ItemProgress := Progress;
+  Context.FileProgress := Progress;
+  Context.ConflictPolicy := cpKeepBoth;
+  Outcome := Copier.Copy(CopyRequest, Context);
+  CheckStatus(Outcome, osSucceeded,
+    'a folder copy with files excluded in the queue succeeds');
+  Check(TFile.Exists(TPath.Combine(TargetFolder, 'keep.txt')) and
+    not TFile.Exists(TPath.Combine(TargetFolder, 'drop.txt')),
+    'the real copy operation skips files excluded from a queued folder');
+  Writeln('Excluded Queue Copy Tests Found: 2; Passed: 2');
+end;
+
 procedure CheckBackgroundCollisions(const ATempRoot: string);
 var
   Settings: TShellSettings;
@@ -1468,6 +1509,7 @@ begin
     CheckShellOperations(Root);
     CheckCopyRouter;
     CheckBackgroundDirectoryCopy(Root);
+    CheckBackgroundExcludedCopy(Root);
     CheckBackgroundCollisions(Root);
     CheckExplicitTransferNames(Root);
     CheckFileCopyConflictPolicies(Root);
@@ -1477,7 +1519,7 @@ begin
     CheckFileSearch(Root);
     CheckSearchTemplates(Root);
     CheckShellResultMapping;
-    Writeln('A2 Tests Found: 48; Passed: 48');
+    Writeln('A2 Tests Found: 50; Passed: 50');
     CheckExternalProgramLaunch(Root);
     CheckSearchCancellation;
     CheckThreadedSearchDelivery;

@@ -22,13 +22,16 @@ type
   TQueuePanelFrame = class(TFrame, IQueuePanelView)
     QueueHeader: TLayout;
     QueueTitleLabel: TLabel;
+    QueueButtons: TLayout;
     CancelButton: TButton;
     ResumeButton: TButton;
     PauseButton: TButton;
+    DeleteButton: TButton;
     SummaryPanel: TLayout;
     SummaryLabel: TLabel;
     ProgressPanel: TLayout;
     CurrentFileLabel: TLabel;
+    CurrentFileInfoLabel: TLabel;
     CurrentFileProgress: TProgressBar;
     TotalProgressLabel: TLabel;
     TotalProgress: TProgressBar;
@@ -41,6 +44,7 @@ type
     procedure PauseClick(Sender: TObject);
     procedure ResumeClick(Sender: TObject);
     procedure CancelClick(Sender: TObject);
+    procedure DeleteClick(Sender: TObject);
     procedure TimerTick(Sender: TObject);
     procedure GridBackground(Sender: TObject; const Canvas: TCanvas; const Column: TColumn;
       const Bounds: TRectF; const Row: Integer; const Value: TValue; const State: TGridDrawStates);
@@ -72,8 +76,16 @@ implementation
 
 {$R *.fmx}
 
-uses
-  FMX.TextLayout;
+function SplitButtonCaption(const AText: string): string;
+var
+  P: Integer;
+begin
+  P := LastDelimiter(' ', AText);
+  if P > 0 then
+    Result := Copy(AText, 1, P - 1) + sLineBreak + Copy(AText, P + 1, MaxInt)
+  else
+    Result := AText;
+end;
 
 constructor TQueuePanelFrame.Create(AOwner: TComponent);
 begin
@@ -83,6 +95,16 @@ begin
   QueueGrid.OnMouseMove := GridMouseMove;
   QueueGrid.OnKeyDown := GridKeyDown;
   QueueGrid.ShowHint := True;
+  CancelButton.TextSettings.WordWrap := True;
+  PauseButton.TextSettings.WordWrap := True;
+  ResumeButton.TextSettings.WordWrap := True;
+  DeleteButton.TextSettings.WordWrap := True;
+  CancelButton.ShowHint := True;
+  PauseButton.ShowHint := True;
+  ResumeButton.ShowHint := True;
+  DeleteButton.ShowHint := True;
+  CurrentFileLabel.ShowHint := True;
+  CurrentFileInfoLabel.ShowHint := True;
 end;
 
 destructor TQueuePanelFrame.Destroy;
@@ -94,11 +116,21 @@ end;
 procedure TQueuePanelFrame.ApplyLanguage;
 begin
   QueueTitleLabel.Text := UiText(FLanguage, 'jobs.title', 'Background operations');
-  PauseButton.Text := UiText(FLanguage, 'jobs.pause', 'Pause');
-  ResumeButton.Text := UiText(FLanguage, 'jobs.resume', 'Resume');
-  CancelButton.Text := UiText(FLanguage, 'jobs.cancel_job', 'Cancel job');
+  PauseButton.Text := SplitButtonCaption(UiText(FLanguage, 'jobs.pause', 'Pause'));
+  ResumeButton.Text := SplitButtonCaption(UiText(FLanguage, 'jobs.resume', 'Resume'));
+  CancelButton.Text := SplitButtonCaption(UiText(FLanguage, 'jobs.cancel_job',
+    'Cancel job'));
+  DeleteButton.Text := SplitButtonCaption(UiText(FLanguage, 'jobs.delete_selected',
+    'Delete selected'));
+  PauseButton.Hint := UiText(FLanguage, 'jobs.pause', 'Pause');
+  ResumeButton.Hint := UiText(FLanguage, 'jobs.resume', 'Resume');
+  CancelButton.Hint := UiText(FLanguage, 'jobs.cancel_job', 'Cancel job');
+  DeleteButton.Hint := UiText(FLanguage, 'jobs.delete_hint',
+    'Remove selected queued files (Delete)');
   CurrentFileLabel.Text := UiText(FLanguage, 'jobs.current_file', 'Current file');
-  TotalProgressLabel.Text := UiText(FLanguage, 'jobs.total_progress', 'Total copying');
+  CurrentFileInfoLabel.Text := '';
+  TotalProgressLabel.Text := UiText(FLanguage, 'jobs.total_progress_zero',
+    'Total copied: 0 B');
   PathColumn.Header := UiText(FLanguage, 'jobs.path', 'Path');
   NameColumn.Header := UiText(FLanguage, 'jobs.name', 'Name');
   SizeColumn.Header := UiText(FLanguage, 'jobs.size', 'Size');
@@ -159,20 +191,31 @@ begin
   PauseButton.Enabled := AState.HasActive and AState.Pausable and not AState.Paused;
   ResumeButton.Enabled := AState.Paused;
   CancelButton.Enabled := AState.HasActive;
+  DeleteButton.Enabled := AState.CanDelete;
 
   CurrentFileProgress.Visible := AState.HasCurrentFilePercent;
   if AState.HasCurrentFilePercent then
     CurrentFileProgress.Value := AState.CurrentFilePercent;
-  if AState.CurrentFileName <> '' then
-    CurrentFileLabel.Text := UiText(FLanguage, 'jobs.current_file', 'Current file') + ': ' +
-      ExtractFileName(ExcludeTrailingPathDelimiter(AState.CurrentFileName))
+  if AState.CurrentFileText <> '' then
+    CurrentFileLabel.Text := AState.CurrentFileText
+  else if AState.CurrentFileName <> '' then
+    CurrentFileLabel.Text := UiText(FLanguage, 'jobs.current_file', 'Current file') +
+      ': ' + ExtractFileName(ExcludeTrailingPathDelimiter(AState.CurrentFileName))
   else
     CurrentFileLabel.Text := UiText(FLanguage, 'jobs.current_file', 'Current file');
+  CurrentFileInfoLabel.Text := AState.CurrentFileInfoText;
+  CurrentFileInfoLabel.Visible := AState.CurrentFileInfoText <> '';
+  CurrentFileLabel.Hint := AState.CurrentFilePath;
+  CurrentFileInfoLabel.Hint := AState.CurrentFilePath;
 
-  TotalProgress.Visible := AState.HasActivePercent;
-  if AState.HasActivePercent then
-    TotalProgress.Value := AState.ActivePercent;
-  TotalProgressLabel.Text := UiText(FLanguage, 'jobs.total_progress', 'Total copying');
+  TotalProgress.Visible := AState.HasTotalPercent;
+  if AState.HasTotalPercent then
+    TotalProgress.Value := AState.TotalPercent;
+  if AState.TotalProgressText <> '' then
+    TotalProgressLabel.Text := AState.TotalProgressText
+  else
+    TotalProgressLabel.Text := UiText(FLanguage, 'jobs.total_progress_zero',
+      'Total copied: 0 B');
   JobStatusLabel.Text := AState.StatusText;
   JobStatusLabel.Visible := AState.StatusText <> '';
 
@@ -200,6 +243,12 @@ procedure TQueuePanelFrame.CancelClick(Sender: TObject);
 begin
   if Assigned(FPresenter) then
     FPresenter.Cancel;
+end;
+
+procedure TQueuePanelFrame.DeleteClick(Sender: TObject);
+begin
+  if Assigned(FPresenter) then
+    FPresenter.DeleteSelected;
 end;
 
 procedure TQueuePanelFrame.TimerTick(Sender: TObject);
@@ -232,26 +281,21 @@ begin
 end;
 
 function TQueuePanelFrame.CellHint(AColumn, ARow: Integer): string;
-var
-  Text: string;
-  Layout: TTextLayout;
-  Width: Single;
 begin
   Result := '';
-  Text := CellText(AColumn, ARow);
-  if (Text = '') or (AColumn < 0) or (AColumn >= QueueGrid.ColumnCount) then
+  if (ARow < 0) or (ARow >= Length(FFiles)) or
+    (AColumn < 0) or (AColumn >= QueueGrid.ColumnCount) then
     Exit;
-  Layout := TTextLayoutManager.DefaultTextLayout.Create;
-  try
-    Layout.Font.Assign(QueueGrid.TextSettings.Font);
-    Layout.WordWrap := False;
-    Layout.Text := Text;
-    Width := Layout.TextWidth;
-  finally
-    Layout.Free;
+  case AColumn of
+    0:
+      begin
+        Result := FFiles[ARow].SourcePath;
+        if Result = '' then
+          Result := FFiles[ARow].Directory;
+      end;
+    1: Result := FFiles[ARow].Name;
+    2: Result := QueueFileSizeText(FFiles[ARow]);
   end;
-  if Width > QueueGrid.Columns[AColumn].Width - 8 then
-    Result := Text;
 end;
 
 procedure TQueuePanelFrame.GridBackground(Sender: TObject; const Canvas: TCanvas;

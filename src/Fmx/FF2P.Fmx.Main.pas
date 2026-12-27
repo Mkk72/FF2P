@@ -3154,7 +3154,7 @@ end;
 
 procedure TWorkspaceForm.SetQueuePanelVisible(AVisible: Boolean);
 const
-  QueuePanelWidth = 420;
+  QueuePanelWidth = 460;
 begin
   if AVisible then
   begin
