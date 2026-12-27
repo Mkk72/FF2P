@@ -153,6 +153,8 @@ var
   var
     Index: Integer;
   begin
+    if Assigned(ARequest.Exclusions) and ARequest.Exclusions.IsExcluded(APath) then
+      Exit(True);
     for Index := 0 to High(ARequest.ExcludedPaths) do
       if SameText(ExcludeTrailingPathDelimiter(ARequest.ExcludedPaths[Index]),
         ExcludeTrailingPathDelimiter(APath)) then

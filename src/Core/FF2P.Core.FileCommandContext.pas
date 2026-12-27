@@ -26,6 +26,7 @@ type
     FModifiedAt: TDateTime;
     FSelectedLocations: TArray<TFileLocation>;
     FExcludedPaths: TArray<string>;
+    FExclusions: ICopyExclusions;
   public
     class function Capture(const ASourceDirectory, ADestinationDirectory: TFileLocation;
       const ASelectedLocations: TArray<TFileLocation>; const AName: string = '';
@@ -38,6 +39,7 @@ type
     procedure ConfigureItemNames(const AItemNames: TArray<string>);
     procedure ConfigureSources(const ASelectedLocations: TArray<TFileLocation>);
     procedure ConfigureExcludedPaths(const AExcludedPaths: TArray<string>);
+    procedure ConfigureExclusions(const AExclusions: ICopyExclusions);
     function CopyRequest: TCopyRequest;
     property Background: Boolean read FBackground;
     property ReplaceConfirmed: Boolean read FReplaceConfirmed;
@@ -54,6 +56,7 @@ type
     property Name: string read FName;
     property SourceDirectory: TFileLocation read FSourceDirectory;
     property DestinationDirectory: TFileLocation read FDestinationDirectory;
+    property Exclusions: ICopyExclusions read FExclusions;
   end;
 
 implementation
@@ -80,6 +83,7 @@ begin
   Result.Destination := FDestinationDirectory;
   Result.Name := FName;
   Result.ExcludedPaths := System.Copy(FExcludedPaths);
+  Result.Exclusions := FExclusions;
 end;
 
 procedure TFileCommandContext.ConfigureAttributes(const AChanges: TAttributeChanges;
@@ -112,6 +116,11 @@ end;
 procedure TFileCommandContext.ConfigureExcludedPaths(const AExcludedPaths: TArray<string>);
 begin
   FExcludedPaths := System.Copy(AExcludedPaths);
+end;
+
+procedure TFileCommandContext.ConfigureExclusions(const AExclusions: ICopyExclusions);
+begin
+  FExclusions := AExclusions;
 end;
 
 end.

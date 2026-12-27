@@ -788,8 +788,8 @@ var
   Entry: TFileEntry;
   Rows: TArray<TQueueFileSnapshot>;
   Snapshots: TArray<TFileJobSnapshot>;
-  Root, Other, RootFile, NestedFile, OtherFile, Other2File: string;
-  Index, FirstRowId, OtherRowId, Other2RowId: Integer;
+  Root, Other, RootFile, NestedFile, PendingFile, OtherFile, Other2File: string;
+  Index, FirstRowId, OtherRowId, Other2RowId, PendingRowId: Integer;
   HasRoot, HasNested, HasOther: Boolean;
 begin
   Root := TPath.Combine(TPath.GetTempPath, 'ff2p-queue-expand');
@@ -800,12 +800,14 @@ begin
     TDirectory.Delete(Other, True);
   RootFile := TPath.Combine(Root, 'root.txt');
   NestedFile := TPath.Combine(Root, 'sub', 'nested.txt');
+  PendingFile := TPath.Combine(Root, 'pending.txt');
   OtherFile := TPath.Combine(Other, 'other.txt');
   Other2File := TPath.Combine(Other, 'other2.txt');
   TDirectory.CreateDirectory(TPath.Combine(Root, 'sub'));
   TDirectory.CreateDirectory(Other);
   TFile.WriteAllText(RootFile, 'root', TEncoding.ASCII);
   TFile.WriteAllText(NestedFile, 'nested', TEncoding.ASCII);
+  TFile.WriteAllText(PendingFile, 'pending', TEncoding.ASCII);
   TFile.WriteAllText(OtherFile, 'other', TEncoding.ASCII);
   TFile.WriteAllText(Other2File, 'other2', TEncoding.ASCII);
   Panels := TPanelFixture.Create;
@@ -851,11 +853,41 @@ begin
           (Rows[Index].Name = 'nested.txt') and (Rows[Index].SizeBytes = 6) and
           not Rows[Index].IsDirectory;
     end;
-    Check((Length(Rows) = 2) and HasRoot and HasNested,
+    Check((Length(Rows) = 3) and HasRoot and HasNested,
       'an active folder source is shown as its files with containing paths and sizes');
     Check((FirstRowId <> 0) and (Rows[0].RowId <> Rows[1].RowId) and
       (Rows[0].JobId = Rows[1].JobId) and Rows[0].Active and Rows[1].Active,
       'expanded files of one folder share the job id and active state but have independent row identifiers');
+
+    Jobs.Progress.FileSink.ReportFile(RootFile, 4, 4);
+    Jobs.Progress.FileSink.ReportFile(NestedFile, 3, 6);
+    Rows := Control.QueueFiles;
+    Snapshots := Presenter.JobSnapshots;
+    PendingRowId := 0;
+    HasNested := False;
+    for Index := 0 to High(Rows) do
+    begin
+      if SameText(Rows[Index].SourcePath, NestedFile) then
+      begin
+        HasNested := not Rows[Index].Removable;
+      end
+      else if SameText(Rows[Index].SourcePath, PendingFile) then
+      begin
+        PendingRowId := Rows[Index].RowId;
+        HasRoot := Rows[Index].Removable;
+      end;
+    end;
+    Check((Length(Rows) = 2) and HasNested and HasRoot and (PendingRowId <> 0) and
+      (Snapshots[0].FileTotal = 3) and (Snapshots[0].FilesDone = 1),
+      'completed files of the active folder leave the queue rows; current file stays locked and pending files are removable');
+    Check(Presenter.RemoveQueuedFiles([PendingRowId]),
+      'a pending file of the active folder can be removed while the copy keeps running');
+    Rows := Control.QueueFiles;
+    Snapshots := Presenter.JobSnapshots;
+    Check((Length(Rows) = 1) and SameText(Rows[0].SourcePath, NestedFile) and
+      (Snapshots[0].FileTotal = 2) and (Snapshots[0].FilesDone = 1) and
+      not Rows[0].Removable,
+      'removing a pending active file excludes it from queue rows and totals');
 
     Panels.Left.Selected := [Location(Other)];
     Entry.Location := Location(Other);
@@ -879,7 +911,7 @@ begin
       begin
         Other2RowId := Rows[Index].RowId;
       end;
-    Check(HasOther and (Length(Rows) = 4) and (OtherRowId <> 0) and
+    Check(HasOther and (Length(Rows) = 3) and (OtherRowId <> 0) and
       (Other2RowId <> 0) and (OtherRowId <> Other2RowId),
       'a queued folder source is also shown as its queued files');
     Check(Presenter.RemoveQueuedFiles([OtherRowId]),
@@ -890,13 +922,13 @@ begin
     for Index := 0 to High(Rows) do
       if SameText(Rows[Index].SourcePath, OtherFile) then
         HasOther := True;
-    Check(not HasOther and (Length(Rows) = 3) and (Length(Snapshots) = 2) and
+    Check(not HasOther and (Length(Rows) = 2) and (Length(Snapshots) = 2) and
       (Snapshots[1].FileTotal = 1) and (Snapshots[1].FileBytesTotal = 6),
       'removing one file from a queued folder keeps the rest of that folder queued');
     Check(Presenter.RemoveQueuedFiles([Other2RowId]),
       'the remaining queued folder file can be removed next');
     Rows := Control.QueueFiles;
-    Check((Length(Rows) = 2) and (Length(Presenter.JobSnapshots) = 1),
+    Check((Length(Rows) = 1) and (Length(Presenter.JobSnapshots) = 1),
       'removing every queued folder file removes the folder job');
     Jobs.Completion(TOperationOutcome.Create(osSucceeded));
   finally
@@ -904,7 +936,7 @@ begin
     TDirectory.Delete(Root, True);
     TDirectory.Delete(Other, True);
   end;
-  Writeln('Queue Folder Expansion Tests Found: 7; Passed: 7');
+  Writeln('Queue Folder Expansion Tests Found: 9; Passed: 9');
 end;
 
 procedure CheckConfirmationPrompts;

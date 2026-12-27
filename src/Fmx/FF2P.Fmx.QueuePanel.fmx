@@ -67,12 +67,12 @@ object QueuePanelFrame: TQueuePanelFrame
   end
   object SummaryPanel: TLayout
     Align = Bottom
-    Size.Height = 88.000000000000000000
+    Size.Height = 60.000000000000000000
     Size.PlatformDefault = False
     Padding.Left = 6.000000000000000000
-    Padding.Top = 4.000000000000000000
+    Padding.Top = 3.000000000000000000
     Padding.Right = 6.000000000000000000
-    Padding.Bottom = 4.000000000000000000
+    Padding.Bottom = 3.000000000000000000
     object SummaryLabel: TLabel
       Align = Client
       Size.PlatformDefault = False
@@ -85,25 +85,25 @@ object QueuePanelFrame: TQueuePanelFrame
   end
   object ProgressPanel: TLayout
     Align = Bottom
-    Size.Height = 138.000000000000000000
+    Size.Height = 118.000000000000000000
     Size.PlatformDefault = False
-    Padding.Left = 6.000000000000000000
-    Padding.Top = 2.000000000000000000
-    Padding.Right = 6.000000000000000000
-    Padding.Bottom = 2.000000000000000000
     object CurrentFileLabel: TLabel
-      Align = Top
-      Size.Height = 32.000000000000000000
+      Position.X = 6.000000000000000000
+      Position.Y = 0.000000000000000000
+      Size.Width = 448.000000000000000000
+      Size.Height = 20.000000000000000000
       Size.PlatformDefault = False
       StyledSettings = [Family, Style]
       Text = 'Current file'
       TextSettings.Font.Size = 11.000000000000000000
       TextSettings.FontColor = xFF5B687A
-      TextSettings.WordWrap = True
+      TextSettings.WordWrap = False
     end
     object CurrentFileInfoLabel: TLabel
-      Align = Top
-      Size.Height = 18.000000000000000000
+      Position.X = 6.000000000000000000
+      Position.Y = 22.000000000000000000
+      Size.Width = 448.000000000000000000
+      Size.Height = 16.000000000000000000
       Size.PlatformDefault = False
       StyledSettings = [Family, Style]
       Text = ''
@@ -112,15 +112,19 @@ object QueuePanelFrame: TQueuePanelFrame
       TextSettings.WordWrap = False
     end
     object CurrentFileProgress: TProgressBar
-      Align = Top
+      Position.X = 6.000000000000000000
+      Position.Y = 40.000000000000000000
+      Size.Width = 448.000000000000000000
       Size.Height = 16.000000000000000000
       Size.PlatformDefault = False
       Visible = False
       Max = 100.000000000000000000
     end
     object TotalProgressLabel: TLabel
-      Align = Top
-      Size.Height = 18.000000000000000000
+      Position.X = 6.000000000000000000
+      Position.Y = 58.000000000000000000
+      Size.Width = 448.000000000000000000
+      Size.Height = 16.000000000000000000
       Size.PlatformDefault = False
       StyledSettings = [Family, Style]
       Text = 'Total copied'
@@ -129,21 +133,25 @@ object QueuePanelFrame: TQueuePanelFrame
       TextSettings.WordWrap = False
     end
     object TotalProgress: TProgressBar
-      Align = Top
+      Position.X = 6.000000000000000000
+      Position.Y = 76.000000000000000000
+      Size.Width = 448.000000000000000000
       Size.Height = 16.000000000000000000
       Size.PlatformDefault = False
       Visible = False
       Max = 100.000000000000000000
     end
     object JobStatusLabel: TLabel
-      Align = Top
-      Size.Height = 32.000000000000000000
+      Position.X = 6.000000000000000000
+      Position.Y = 96.000000000000000000
+      Size.Width = 448.000000000000000000
+      Size.Height = 20.000000000000000000
       Size.PlatformDefault = False
       StyledSettings = [Family, Style]
       Text = ''
       TextSettings.Font.Size = 11.000000000000000000
       TextSettings.FontColor = xFF1F2D48
-      TextSettings.WordWrap = True
+      TextSettings.WordWrap = False
     end
   end
   object QueueGrid: TStringGrid

@@ -16,6 +16,7 @@ uses
   FF2P.Core.FileCommands,
   FF2P.Core.FileSearch,
   FF2P.Presentation.Search,
+  FF2P.Presentation.JobManager,
   FF2P.Presentation.CommandLine,
   FF2P.Storage.SearchTemplates,
   FF2P.Storage.SettingsIni,
@@ -108,6 +109,7 @@ type
     Received: Boolean;
     Processed, Total, SuccessCount, SkippedCount, FailedCount, FilesReported: Integer;
     LastFile: string;
+    FileNames: TArray<string>;
     procedure ReportItems(AProcessed, ATotal, ASucceeded, ASkipped, AFailed: Integer);
     procedure Report(ACompleted, ATotal: Int64);
     procedure ReportFile(const AName: string; ACompleted, ATotal: Int64);
@@ -180,6 +182,7 @@ procedure TProgressRecorder.ReportFile(const AName: string; ACompleted, ATotal: 
 begin
   Inc(FilesReported);
   LastFile := AName;
+  FileNames := FileNames + [AName];
 end;
 
 function TCancelled.IsCancellationRequested: Boolean;
@@ -484,9 +487,13 @@ var
   Copier: IFileCopy;
   Progress: TProgressRecorder;
   SourceRoot, TargetRoot, Folder, Nested, EmptyDir, Single, Root, Deep, Empty,
-    SingleTarget, RenamedRoot: string;
+  SingleTarget, RenamedRoot: string;
   Request: TCopyRequest;
   Outcome: TOperationOutcome;
+  QueueFiles: TArray<TQueueFileSnapshot>;
+  ReportedMatch, SelfMatch, Found: Boolean;
+  ReportedPath: string;
+  QueueFile: TQueueFileSnapshot;
 begin
   Settings := Default(TShellSettings);
   Settings.UiMode := suInteractive;
@@ -529,6 +536,34 @@ begin
     (Progress.SuccessCount = 2) and (Progress.FailedCount = 0) and
     (Progress.FilesReported >= 2),
     'folder counts as one top-level item and reports nested file progress');
+  QueueFiles := QueueFolderFiles(SourceRoot);
+  ReportedMatch := Length(Progress.FileNames) >= 3;
+  for ReportedPath in Progress.FileNames do
+  begin
+    SelfMatch := False;
+    for QueueFile in QueueFiles do
+      if SameText(QueueFile.SourcePath, ReportedPath) then
+      begin
+        SelfMatch := True;
+        Break;
+      end;
+    if not SelfMatch then
+      ReportedMatch := False;
+  end;
+  for QueueFile in QueueFiles do
+  begin
+    Found := False;
+    for ReportedPath in Progress.FileNames do
+      if SameText(QueueFile.SourcePath, ReportedPath) then
+      begin
+        Found := True;
+        Break;
+      end;
+    if not Found then
+      ReportedMatch := False;
+  end;
+  Check(ReportedMatch,
+    'real copy progress reports the same full paths as queue folder expansion');
 
   Outcome := Copier.Copy(Request, Context);
   RenamedRoot := TPath.Combine(TargetRoot, 'Folder (2)');
@@ -547,7 +582,7 @@ begin
   Check((Outcome.Status = osPartial) and Outcome.MessageText.Contains('Skipped: 1') and
     (Progress.SkippedCount = 1) and not TDirectory.Exists(TPath.Combine(TargetRoot, 'Folder (3)')),
     'skip policy skips an existing folder without copying');
-  Writeln('Background Directory Copy Tests Found: 5; Passed: 5');
+  Writeln('Background Directory Copy Tests Found: 6; Passed: 6');
 end;
 
 procedure CheckBackgroundExcludedCopy(const ATempRoot: string);
@@ -560,6 +595,7 @@ var
   SourceFolder, TargetRoot, TargetFolder: string;
   CopyRequest: TCopyRequest;
   Outcome: TOperationOutcome;
+  Exclusions: ICopyExclusions;
 begin
   Settings := Default(TShellSettings);
   Settings.UiMode := suInteractive;
@@ -573,10 +609,14 @@ begin
   TDirectory.CreateDirectory(TargetRoot);
   TFile.WriteAllText(TPath.Combine(SourceFolder, 'keep.txt'), 'keep', TEncoding.ASCII);
   TFile.WriteAllText(TPath.Combine(SourceFolder, 'drop.txt'), 'drop', TEncoding.ASCII);
+  TFile.WriteAllText(TPath.Combine(SourceFolder, 'drop2.txt'), 'drop2', TEncoding.ASCII);
   CopyRequest := Default(TCopyRequest);
   CopyRequest.Sources := [LocalLocation(SourceFolder)];
   CopyRequest.Destination := LocalLocation(TargetRoot);
   CopyRequest.ExcludedPaths := [TPath.Combine(SourceFolder, 'drop.txt')];
+  Exclusions := NewCopyExclusions;
+  Exclusions.Exclude(TPath.Combine(SourceFolder, 'drop2.txt'));
+  CopyRequest.Exclusions := Exclusions;
   Progress := TProgressRecorder.Create;
   Context := Default(TOperationContext);
   Context.ItemProgress := Progress;
@@ -586,8 +626,9 @@ begin
   CheckStatus(Outcome, osSucceeded,
     'a folder copy with files excluded in the queue succeeds');
   Check(TFile.Exists(TPath.Combine(TargetFolder, 'keep.txt')) and
-    not TFile.Exists(TPath.Combine(TargetFolder, 'drop.txt')),
-    'the real copy operation skips files excluded from a queued folder');
+    not TFile.Exists(TPath.Combine(TargetFolder, 'drop.txt')) and
+    not TFile.Exists(TPath.Combine(TargetFolder, 'drop2.txt')),
+    'the real copy operation skips both static and running shared queue exclusions');
   Writeln('Excluded Queue Copy Tests Found: 2; Passed: 2');
 end;
 
@@ -1519,7 +1560,7 @@ begin
     CheckFileSearch(Root);
     CheckSearchTemplates(Root);
     CheckShellResultMapping;
-    Writeln('A2 Tests Found: 50; Passed: 50');
+    Writeln('A2 Tests Found: 51; Passed: 51');
     CheckExternalProgramLaunch(Root);
     CheckSearchCancellation;
     CheckThreadedSearchDelivery;

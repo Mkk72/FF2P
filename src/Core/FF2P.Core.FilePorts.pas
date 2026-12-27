@@ -32,11 +32,17 @@ type
       out AEntries: TArray<TFileEntry>): TOperationOutcome;
   end;
 
+  ICopyExclusions = interface
+    function IsExcluded(const APath: string): Boolean;
+    procedure Exclude(const APath: string);
+  end;
+
   TCopyRequest = record
     Sources: TArray<TFileLocation>;
     Destination: TFileLocation;
     Name: string;
     ExcludedPaths: TArray<string>;
+    Exclusions: ICopyExclusions;
   end;
 
   IFileCopy = interface
@@ -117,11 +123,72 @@ type
   end;
 
 function ApplyNameMask(const AName, AMask: string): string;
+function NewCopyExclusions: ICopyExclusions;
 
 implementation
 
 uses
   System.SysUtils;
+
+type
+  TCopyExclusions = class(TInterfacedObject, ICopyExclusions)
+  private
+    FPaths: TArray<string>;
+  public
+    function IsExcluded(const APath: string): Boolean;
+    procedure Exclude(const APath: string);
+  end;
+
+function NormalizedExclusionPath(const APath: string): string;
+begin
+  Result := APath.Trim.Replace('/', '\');
+  if Result.StartsWith('\\?\UNC\') then
+    Result := '\\' + Copy(Result, 9, MaxInt)
+  else if Result.StartsWith('\\?\') then
+    Result := Copy(Result, 5, MaxInt);
+  Result := ExcludeTrailingPathDelimiter(Result);
+end;
+
+function NewCopyExclusions: ICopyExclusions;
+begin
+  Result := TCopyExclusions.Create;
+end;
+
+function TCopyExclusions.IsExcluded(const APath: string): Boolean;
+var
+  Index: Integer;
+  Normalized: string;
+begin
+  Normalized := NormalizedExclusionPath(APath);
+  TMonitor.Enter(Self);
+  try
+    for Index := 0 to High(FPaths) do
+      if SameText(FPaths[Index], Normalized) then
+        Exit(True);
+    Result := False;
+  finally
+    TMonitor.Exit(Self);
+  end;
+end;
+
+procedure TCopyExclusions.Exclude(const APath: string);
+var
+  Normalized: string;
+  Index: Integer;
+begin
+  Normalized := NormalizedExclusionPath(APath);
+  if Normalized = '' then
+    Exit;
+  TMonitor.Enter(Self);
+  try
+    for Index := 0 to High(FPaths) do
+      if SameText(FPaths[Index], Normalized) then
+        Exit;
+    FPaths := FPaths + [Normalized];
+  finally
+    TMonitor.Exit(Self);
+  end;
+end;
 
 function ApplyNameMask(const AName, AMask: string): string;
 var

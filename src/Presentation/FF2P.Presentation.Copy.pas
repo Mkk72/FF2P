@@ -824,6 +824,8 @@ procedure TWorkspaceCopyPresenter.Start(const AJob: TFileJob);
 var
   Job: TFileJob;
   Lifetime: ICancellationSource;
+  Exclusions: ICopyExclusions;
+  ExcludedPath: string;
 begin
   Job := AJob;
   if Job.AskOnConflict and Assigned(FConflictPrompt) and Assigned(FMetadata) then
@@ -837,6 +839,10 @@ begin
     end;
     Job.AskOnConflict := False;
   end;
+  Exclusions := NewCopyExclusions;
+  for ExcludedPath in Job.ExcludedPaths do
+    Exclusions.Exclude(ExcludedPath);
+  Job.Request.ConfigureExclusions(Exclusions);
   FActiveJobId := Job.Id;
   FActiveJob := Job;
   Lifetime := FLifetime;
@@ -998,13 +1004,17 @@ var
   ProgressSnapshot: TFileProgressSnapshot;
   FileCount, DoneFiles: Integer;
   FileBytes: Int64;
+  CurrentJob: TFileJob;
 begin
+  CurrentJob := AJob;
+  if (FActiveJobId = AJob.Id) and (FActiveJob.Id = AJob.Id) then
+    CurrentJob := FActiveJob;
   if Assigned(FProgress) then
   begin
     ProgressSnapshot := FProgress.Snapshot;
     Inc(FBatchTransferredFiles, ProgressSnapshot.Succeeded);
     Inc(FBatchTransferredBytes, ProgressSnapshot.WorkCompleted);
-    JobFileStats(AJob, FileCount, FileBytes);
+    JobFileStats(CurrentJob, FileCount, FileBytes);
     DoneFiles := ProgressSnapshot.CompletedFiles;
     if (ProgressSnapshot.CurrentFile <> '') and
       (ProgressSnapshot.CurrentWorkTotal > 0) and
@@ -1159,13 +1169,32 @@ begin
   end;
 end;
 
+function QueuePathMatches(const ALeft, ARight: string): Boolean;
+var
+  LeftPath, RightPath: string;
+begin
+  LeftPath := ExcludeTrailingPathDelimiter(ALeft.Trim.Replace('/', '\'));
+  RightPath := ExcludeTrailingPathDelimiter(ARight.Trim.Replace('/', '\'));
+  if LeftPath.StartsWith('\\?\UNC\') then
+    LeftPath := '\\' + Copy(LeftPath, 9, MaxInt)
+  else if LeftPath.StartsWith('\\?\') then
+    LeftPath := Copy(LeftPath, 5, MaxInt);
+  if RightPath.StartsWith('\\?\UNC\') then
+    RightPath := '\\' + Copy(RightPath, 9, MaxInt)
+  else if RightPath.StartsWith('\\?\') then
+    RightPath := Copy(RightPath, 5, MaxInt);
+  Result := SameText(LeftPath, RightPath);
+  if not Result then
+    Result := SameText(ExtractFileName(LeftPath), ExtractFileName(RightPath)) and
+      SameText(ExtractFileDir(LeftPath), ExtractFileDir(RightPath));
+end;
+
 function PathIsExcluded(const APaths: TArray<string>; const APath: string): Boolean;
 var
   Index: Integer;
 begin
   for Index := 0 to High(APaths) do
-    if SameText(ExcludeTrailingPathDelimiter(APaths[Index]),
-      ExcludeTrailingPathDelimiter(APath)) then
+    if QueuePathMatches(APaths[Index], APath) then
       Exit(True);
   Result := False;
 end;
@@ -1227,6 +1256,8 @@ var
   Visible: TArray<TQueueFileSnapshot>;
 begin
   Base := BuildQueueFile(AJob, AIndex, AState, AActive, ARemovable);
+  if PathIsExcluded(AJob.ExcludedPaths, Base.SourcePath) then
+    Exit(nil);
   Result := [Base];
   if not Base.IsDirectory or not TDirectory.Exists(Base.SourcePath) then
     Exit;
@@ -1385,16 +1416,19 @@ var
   Rows: TArray<TQueueFileSnapshot>;
   DonePath: string;
   IsDone: Boolean;
+  CurrentPath: string;
 begin
   Result := nil;
   if (FActiveJobId <> 0) and Assigned(FRequest) and FActiveJob.Request.Background then
   begin
     Processed := 0;
     DonePaths := nil;
+    CurrentPath := '';
     if Assigned(FProgress) then
     begin
       Progress := FProgress.Snapshot;
       Processed := FProgress.Snapshot.Processed;
+      CurrentPath := Progress.CurrentFile;
       DonePaths := Copy(Progress.CompletedFilePaths);
       if (Progress.CurrentFile <> '') and (Progress.CurrentWorkTotal > 0) and
         (Progress.CurrentWorkCompleted >= Progress.CurrentWorkTotal) then
@@ -1415,13 +1449,20 @@ begin
       begin
         IsDone := False;
         for DonePath in DonePaths do
-          if SameText(Rows[RowIndex].SourcePath, DonePath) then
+          if QueuePathMatches(Rows[RowIndex].SourcePath, DonePath) then
           begin
             IsDone := True;
             Break;
           end;
         if not IsDone then
+        begin
+          if (CurrentPath <> '') and (FActiveJob.Spec.Id = CopyFilesCommandId) then
+            Rows[RowIndex].Removable :=
+              not QueuePathMatches(Rows[RowIndex].SourcePath, CurrentPath)
+          else
+            Rows[RowIndex].Removable := False;
           Result := Result + [Rows[RowIndex]];
+        end;
       end;
     end;
   end;
@@ -1522,10 +1563,55 @@ var
   KeepRowIds: TArray<Integer>;
   KeepExcluded, NewExcluded: TArray<string>;
   Removed, Changed, FolderChanged: Boolean;
+  ActiveChanged: Boolean;
+  ActiveCurrent: string;
 begin
   Result := False;
   if (Length(ARowIds) = 0) then
     Exit;
+  if (FActiveJobId <> 0) and Assigned(FRequest) and FActiveJob.Request.Background and
+    (FActiveJob.Spec.Id = CopyFilesCommandId) then
+  begin
+    ActiveChanged := False;
+    ActiveCurrent := '';
+    if Assigned(FProgress) then
+      ActiveCurrent := FProgress.Snapshot.CurrentFile;
+    Sources := FActiveJob.Request.CopyRequest.Sources;
+    for Index := 0 to High(Sources) do
+    begin
+      if (Index < Length(FActiveJob.SourceRowIds)) and
+        IsRowSelected(ARowIds, FActiveJob.SourceRowIds[Index]) then
+      begin
+        if (ActiveCurrent = '') or not QueuePathMatches(Sources[Index].Path, ActiveCurrent) then
+        begin
+          if not PathIsExcluded(FActiveJob.ExcludedPaths, Sources[Index].Path) then
+            FActiveJob.ExcludedPaths := FActiveJob.ExcludedPaths + [Sources[Index].Path];
+          if Assigned(FActiveJob.Request.Exclusions) then
+            FActiveJob.Request.Exclusions.Exclude(Sources[Index].Path);
+          ActiveChanged := True;
+        end;
+        Continue;
+      end;
+      if (Index < Length(FActiveJob.SourceIsDirectories)) and
+        FActiveJob.SourceIsDirectories[Index] and TDirectory.Exists(Sources[Index].Path) then
+      begin
+        Rows := BuildQueueRows(FActiveJob, Index, jsRunning, True, False);
+        for RowIndex := 0 to High(Rows) do
+          if IsRowSelected(ARowIds, Rows[RowIndex].RowId) and
+            ((ActiveCurrent = '') or not QueuePathMatches(Rows[RowIndex].SourcePath, ActiveCurrent)) then
+          begin
+            if not PathIsExcluded(FActiveJob.ExcludedPaths, Rows[RowIndex].SourcePath) then
+              FActiveJob.ExcludedPaths := FActiveJob.ExcludedPaths +
+                [Rows[RowIndex].SourcePath];
+            if Assigned(FActiveJob.Request.Exclusions) then
+              FActiveJob.Request.Exclusions.Exclude(Rows[RowIndex].SourcePath);
+            ActiveChanged := True;
+          end;
+      end;
+    end;
+    if ActiveChanged then
+      Result := True;
+  end;
   for JobIndex := FQueue.Count - 1 downto 0 do
   begin
     Job := FQueue[JobIndex];

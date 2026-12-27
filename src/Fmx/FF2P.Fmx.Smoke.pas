@@ -730,7 +730,11 @@ begin
   Application.ProcessMessages;
   Frame.DetailGrid.TopRow := 10;
   if Frame.DetailGrid.TopRow <> 10 then
+  begin
     Frame.DetailGrid.Row := 10;
+    Application.ProcessMessages;
+    Frame.DetailGrid.TopRow := 10;
+  end;
   TopBefore := Frame.DetailGrid.TopRow;
   Application.ProcessMessages;
   TopCaptionBefore := TopCaption;
@@ -3052,6 +3056,27 @@ begin
       (Frame.CurrentFileInfoLabel.Text = 'Copied: 50 B of 100 B (50%)') and
       (Frame.TotalProgressLabel.Text = 'Total copied: 1.0 KB of 5.5 KB (19%)'),
       'current file info, per-file progress and total copied progress are labelled with values');
+    Check((Frame.SummaryPanel.Height <= 62) and (Frame.ProgressPanel.Height <= 120) and
+      (Frame.CurrentFileLabel.Position.Y = 0) and
+      (Frame.CurrentFileInfoLabel.Position.Y >=
+        Frame.CurrentFileLabel.Position.Y + Frame.CurrentFileLabel.Height) and
+      (Frame.CurrentFileInfoLabel.Position.Y -
+        (Frame.CurrentFileLabel.Position.Y + Frame.CurrentFileLabel.Height) <= 10) and
+      (Frame.CurrentFileProgress.Position.Y -
+        (Frame.CurrentFileInfoLabel.Position.Y + Frame.CurrentFileInfoLabel.Height) <= 10) and
+      (Frame.TotalProgressLabel.Position.Y -
+        (Frame.CurrentFileProgress.Position.Y + Frame.CurrentFileProgress.Height) <= 10) and
+      (Frame.TotalProgress.Position.Y >=
+        Frame.TotalProgressLabel.Position.Y + Frame.TotalProgressLabel.Height) and
+      (Frame.TotalProgress.Position.Y -
+        (Frame.TotalProgressLabel.Position.Y + Frame.TotalProgressLabel.Height) <= 10) and
+      (Frame.JobStatusLabel.Position.Y >=
+        Frame.TotalProgress.Position.Y + Frame.TotalProgress.Height) and
+      (Frame.JobStatusLabel.Position.Y -
+        (Frame.TotalProgress.Position.Y + Frame.TotalProgress.Height) <= 10) and
+      (Frame.JobStatusLabel.Position.Y + Frame.JobStatusLabel.Height <=
+        Frame.ProgressPanel.Height),
+      'queue info blocks are compact: logical order with gaps of at most half a row');
     Check(Frame.SummaryLabel.Text =
       'Files in queue: 4 | size: 5.5 KB' + sLineBreak +
       'Done: 1 | files left: 3' + sLineBreak +
@@ -3130,7 +3155,7 @@ begin
     Frame.Free;
     Control := nil;
   end;
-  WriteSmokeLine('Queue Panel FMX Tests Found: 22; Passed: 22');
+  WriteSmokeLine('Queue Panel FMX Tests Found: 23; Passed: 23');
 end;
 procedure CheckFileDragGesture;
 var
