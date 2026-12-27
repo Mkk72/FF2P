@@ -21,6 +21,7 @@ const
 type
   TWorkspacePanelState = record
     Id: string;
+    Drive: string;
     Tabs: TFolderTabState;
   end;
 
@@ -66,6 +67,7 @@ type
 
 function PanelSwitchDestination(const ABindings: TArray<TSkinBinding>;
   const AKey, AActiveId: string; const APanelIds: TArray<string>): string;
+function PanelDriveRoot(const APath: string): string;
 
 function ResolvePanelRole(const AId, AActiveId: string; const APanelIds: TArray<string>): string;
 
@@ -74,6 +76,19 @@ function WorkspaceBarVisible(const ABars: TWorkspaceBars; ABar: TWorkspaceBar): 
 function ToggleWorkspaceBar(const ABars: TWorkspaceBars; ABar: TWorkspaceBar): TWorkspaceBars;
 
 implementation
+
+function PanelDriveRoot(const APath: string): string;
+var
+  Drive: string;
+begin
+  Drive := ExtractFileDrive(APath.Trim);
+  if Drive = '' then
+    Exit('');
+  if Drive.EndsWith('\') then
+    Result := Drive
+  else
+    Result := Drive + '\';
+end;
 
 function DefaultWorkspaceBars: TWorkspaceBars;
 begin

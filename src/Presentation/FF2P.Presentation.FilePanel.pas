@@ -186,7 +186,7 @@ type
     procedure ConfigureNavigation(const AProfile: string; const AStore: IPanelNavigationStore);
     procedure RestoreDirectory(const ADefault: string);
     function TabSnapshot: TFolderTabState;
-    procedure RestoreTabs(const AState: TFolderTabState);
+    procedure RestoreTabs(const AState: TFolderTabState; const ADrive: string = '');
     procedure OpenDrive(const ARoot: string; const ANeighbourPaths: TArray<string>);
     procedure Navigate(const APath: string);
     function CanNavigateBack: Boolean;
@@ -202,6 +202,7 @@ type
     function IsActive: Boolean;
     procedure Select(AIndex: Integer);
     procedure TrackCursor(AIndex: Integer);
+    function CursorIndex: Integer;
     procedure MarkLocations(const ALocations: TArray<TFileLocation>);
     procedure ConfigureSelection(const AView: ISelectionView);
     procedure ConfigureSelectionProfile(const ABindings: TArray<TSkinBinding>);
@@ -223,6 +224,18 @@ implementation
 function VolumeKey(const APath: string): string;
 begin
   Result := ExtractFileDrive(APath).ToUpperInvariant;
+end;
+
+function FindEntryLocation(const AEntries: TArray<TFileEntry>;
+  const ALocation: TFileLocation): Integer;
+var
+  Index: Integer;
+begin
+  for Index := 0 to High(AEntries) do
+    if (AEntries[Index].Location.ProviderId = ALocation.ProviderId) and
+      SameText(AEntries[Index].Location.Path, ALocation.Path) then
+      Exit(Index);
+  Result := -1;
 end;
 
 constructor TFilePanelPresenter.Create(const AId: string; const AView: IFilePanelView;
@@ -407,13 +420,28 @@ begin
   Result := FTabs.Snapshot;
 end;
 
-procedure TFilePanelPresenter.RestoreTabs(const AState: TFolderTabState);
+procedure TFilePanelPresenter.RestoreTabs(const AState: TFolderTabState;
+  const ADrive: string);
+var
+  DriveRoot: string;
+  Fallbacks: TArray<string>;
 begin
+  DriveRoot := '';
+  if ADrive <> '' then
+    DriveRoot := IncludeTrailingPathDelimiter(ExcludeTrailingPathDelimiter(ADrive));
+  Fallbacks := nil;
+  if DriveRoot <> '' then
+    Fallbacks := Fallbacks + [DriveRoot];
+  Fallbacks := Fallbacks + [FRestoreDefault];
   if (Length(AState.Items) = 0) or (AState.Active < 0) or
     (AState.Active >= Length(AState.Items)) or (AState.Items[AState.Active].Path = '') then
+  begin
+    if DriveRoot <> '' then
+      NavigateCandidate(DriveRoot, [FRestoreDefault]);
     Exit;
+  end;
   FTabs.Restore(AState);
-  LoadActiveTab([FRestoreDefault], '', True);
+  LoadActiveTab(Fallbacks, '', True);
 end;
 
 procedure TFilePanelPresenter.OpenDrive(const ARoot: string; const ANeighbourPaths: TArray<string>);
@@ -1106,10 +1134,20 @@ procedure TFilePanelPresenter.RenderDirectory(const AEntries: TArray<TFileEntry>
 var
   Rows: TArray<string>;
   Details: TArray<TFileDetailRow>;
-  Index: Integer;
+  Index, J, Fallback, FoundIndex: Integer;
   FolderSize: Int64;
   Parent: TFileEntry;
+  OldVisible: TArray<TFileEntry>;
+  OldCursor: Integer;
+  HasOldCursor: Boolean;
 begin
+  HasOldCursor := APreserve and (FSelection.Cursor >= 0) and
+    (FSelection.Cursor < Length(FVisible));
+  if HasOldCursor then
+  begin
+    OldVisible := FVisible;
+    OldCursor := FSelection.Cursor;
+  end;
   FVisible := AEntries;
   Parent := Default(TFileEntry);
   if not FSearchActive and FNavigator.TryParent(FDirectory.Location, Parent.Location) then
@@ -1119,6 +1157,33 @@ begin
     FVisible := [Parent] + FVisible;
   end;
   FSelection.Replace(FVisible, APreserve);
+  if HasOldCursor and (FSelection.Cursor < 0) then
+  begin
+    Fallback := -1;
+    for J := OldCursor + 1 to High(OldVisible) do
+    begin
+      FoundIndex := FindEntryLocation(FVisible, OldVisible[J].Location);
+      if FoundIndex >= 0 then
+      begin
+        Fallback := FoundIndex;
+        Break;
+      end;
+    end;
+    if Fallback < 0 then
+      for J := OldCursor - 1 downto 0 do
+      begin
+        FoundIndex := FindEntryLocation(FVisible, OldVisible[J].Location);
+        if FoundIndex >= 0 then
+        begin
+          Fallback := FoundIndex;
+          Break;
+        end;
+      end;
+    if Fallback < 0 then
+      Fallback := 0;
+    if Length(FVisible) > 0 then
+      FSelection.SetCursor(Fallback);
+  end;
   if (FSelection.Cursor < 0) and (Length(FVisible) > 0) then
     FSelection.SetCursor(0);
   SetLength(Rows, Length(FVisible));
@@ -1214,6 +1279,11 @@ end;
 procedure TFilePanelPresenter.TrackCursor(AIndex: Integer);
 begin
   FSelection.TrackCursor(AIndex);
+end;
+
+function TFilePanelPresenter.CursorIndex: Integer;
+begin
+  Result := FSelection.Cursor;
 end;
 
 procedure TFilePanelPresenter.MarkLocations(const ALocations: TArray<TFileLocation>);

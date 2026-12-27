@@ -106,7 +106,8 @@ uses
   FF2P.Smoke.StructuredCases in 'FF2P.Smoke.StructuredCases.pas',
   FF2P.Smoke.ViewerZoomCases in 'FF2P.Smoke.ViewerZoomCases.pas',
   FF2P.Smoke.ArchiveCases in 'FF2P.Smoke.ArchiveCases.pas',
-  FF2P.Smoke.ArchiveIntegrationCases in 'FF2P.Smoke.ArchiveIntegrationCases.pas';
+  FF2P.Smoke.ArchiveIntegrationCases in 'FF2P.Smoke.ArchiveIntegrationCases.pas',
+  FF2P.Smoke.FileListCases in 'FF2P.Smoke.FileListCases.pas';
 
 begin
   try
@@ -136,6 +137,7 @@ begin
     RunViewerZoomSmoke;
     RunArchiveSmoke;
     RunArchiveIntegrationSmoke;
+    RunFileListSmoke;
   except
     on Error: Exception do
     begin

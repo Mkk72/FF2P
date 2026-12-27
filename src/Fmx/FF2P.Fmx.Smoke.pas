@@ -625,6 +625,191 @@ begin
   end;
 end;
 
+procedure CheckRefreshPositionOnRow(AHost: TFrameHost; const ASmokeRoot: string);
+var
+  Root: string;
+  Frame: TFilePanelFrame;
+  Panel: TFilePanelPresenter;
+  I, TopBefore: Integer;
+  TopCaptionBefore, TopCaptionAfter: string;
+
+  function FindEntryIndex(const AName: string): Integer;
+  var
+    All: TArray<TFileEntry>;
+    J: Integer;
+  begin
+    All := Panel.AllEntries;
+    for J := 0 to High(All) do
+      if All[J].Name = AName then
+        Exit(J);
+    Result := -1;
+  end;
+
+  function WaitForEntry(const AName: string; APresent: Boolean): Boolean;
+  var
+    Watch: TStopwatch;
+    All: TArray<TFileEntry>;
+    J: Integer;
+    Found: Boolean;
+  begin
+    Watch := TStopwatch.StartNew;
+    repeat
+      Found := False;
+      All := Panel.AllEntries;
+      for J := 0 to High(All) do
+        if All[J].Name = AName then
+        begin
+          Found := True;
+          Break;
+        end;
+      if Found = APresent then
+        Exit(True);
+      CheckSynchronize(15);
+    until Watch.ElapsedMilliseconds > 6000;
+    Result := Found = APresent;
+  end;
+
+  function WaitForCount(ACount: Integer): Boolean;
+  var
+    Watch: TStopwatch;
+  begin
+    Watch := TStopwatch.StartNew;
+    repeat
+      if Length(Panel.AllEntries) = ACount then
+        Exit(True);
+      CheckSynchronize(15);
+    until Watch.ElapsedMilliseconds > 6000;
+    Result := Length(Panel.AllEntries) = ACount;
+  end;
+
+  procedure SelectFile(const AName: string);
+  var
+    Index: Integer;
+  begin
+    Index := FindEntryIndex(AName);
+    if Index < 0 then
+      raise Exception.Create('FAIL: refresh fixture file missing: ' + AName);
+    Panel.Activate;
+    Panel.Select(Index);
+    Frame.DetailGrid.Row := Index;
+    Application.ProcessMessages;
+  end;
+
+  function TopCaption: string;
+  begin
+    if (Frame.DetailGrid.TopRow >= 0) and
+      (Frame.DetailGrid.TopRow < Frame.DetailGrid.RowCount) then
+      Result := Frame.DetailGrid.Cells[0, Frame.DetailGrid.TopRow]
+    else
+      Result := '';
+  end;
+
+  function SelectedCaption: string;
+  begin
+    if (Frame.DetailGrid.Row >= 0) and
+      (Frame.DetailGrid.Row < Frame.DetailGrid.RowCount) then
+      Result := Frame.DetailGrid.Cells[0, Frame.DetailGrid.Row]
+    else
+      Result := '';
+  end;
+
+begin
+  Root := TPath.Combine(ASmokeRoot, 'refresh position');
+  TDirectory.CreateDirectory(Root);
+  for I := 0 to 39 do
+    TFile.WriteAllText(TPath.Combine(Root, Format('file%.2d.txt', [I])),
+      'x', TEncoding.UTF8);
+  Frame := AHost.FileFrames[0];
+  Panel := AHost.FindFilePanel('files.left');
+  Panel.Activate;
+  Panel.Navigate(Root);
+  Check(WaitForCount(41), 'the refresh position fixture opens with 40 files');
+  Application.ProcessMessages;
+  Frame.DetailGrid.TopRow := 10;
+  Application.ProcessMessages;
+  TopCaptionBefore := TopCaption;
+  Check(Pos('file09', TopCaptionBefore) > 0,
+    'the refresh position fixture starts with file09 as the first visible file');
+
+  SelectFile('file20.txt');
+  TopBefore := Frame.DetailGrid.TopRow;
+  TopCaptionBefore := TopCaption;
+  TFile.Delete(TPath.Combine(Root, 'file20.txt'));
+  Panel.Refresh;
+  Check(WaitForEntry('file20.txt', False),
+    'the deleted middle file disappears from the refreshed list');
+  Application.ProcessMessages;
+  TopCaptionAfter := TopCaption;
+  Check((Frame.DetailGrid.TopRow = TopBefore) and
+    (TopCaptionAfter = TopCaptionBefore),
+    'deleting a middle file keeps the first visible file at the top');
+  Check((Panel.CursorIndex >= 0) and
+    (Panel.AllEntries[Panel.CursorIndex].Name = 'file21.txt') and
+    (Pos('file21', SelectedCaption) > 0) and
+    (Frame.DetailGrid.Row = Panel.CursorIndex),
+    'deleting a middle file moves the cursor to the file below it');
+
+  SelectFile('file39.txt');
+  TopBefore := Frame.DetailGrid.TopRow;
+  TopCaptionBefore := TopCaption;
+  TFile.Delete(TPath.Combine(Root, 'file39.txt'));
+  Panel.Refresh;
+  Check(WaitForEntry('file39.txt', False),
+    'the deleted last file disappears from the refreshed list');
+  Application.ProcessMessages;
+  TopCaptionAfter := TopCaption;
+  Check(((Frame.DetailGrid.TopRow = TopBefore) or
+      ((Frame.DetailGrid.TopRow = TopBefore - 1) and
+       (Pos('file14', TopCaptionAfter) > 0))) and
+    (Panel.CursorIndex >= 0) and
+    (Panel.AllEntries[Panel.CursorIndex].Name = 'file38.txt') and
+    (Pos('file38', SelectedCaption) > 0) and
+    (Frame.DetailGrid.Row = Panel.CursorIndex),
+    Format('deleting the last file moves the cursor to the previous file and keeps the list near the bottom (top %d->%d caption %s->%s cursor=%d entry=%s selected=%s row=%d)',
+      [TopBefore, Frame.DetailGrid.TopRow, TopCaptionBefore, TopCaption,
+       Panel.CursorIndex,
+       Panel.AllEntries[Panel.CursorIndex].Name,
+       SelectedCaption, Frame.DetailGrid.Row]));
+
+  Frame.DetailGrid.TopRow := 10;
+  Application.ProcessMessages;
+  SelectFile('file09.txt');
+  TopBefore := Frame.DetailGrid.TopRow;
+  TopCaptionBefore := TopCaption;
+  TFile.Delete(TPath.Combine(Root, 'file09.txt'));
+  Panel.Refresh;
+  Check(WaitForEntry('file09.txt', False),
+    'the deleted top visible file disappears from the refreshed list');
+  Application.ProcessMessages;
+  TopCaptionAfter := TopCaption;
+  Check((Frame.DetailGrid.TopRow = TopBefore) and
+    (Pos('file10', TopCaptionAfter) > 0) and
+    (Panel.CursorIndex >= 0) and
+    (Panel.AllEntries[Panel.CursorIndex].Name = 'file10.txt') and
+    (Pos('file10', SelectedCaption) > 0),
+    'deleting the first visible file keeps the list position on the next surviving file');
+
+  Frame.DetailGrid.TopRow := 10;
+  Application.ProcessMessages;
+  SelectFile('file15.txt');
+  TopBefore := Frame.DetailGrid.TopRow;
+  TopCaptionBefore := TopCaption;
+  TFile.WriteAllText(TPath.Combine(Root, 'file00a.txt'), 'new', TEncoding.UTF8);
+  Panel.Refresh;
+  Check(WaitForEntry('file00a.txt', True),
+    'the copied file appears in the refreshed destination list');
+  Application.ProcessMessages;
+  TopCaptionAfter := TopCaption;
+  Check((Frame.DetailGrid.TopRow = TopBefore + 1) and
+    (TopCaptionAfter = TopCaptionBefore) and
+    (Pos('file10', TopCaptionAfter) > 0) and
+    (Panel.CursorIndex >= 0) and
+    (Panel.AllEntries[Panel.CursorIndex].Name = 'file15.txt') and
+    (Pos('file15', SelectedCaption) > 0) and
+    (Frame.DetailGrid.Row = Panel.CursorIndex),
+    'inserting a copied file above the viewport keeps the same top file and cursor entry');
+end;
+
 procedure CheckAddressHistoryDropdown(AFrame: TFilePanelFrame; APanel: TFilePanelPresenter;
   const ALeftPath, ARightPath: string);
 var
@@ -956,6 +1141,8 @@ begin
   CheckFileRowOverflow(AForm);
   CheckInlineRenameOnRow(AForm, AHost,
     TPath.Combine(TPath.GetTempPath, 'FF2P\InlineRenameSmoke'));
+  CheckRefreshPositionOnRow(AHost,
+    TPath.Combine(TPath.GetTempPath, 'FF2P\RefreshPositionSmoke'));
 
   LeftPanel := AHost.FindFilePanel('files.left');
   RightPanel := AHost.FindFilePanel('files.right');
@@ -5247,6 +5434,7 @@ var
   Store: IWorkspaceSessionStore;
   ViewStore: IFileViewStore;
   Saved: TWorkspaceState;
+  State: TWorkspaceState;
   Tabs: TFolderTabState;
   Action: TCloseAction;
   General: TGeneralSettings;
@@ -5287,6 +5475,10 @@ begin
   Check((Action <> TCloseAction.caNone) and SameText(Saved.SkinPath, Three) and
     (Saved.ActivePanel = 'files.right') and (Length(Saved.Panels) = 3),
     'normal close writes skin, active panel and all panel entries to the session file');
+  Check((Saved.Panels[0].Drive = PanelDriveRoot(LeftPath)) and
+    (Saved.Panels[1].Drive = PanelDriveRoot(OtherPath)) and
+    (Saved.Panels[2].Drive = PanelDriveRoot(ThirdPath)),
+    'normal close records the current drive of every panel');
   General := DefaultGeneralSettings;
   General.SaveSessionOnExit := False;
   AForm.SetGeneralSettings(General);
@@ -5313,6 +5505,16 @@ begin
   Check((Saved.ActivePanel = 'files.right') and (Length(Tabs.Items) = 2) and (Tabs.Active = 1) and
     SameText(Tabs.Items[0].Path, RightPath) and (Tabs.Items[1].Lock = tlLocked),
     'restoring keeps the active panel, tab order, active tab and its lock');
+  State := Saved;
+  State.ActivePanel := 'files.left';
+  State.Panels[0].Tabs.Items[0].Path := TPath.Combine(ASmokeRoot,
+    'missing session folder');
+  State.Panels[0].Tabs.Active := 0;
+  State.Panels[0].Drive := PanelDriveRoot(LeftPath);
+  Store.Save(State);
+  Check(AForm.RestoreWorkspace(Two, '') and
+    WaitForDirectory(AHost.FindFilePanel('files.left'), PanelDriveRoot(LeftPath)),
+    'a missing saved folder falls back to the remembered panel drive');
   Check(AForm.RestoreWorkspace(Two, Two) and (AHost.FilePanelCount = 2),
     'an explicit skin override takes priority over the saved session');
   WriteSmokeLine('Workspace Session FMX Tests Found: 8; Passed: 8');

@@ -186,6 +186,9 @@ type
     FOnDropFiles: TFileDropEvent;
     FOnDirectoryChanged: TDirectoryChangedEvent;
     FLastShownPath: string;
+    FDirectorySwitchPending: Boolean;
+    FPendingTopRestore: Boolean;
+    FPendingTopRow: Integer;
     FDirectoryWatch: TWindowsDirectoryWatcher;
     FAddressHistory: TStringList;
     FAddressHistoryLimit: Integer;
@@ -564,6 +567,7 @@ begin
   FBriefNames := ARows;
   if (APath <> '') and not SameText(APath, FLastShownPath) then
   begin
+    FDirectorySwitchPending := True;
     FLastShownPath := APath;
     StartDirectoryWatch(APath);
     UpdateCrumbs(APath);
@@ -809,10 +813,26 @@ end;
 
 procedure TFilePanelFrame.ShowDetails(const ARows: TArray<TFileDetailRow>);
 var
-  Index: Integer;
+  Index, I, J, NewTop, OldTopIndex: Integer;
+  OldNames: TArray<string>;
+  Switched: Boolean;
 begin
   if FInlineRenaming then
     CancelInlineRename;
+  Switched := FDirectorySwitchPending;
+  FDirectorySwitchPending := False;
+  OldTopIndex := 0;
+  if not Switched and (Length(FDetails) > 0) then
+  begin
+    OldTopIndex := DetailGrid.TopRow;
+    if OldTopIndex < 0 then
+      OldTopIndex := 0;
+    if OldTopIndex > High(FDetails) then
+      OldTopIndex := High(FDetails);
+    SetLength(OldNames, Length(FDetails));
+    for I := 0 to High(FDetails) do
+      OldNames[I] := FDetails[I].Name;
+  end;
   FUpdating := True;
   FDetails := ARows;
   FMarks := nil;
@@ -836,6 +856,41 @@ begin
   end;
   FitBriefColumn(DetailGrid);
   DetailGrid.Repaint;
+  NewTop := 0;
+  if not Switched and (Length(OldNames) > 0) and (Length(ARows) > 0) then
+  begin
+    NewTop := -1;
+    for I := OldTopIndex to High(OldNames) do
+    begin
+      for J := 0 to High(ARows) do
+        if SameText(ARows[J].Name, OldNames[I]) then
+        begin
+          NewTop := J;
+          Break;
+        end;
+      if NewTop >= 0 then
+        Break;
+    end;
+    if NewTop < 0 then
+      for I := OldTopIndex - 1 downto 0 do
+      begin
+        for J := 0 to High(ARows) do
+          if SameText(ARows[J].Name, OldNames[I]) then
+          begin
+            NewTop := J;
+            Break;
+          end;
+        if NewTop >= 0 then
+          Break;
+      end;
+    if NewTop < 0 then
+      NewTop := 0;
+    if NewTop > High(ARows) then
+      NewTop := High(ARows);
+  end;
+  DetailGrid.TopRow := NewTop;
+  FPendingTopRow := NewTop;
+  FPendingTopRestore := True;
 end;
 
 procedure TFilePanelFrame.ScrollRowsResized(Sender: TObject);
@@ -1873,6 +1928,11 @@ begin
           UpdateRowCaption(Index);
     FShownMarks := Copy(AMarks);
     DetailGrid.Row := ACursor;
+    if FPendingTopRestore then
+    begin
+      DetailGrid.TopRow := FPendingTopRow;
+      FPendingTopRestore := False;
+    end;
   finally
     DetailGrid.EndUpdate;
     FUpdating := False;

@@ -5,6 +5,7 @@ interface
 uses
   System.SysUtils,
   System.Types,
+  System.Character,
   System.Masks,
   System.Generics.Collections,
   System.Generics.Defaults,
@@ -150,6 +151,8 @@ function CursorBackgroundColor(const AAppearance: TFilePanelAppearance;
   ABackground: Cardinal; AInactive: Boolean): Cardinal;
 function FileSortDirection(const ASettings: TFileViewSettings; AColumn: TFileSort;
   out AReverse: Boolean): Boolean;
+function DefaultFileSortReverse(AColumn: TFileSort): Boolean;
+function CompareFileNames(const ALeft, ARight: string): Integer;
 function ChangeFileSort(const ASettings: TFileViewSettings; AColumn: TFileSort;
   AAdditive: Boolean): TFileViewSettings;
 function DefaultFileViewSettings: TFileViewSettings;
@@ -416,6 +419,84 @@ begin
   Result := False;
 end;
 
+function DefaultFileSortReverse(AColumn: TFileSort): Boolean;
+begin
+  Result := AColumn = fsModified;
+end;
+
+function CompareFileNames(const ALeft, ARight: string): Integer;
+var
+  I, J, LA, LB, Start1, Start2, S1, S2, Len1, Len2, K: Integer;
+  C1, C2, L1, L2: Char;
+  Digit1, Digit2: Boolean;
+begin
+  LA := Length(ALeft);
+  LB := Length(ARight);
+  I := 1;
+  J := 1;
+  while (I <= LA) and (J <= LB) do
+  begin
+    C1 := ALeft[I];
+    C2 := ARight[J];
+    Digit1 := (C1 >= '0') and (C1 <= '9');
+    Digit2 := (C2 >= '0') and (C2 <= '9');
+    if Digit1 and Digit2 then
+    begin
+      Start1 := I;
+      while (I <= LA) and (ALeft[I] >= '0') and (ALeft[I] <= '9') do
+        Inc(I);
+      Start2 := J;
+      while (J <= LB) and (ARight[J] >= '0') and (ARight[J] <= '9') do
+        Inc(J);
+      S1 := Start1;
+      while (S1 < I) and (ALeft[S1] = '0') do
+        Inc(S1);
+      S2 := Start2;
+      while (S2 < J) and (ARight[S2] = '0') do
+        Inc(S2);
+      Len1 := I - S1;
+      Len2 := J - S2;
+      if Len1 <> Len2 then
+        Exit(Ord(Len1 > Len2) - Ord(Len1 < Len2));
+      for K := 0 to Len1 - 1 do
+        if ALeft[S1 + K] <> ARight[S2 + K] then
+          Exit(Ord(ALeft[S1 + K] > ARight[S2 + K]) -
+            Ord(ALeft[S1 + K] < ARight[S2 + K]));
+      if (S1 - Start1) <> (S2 - Start2) then
+        Exit(Ord((S1 - Start1) > (S2 - Start2)) -
+          Ord((S1 - Start1) < (S2 - Start2)));
+      Continue;
+    end;
+    if TCharacter.IsLetter(C1) <> TCharacter.IsLetter(C2) then
+    begin
+      if TCharacter.IsLetter(C1) then
+        Exit(1)
+      else
+        Exit(-1);
+    end;
+    if TCharacter.IsLetter(C1) then
+    begin
+      L1 := TCharacter.ToLower(C1);
+      L2 := TCharacter.ToLower(C2);
+    end
+    else
+    begin
+      L1 := C1;
+      L2 := C2;
+    end;
+    if L1 <> L2 then
+      Exit(Ord(L1 > L2) - Ord(L1 < L2));
+    Inc(I);
+    Inc(J);
+  end;
+  if (I > LA) and (J > LB) then
+    Result := CompareStr(ALeft, ARight)
+  else if I > LA then
+    Result := -1
+  else
+    Result := 1;
+end;
+
 function ChangeFileSort(const ASettings: TFileViewSettings; AColumn: TFileSort;
   AAdditive: Boolean): TFileViewSettings;
 var
@@ -426,7 +507,10 @@ begin
   if not AAdditive or (ASettings.Sort = fsUnsorted) then
   begin
     Result.Sort := AColumn;
-    Result.Reverse := (AColumn = ASettings.Sort) and not ASettings.Reverse;
+    if AColumn = ASettings.Sort then
+      Result.Reverse := not ASettings.Reverse
+    else
+      Result.Reverse := DefaultFileSortReverse(AColumn);
     Result.SecondarySort := nil;
     Exit;
   end;
@@ -443,7 +527,7 @@ begin
       Exit;
     end;
   Key.Column := AColumn;
-  Key.Reverse := False;
+  Key.Reverse := DefaultFileSortReverse(AColumn);
   Result.SecondarySort := Result.SecondarySort + [Key];
 end;
 
@@ -569,9 +653,9 @@ end;
 function CompareName(const A, B: TFileEntry): Integer;
 begin
   if (A.RelativePath <> '') or (B.RelativePath <> '') then
-    Result := CompareText(FileDisplayName(A), FileDisplayName(B))
+    Result := CompareFileNames(FileDisplayName(A), FileDisplayName(B))
   else
-    Result := CompareText(A.Name, B.Name);
+    Result := CompareFileNames(A.Name, B.Name);
 end;
 
 function CompareExtension(const A, B: TFileEntry): Integer;

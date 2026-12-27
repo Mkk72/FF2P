@@ -410,6 +410,7 @@ end;
 function TFrameHost.CaptureSession(const ASkinPath: string): TWorkspaceState;
 var
   Index: Integer;
+  Panel: TFilePanelPresenter;
 begin
   Result.SkinPath := ASkinPath;
   Result.ActivePanel := FActiveId();
@@ -417,7 +418,12 @@ begin
   for Index := 0 to High(FFileOrder) do
   begin
     Result.Panels[Index].Id := FFileOrder[Index].Id;
-    Result.Panels[Index].Tabs := FindFilePanel(FFileOrder[Index].Id).TabSnapshot;
+    Panel := FindFilePanel(FFileOrder[Index].Id);
+    if Assigned(Panel) then
+    begin
+      Result.Panels[Index].Tabs := Panel.TabSnapshot;
+      Result.Panels[Index].Drive := PanelDriveRoot(Panel.CurrentLocation.Path);
+    end;
   end;
 end;
 
@@ -430,7 +436,7 @@ begin
   begin
     Panel := FindFilePanel(Saved.Id);
     if Assigned(Panel) then
-      Panel.RestoreTabs(Saved.Tabs);
+      Panel.RestoreTabs(Saved.Tabs, Saved.Drive);
   end;
   Panel := FindFilePanel(AState.ActivePanel);
   if Assigned(Panel) then

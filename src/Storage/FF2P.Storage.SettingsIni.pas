@@ -543,6 +543,7 @@ begin
       Panel := Default(TWorkspacePanelState);
       PanelSection := 'Panel.' + IntToStr(Index);
       Panel.Id := Ini.ReadString(PanelSection, 'Id', '');
+      Panel.Drive := Ini.ReadString(PanelSection, 'Drive', '');
       Panel.Tabs.Active := Ini.ReadInteger(PanelSection, 'ActiveTab', 0);
       SetLength(Panel.Tabs.Items, EnsureRange(Ini.ReadInteger(PanelSection, 'Tabs', 0), 0, 2048));
       for TabIndex := 0 to High(Panel.Tabs.Items) do
@@ -584,6 +585,7 @@ begin
       Panel := AState.Panels[Index];
       PanelSection := 'Panel.' + IntToStr(Index);
       Ini.WriteString(PanelSection, 'Id', Panel.Id);
+      Ini.WriteString(PanelSection, 'Drive', Panel.Drive);
       Ini.WriteInteger(PanelSection, 'ActiveTab', Panel.Tabs.Active);
       Ini.WriteInteger(PanelSection, 'Tabs', Length(Panel.Tabs.Items));
       for TabIndex := 0 to High(Panel.Tabs.Items) do
