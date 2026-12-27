@@ -2822,12 +2822,16 @@ end;
 procedure TWorkspaceForm.ShowNetworkConnections;
 var
   Dialog: TNetworkConnectionsForm;
+  StorageFile: string;
 begin
   if BookmarkEditorArea.Visible or not Assigned(FHost) then
     Exit;
+  StorageFile := '';
+  if FSettingsDirectory <> '' then
+    StorageFile := TPath.Combine(FSettingsDirectory, 'connections.ini');
   Dialog := TNetworkConnectionsForm.Create(Self);
   try
-    Dialog.Attach(FMenuLanguage,
+    Dialog.Attach(FMenuLanguage, StorageFile,
       procedure(const APath: string)
       var
         Panel: TFilePanelPresenter;
@@ -2837,6 +2841,29 @@ begin
         begin
           Panel.ReturnToFiles;
           Panel.Navigate(APath);
+        end;
+      end,
+      procedure(const APluginName: string)
+      var
+        Panel: TFilePanelPresenter;
+        Ids: TArray<string>;
+        Id, PluginName, RemotePath, SafeDirectory: string;
+      begin
+        SafeDirectory := ExtractFileDrive(ParamStr(0));
+        if SafeDirectory = '' then
+          SafeDirectory := 'C:\';
+        SafeDirectory := IncludeTrailingPathDelimiter(SafeDirectory);
+        Ids := FHost.FilePanelIds;
+        for Id in Ids do
+        begin
+          Panel := FHost.FindFilePanel(Id);
+          if Assigned(Panel) and IsWFXPath(Panel.CurrentLocation.Path) and
+            ParseWFXPath(Panel.CurrentLocation.Path, PluginName, RemotePath) and
+            SameText(PluginName, APluginName) then
+          begin
+            Panel.ReturnToFiles;
+            Panel.Navigate(SafeDirectory);
+          end;
         end;
       end);
     Dialog.ShowModal;

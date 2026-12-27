@@ -53,6 +53,7 @@ uses
   FF2P.Presentation.Workspace,
   FF2P.Presentation.Skin,
   FF2P.Presentation.SplitRatio,
+  FF2P.Presentation.Drives,
   FF2P.Fmx.DriveBar,
   FF2P.Fmx.Files,
   FF2P.Presentation.FileDrag,
@@ -213,6 +214,28 @@ begin
         Result := Panel.CurrentLocation.Path
       else
         Result := '';
+    end,
+    function: TArray<TDriveItem>
+    var
+      Host: TPluginHost;
+      Plugin: TWFXPlugin;
+      Item: TDriveItem;
+    begin
+      Result := nil;
+      Host := GlobalPluginHost;
+      if Host = nil then
+        Exit;
+      for Plugin in Host.WFXPlugins do
+        if Plugin is TWinScpPlugin then
+        begin
+          Item := Default(TDriveItem);
+          Item.Path := 'wfx:' + Plugin.Name + '\';
+          Item.IconPath := '';
+          Item.IconStock := 9;
+          Item.Title := Plugin.RootName;
+          Item.IsNetwork := True;
+          Result := Result + [Item];
+        end;
     end));
   ToolbarRuns[tkProgram] := RunToolbarProgram;
   ToolbarRuns[tkWindows] := RunToolbarWindows;

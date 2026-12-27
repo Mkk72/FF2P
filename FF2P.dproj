@@ -51,6 +51,7 @@
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.PluginFiles.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.NetworkDrives.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.WinScp.pas"/>
+    <DCCReference Include="src\Platform\Windows\FF2P.Windows.NetworkConnections.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.NtfsPermissions.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.Pdfium.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.Djvu.pas"/>
@@ -147,6 +148,11 @@
       <FormType>fmx</FormType>
       <DesignClass>TForm</DesignClass>
     </DCCReference>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.NetworkDriveForm.pas">
+      <Form>NetworkDriveForm</Form>
+      <FormType>fmx</FormType>
+      <DesignClass>TForm</DesignClass>
+    </DCCReference>
     <DCCReference Include="src\Fmx\FF2P.Fmx.WinScpConnectionForm.pas">
       <Form>WinScpConnectionForm</Form>
       <FormType>fmx</FormType>
@@ -231,6 +237,7 @@
       <DesignClass>TFrame</DesignClass>
     </DCCReference>
     <DCCReference Include="src\Storage\FF2P.Storage.SettingsIni.pas"/>
+    <DCCReference Include="src\Storage\FF2P.Storage.NetworkConnectionsIni.pas"/>
     <DCCReference Include="src\Storage\FF2P.Storage.Profile.pas"/>
     <DCCReference Include="src\Storage\FF2P.Storage.MultiRenameTemplates.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.Language.pas"/>
@@ -254,6 +261,7 @@
       <DesignClass>TFrame</DesignClass>
     </DCCReference>
     <DCCReference Include="src\Presentation\FF2P.Presentation.Drives.pas"/>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.NetworkConnections.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.Actions.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.Toolbar.pas"/>
     <DCCReference Include="src\Storage\FF2P.Storage.ToolbarTcImport.pas"/>

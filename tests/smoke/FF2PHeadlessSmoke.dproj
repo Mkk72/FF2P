@@ -92,6 +92,8 @@
     <DCCReference Include="FF2P.Smoke.CopyCases.pas"/>
     <DCCReference Include="FF2P.Smoke.SelectionCases.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Drives.pas"/>
+    <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.NetworkConnections.pas"/>
+    <DCCReference Include="..\..\src\Storage\FF2P.Storage.NetworkConnectionsIni.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.TransferConflicts.pas"/>
     <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.Conflicts.pas"/>
     <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.FileCopy.pas"/>

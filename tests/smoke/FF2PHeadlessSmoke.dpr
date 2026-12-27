@@ -48,6 +48,8 @@ uses
   FF2P.Presentation.Workspace in '..\..\src\Presentation\FF2P.Presentation.Workspace.pas',
   FF2P.Presentation.Cancellation in '..\..\src\Presentation\FF2P.Presentation.Cancellation.pas',
   FF2P.Presentation.Drives in '..\..\src\Presentation\FF2P.Presentation.Drives.pas',
+  FF2P.Presentation.NetworkConnections in '..\..\src\Presentation\FF2P.Presentation.NetworkConnections.pas',
+  FF2P.Storage.NetworkConnectionsIni in '..\..\src\Storage\FF2P.Storage.NetworkConnectionsIni.pas',
   FF2P.Presentation.TransferConflicts in '..\..\src\Presentation\FF2P.Presentation.TransferConflicts.pas',
   FF2P.Presentation.JobManager in '..\..\src\Presentation\FF2P.Presentation.JobManager.pas',
   FF2P.Presentation.FileDrag in '..\..\src\Presentation\FF2P.Presentation.FileDrag.pas',

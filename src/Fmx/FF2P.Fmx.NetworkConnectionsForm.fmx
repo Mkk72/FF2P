@@ -2,72 +2,111 @@ object NetworkConnectionsForm: TNetworkConnectionsForm
   Left = 0
   Top = 0
   Caption = 'Network connections'
-  ClientWidth = 620
-  ClientHeight = 450
+  ClientWidth = 680
+  ClientHeight = 398
   Position = ScreenCenter
   FormFactor.Width = 320
   FormFactor.Height = 480
   FormFactor.Devices = [Desktop]
   DesignerMasterStyle = 0
   OnShow = FormShow
-  object ConnectionsList: TListBox
+  object ConnectionsGrid: TStringGrid
     Position.X = 12.000000000000000000
     Position.Y = 12.000000000000000000
-    Size.Width = 596.000000000000000000
-    Size.Height = 280.000000000000000000
+    Size.Width = 656.000000000000000000
+    Size.Height = 250.000000000000000000
     Size.PlatformDefault = False
+    ReadOnly = True
+    RowCount = 0
+    RowHeight = 22.000000000000000000
+    Options = [AlternatingRowBackground, ColumnResize, ColLines, RowSelect, AlwaysShowSelection, Header]
+    object TypeColumn: TStringColumn
+      Header = 'Type'
+      Width = 70.000000000000000000
+    end
+    object ConnectionColumn: TStringColumn
+      Header = 'Connection'
+      Width = 190.000000000000000000
+    end
+    object AddressColumn: TStringColumn
+      Header = 'Address'
+      Width = 276.000000000000000000
+    end
+    object StateColumn: TStringColumn
+      Header = 'State'
+      Width = 120.000000000000000000
+    end
   end
   object StatusLabel: TLabel
     Position.X = 12.000000000000000000
-    Position.Y = 300.000000000000000000
-    Size.Width = 596.000000000000000000
-    Size.Height = 36.000000000000000000
+    Position.Y = 270.000000000000000000
+    Size.Width = 656.000000000000000000
+    Size.Height = 34.000000000000000000
     Size.PlatformDefault = False
     TextSettings.WordWrap = True
   end
+  object CreateNetButton: TButton
+    Position.X = 12.000000000000000000
+    Position.Y = 312.000000000000000000
+    Size.Width = 190.000000000000000000
+    Size.Height = 32.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Create network drive'
+    OnClick = CreateNetClick
+  end
+  object CreateFtpButton: TButton
+    Position.X = 210.000000000000000000
+    Position.Y = 312.000000000000000000
+    Size.Width = 220.000000000000000000
+    Size.Height = 32.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Create FTP connection'
+    OnClick = CreateFtpClick
+  end
+  object DiskManagementButton: TButton
+    Position.X = 508.000000000000000000
+    Position.Y = 312.000000000000000000
+    Size.Width = 160.000000000000000000
+    Size.Height = 32.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Disk management'
+    OnClick = DiskManagementClick
+  end
   object ConnectButton: TButton
     Position.X = 12.000000000000000000
-    Position.Y = 350.000000000000000000
+    Position.Y = 354.000000000000000000
     Size.Width = 130.000000000000000000
     Size.Height = 32.000000000000000000
     Size.PlatformDefault = False
-    Text = 'Connect...'
+    Text = 'Connect'
     OnClick = ConnectClick
   end
   object DisconnectButton: TButton
-    Position.X = 154.000000000000000000
-    Position.Y = 350.000000000000000000
+    Position.X = 150.000000000000000000
+    Position.Y = 354.000000000000000000
     Size.Width = 130.000000000000000000
     Size.Height = 32.000000000000000000
     Size.PlatformDefault = False
     Text = 'Disconnect'
     OnClick = DisconnectClick
   end
-  object DiskManagementButton: TButton
-    Position.X = 296.000000000000000000
-    Position.Y = 350.000000000000000000
-    Size.Width = 150.000000000000000000
+  object DeleteButton: TButton
+    Position.X = 288.000000000000000000
+    Position.Y = 354.000000000000000000
+    Size.Width = 120.000000000000000000
     Size.Height = 32.000000000000000000
     Size.PlatformDefault = False
-    Text = 'Disk management'
-    OnClick = DiskManagementClick
+    Text = 'Delete'
+    OnClick = DeleteClick
   end
   object CancelButton: TButton
-    Position.X = 508.000000000000000000
-    Position.Y = 350.000000000000000000
+    Position.X = 568.000000000000000000
+    Position.Y = 354.000000000000000000
     Size.Width = 100.000000000000000000
     Size.Height = 32.000000000000000000
     Size.PlatformDefault = False
     Text = 'Close'
+    Cancel = True
     ModalResult = 2
-  end
-  object FtpButton: TButton
-    Position.X = 12.000000000000000000
-    Position.Y = 396.000000000000000000
-    Size.Width = 130.000000000000000000
-    Size.Height = 32.000000000000000000
-    Size.PlatformDefault = False
-    Text = 'FTP/SFTP...'
-    OnClick = FtpConnectClick
   end
 end

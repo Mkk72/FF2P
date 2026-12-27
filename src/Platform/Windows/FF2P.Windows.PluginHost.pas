@@ -159,6 +159,7 @@ type
     destructor Destroy; override;
     procedure Discover;
     procedure RegisterWFXPlugin(const APlugin: TWFXPlugin);
+    procedure UnregisterWFXPlugin(const AName: string);
     function WCXForFile(const AArchivePath: string): TWCXPlugin;
     function WLXForFile(const AFileName: string): TWLXPlugin;
     function WFXForName(const AName: string): TWFXPlugin;
@@ -1407,6 +1408,18 @@ procedure TPluginHost.RegisterWFXPlugin(const APlugin: TWFXPlugin);
 begin
   if Assigned(APlugin) then
     FWFXPlugins.Add(APlugin);
+end;
+
+procedure TPluginHost.UnregisterWFXPlugin(const AName: string);
+var
+  Index: Integer;
+begin
+  for Index := 0 to FWFXPlugins.Count - 1 do
+    if SameText(FWFXPlugins[Index].Name, AName) then
+    begin
+      FWFXPlugins.Delete(Index);
+      Exit;
+    end;
 end;
 
 function TPluginHost.WCXForFile(const AArchivePath: string): TWCXPlugin;

@@ -19,6 +19,7 @@ type
   end;
 
   TDrivePathProvider = reference to function(const AFrameId: string): string;
+  TDriveItemProvider = reference to function: TArray<TDriveItem>;
 
   IDriveBarView = interface
     procedure ShowDrives(const AItems: TArray<TDriveItem>);
@@ -34,11 +35,14 @@ type
     FFrameId: string;
     FItems: TArray<TDriveItem>;
     FPathProvider: TDrivePathProvider;
+    FAdditionalDrives: TDriveItemProvider;
     FSelectedPath: string;
+    function BuildItems(out AItems: TArray<TDriveItem>; out AError: string): Boolean;
   public
     constructor Create(const AFrameId: string; const AView: IDriveBarView;
       const AReader: IVolumeReader; const AOpenLocation: TSkinOpenLocation;
-      const APathProvider: TDrivePathProvider = nil);
+      const APathProvider: TDrivePathProvider = nil;
+      const AAdditionalDrives: TDriveItemProvider = nil);
     destructor Destroy; override;
     procedure Refresh;
     procedure RefreshIfChanged;
@@ -80,7 +84,7 @@ end;
 
 constructor TDriveBarPresenter.Create(const AFrameId: string; const AView: IDriveBarView;
   const AReader: IVolumeReader; const AOpenLocation: TSkinOpenLocation;
-  const APathProvider: TDrivePathProvider);
+  const APathProvider: TDrivePathProvider; const AAdditionalDrives: TDriveItemProvider);
 begin
   inherited Create;
   FFrameId := AFrameId;
@@ -88,6 +92,7 @@ begin
   FReader := AReader;
   FOpenLocation := AOpenLocation;
   FPathProvider := APathProvider;
+  FAdditionalDrives := AAdditionalDrives;
   SetLength(DriveBars, Length(DriveBars) + 1);
   DriveBars[High(DriveBars)] := Self;
 end;
@@ -158,33 +163,57 @@ begin
   Result.IsNetwork := True;
 end;
 
-procedure TDriveBarPresenter.Refresh;
+function TDriveBarPresenter.BuildItems(out AItems: TArray<TDriveItem>;
+  out AError: string): Boolean;
 var
   Volumes: TArray<TVolumeInfo>;
-  Items: TArray<TDriveItem>;
   Outcome: TOperationOutcome;
   Index: Integer;
+  Extra: TArray<TDriveItem>;
+  Item: TDriveItem;
 begin
+  AItems := nil;
+  AError := '';
   Outcome := FReader.ListVolumes(Volumes);
   if Outcome.Status <> osSucceeded then
   begin
-    FView.ShowDriveStatus(Outcome.MessageText);
-    Exit;
+    AError := Outcome.MessageText;
+    Exit(False);
   end;
-  SetLength(Items, Length(Volumes) + 1);
+  SetLength(AItems, Length(Volumes));
   for Index := 0 to High(Volumes) do
   begin
-    Items[Index].Path := Volumes[Index].Root.Path;
-    Items[Index].IconPath := '';
-    Items[Index].IconStock := 0;
-    Items[Index].Title := DriveTitle(Volumes[Index].Root.Path, Volumes[Index].IsNetwork);
-    Items[Index].IsNetwork := Volumes[Index].IsNetwork;
+    AItems[Index].Path := Volumes[Index].Root.Path;
+    AItems[Index].IconPath := '';
+    AItems[Index].IconStock := 0;
+    AItems[Index].Title := DriveTitle(Volumes[Index].Root.Path, Volumes[Index].IsNetwork);
+    AItems[Index].IsNetwork := Volumes[Index].IsNetwork;
     if Volumes[Index].Removable then
-      Items[Index].IconStock := 7
+      AItems[Index].IconStock := 7
     else
-      Items[Index].IconStock := 0;
+      AItems[Index].IconStock := 0;
   end;
-  Items[High(Items)] := NetworkDriveItem;
+  if Assigned(FAdditionalDrives) then
+  begin
+    Extra := FAdditionalDrives();
+    for Item in Extra do
+      if Item.Path <> '' then
+        AItems := AItems + [Item];
+  end;
+  AItems := AItems + [NetworkDriveItem];
+  Result := True;
+end;
+
+procedure TDriveBarPresenter.Refresh;
+var
+  Items: TArray<TDriveItem>;
+  ErrorText: string;
+begin
+  if not BuildItems(Items, ErrorText) then
+  begin
+    FView.ShowDriveStatus(ErrorText);
+    Exit;
+  end;
   FItems := Items;
   FView.ShowDrives(FItems);
   RefreshSelection;
@@ -201,22 +230,22 @@ end;
 
 procedure TDriveBarPresenter.RefreshIfChanged;
 var
-  Volumes: TArray<TVolumeInfo>;
-  Outcome: TOperationOutcome;
+  Items: TArray<TDriveItem>;
+  ErrorText: string;
   Index: Integer;
   Same: Boolean;
 begin
-  Outcome := FReader.ListVolumes(Volumes);
-  if Outcome.Status <> osSucceeded then
+  if not BuildItems(Items, ErrorText) then
   begin
     RefreshSelection;
     Exit;
   end;
-  Same := Length(FItems) = Length(Volumes) + 1;
+  Same := Length(FItems) = Length(Items);
   if Same then
-    for Index := 0 to High(Volumes) do
-      if not SameText(FItems[Index].Path, Volumes[Index].Root.Path) or
-        (FItems[Index].IsNetwork <> Volumes[Index].IsNetwork) then
+    for Index := 0 to High(Items) do
+      if not SameText(FItems[Index].Path, Items[Index].Path) or
+        (FItems[Index].IsNetwork <> Items[Index].IsNetwork) or
+        not SameText(FItems[Index].Title, Items[Index].Title) then
       begin
         Same := False;
         Break;
@@ -226,7 +255,10 @@ begin
     RefreshSelection;
     Exit;
   end;
-  Refresh;
+  FItems := Items;
+  FView.ShowDrives(FItems);
+  RefreshSelection;
+  FView.ShowDriveStatus('');
 end;
 
 procedure TDriveBarPresenter.OpenDrive(AIndex: Integer);

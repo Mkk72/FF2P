@@ -23,6 +23,7 @@ type
     constructor Create(const AName, AProtocol, AHostName: string;
       APort: Integer; const AUserName, APassword: string);
     function Load: Boolean; override;
+    function Test(out AMessage: string): Boolean;
     function RootName: string; override;
     function List(const ARemotePath: string;
       out AEntries: TArray<TFileEntry>): TOperationOutcome; override;
@@ -265,6 +266,35 @@ function TWinScpPlugin.Load: Boolean;
 begin
   Loaded := True;
   Result := True;
+end;
+
+function TWinScpPlugin.Test(out AMessage: string): Boolean;
+var
+  Script, Output, Xml: string;
+begin
+  Result := False;
+  AMessage := '';
+  if Executable = '' then
+  begin
+    AMessage := 'WinSCP command-line tool is not installed';
+    Exit;
+  end;
+  Script := 'option batch abort' + sLineBreak + 'option confirm off' +
+    sLineBreak + OpenCommand + sLineBreak + 'pwd' + sLineBreak + 'exit' +
+    sLineBreak;
+  if RunScript(Script, False, Output, Xml) then
+  begin
+    Result := True;
+    AMessage := 'WinSCP: connection established';
+  end
+  else
+  begin
+    AMessage := Trim(Output);
+    if AMessage = '' then
+      AMessage := 'WinSCP connection test failed';
+  end;
+  if (FPassword <> '') and (Pos(FPassword, AMessage) > 0) then
+    AMessage := AMessage.Replace(FPassword, '***');
 end;
 
 function TWinScpPlugin.RootName: string;

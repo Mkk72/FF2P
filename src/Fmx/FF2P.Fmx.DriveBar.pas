@@ -74,10 +74,12 @@ type
     FOpenLocation: TSkinOpenLocation;
     FLanguage: IUiLanguage;
     FPathProvider: TDrivePathProvider;
+    FAdditionalDrives: TDriveItemProvider;
   public
     constructor Create(const AReader: IVolumeReader; const AOpenLocation: TSkinOpenLocation;
       APaddingTop, APaddingBottom: Integer; const ALanguage: IUiLanguage;
-      const APathProvider: TDrivePathProvider = nil);
+      const APathProvider: TDrivePathProvider = nil;
+      const AAdditionalDrives: TDriveItemProvider = nil);
     function MakeFrame(const ASpec: TFrameSpec): TFrameInstance;
   end;
 
@@ -348,7 +350,8 @@ end;
 
 constructor TDriveBarFactory.Create(const AReader: IVolumeReader; const AOpenLocation: TSkinOpenLocation;
       APaddingTop, APaddingBottom: Integer; const ALanguage: IUiLanguage;
-      const APathProvider: TDrivePathProvider);
+      const APathProvider: TDrivePathProvider;
+      const AAdditionalDrives: TDriveItemProvider);
 begin
   inherited Create;
   FReader := AReader;
@@ -357,6 +360,7 @@ begin
   FOpenLocation := AOpenLocation;
   FLanguage := ALanguage;
   FPathProvider := APathProvider;
+  FAdditionalDrives := AAdditionalDrives;
 end;
 
 function TDriveBarFactory.MakeFrame(const ASpec: TFrameSpec): TFrameInstance;
@@ -369,7 +373,7 @@ begin
     View.ApplyLanguage(FLanguage);
     View.TagString := ASpec.Id;
     View.Attach(TDriveBarPresenter.Create(ASpec.Id, View, FReader, FOpenLocation,
-      FPathProvider),
+      FPathProvider, FAdditionalDrives),
       FPaddingTop, FPaddingBottom);
     ApplyFontToControlTree(View, GetCurrentUiFonts.Drives);
     Result.View := View;

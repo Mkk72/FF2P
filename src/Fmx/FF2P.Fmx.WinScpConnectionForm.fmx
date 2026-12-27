@@ -1,63 +1,63 @@
 object WinScpConnectionForm: TWinScpConnectionForm
   Left = 0
   Top = 0
-  Caption = 'Connect FTP/FTPS/SFTP'
-  ClientWidth = 540
-  ClientHeight = 370
+  Caption = 'FTP/SFTP connection'
+  ClientWidth = 560
+  ClientHeight = 300
   Position = ScreenCenter
   FormFactor.Width = 320
   FormFactor.Height = 480
   FormFactor.Devices = [Desktop]
   DesignerMasterStyle = 0
-  object SavedCombo: TComboBox
+  object NameLabel: TLabel
     Position.X = 12.000000000000000000
-    Position.Y = 18.000000000000000000
-    Size.Width = 330.000000000000000000
+    Position.Y = 12.000000000000000000
+    Size.Width = 536.000000000000000000
+    Size.Height = 18.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Connection name:'
+  end
+  object NameEdit: TEdit
+    Position.X = 12.000000000000000000
+    Position.Y = 32.000000000000000000
+    Size.Width = 536.000000000000000000
     Size.Height = 28.000000000000000000
     Size.PlatformDefault = False
-    OnChange = SavedChanged
-  end
-  object RememberCheck: TCheckBox
-    Position.X = 354.000000000000000000
-    Position.Y = 20.000000000000000000
-    Size.Width = 180.000000000000000000
-    Size.Height = 24.000000000000000000
-    Size.PlatformDefault = False
-    Text = 'Remember this session'
+    TextPrompt = 'Connection name'
   end
   object ProtocolCombo: TComboBox
     Position.X = 12.000000000000000000
-    Position.Y = 62.000000000000000000
-    Size.Width = 140.000000000000000000
+    Position.Y = 74.000000000000000000
+    Size.Width = 120.000000000000000000
     Size.Height = 28.000000000000000000
     Size.PlatformDefault = False
     OnChange = ProtocolChanged
   end
   object HostEdit: TEdit
-    Position.X = 164.000000000000000000
-    Position.Y = 62.000000000000000000
-    Size.Width = 260.000000000000000000
+    Position.X = 140.000000000000000000
+    Position.Y = 74.000000000000000000
+    Size.Width = 290.000000000000000000
     Size.Height = 28.000000000000000000
     Size.PlatformDefault = False
   end
   object PortEdit: TEdit
-    Position.X = 436.000000000000000000
-    Position.Y = 62.000000000000000000
-    Size.Width = 88.000000000000000000
+    Position.X = 438.000000000000000000
+    Position.Y = 74.000000000000000000
+    Size.Width = 110.000000000000000000
     Size.Height = 28.000000000000000000
     Size.PlatformDefault = False
   end
   object UserNameEdit: TEdit
     Position.X = 12.000000000000000000
-    Position.Y = 106.000000000000000000
+    Position.Y = 112.000000000000000000
     Size.Width = 250.000000000000000000
     Size.Height = 28.000000000000000000
     Size.PlatformDefault = False
   end
   object PasswordEdit: TEdit
-    Position.X = 274.000000000000000000
-    Position.Y = 106.000000000000000000
-    Size.Width = 250.000000000000000000
+    Position.X = 270.000000000000000000
+    Position.Y = 112.000000000000000000
+    Size.Width = 278.000000000000000000
     Size.Height = 28.000000000000000000
     Size.PlatformDefault = False
     Password = True
@@ -65,36 +65,54 @@ object WinScpConnectionForm: TWinScpConnectionForm
   object RemotePathEdit: TEdit
     Position.X = 12.000000000000000000
     Position.Y = 150.000000000000000000
-    Size.Width = 512.000000000000000000
+    Size.Width = 536.000000000000000000
     Size.Height = 28.000000000000000000
     Size.PlatformDefault = False
   end
   object StatusLabel: TLabel
     Position.X = 12.000000000000000000
-    Position.Y = 192.000000000000000000
-    Size.Width = 512.000000000000000000
-    Size.Height = 50.000000000000000000
+    Position.Y = 188.000000000000000000
+    Size.Width = 536.000000000000000000
+    Size.Height = 52.000000000000000000
     Size.PlatformDefault = False
     TextSettings.WordWrap = True
   end
-  object ConnectButton: TButton
+  object TestButton: TButton
     Position.X = 12.000000000000000000
-    Position.Y = 286.000000000000000000
-    Size.Width = 120.000000000000000000
+    Position.Y = 256.000000000000000000
+    Size.Width = 100.000000000000000000
     Size.Height = 32.000000000000000000
     Size.PlatformDefault = False
-    Text = 'Connect'
-    ModalResult = 1
-    OnClick = ConnectClick
-    Default = True
+    Text = 'Test'
+    OnClick = TestClick
   end
-  object CancelButton: TButton
-    Position.X = 144.000000000000000000
-    Position.Y = 286.000000000000000000
+  object PuTTYButton: TButton
+    Position.X = 120.000000000000000000
+    Position.Y = 256.000000000000000000
+    Size.Width = 100.000000000000000000
+    Size.Height = 32.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'PuTTY'
+    OnClick = PuttyClick
+  end
+  object SaveButton: TButton
+    Position.X = 438.000000000000000000
+    Position.Y = 256.000000000000000000
     Size.Width = 110.000000000000000000
     Size.Height = 32.000000000000000000
     Size.PlatformDefault = False
+    Text = 'Save'
+    Default = True
+    OnClick = SaveClick
+  end
+  object CancelButton: TButton
+    Position.X = 330.000000000000000000
+    Position.Y = 256.000000000000000000
+    Size.Width = 100.000000000000000000
+    Size.Height = 32.000000000000000000
+    Size.PlatformDefault = False
     Text = 'Cancel'
+    Cancel = True
     ModalResult = 2
   end
 end

@@ -1,0 +1,103 @@
+object NetworkDriveForm: TNetworkDriveForm
+  Left = 0
+  Top = 0
+  Caption = 'New network drive'
+  ClientWidth = 560
+  ClientHeight = 230
+  Position = ScreenCenter
+  FormFactor.Width = 320
+  FormFactor.Height = 480
+  FormFactor.Devices = [Desktop]
+  DesignerMasterStyle = 0
+  object DriveLabel: TLabel
+    Position.X = 12.000000000000000000
+    Position.Y = 12.000000000000000000
+    Size.Width = 100.000000000000000000
+    Size.Height = 18.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Drive:'
+  end
+  object PathLabel: TLabel
+    Position.X = 120.000000000000000000
+    Position.Y = 12.000000000000000000
+    Size.Width = 428.000000000000000000
+    Size.Height = 18.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Network path:'
+  end
+  object DriveCombo: TComboEdit
+    Position.X = 12.000000000000000000
+    Position.Y = 32.000000000000000000
+    Size.Width = 100.000000000000000000
+    Size.Height = 28.000000000000000000
+    Size.PlatformDefault = False
+    DropDownKind = Custom
+  end
+  object PathEdit: TEdit
+    Position.X = 120.000000000000000000
+    Position.Y = 32.000000000000000000
+    Size.Width = 428.000000000000000000
+    Size.Height = 28.000000000000000000
+    Size.PlatformDefault = False
+    TextPrompt = '\\server\share'
+  end
+  object UserLabel: TLabel
+    Position.X = 12.000000000000000000
+    Position.Y = 74.000000000000000000
+    Size.Width = 250.000000000000000000
+    Size.Height = 18.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'User (optional):'
+  end
+  object PasswordLabel: TLabel
+    Position.X = 270.000000000000000000
+    Position.Y = 74.000000000000000000
+    Size.Width = 278.000000000000000000
+    Size.Height = 18.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Password:'
+  end
+  object UserEdit: TEdit
+    Position.X = 12.000000000000000000
+    Position.Y = 94.000000000000000000
+    Size.Width = 250.000000000000000000
+    Size.Height = 28.000000000000000000
+    Size.PlatformDefault = False
+  end
+  object PasswordEdit: TEdit
+    Position.X = 270.000000000000000000
+    Position.Y = 94.000000000000000000
+    Size.Width = 278.000000000000000000
+    Size.Height = 28.000000000000000000
+    Size.PlatformDefault = False
+    Password = True
+  end
+  object StatusLabel: TLabel
+    Position.X = 12.000000000000000000
+    Position.Y = 132.000000000000000000
+    Size.Width = 536.000000000000000000
+    Size.Height = 44.000000000000000000
+    Size.PlatformDefault = False
+    TextSettings.WordWrap = True
+  end
+  object CreateButton: TButton
+    Position.X = 340.000000000000000000
+    Position.Y = 186.000000000000000000
+    Size.Width = 100.000000000000000000
+    Size.Height = 32.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Create'
+    Default = True
+    OnClick = CreateClick
+  end
+  object CancelButton: TButton
+    Position.X = 448.000000000000000000
+    Position.Y = 186.000000000000000000
+    Size.Width = 100.000000000000000000
+    Size.Height = 32.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Cancel'
+    Cancel = True
+    ModalResult = 2
+  end
+end

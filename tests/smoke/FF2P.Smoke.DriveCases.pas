@@ -8,7 +8,13 @@ implementation
 
 uses
   System.SysUtils,
-  FF2P.Presentation.Drives;
+  System.IOUtils,
+  FF2P.Core.FilePorts,
+  FF2P.Core.Operations,
+  FF2P.Presentation.Drives,
+  FF2P.Presentation.NetworkConnections,
+  FF2P.Storage.NetworkConnectionsIni,
+  FF2P.Smoke.Temp;
 
 procedure Check(const ACondition: Boolean; const AMessage: string);
 begin
@@ -37,9 +43,378 @@ begin
   Writeln('Drive Label Tests Found: 7; Passed: 7');
 end;
 
+type
+  TMappedDriveFixture = class(TInterfacedObject, IMappedDrivePort)
+  public
+    Mapped: TArray<TConnectionRecord>;
+    UsedLetters: string;
+    ConnectCalls, DisconnectCalls: Integer;
+    FailConnect, FailDisconnect: Boolean;
+    function List: TArray<TConnectionRecord>;
+    function UsedDriveLetters: string;
+    function Connect(const ARecord: TConnectionRecord): TOperationOutcome;
+    function Disconnect(const ARecord: TConnectionRecord): TOperationOutcome;
+  end;
+
+  TRemoteConnectionFixture = class(TInterfacedObject, IRemoteConnectionPort)
+  public
+    Plugins: TArray<string>;
+    ConnectCalls, DisconnectCalls: Integer;
+    FailConnect: Boolean;
+    function IsConnected(const APluginName: string): Boolean;
+    function Connect(const ARecord: TConnectionRecord;
+      out APluginName: string): TOperationOutcome;
+    procedure Disconnect(const APluginName: string);
+  end;
+
+  TDriveVolumeFixture = class(TInterfacedObject, IVolumeReader)
+  public
+    Volumes: TArray<TVolumeInfo>;
+    function ListVolumes(out AVolumes: TArray<TVolumeInfo>): TOperationOutcome;
+  end;
+
+  TDriveBarViewFixture = class(TInterfacedObject, IDriveBarView)
+  public
+    Items: TArray<TDriveItem>;
+    Shown: Integer;
+    SelectedPath, Status: string;
+    procedure ShowDrives(const AItems: TArray<TDriveItem>);
+    procedure ShowSelectedDrive(const APath: string);
+    procedure ShowDriveStatus(const AMessage: string);
+  end;
+
+function TDriveVolumeFixture.ListVolumes(
+  out AVolumes: TArray<TVolumeInfo>): TOperationOutcome;
+begin
+  AVolumes := Volumes;
+  Result := TOperationOutcome.Create(osSucceeded);
+end;
+
+procedure TDriveBarViewFixture.ShowDrives(const AItems: TArray<TDriveItem>);
+begin
+  Items := AItems;
+  Inc(Shown);
+end;
+
+procedure TDriveBarViewFixture.ShowSelectedDrive(const APath: string);
+begin
+  SelectedPath := APath;
+end;
+
+procedure TDriveBarViewFixture.ShowDriveStatus(const AMessage: string);
+begin
+  Status := AMessage;
+end;
+
+function TMappedDriveFixture.List: TArray<TConnectionRecord>;
+begin
+  Result := Mapped;
+end;
+
+function TMappedDriveFixture.UsedDriveLetters: string;
+begin
+  Result := UsedLetters;
+end;
+
+function TMappedDriveFixture.Connect(
+  const ARecord: TConnectionRecord): TOperationOutcome;
+begin
+  Inc(ConnectCalls);
+  if FailConnect then
+    Exit(TOperationOutcome.Create(osFailed, 'Network path not found'));
+  Mapped := Mapped + [ARecord];
+  Result := TOperationOutcome.Create(osSucceeded);
+end;
+
+function TMappedDriveFixture.Disconnect(
+  const ARecord: TConnectionRecord): TOperationOutcome;
+var
+  Index, Target: Integer;
+begin
+  Inc(DisconnectCalls);
+  if FailDisconnect then
+    Exit(TOperationOutcome.Create(osFailed, 'Disconnect failed'));
+  Target := -1;
+  for Index := 0 to High(Mapped) do
+    if SameText(Mapped[Index].LocalName, ARecord.LocalName) then
+    begin
+      Target := Index;
+      Break;
+    end;
+  if Target >= 0 then
+  begin
+    for Index := Target to High(Mapped) - 1 do
+      Mapped[Index] := Mapped[Index + 1];
+    SetLength(Mapped, Length(Mapped) - 1);
+  end;
+  Result := TOperationOutcome.Create(osSucceeded);
+end;
+
+function TRemoteConnectionFixture.IsConnected(const APluginName: string): Boolean;
+var
+  Index: Integer;
+begin
+  for Index := 0 to High(Plugins) do
+    if SameText(Plugins[Index], APluginName) then
+      Exit(True);
+  Result := False;
+end;
+
+function TRemoteConnectionFixture.Connect(const ARecord: TConnectionRecord;
+  out APluginName: string): TOperationOutcome;
+begin
+  Inc(ConnectCalls);
+  APluginName := '';
+  if FailConnect then
+    Exit(TOperationOutcome.Create(osFailed, 'FTP connection refused'));
+  APluginName := ARecord.Name;
+  Plugins := Plugins + [APluginName];
+  Result := TOperationOutcome.Create(osSucceeded);
+end;
+
+procedure TRemoteConnectionFixture.Disconnect(const APluginName: string);
+var
+  Index, Target: Integer;
+begin
+  Inc(DisconnectCalls);
+  Target := -1;
+  for Index := 0 to High(Plugins) do
+    if SameText(Plugins[Index], APluginName) then
+    begin
+      Target := Index;
+      Break;
+    end;
+  if Target >= 0 then
+  begin
+    for Index := Target to High(Plugins) - 1 do
+      Plugins[Index] := Plugins[Index + 1];
+    SetLength(Plugins, Length(Plugins) - 1);
+  end;
+end;
+
+procedure CheckNetworkConnections;
+var
+  Root, FileName: string;
+  Storage: TNetworkConnectionsIni;
+  Mapped: TMappedDriveFixture;
+  Remote: TRemoteConnectionFixture;
+  Model: TNetworkConnectionsModel;
+  Rows: TArray<TConnectionRow>;
+  Rec: TConnectionRecord;
+  ErrorText: string;
+  Index: Integer;
+  Text: string;
+  HasG, HasH: Boolean;
+begin
+  Root := CreateSmokeRoot('NetworkConnections');
+  try
+    FileName := TPath.Combine(Root, 'connections.ini');
+    Mapped := TMappedDriveFixture.Create;
+    Mapped.UsedLetters := 'CDEFH';
+    Rec := Default(TConnectionRecord);
+    Rec.Id := 'net:H:';
+    Rec.Kind := nckNet;
+    Rec.Name := 'H:';
+    Rec.LocalName := 'H:';
+    Rec.RemoteName := '\\192.168.50.117\HGST';
+    Mapped.Mapped := [Rec];
+    Remote := TRemoteConnectionFixture.Create;
+    Storage := TNetworkConnectionsIni.Create(FileName);
+    Model := TNetworkConnectionsModel.Create(Storage, Mapped, Remote);
+    try
+      Model.Reload;
+      Rows := Model.Rows;
+      Check((Length(Rows) = 1) and (Rows[0].Rec.Kind = nckNet) and
+        Rows[0].Connected and (ConnectionTypeText(Rows[0].Rec) = 'Net') and
+        (ConnectionTitle(Rows[0].Rec) = 'H:') and
+        (ConnectionAddressText(Rows[0].Rec) = '\\192.168.50.117\HGST') and
+        (ConnectionStateText(Rows[0].Rec, True, nil) = 'Connected'),
+        'an existing mapped drive is imported into the Net row and reported as connected');
+      Check(not Model.AddNetwork('1:', '\\srv\share', '', '', ErrorText) and
+        (ErrorText <> '') and not Model.AddNetwork('G:', '', '', '', ErrorText) and
+        (ErrorText <> ''),
+        'a network drive requires a valid letter and a remote path');
+      Check(Model.AddNetwork('g', '\\srv\share', 'user', 'pw', ErrorText) and
+        (ErrorText = '') and (Model.RowCount = 2) and
+        not Model.AddNetwork('G:', '\\other\share', '', '', ErrorText) and
+        (Pos('G:', ErrorText) > 0),
+        'a network drive record is added with a normalized letter and duplicates are rejected');
+      Rows := Model.Rows;
+      Check((Rows[1].Rec.LocalName = 'G:') and
+        (Rows[1].Rec.RemoteName = '\\srv\share') and not Rows[1].Connected,
+        'a newly created network drive stays disconnected until Connect is pressed');
+      HasG := False;
+      HasH := False;
+      for Index := 0 to High(Model.FreeDriveLetters) do
+      begin
+        if Model.FreeDriveLetters[Index] = 'G:' then
+          HasG := True;
+        if Model.FreeDriveLetters[Index] = 'H:' then
+          HasH := True;
+      end;
+      Check(not HasG and not HasH and (Length(Model.FreeDriveLetters) > 0),
+        'free drive letters exclude used letters and both mapped and saved network drives');
+      Rec := Default(TConnectionRecord);
+      Rec.Kind := nckFtp;
+      Rec.Name := 'No host';
+      Check(not Model.AddFtp(Rec, ErrorText) and (ErrorText <> ''),
+        'an FTP record requires a host');
+      Rec := Default(TConnectionRecord);
+      Rec.Kind := nckFtp;
+      Rec.Name := 'Office SFTP';
+      Rec.RemoteName := 'files.local';
+      Rec.Protocol := 'sftp';
+      Rec.UserName := 'anna';
+      Rec.Password := 's3cret';
+      Rec.RemotePath := '/pub';
+      Check(Model.AddFtp(Rec, ErrorText) and (Model.RowCount = 3) and
+        not Model.AddFtp(Rec, ErrorText) and (Pos('Office SFTP', ErrorText) > 0),
+        'an FTP record is added and duplicate connection names are rejected');
+      Rows := Model.Rows;
+      Check((Rows[2].Rec.Kind = nckFtp) and (Rows[2].Rec.Port = 22) and
+        (ConnectionTypeText(Rows[2].Rec) = 'FTP') and
+        (ConnectionTitle(Rows[2].Rec) = 'Office SFTP') and
+        (ConnectionAddressText(Rows[2].Rec) = 'SFTP://anna@files.local:22 /pub') and
+        not Rows[2].Connected,
+        'an FTP row shows its name, protocol address and disconnected state');
+      Text := TFile.ReadAllText(FileName, TEncoding.UTF8);
+      Check((Pos('Office SFTP', Text) > 0) and (Pos('s3cret', Text) = 0),
+        'the saved connections file keeps the FTP record but does not expose the password');
+      Rec := Default(TConnectionRecord);
+      Rec.Kind := nckFtp;
+      Rec.RemoteName := 'ftp.local';
+      Rec.Protocol := 'FTP';
+      Check(Model.AddFtp(Rec, ErrorText) and (Model.RowCount = 4) and
+        (Model.Rows[3].Rec.Name = 'FTP ftp.local') and
+        (Model.Rows[3].Rec.Port = 21),
+        'a blank FTP name falls back to protocol and host and FTP defaults to port 21');
+      Check(Model.Connect(1, ErrorText) and (Mapped.ConnectCalls = 1) and
+        (Pos('G:', ErrorText) > 0),
+        'Connect maps the selected network drive from its saved information');
+      Rows := Model.Rows;
+      Check(Rows[1].Connected and Model.Connect(1, ErrorText) and
+        (Mapped.ConnectCalls = 1) and (Pos('Already connected', ErrorText) > 0),
+        'connecting an already connected network drive does not map it twice');
+      Check(Model.Disconnect(1, ErrorText) and (Mapped.DisconnectCalls = 1) and
+        (Model.RowCount = 4) and not Model.Rows[1].Connected,
+        'Disconnect unmaps the drive but keeps its record in the table');
+      Check(Model.Connect(2, ErrorText) and Remote.IsConnected('Office SFTP') and
+        (Model.Rows[2].Connected) and
+        (Model.OpenPath(2) = 'wfx:Office SFTP\pub'),
+        'Connect registers the FTP connection from its row and exposes its drive path');
+      Model.Reload;
+      Rows := Model.Rows;
+      Check(Rows[2].Connected and (Rows[2].Rec.Password = 's3cret') and
+        (Rows[2].Rec.LocalName = 'Office SFTP'),
+        'reloading keeps FTP connected state, plugin name and protected password');
+      Check(Model.Disconnect(2, ErrorText) and (Remote.DisconnectCalls = 1) and
+        (Model.RowCount = 4) and not Model.Rows[2].Connected and
+        not Remote.IsConnected('Office SFTP'),
+        'Disconnect removes the FTP plugin from the drive list but keeps its record');
+      Check(Model.Connect(2, ErrorText) and Model.Delete(2, ErrorText) and
+        (Remote.DisconnectCalls = 2) and (Model.RowCount = 3) and
+        not Remote.IsConnected('Office SFTP'),
+        'Delete unmounts a connected FTP record and removes it from the table');
+      Remote.FailConnect := True;
+      Check(not Model.Connect(2, ErrorText) and
+        (ErrorText = 'FTP connection refused') and (Model.RowCount = 3) and
+        not Model.Rows[2].Connected,
+        'a failed FTP connect reports the error and keeps the record disconnected');
+      Remote.FailConnect := False;
+      Model.Connect(1, ErrorText);
+      Mapped.FailDisconnect := True;
+      Check(not Model.Delete(1, ErrorText) and
+        (ErrorText = 'Disconnect failed') and (Model.RowCount = 3),
+        'Delete keeps a network drive record when unmounting fails');
+      Mapped.FailDisconnect := False;
+      Check(Model.Delete(1, ErrorText) and (Model.RowCount = 2),
+        'Delete unmounts and removes a connected network drive record');
+    finally
+      Model.Free;
+    end;
+    Storage := TNetworkConnectionsIni.Create(FileName);
+    Model := TNetworkConnectionsModel.Create(Storage, TMappedDriveFixture.Create,
+      TRemoteConnectionFixture.Create);
+    try
+      Model.Reload;
+      Rows := Model.Rows;
+      Check((Length(Rows) = 2) and (Rows[0].Rec.Kind = nckNet) and
+        (Rows[0].Rec.RemoteName = '\\192.168.50.117\HGST') and
+        not Rows[0].Connected and (Rows[1].Rec.Kind = nckFtp) and
+        (Rows[1].Rec.RemoteName = 'ftp.local'),
+        'records survive a fresh model instance and disconnected drives stay in the table');
+    finally
+      Model.Free;
+    end;
+    Writeln('Network Connections Tests Found: 21; Passed: 21');
+  finally
+    RemoveSmokeRoot(Root);
+  end;
+end;
+
+procedure CheckDriveBarAdditionalItems;
+var
+  Reader: TDriveVolumeFixture;
+  View: TDriveBarViewFixture;
+  Presenter: TDriveBarPresenter;
+  Extra: TArray<TDriveItem>;
+  Item: TDriveItem;
+  OpenedAddress: string;
+  Volume: TVolumeInfo;
+begin
+  Reader := TDriveVolumeFixture.Create;
+  Volume := Default(TVolumeInfo);
+  Volume.Root := Default(TFileLocation);
+  Volume.Root.Path := 'C:\';
+  Volume.IsNetwork := False;
+  Reader.Volumes := [Volume];
+  View := TDriveBarViewFixture.Create;
+  Extra := nil;
+  Item := Default(TDriveItem);
+  Item.Path := 'wfx:Office SFTP\';
+  Item.Title := 'Office SFTP';
+  Item.IsNetwork := True;
+  Item.IconStock := 9;
+  Extra := [Item];
+  Presenter := TDriveBarPresenter.Create('drives.test', View, Reader,
+    function(const AFrameId, AAddress: string): Boolean
+    begin
+      OpenedAddress := AAddress;
+      Result := True;
+    end, nil,
+    function: TArray<TDriveItem>
+    begin
+      Result := Extra;
+    end);
+  try
+    Presenter.Refresh;
+    Check((Length(View.Items) = 3) and (View.Items[0].Path = 'C:\') and
+      (View.Items[1].Path = 'wfx:Office SFTP\') and
+      (View.Items[1].Title = 'Office SFTP') and View.Items[1].IsNetwork and
+      (View.Items[2].Path = '\\') and (View.Shown = 1),
+      'the drive bar shows connected FTP/WFX items between local drives and the network root');
+    Presenter.OpenDrive(1);
+    Check(OpenedAddress = 'wfx:Office SFTP\',
+      'clicking the FTP drive opens its WFX root in the bound panel');
+    Extra := nil;
+    Presenter.RefreshIfChanged;
+    Check((Length(View.Items) = 2) and (View.Items[0].Path = 'C:\') and
+      (View.Items[1].Path = '\\') and (View.Shown = 2),
+      'disconnecting an FTP connection removes its button from the drive bar');
+    Presenter.RefreshIfChanged;
+    Check(View.Shown = 2,
+      'an unchanged drive list does not repaint the drive bar');
+    Writeln('Drive Bar WFX Items Tests Found: 3; Passed: 3');
+  finally
+    Presenter.Free;
+  end;
+end;
+
 procedure RunDriveSmoke;
 begin
   CheckDriveLabels;
+  CheckDriveBarAdditionalItems;
+  CheckNetworkConnections;
 end;
 
 end.

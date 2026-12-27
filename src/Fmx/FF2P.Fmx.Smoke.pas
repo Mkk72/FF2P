@@ -20,6 +20,9 @@ uses
   FF2P.Fmx.Files,
   FF2P.Fmx.PathHistoryList,
   FF2P.Fmx.FileOperationDialog,
+  FF2P.Fmx.NetworkConnectionsForm,
+  FF2P.Fmx.NetworkDriveForm,
+  FF2P.Fmx.WinScpConnectionForm,
   FF2P.Fmx.FileConflictDialog,
   FF2P.Fmx.ViewSettingsDialog,
   FF2P.Fmx.SettingsDialog,
@@ -66,6 +69,7 @@ uses
   FF2P.Presentation.CommandLine,
   FF2P.Presentation.ClipboardSave,
   FF2P.Presentation.Copy,
+  FF2P.Presentation.NetworkConnections,
   FF2P.Presentation.TransferConflicts,
   FF2P.Presentation.FilePanel,
   FF2P.Presentation.Workspace,
@@ -212,6 +216,47 @@ type
   public
     ProgramPath, FilePath: string;
     function Launch(const AExecutable: string; const AFile: TFileLocation): TOperationOutcome;
+  end;
+
+  TNetworkStorageFixture = class(TInterfacedObject, IConnectionStorage)
+  public
+    Records: TArray<TConnectionRecord>;
+    Saves: Integer;
+    function Load: TArray<TConnectionRecord>;
+    procedure Save(const ARecords: TArray<TConnectionRecord>);
+  end;
+
+  TNetworkMappedFixture = class(TInterfacedObject, IMappedDrivePort)
+  public
+    Mapped: TArray<TConnectionRecord>;
+    UsedLetters: string;
+    ConnectCalls, DisconnectCalls: Integer;
+    FailConnect, FailDisconnect: Boolean;
+    function List: TArray<TConnectionRecord>;
+    function UsedDriveLetters: string;
+    function Connect(const ARecord: TConnectionRecord): TOperationOutcome;
+    function Disconnect(const ARecord: TConnectionRecord): TOperationOutcome;
+  end;
+
+  TNetworkRemoteFixture = class(TInterfacedObject, IRemoteConnectionPort)
+  public
+    Plugins: TArray<string>;
+    ConnectCalls, DisconnectCalls: Integer;
+    FailConnect: Boolean;
+    function IsConnected(const APluginName: string): Boolean;
+    function Connect(const ARecord: TConnectionRecord;
+      out APluginName: string): TOperationOutcome;
+    procedure Disconnect(const APluginName: string);
+  end;
+
+  TNetworkTesterFixture = class(TInterfacedObject, IRemoteConnectionTester)
+  public
+    Pass: Boolean;
+    Reply: string;
+    Calls: Integer;
+    Last: TConnectionRecord;
+    function Test(const ARecord: TConnectionRecord;
+      out AMessage: string): Boolean;
   end;
 
   TSearchDialogJobsFixture = class(TInterfacedObject, ISearchJobs)
@@ -2515,6 +2560,406 @@ begin
   finally
     Dialog.Free;
   end;
+end;
+
+function TNetworkStorageFixture.Load: TArray<TConnectionRecord>;
+begin
+  Result := Records;
+end;
+
+procedure TNetworkStorageFixture.Save(const ARecords: TArray<TConnectionRecord>);
+begin
+  Records := Copy(ARecords);
+  Inc(Saves);
+end;
+
+function TNetworkMappedFixture.List: TArray<TConnectionRecord>;
+begin
+  Result := Mapped;
+end;
+
+function TNetworkMappedFixture.UsedDriveLetters: string;
+begin
+  Result := UsedLetters;
+end;
+
+function TNetworkMappedFixture.Connect(
+  const ARecord: TConnectionRecord): TOperationOutcome;
+begin
+  Inc(ConnectCalls);
+  if FailConnect then
+    Exit(TOperationOutcome.Create(osFailed, 'Network path not found'));
+  Mapped := Mapped + [ARecord];
+  Result := TOperationOutcome.Create(osSucceeded);
+end;
+
+function TNetworkMappedFixture.Disconnect(
+  const ARecord: TConnectionRecord): TOperationOutcome;
+var
+  Index, Target: Integer;
+begin
+  Inc(DisconnectCalls);
+  if FailDisconnect then
+    Exit(TOperationOutcome.Create(osFailed, 'Disconnect failed'));
+  Target := -1;
+  for Index := 0 to High(Mapped) do
+    if SameText(Mapped[Index].LocalName, ARecord.LocalName) then
+    begin
+      Target := Index;
+      Break;
+    end;
+  if Target >= 0 then
+  begin
+    for Index := Target to High(Mapped) - 1 do
+      Mapped[Index] := Mapped[Index + 1];
+    SetLength(Mapped, Length(Mapped) - 1);
+  end;
+  Result := TOperationOutcome.Create(osSucceeded);
+end;
+
+function TNetworkRemoteFixture.IsConnected(const APluginName: string): Boolean;
+var
+  Index: Integer;
+begin
+  for Index := 0 to High(Plugins) do
+    if SameText(Plugins[Index], APluginName) then
+      Exit(True);
+  Result := False;
+end;
+
+function TNetworkRemoteFixture.Connect(const ARecord: TConnectionRecord;
+  out APluginName: string): TOperationOutcome;
+begin
+  Inc(ConnectCalls);
+  APluginName := '';
+  if FailConnect then
+    Exit(TOperationOutcome.Create(osFailed, 'Connection refused'));
+  APluginName := ARecord.Name;
+  Plugins := Plugins + [APluginName];
+  Result := TOperationOutcome.Create(osSucceeded);
+end;
+
+procedure TNetworkRemoteFixture.Disconnect(const APluginName: string);
+var
+  Index, Target: Integer;
+begin
+  Inc(DisconnectCalls);
+  Target := -1;
+  for Index := 0 to High(Plugins) do
+    if SameText(Plugins[Index], APluginName) then
+    begin
+      Target := Index;
+      Break;
+    end;
+  if Target >= 0 then
+  begin
+    for Index := Target to High(Plugins) - 1 do
+      Plugins[Index] := Plugins[Index + 1];
+    SetLength(Plugins, Length(Plugins) - 1);
+  end;
+end;
+
+function TNetworkTesterFixture.Test(const ARecord: TConnectionRecord;
+  out AMessage: string): Boolean;
+begin
+  Inc(Calls);
+  Last := ARecord;
+  AMessage := Reply;
+  Result := Pass;
+end;
+
+procedure CheckNetworkDriveDialog;
+var
+  Dialog: TNetworkDriveForm;
+  SaveCalls: Integer;
+  SaveOK: Boolean;
+  SaveError, GotLocal, GotRemote, GotUser, GotPassword: string;
+begin
+  SaveCalls := 0;
+  SaveOK := False;
+  SaveError := 'Enter a network path';
+  Dialog := TNetworkDriveForm.Create(nil);
+  try
+    Dialog.Attach(nil, ['Z:', 'Y:'],
+      function(const ALocalName, ARemoteName, AUserName, APassword: string;
+        out AError: string): Boolean
+      begin
+        Inc(SaveCalls);
+        GotLocal := ALocalName;
+        GotRemote := ARemoteName;
+        GotUser := AUserName;
+        GotPassword := APassword;
+        AError := SaveError;
+        Result := SaveOK;
+      end);
+    Check((Dialog.ClientWidth = 560) and (Dialog.ClientHeight = 230) and
+      (Dialog.DriveLabel.Text = 'Drive:') and (Dialog.PathLabel.Text = 'Network path:') and
+      (Dialog.UserLabel.Text = 'User (optional):') and
+      (Dialog.PasswordLabel.Text = 'Password:') and
+      (Dialog.PathEdit.TextPrompt = '\\server\share') and
+      (Dialog.DriveCombo.Items.Count = 2) and (Dialog.DriveCombo.Text = 'Z:') and
+      (Dialog.CreateButton.Text = 'Create') and (Dialog.CancelButton.Text = 'Cancel') and
+      (Dialog.CreateButton.Position.X = 340) and (Dialog.CreateButton.Position.Y = 186) and
+      (Dialog.CancelButton.Position.X = 448) and (Dialog.CancelButton.Position.Y = 186) and
+      (Dialog.CancelButton.Position.X + Dialog.CancelButton.Width = Dialog.ClientWidth - 12),
+      'new network drive dialog shows drive, path, optional credentials and right-aligned buttons');
+    Dialog.CreateClick(nil);
+    Check((SaveCalls = 1) and (Dialog.ModalResult = 0) and
+      (Dialog.StatusLabel.Text = 'Enter a network path'),
+      'the network drive dialog stays open and reports a validation error');
+    SaveOK := True;
+    Dialog.DriveCombo.Text := 'h:';
+    Dialog.PathEdit.Text := '\\server\share';
+    Dialog.UserEdit.Text := 'user';
+    Dialog.PasswordEdit.Text := 'pw';
+    Dialog.CreateClick(nil);
+    Check((SaveCalls = 2) and (GotLocal = 'h:') and (GotRemote = '\\server\share') and
+      (GotUser = 'user') and (GotPassword = 'pw') and
+      (Dialog.ModalResult = mrOk) and (Dialog.LocalName = 'h:') and
+      (Dialog.RemoteName = '\\server\share'),
+      'the network drive dialog returns the entered drive and path');
+  finally
+    Dialog.Free;
+  end;
+  WriteSmokeLine('Network Drive Dialog Tests Found: 2; Passed: 2');
+end;
+
+procedure CheckFtpConnectionDialog;
+var
+  Dialog: TWinScpConnectionForm;
+  SaveOK, TestOK, PuttyOK: Boolean;
+  SaveError, TestReply, PuttyReply: string;
+  SaveCalls, TestCalls, PuttyCalls: Integer;
+  SavedRecord, TestRecord: TConnectionRecord;
+begin
+  SaveOK := False;
+  SaveError := 'A connection named "Home" already exists';
+  TestOK := True;
+  TestReply := 'Connection established';
+  PuttyOK := True;
+  PuttyReply := 'PuTTY started';
+  SaveCalls := 0;
+  TestCalls := 0;
+  PuttyCalls := 0;
+  Dialog := TWinScpConnectionForm.Create(nil);
+  try
+    Dialog.Attach(nil,
+      function(const ARecord: TConnectionRecord; out AError: string): Boolean
+      begin
+        Inc(SaveCalls);
+        SavedRecord := ARecord;
+        AError := SaveError;
+        Result := SaveOK;
+      end,
+      function(const ARecord: TConnectionRecord; out AMessage: string): Boolean
+      begin
+        Inc(TestCalls);
+        TestRecord := ARecord;
+        AMessage := TestReply;
+        Result := TestOK;
+      end,
+      function(const ARecord: TConnectionRecord; out AMessage: string): Boolean
+      begin
+        Inc(PuttyCalls);
+        TestRecord := ARecord;
+        AMessage := PuttyReply;
+        Result := PuttyOK;
+      end);
+    Check((Dialog.FindComponent('SavedCombo') = nil) and
+      (Dialog.FindComponent('RememberCheck') = nil) and
+      (Dialog.FindComponent('ConnectButton') = nil) and
+      (Dialog.ClientWidth = 560) and (Dialog.ClientHeight = 300) and
+      (Dialog.NameLabel.Text = 'Connection name:') and
+      (Dialog.NameEdit.Position.Y = 32) and (Dialog.NameEdit.Width = 536) and
+      (Dialog.HostEdit.Position.X = 140) and (Dialog.PortEdit.Position.X = 438) and
+      (Dialog.RemotePathEdit.Position.Y = 150) and
+      (Dialog.TestButton.Text = 'Test') and (Dialog.PuTTYButton.Text = 'PuTTY') and
+      (Dialog.SaveButton.Text = 'Save') and (Dialog.SaveButton.Default) and
+      (Dialog.TestButton.Position.X = 12) and (Dialog.PuTTYButton.Position.X = 120) and
+      (Dialog.CancelButton.Position.X = 330) and (Dialog.SaveButton.Position.X = 438) and
+      (Dialog.SaveButton.Position.X + Dialog.SaveButton.Width = Dialog.ClientWidth - 12) and
+      (Dialog.PortEdit.Text = '22') and Dialog.PuTTYButton.Enabled,
+      'FTP dialog has a name field, no saved-session combo, no remember checkbox and no Connect button');
+    Dialog.ProtocolCombo.ItemIndex := 1;
+    Dialog.ProtocolChanged(nil);
+    Check((Dialog.PortEdit.Text = '21') and not Dialog.PuTTYButton.Enabled,
+      'switching from SFTP to FTP sets port 21 and disables the PuTTY button');
+    Dialog.ProtocolCombo.ItemIndex := 0;
+    Dialog.ProtocolChanged(nil);
+    Check((Dialog.PortEdit.Text = '22') and Dialog.PuTTYButton.Enabled,
+      'switching back to SFTP sets port 22 and enables PuTTY');
+    Dialog.TestClick(nil);
+    Check((Dialog.StatusLabel.Text = 'Host name is required') and (TestCalls = 0),
+      'Test requires a host name before calling the connection tester');
+    Dialog.NameEdit.Text := 'Home';
+    Dialog.HostEdit.Text := 'files.local';
+    Dialog.UserNameEdit.Text := 'anna';
+    Dialog.PasswordEdit.Text := 'pw';
+    Dialog.RemotePathEdit.Text := '/pub';
+    Dialog.TestClick(nil);
+    Check((TestCalls = 1) and (TestRecord.Name = 'Home') and
+      (TestRecord.RemoteName = 'files.local') and (TestRecord.Protocol = 'SFTP') and
+      (TestRecord.Port = 22) and (TestRecord.UserName = 'anna') and
+      (TestRecord.Password = 'pw') and (TestRecord.RemotePath = '/pub') and
+      (Dialog.StatusLabel.Text = 'Connection established'),
+      'Test checks the entered FTP/SFTP settings without connecting or saving');
+    Dialog.PuttyClick(nil);
+    Check((PuttyCalls = 1) and (Dialog.StatusLabel.Text = 'PuTTY started'),
+      'the PuTTY button launches PuTTY with the entered SFTP settings');
+    Dialog.SaveClick(nil);
+    Check((SaveCalls = 1) and (Dialog.ModalResult = 0) and
+      (Dialog.StatusLabel.Text = 'A connection named "Home" already exists'),
+      'Save keeps the dialog open when the name is already in the table');
+    SaveOK := True;
+    Dialog.NameEdit.Text := '';
+    Dialog.SaveClick(nil);
+    Check((SaveCalls = 2) and (Dialog.ModalResult = mrOk) and
+      (Dialog.RecordResult.Kind = nckFtp) and
+      (Dialog.RecordResult.Name = 'SFTP files.local') and
+      (Dialog.RecordResult.Protocol = 'SFTP') and (Dialog.RecordResult.Port = 22) and
+      (Dialog.RecordResult.RemoteName = 'files.local') and
+      (Dialog.RecordResult.UserName = 'anna') and (Dialog.RecordResult.Password = 'pw') and
+      (Dialog.RecordResult.RemotePath = '/pub'),
+      'Save returns the FTP record with a default name when the text field is empty');
+  finally
+    Dialog.Free;
+  end;
+  WriteSmokeLine('FTP Connection Dialog Tests Found: 6; Passed: 6');
+end;
+
+procedure CheckNetworkConnectionsDialog;
+var
+  Storage: TNetworkStorageFixture;
+  Mapped: TNetworkMappedFixture;
+  Remote: TNetworkRemoteFixture;
+  Tester: TNetworkTesterFixture;
+  Model: TNetworkConnectionsModel;
+  Form: TNetworkConnectionsForm;
+  Rec: TConnectionRecord;
+  OpenedPath: string;
+  ClosedPlugin: string;
+  OpenCalls, CloseCalls: Integer;
+begin
+  Storage := TNetworkStorageFixture.Create;
+  Mapped := TNetworkMappedFixture.Create;
+  Mapped.UsedLetters := 'CDEF';
+  Remote := TNetworkRemoteFixture.Create;
+  Tester := TNetworkTesterFixture.Create;
+  Tester.Reply := 'Connection established';
+  Tester.Pass := True;
+  Rec := Default(TConnectionRecord);
+  Rec.Id := 'net:H:';
+  Rec.Kind := nckNet;
+  Rec.Name := 'H:';
+  Rec.LocalName := 'H:';
+  Rec.RemoteName := '\\192.168.50.117\HGST';
+  Storage.Records := [Rec];
+  Rec := Default(TConnectionRecord);
+  Rec.Kind := nckFtp;
+  Rec.Name := 'Office SFTP';
+  Rec.RemoteName := 'files.local';
+  Rec.Protocol := 'SFTP';
+  Rec.Port := 22;
+  Rec.UserName := 'anna';
+  Rec.Password := 'pw';
+  Rec.RemotePath := '/pub';
+  Storage.Records := Storage.Records + [Rec];
+  Rec := Default(TConnectionRecord);
+  Rec.Kind := nckFtp;
+  Rec.Name := 'Backup FTP';
+  Rec.RemoteName := 'backup.local';
+  Rec.Protocol := 'FTP';
+  Rec.Port := 21;
+  Storage.Records := Storage.Records + [Rec];
+  Model := TNetworkConnectionsModel.Create(Storage, Mapped, Remote);
+  Form := TNetworkConnectionsForm.Create(nil);
+  try
+    Form.AttachModel(Model, nil,
+      procedure(const APath: string)
+      begin
+        OpenedPath := APath;
+        Inc(OpenCalls);
+      end,
+      procedure(const APluginName: string)
+      begin
+        ClosedPlugin := APluginName;
+        Inc(CloseCalls);
+      end, Tester);
+    Check((Form.ClientWidth = 680) and (Form.ClientHeight = 398) and
+      (Form.ConnectionsGrid.RowCount = 3) and
+      (Form.TypeColumn.Header = 'Type') and (Form.ConnectionColumn.Header = 'Connection') and
+      (Form.AddressColumn.Header = 'Address') and (Form.StateColumn.Header = 'State') and
+      (Form.TypeColumn.Width = 70) and (Form.ConnectionColumn.Width = 190) and
+      (Form.AddressColumn.Width = 276) and (Form.StateColumn.Width = 120) and
+      (Form.CreateNetButton.Text = 'Create network drive') and
+      (Form.CreateFtpButton.Text = 'Create FTP connection') and
+      (Form.DiskManagementButton.Text = 'Disk management') and
+      (Form.ConnectButton.Text = 'Connect') and (Form.DisconnectButton.Text = 'Disconnect') and
+      (Form.DeleteButton.Text = 'Delete') and (Form.CancelButton.Text = 'Close') and
+      (Form.CreateNetButton.Position.X = 12) and (Form.CreateFtpButton.Position.X = 210) and
+      (Form.DiskManagementButton.Position.X = 508) and
+      (Form.DiskManagementButton.Position.X + Form.DiskManagementButton.Width =
+        Form.ClientWidth - 12) and
+      (Form.ConnectButton.Position.X = 12) and (Form.DisconnectButton.Position.X = 150) and
+      (Form.DeleteButton.Position.X = 288) and (Form.CancelButton.Position.X = 568) and
+      (Form.CancelButton.Position.X + Form.CancelButton.Width = Form.ClientWidth - 12) and
+      (Form.CreateNetButton.Position.Y = 312) and (Form.ConnectButton.Position.Y = 354) and
+      (Form.CancelButton.Position.Y = 354),
+      'network connections table has Type/Connection/Address/State columns and two button rows in the requested order');
+    Check((Form.ConnectionsGrid.Cells[0, 0] = 'Net') and
+      (Form.ConnectionsGrid.Cells[1, 0] = 'H:') and
+      (Form.ConnectionsGrid.Cells[2, 0] = '\\192.168.50.117\HGST') and
+      (Form.ConnectionsGrid.Cells[3, 0] = 'Disconnected') and
+      (Form.ConnectionsGrid.Cells[0, 1] = 'FTP') and
+      (Form.ConnectionsGrid.Cells[1, 1] = 'Office SFTP') and
+      (Form.ConnectionsGrid.Cells[2, 1] = 'SFTP://anna@files.local:22 /pub') and
+      (Form.ConnectionsGrid.Cells[3, 1] = 'Disconnected') and
+      (Form.ConnectionsGrid.Cells[0, 2] = 'FTP') and
+      (Form.ConnectionsGrid.Cells[1, 2] = 'Backup FTP') and
+      (Form.ConnectionsGrid.Cells[2, 2] = 'FTP://backup.local:21') and
+      Form.ConnectButton.Enabled and not Form.DisconnectButton.Enabled and
+      Form.DeleteButton.Enabled,
+      'rows show Net/FTP type, name, address and state; a disconnected row enables Connect and Delete only');
+    Form.SelectConnection(1);
+    Form.ConnectClick(nil);
+    Check((Remote.ConnectCalls = 1) and Remote.IsConnected('Office SFTP') and
+      (Form.ConnectionsGrid.Cells[3, 1] = 'Connected') and
+      not Form.ConnectButton.Enabled and Form.DisconnectButton.Enabled and
+      (Form.StatusLabel.Text = 'Connected: Office SFTP') and (OpenedPath = ''),
+      'Connect acts on the selected FTP row from its stored settings and shows it as connected');
+    Form.DisconnectClick(nil);
+    Check((Remote.DisconnectCalls = 1) and not Remote.IsConnected('Office SFTP') and
+      (Form.ConnectionsGrid.RowCount = 3) and
+      (Form.ConnectionsGrid.Cells[3, 1] = 'Disconnected') and
+      (ClosedPlugin = 'Office SFTP') and (CloseCalls = 1) and
+      (Form.StatusLabel.Text = 'Disconnected: Office SFTP'),
+      'Disconnect removes the FTP drive, navigates panels away first and keeps the table record');
+    Form.ConnectClick(nil);
+    Form.DeleteClick(nil);
+    Check((Remote.DisconnectCalls = 2) and (CloseCalls = 2) and
+      (Form.ConnectionsGrid.RowCount = 2) and
+      (Form.ConnectionsGrid.Cells[1, 1] = 'Backup FTP') and
+      (Form.StatusLabel.Text = 'Deleted: Office SFTP'),
+      'Delete of a connected FTP row unmounts it and removes only that record');
+    Form.SelectConnection(0);
+    Form.ConnectClick(nil);
+    Check((Mapped.ConnectCalls = 1) and (Form.ConnectionsGrid.Cells[3, 0] = 'Connected') and
+      Form.DisconnectButton.Enabled and not Form.ConnectButton.Enabled,
+      'Connect maps the selected network drive and refreshes its row state');
+    Form.DisconnectClick(nil);
+    Check((Mapped.DisconnectCalls = 1) and (Form.ConnectionsGrid.RowCount = 2) and
+      (Form.ConnectionsGrid.Cells[3, 0] = 'Disconnected') and (CloseCalls = 2),
+      'Disconnect unmaps the network drive, keeps its record and does not call the FTP close hook');
+    Form.DeleteClick(nil);
+    Check((Form.ConnectionsGrid.RowCount = 1) and
+      (Form.ConnectionsGrid.Cells[1, 0] = 'Backup FTP') and
+      (Storage.Records[0].Name = 'Backup FTP'),
+      'Delete removes the disconnected network drive record and persists the remaining table');
+  finally
+    Form.Free;
+    Model.Free;
+  end;
+  WriteSmokeLine('Network Connections Dialog Tests Found: 6; Passed: 6');
 end;
 
 procedure CheckConfiguredFileConfirmation;
@@ -6179,6 +6624,9 @@ begin
     CheckFileConfirmationDialog;
   CheckConfiguredFileConfirmation;
   CheckCreateFolderDialogLayout;
+  CheckNetworkDriveDialog;
+  CheckFtpConnectionDialog;
+  CheckNetworkConnectionsDialog;
     CheckConflictRenameDialog(AForm, ASmokeRoot);
     CheckQueuePanel(AForm);
     CheckFlatListAndBars(AForm, AHost, ASkinDirectory, ASmokeRoot);
