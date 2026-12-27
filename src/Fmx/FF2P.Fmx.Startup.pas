@@ -331,7 +331,7 @@ procedure ConfigureCopy(AForm: TWorkspaceForm; AHost: TFrameHost; AActivity: TWo
   ASmoke: Boolean; const ASmokeRoot: string; const ALanguage: IUiLanguage;
   AActions: TCommandRegistry<TSkinBinding, TNoOutput>;
   ASmokeDriver: TFileOperationModalDriver; const AArchiveCatalog: IArchiveCatalog;
-  APluginHost: TPluginHost);
+  APluginHost: TPluginHost; const ASettingsName: string);
 var
   Settings: TShellSettings;
   MultiSettings: TShellSettings;
@@ -349,6 +349,7 @@ var
   ArchiveWriter: TArchiveWriter;
   WFXCopy: TWFXFileCopy;
   WFXDelete: TWFXFileDelete;
+  EditorLauncher: IExternalProgramLauncher;
 begin
   Settings := Default(TShellSettings);
   Settings.MutationRoot := ASmokeRoot;
@@ -395,10 +396,27 @@ begin
       end, AHost.TryCursorEntry)
   else
     Prompt := TFileCommandPrompt.Create(AForm, ALanguage, nil, AHost.TryCursorEntry);
+  EditorLauncher := TWindowsExternalProgramLauncher.Create(ExtractFileDir(ParamStr(0)));
   Copy := TWorkspaceCopyPresenter.Create(AForm, TWorkspaceCopyPanels.Create(AHost, AActivity),
     TCopyJobs.Create(Dispatcher), Prompt, nil,
     TFileConflictPrompt.Create(Application.MainForm, ALanguage),
-    TWindowsConflictMetadata.Create, ALanguage);
+    TWindowsConflictMetadata.Create, ALanguage,
+    procedure(APath: string)
+    var
+      Viewer, Editor: string;
+      LaunchOutcome: TOperationOutcome;
+    begin
+      if ASmoke then
+      begin
+        if Assigned(ASmokeDriver) then
+          ASmokeDriver.OpenedEditorPath := APath;
+        Exit;
+      end;
+      LoadExternalProgramPaths(ASettingsName, Viewer, Editor);
+      LaunchOutcome := EditorLauncher.Launch(Editor, LocalLocation(APath));
+      if LaunchOutcome.Status <> osSucceeded then
+        AForm.ShowCopyStatus(LaunchOutcome.MessageText);
+    end);
   AForm.ConfigureCopy(Copy);
   MultiSettings := Settings;
   MultiSettings.UiMode := suHeadless;
@@ -1010,7 +1028,7 @@ begin
     SystemContextMenu := TWindowsShellContextMenu.Create(ShellSettings);
   end;
   ConfigureCopy(WorkspaceForm, Host, ActivityObject, ASmoke, ASmokeRoot, Language,
-    Actions, SmokeDriver, ArchiveCatalog, PluginHost);
+    Actions, SmokeDriver, ArchiveCatalog, PluginHost, SettingsName);
   ToggleEditor :=
     procedure
     begin

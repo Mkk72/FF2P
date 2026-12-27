@@ -138,6 +138,7 @@ type
     procedure Respond(Sender: TObject);
   public
     InitialValue, SelectedName: string;
+    OpenedEditorPath: string;
     NameFocused: Boolean;
     ShowCalls: Integer;
     procedure Next(AResponse: TFileModalResponse; const ADestination: string = '');
@@ -1902,12 +1903,13 @@ const
   MarkedName = 'a marked.txt';
   OriginalName = 'b cursor.txt';
   RenamedName = 'c renamed.txt';
+  CreatedName = 'z created.txt';
 var
   Panel: TFilePanelPresenter;
   Frame, Candidate: TFilePanelFrame;
   Key: Word;
   KeyChar: WideChar;
-  Root, Folder, Marked, Original, Renamed: string;
+  Root, Folder, Marked, Original, Renamed, Created: string;
   MarkedEntries: TArray<TFileEntry>;
   DialogCalls: Integer;
 begin
@@ -1917,6 +1919,7 @@ begin
   Marked := TPath.Combine(Root, MarkedName);
   Original := TPath.Combine(Root, OriginalName);
   Renamed := TPath.Combine(Root, RenamedName);
+  Created := TPath.Combine(Root, CreatedName);
   TFile.WriteAllText(Marked, 'marked', TEncoding.ASCII);
   TFile.WriteAllText(Original, 'cursor', TEncoding.ASCII);
 
@@ -1984,7 +1987,19 @@ begin
   MarkedEntries := Panel.SelectedEntries;
   Check((Length(MarkedEntries) = 1) and SameText(MarkedEntries[0].Location.Path, Marked),
     'F2 leaves the separately marked file selected');
-  WriteSmokeLine('File Naming Dialog (' + APanelId + ') Tests Found: 7; Passed: 7');
+  ADriver.OpenedEditorPath := '';
+  ADriver.Next(fmRun, CreatedName);
+  Key := vkF4;
+  KeyChar := #0;
+  AForm.KeyDown(Key, KeyChar, [ssShift]);
+  if Key <> 0 then
+    raise Exception.Create('FAIL: Shift+F4 was not consumed by the skin binding');
+  Check(WaitForOperationStatus(AForm, 'Create text file complete') and
+    TFile.Exists(Created) and (TFile.ReadAllText(Created, TEncoding.ASCII) = '') and
+    (ADriver.OpenedEditorPath = Created) and
+    WaitForNamedRow(Panel, 4, Created, False),
+    'Shift+F4 creates an empty text file, refreshes the panel and opens it in the configured editor');
+  WriteSmokeLine('File Naming Dialog (' + APanelId + ') Tests Found: 8; Passed: 8');
 end;
 
 procedure CheckCommandBarModifiers;

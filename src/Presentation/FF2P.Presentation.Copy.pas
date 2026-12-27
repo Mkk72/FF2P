@@ -155,6 +155,7 @@ type
     FBatchTotal: Integer;
     FBatchOutcomes: array[TOperationStatus] of Integer;
     FInlineRenameName: string;
+    FOpenCreatedFile: TProc<string>;
     FQueue: TList<TFileJob>;
     FQueueFolderCache: TDictionary<string, TArray<TQueueFileSnapshot>>;
     FQueueFileRowIds: TDictionary<string, Integer>;
@@ -182,7 +183,8 @@ type
       const AProgressView: IFileOperationProgressView = nil;
       const AConflictPrompt: IFileConflictPrompt = nil;
       const AMetadata: IConflictMetadata = nil;
-      const ALanguage: IUiLanguage = nil);
+      const ALanguage: IUiLanguage = nil;
+      const AOpenCreatedFile: TProc<string> = nil);
     destructor Destroy; override;
     procedure SetLanguage(const ALanguage: IUiLanguage);
     function InvokeKey(const AKey: string): Boolean;
@@ -387,7 +389,8 @@ const
 constructor TWorkspaceCopyPresenter.Create(const AView: IWorkspaceCopyView;
   const APanels: IWorkspaceCopyPanels; const AJobs: ICopyJobs; const APrompt: IFileCommandPrompt;
   const AProgressView: IFileOperationProgressView; const AConflictPrompt: IFileConflictPrompt;
-  const AMetadata: IConflictMetadata; const ALanguage: IUiLanguage);
+  const AMetadata: IConflictMetadata; const ALanguage: IUiLanguage;
+  const AOpenCreatedFile: TProc<string>);
 begin
   inherited Create;
   FView := AView;
@@ -398,6 +401,7 @@ begin
   FConflictPrompt := AConflictPrompt;
   FMetadata := AMetadata;
   FLanguage := ALanguage;
+  FOpenCreatedFile := AOpenCreatedFile;
   FProgressView := AProgressView;
   FLifetime := TCancellationSource.Create;
   FQueue := TList<TFileJob>.Create;
@@ -1059,6 +1063,11 @@ begin
       FPanels.RefreshDestination(AJob.TargetId, AJob.Request.DestinationDirectory);
     if AJob.Spec.RefreshSource then
       FPanels.RefreshDestination(AJob.SourceId, AJob.Request.SourceDirectory);
+    if (AOutcome.Status = osSucceeded) and
+      (AJob.Spec.Id = CreateTextFileCommandId) and Assigned(FOpenCreatedFile) and
+      (CurrentJob.Request.Name <> '') then
+      FOpenCreatedFile(TPath.Combine(CurrentJob.Request.SourceDirectory.Path,
+        CurrentJob.Request.Name));
   end;
   if FQueue.Count > 0 then
   begin

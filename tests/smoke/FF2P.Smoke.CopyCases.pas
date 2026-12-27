@@ -327,6 +327,73 @@ begin
   end;
 end;
 
+procedure CheckCreateTextFileOpensEditor;
+var
+  View: TViewFixture;
+  Panels: TPanelFixture;
+  Jobs: TJobFixture;
+  Prompt: TPromptFixture;
+  Presenter: TWorkspaceCopyPresenter;
+  Binding: TSkinBinding;
+  Opened: TArray<string>;
+begin
+  View := TViewFixture.Create;
+  Panels := TPanelFixture.Create;
+  Jobs := TJobFixture.Create;
+  Prompt := TPromptFixture.Create;
+  Opened := nil;
+  Presenter := TWorkspaceCopyPresenter.Create(View, Panels, Jobs, Prompt, nil, nil, nil, nil,
+    procedure(APath: string)
+    begin
+      Opened := Opened + [APath];
+    end);
+  try
+    Panels.Ids := ['files.left', 'files.right'];
+    Panels.Active := 'files.left';
+    Panels.Left.Directory := Location('C:\source');
+    Panels.Left.CursorEntry := Default(TFileEntry);
+    Panels.Left.CursorEntry.Location := Location('C:\source\movie.mkv');
+    Panels.Left.CursorEntry.Name := 'movie.mkv';
+    Binding := Default(TSkinBinding);
+    Binding.CommandId := CreateTextFileCommandId;
+    Binding.Source := 'active';
+    Prompt.Mode := tmForeground;
+    Prompt.NameResult := 'notes.txt';
+    Presenter.Invoke(Binding);
+    Check((Jobs.Submissions = 1) and (Jobs.CommandId = CreateTextFileCommandId) and
+      (Jobs.Request.Name = 'notes.txt') and
+      (Jobs.Request.SourceDirectory.Path = 'C:\source') and (Length(Opened) = 0),
+      'Shift+F4 text file creation submits the file and opens the editor only after success');
+    Jobs.Completion(TOperationOutcome.Create(osSucceeded));
+    Check((Length(Opened) = 1) and (Opened[0] = 'C:\source\notes.txt') and
+      (View.Status = 'Create text file complete') and
+      (Panels.RefreshedId = 'files.left') and
+      (Panels.RefreshedDirectory.Path = 'C:\source'),
+      'successful text file creation refreshes the source and opens the created file in the editor');
+    Prompt.NameResult := '[N] notes.txt';
+    Presenter.Invoke(Binding);
+    Check((Jobs.Request.Name = 'movie notes.txt') and (Length(Opened) = 1),
+      'created text file names expand multi-rename tokens before opening');
+    Jobs.Completion(TOperationOutcome.Create(osSucceeded));
+    Check((Length(Opened) = 2) and (Opened[1] = 'C:\source\movie notes.txt'),
+      'the editor receives the expanded created text file path');
+    Prompt.NameResult := 'bad.txt';
+    Presenter.Invoke(Binding);
+    Jobs.Completion(TOperationOutcome.Create(osFailed, 'Access denied'));
+    Check((Length(Opened) = 2) and (View.Status = 'Create text file failed  Access denied'),
+      'failed text file creation does not open the editor');
+    Prompt.NameResult := 'newfolder';
+    Binding.CommandId := CreateDirectoryCommandId;
+    Presenter.Invoke(Binding);
+    Jobs.Completion(TOperationOutcome.Create(osSucceeded));
+    Check((Length(Opened) = 2) and (Jobs.CommandId = CreateDirectoryCommandId),
+      'creating a folder does not open the editor');
+  finally
+    Presenter.Free;
+  end;
+  Writeln('Create Text File Editor Tests Found: 6; Passed: 6');
+end;
+
 procedure CheckConflictPolicyForwarding;
 var
   Panels: TPanelFixture;
@@ -1197,6 +1264,7 @@ begin
   end;
   CheckQueueAndShortcuts;
   Writeln('A5 Headless Tests Found: 29; Passed: 29');
+  CheckCreateTextFileOpensEditor;
   CheckConflictPolicyForwarding;
   CheckConfirmationPrompts;
   CheckBackgroundJobs;
