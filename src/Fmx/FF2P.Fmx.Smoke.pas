@@ -6920,12 +6920,13 @@ procedure CheckAddBookmarkShortcut(AForm: TWorkspaceForm; AHost: TFrameHost;
 const
   FirstTitle = 'Bookmark Shortcut One';
   SecondTitle = 'Bookmark Shortcut Two';
+  ThirdTitle = 'Bookmark Shortcut Three';
 var
   En: IUiLanguage;
   Bar: TBookmarkBarFrame;
   Panel: TFilePanelPresenter;
   Item: TMenuItem;
-  Root, FirstFolder, SecondFolder, StatusText: string;
+  Root, FirstFolder, SecondFolder, ThirdFolder, StatusText: string;
   Before, After: Integer;
 
   function LastCaption: string;
@@ -6934,6 +6935,30 @@ var
     if Assigned(Bar) and (Bar.TopButtons.ChildrenCount > 0) then
       Result := TBookmarkButtonFrame(
         Bar.TopButtons.Children[Bar.TopButtons.ChildrenCount - 1]).Caption.Text;
+  end;
+
+  procedure PressCtrlD;
+  var
+    PriorState, State: TKeyboardState;
+  begin
+    Win32Check(GetKeyboardState(PriorState));
+    State := PriorState;
+    State[VK_CONTROL] := $80;
+    State[VK_LCONTROL] := $80;
+    State[VK_RCONTROL] := 0;
+    State[VK_SHIFT] := 0;
+    State[VK_LSHIFT] := 0;
+    State[VK_RSHIFT] := 0;
+    State[VK_MENU] := 0;
+    State[VK_LMENU] := 0;
+    State[VK_RMENU] := 0;
+    Win32Check(SetKeyboardState(State));
+    try
+      SendMessage(WindowHandleToPlatform(AForm.Handle).Wnd, WM_KEYDOWN, Ord('D'),
+        LPARAM(1 or (MapVirtualKey(Ord('D'), MAPVK_VK_TO_VSC) shl 16)));
+    finally
+      Win32Check(SetKeyboardState(PriorState));
+    end;
   end;
 
 begin
@@ -6945,8 +6970,10 @@ begin
   Root := TPath.Combine(ASmokeRoot, 'bookmark-shortcut');
   FirstFolder := TPath.Combine(Root, FirstTitle);
   SecondFolder := TPath.Combine(Root, SecondTitle);
+  ThirdFolder := TPath.Combine(Root, ThirdTitle);
   TDirectory.CreateDirectory(FirstFolder);
   TDirectory.CreateDirectory(SecondFolder);
+  TDirectory.CreateDirectory(ThirdFolder);
   AHost.FocusFilePanel('files.left');
   Panel := AHost.FindFilePanel('files.left');
   Panel.Activate;
@@ -6960,7 +6987,8 @@ begin
   Check((After = Before + 1) and (LastCaption = FirstTitle) and
     (Pos(FirstFolder, StatusText) > 0) and (Pos('added', StatusText) > 0),
     'the menu adds the active folder to the bookmarks bar and reports it');
-  Check(AForm.HandleModifierShortcut('Ctrl+D', [ssCtrl]) and
+  PressCtrlD;
+  Check(
     (Bar.TopButtons.ChildrenCount = After) and
     (Pos(FirstFolder, AForm.StatusLabel.Text) > 0) and
     (Pos('already', AForm.StatusLabel.Text) > 0),
@@ -6971,16 +6999,30 @@ begin
   Panel.Navigate(SecondFolder);
   Check(WaitForDirectory(Panel, SecondFolder), 'bookmark shortcut test opens the second folder in the right panel');
   AHost.FocusFilePanel('files.right');
-  Check(AForm.HandleModifierShortcut('Ctrl+D', [ssCtrl]) and
+  PressCtrlD;
+  Check(
     (Bar.TopButtons.ChildrenCount = After + 1) and (LastCaption = SecondTitle) and
     (Pos(SecondFolder, AForm.StatusLabel.Text) > 0) and
     (Pos('added', AForm.StatusLabel.Text) > 0),
     'Ctrl+D bookmarks the active right-panel folder, not the previously active left folder');
+  AHost.FocusFilePanel('files.left');
+  Panel := AHost.FindFilePanel('files.left');
+  Panel.Activate;
+  Panel.Navigate(ThirdFolder);
+  Check(WaitForDirectory(Panel, ThirdFolder), 'bookmark shortcut test opens the third folder');
+  AForm.CommandLineEdit.SetFocus;
+  Application.ProcessMessages;
+  PressCtrlD;
+  Check(
+    (Bar.TopButtons.ChildrenCount = After + 2) and (LastCaption = ThirdTitle) and
+    (Pos(ThirdFolder, AForm.StatusLabel.Text) > 0) and
+    (Pos('added', AForm.StatusLabel.Text) > 0),
+    'Ctrl+D uses the active panel folder even when keyboard focus is outside the file list');
   Item := TMenuItem(AForm.FindComponent('MenuAddBookmark'));
   Check(Assigned(Item) and (Item.Text = 'Add current folder to bookmarks (Ctrl+D)') and
     (Item.Tag = 181) and Assigned(Item.OnClick),
     'the Add bookmark menu item is wired with tag 181 and the Ctrl+D hint');
-  WriteSmokeLine('Add Bookmark Shortcut FMX Tests Found: 5; Passed: 5');
+  WriteSmokeLine('Add Bookmark Shortcut FMX Tests Found: 6; Passed: 6');
 end;
 
 procedure RunSelectionFmxSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;

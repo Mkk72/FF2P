@@ -2644,10 +2644,19 @@ var
   Panel: TFilePanelPresenter;
   Frame: TFilePanelFrame;
   Chain: Boolean;
+  Binding: TSkinBinding;
 begin
   Result := False;
   if BookmarkEditorArea.Visible or not Assigned(FHost) then
     Exit;
+  if Assigned(FActions) and (AShortcut <> '') then
+    for Binding in FHost.Bindings do
+      if SameText(Binding.Key, AShortcut) and
+        (Binding.CommandId = BookmarksAddCurrentCommandId) then
+      begin
+        Result := InvokeActionKey(AShortcut);
+        Exit;
+      end;
   if AShortcut = 'Shift+F2' then
   begin
     ComparePanels;
