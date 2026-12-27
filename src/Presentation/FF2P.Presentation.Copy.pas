@@ -19,6 +19,7 @@ uses
   FF2P.Presentation.TransferConflicts,
   FF2P.Presentation.FileDrag,
   FF2P.Presentation.JobManager,
+  FF2P.Presentation.MultiRename,
   FF2P.Presentation.Settings;
 
 type
@@ -548,6 +549,7 @@ var
   Active, Name: string;
   PanelIds: TArray<string>;
   Source, Target: TCopyPanelSnapshot;
+  TemplateEntry: TFileEntry;
   Job: TFileJob;
   Decision: TFileDecision;
   Confirmation: TFileConfirmation;
@@ -593,6 +595,7 @@ begin
   if Job.Spec.Id = CopySameCommandId then
     Target := Source;
 
+  TemplateEntry := Source.CursorEntry;
   if Job.Spec.CursorOnly then
   begin
     Source.Selected := nil;
@@ -667,6 +670,11 @@ begin
     Name := Decision.Value.Trim;
     if Name = '' then
       Exit;
+    if (Job.Spec.Id = CreateDirectoryCommandId) or
+      (Job.Spec.Id = CreateTextFileCommandId) then
+      Name := ExpandCreateName(Name, TemplateEntry.Name,
+        ExtractFileName(ExcludeTrailingPathDelimiter(Source.Directory.Path)),
+        TemplateEntry.IsDirectory, Now);
   end;
 
   if Job.Spec.PromptKind = fpDelete then

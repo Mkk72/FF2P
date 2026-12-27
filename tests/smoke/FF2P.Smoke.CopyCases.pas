@@ -14,6 +14,7 @@ uses
   FF2P.Presentation.Settings,
   FF2P.Presentation.Cancellation,
   FF2P.Presentation.JobManager,
+  FF2P.Presentation.MultiRename,
   FF2P.Presentation.Skin,
   FF2P.Presentation.TransferConflicts;
 
@@ -75,6 +76,7 @@ type
     AskOnConflict: Boolean;
     Last: TFileConfirmation;
     Destination: string;
+    NameResult: string;
     function Confirm(const ARequest: TFileConfirmation): TFileDecision;
     function ConfirmWarning(const ACaptionKey, ACaptionDefault, AMessageKey,
       AMessageDefault: string): Boolean;
@@ -128,7 +130,12 @@ begin
   if (ARequest.Kind = fpTransfer) and (Destination <> '') then
     Result.Value := Destination;
   if ARequest.Kind = fpName then
-    Result.Value := 'new-name';
+  begin
+    if NameResult <> '' then
+      Result.Value := NameResult
+    else
+      Result.Value := 'new-name';
+  end;
 end;
 
 function TPromptFixture.ConfirmWarning(const ACaptionKey, ACaptionDefault,
@@ -292,6 +299,22 @@ begin
     Presenter.Invoke(Binding);
     Check((Jobs.CommandId = CreateDirectoryCommandId) and (Prompt.Last.InitialValue = '') and
       (Jobs.Request.SourceDirectory.Path = 'C:\source'), 'folder creation requests an empty name in the active panel');
+    Jobs.Completion(TOperationOutcome.Create(osSucceeded));
+    Panels.Left.CursorEntry := Default(TFileEntry);
+    Panels.Left.CursorEntry.Location := Location('C:\source\movie.mkv');
+    Panels.Left.CursorEntry.Name := 'movie.mkv';
+    Panels.Left.CursorEntry.IsDirectory := False;
+    Prompt.NameResult := '[N]-[E]-[P]-[C]';
+    Presenter.Invoke(Binding);
+    Check((Jobs.CommandId = CreateDirectoryCommandId) and
+      (Jobs.Request.Name = 'movie-mkv-source-1') and
+      (Jobs.Request.SourceDirectory.Path = 'C:\source') and
+      (ExpandCreateName('[YMD]_[hms]_[N2-]_[P]', 'movie.mkv', 'source', False,
+        EncodeDate(2026, 12, 27) + EncodeTime(12, 46, 51, 0)) =
+        '20261227_124651_ovie_source') and
+      (ExpandCreateName('[NO]', 'movie.mkv', 'source', False, Now) = '[NO]'),
+      'folder name templates expand like multi-rename tokens from the cursor and parent folder');
+    Prompt.NameResult := '';
     Jobs.Completion(TOperationOutcome.Create(osSucceeded));
     Binding.CommandId := DeleteFilesCommandId;
     Panels.Left.Selected := [Location('C:\source\a.txt'), Location('C:\source\b.txt')];
@@ -1173,7 +1196,7 @@ begin
     JobLifetime := nil;
   end;
   CheckQueueAndShortcuts;
-  Writeln('A5 Headless Tests Found: 28; Passed: 28');
+  Writeln('A5 Headless Tests Found: 29; Passed: 29');
   CheckConflictPolicyForwarding;
   CheckConfirmationPrompts;
   CheckBackgroundJobs;

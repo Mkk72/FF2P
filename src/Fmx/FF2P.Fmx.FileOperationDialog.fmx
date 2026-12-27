@@ -317,4 +317,34 @@ object FileOperationForm: TFileOperationForm
     Visible = False
     OnClick = OptionsButtonClick
   end
+  object NameTemplateMenu: TPopupMenu
+    object TokenNItem: TMenuItem
+      Text = '[N]'
+      OnClick = NameTemplateClick
+    end
+    object TokenEItem: TMenuItem
+      Text = '[E]'
+      OnClick = NameTemplateClick
+    end
+    object TokenCItem: TMenuItem
+      Text = '[C]'
+      OnClick = NameTemplateClick
+    end
+    object TokenYMDItem: TMenuItem
+      Text = '[YMD]'
+      OnClick = NameTemplateClick
+    end
+    object TokenHMSItem: TMenuItem
+      Text = '[hms]'
+      OnClick = NameTemplateClick
+    end
+    object TokenNRangeItem: TMenuItem
+      Text = '[N2-]'
+      OnClick = NameTemplateClick
+    end
+    object TokenERangeItem: TMenuItem
+      Text = '[E1-2]'
+      OnClick = NameTemplateClick
+    end
+  end
 end

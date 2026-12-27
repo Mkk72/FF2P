@@ -16,6 +16,7 @@ uses
   FMX.StdCtrls,
   FMX.Edit,
   FMX.ListBox,
+  FMX.Menus,
   FMX.Objects,
   FMX.Dialogs,
   FF2P.Fmx.AppFonts,
@@ -67,6 +68,7 @@ type
     LoadLabel: TLabel;
     LoadSourceButton: TButton;
     LoadTargetButton: TButton;
+    NameTemplateMenu: TPopupMenu;
     procedure FocusNameOnActivate(Sender: TObject);
     procedure DialogKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar; Shift: TShiftState);
     procedure AttributeCheckClick(Sender: TObject);
@@ -77,6 +79,7 @@ type
     procedure ConflictPolicyChanged(Sender: TObject);
     procedure OptionsButtonClick(Sender: TObject);
     procedure NewFolderButtonClick(Sender: TObject);
+    procedure NameTemplateClick(Sender: TObject);
     procedure FilterMenuButtonClick(Sender: TObject);
     procedure TreeButtonClick(Sender: TObject);
   private
@@ -84,12 +87,13 @@ type
     FCursorEntry: TAttributeEntrySource;
     FLoading: Boolean;
     FTransferLayout, FOptionsExpanded: Boolean;
+    FNameTemplateMode: Boolean;
     FDestinationItemName: string;
     FLanguage: IUiLanguage;
     FOptionsMoreText, FOptionsLessText: string;
     function AttributeCheckFor(const AAttribute: TFileAttribute): TCheckBox;
     procedure ApplyTransferLayout;
-    procedure ApplyNameLayout(AWithAddress: Boolean);
+    procedure ApplyNameLayout(AWithAddress, AWithTemplates: Boolean);
     procedure ApplyWarningLayout(const AText: string);
     procedure UpdateOptionsLayout;
     procedure ChooseDestinationFolder;
@@ -97,6 +101,7 @@ type
   public
     function AttributeState(const ACheck: TCheckBox): TAttributeChange;
     procedure SetAttributeState(const ACheck: TCheckBox; AState: TAttributeChange);
+    procedure InsertNameToken(const AToken: string);
     procedure LoadFromPanel(const ASource: string);
   end;
 
@@ -209,7 +214,7 @@ begin
     if AFolder then
       Dialog.Description.Text := UiText(ALanguage, 'prompt.folder_name',
         'Folder name');
-    Dialog.ApplyNameLayout(not AFolder);
+    Dialog.ApplyNameLayout(not AFolder, False);
     Dialog.QueueButton.Visible := False;
     Dialog.RunButton.Text := UiText(ALanguage, 'prompt.apply', 'Apply');
     Dialog.CancelButton.Text := UiText(ALanguage, 'common.cancel', 'Cancel');
@@ -424,7 +429,7 @@ begin
   UpdateOptionsLayout;
 end;
 
-procedure TFileOperationForm.ApplyNameLayout(AWithAddress: Boolean);
+procedure TFileOperationForm.ApplyNameLayout(AWithAddress, AWithTemplates: Boolean);
 var
   ButtonsY: Single;
 begin
@@ -440,6 +445,19 @@ begin
   NameEdit.Size.Width := 426;
   if NameEdit.Size.Height < 24 then
     NameEdit.Size.Height := 24;
+  FNameTemplateMode := AWithTemplates;
+  NewFolderButton.Visible := AWithTemplates;
+  if AWithTemplates then
+  begin
+    NameEdit.Size.Width := 390;
+    NewFolderButton.Position.X := 406;
+    NewFolderButton.Position.Y := 34;
+    NewFolderButton.Size.Width := 32;
+    NewFolderButton.Size.Height := 24;
+    NewFolderButton.Text := '+';
+    NewFolderButton.Hint := UiText(FLanguage, 'operation.name_templates',
+      'Folder name templates (as in multi-rename)');
+  end;
   AddressEdit.Visible := AWithAddress;
   if AWithAddress then
   begin
@@ -452,11 +470,11 @@ begin
   end
   else
     ButtonsY := 68;
-  RunButton.Position.X := 135;
+  RunButton.Position.X := 262;
   RunButton.Position.Y := ButtonsY;
   RunButton.Size.Width := 84;
   RunButton.Size.Height := 26;
-  CancelButton.Position.X := 227;
+  CancelButton.Position.X := 354;
   CancelButton.Position.Y := ButtonsY;
   CancelButton.Size.Width := 84;
   CancelButton.Size.Height := 26;
@@ -482,11 +500,11 @@ begin
   Description.Size.Height := TextHeight;
   Description.WordWrap := True;
   ButtonsY := 12 + TextHeight + 10;
-  RunButton.Position.X := 12;
+  DeclineButton.Position.X := ClientWidth - 12 - 86;
+  RunButton.Position.X := DeclineButton.Position.X - 8 - 86;
   RunButton.Position.Y := ButtonsY;
   RunButton.Size.Width := 86;
   RunButton.Size.Height := 26;
-  DeclineButton.Position.X := 106;
   DeclineButton.Position.Y := ButtonsY;
   DeclineButton.Size.Width := 86;
   DeclineButton.Size.Height := 26;
@@ -497,6 +515,7 @@ procedure TFileOperationForm.ApplyTransferLayout;
 begin
   FTransferLayout := True;
   FOptionsExpanded := False;
+  FNameTemplateMode := False;
   ClientWidth := 540;
   ClientHeight := 185;
   Description.Position.X := 8;
@@ -624,8 +643,45 @@ begin
 end;
 
 procedure TFileOperationForm.NewFolderButtonClick(Sender: TObject);
+var
+  ScreenPoint: TPointF;
 begin
-  ChooseDestinationFolder;
+  if FNameTemplateMode then
+  begin
+    if NameTemplateMenu <> nil then
+    begin
+      ScreenPoint := NewFolderButton.LocalToScreen(
+        PointF(0, NewFolderButton.Height));
+      NameTemplateMenu.Popup(Round(ScreenPoint.X), Round(ScreenPoint.Y));
+    end;
+  end
+  else
+    ChooseDestinationFolder;
+end;
+
+procedure TFileOperationForm.NameTemplateClick(Sender: TObject);
+begin
+  if Sender is TMenuItem then
+    InsertNameToken(TMenuItem(Sender).Text);
+end;
+
+procedure TFileOperationForm.InsertNameToken(const AToken: string);
+var
+  StartPos, SelectionLength: Integer;
+  CurrentText: string;
+begin
+  if AToken = '' then
+    Exit;
+  StartPos := NameEdit.SelStart;
+  SelectionLength := NameEdit.SelLength;
+  CurrentText := NameEdit.Text;
+  if (StartPos < 0) or (StartPos > Length(CurrentText)) then
+    StartPos := Length(CurrentText);
+  NameEdit.Text := Copy(CurrentText, 1, StartPos) + AToken +
+    Copy(CurrentText, StartPos + SelectionLength + 1, MaxInt);
+  NameEdit.SetFocus;
+  NameEdit.SelStart := StartPos + Length(AToken);
+  NameEdit.SelLength := 0;
 end;
 
 procedure TFileOperationForm.FilterMenuButtonClick(Sender: TObject);
@@ -750,7 +806,7 @@ begin
     Dialog.NameEdit.SelectAll;
     Dialog.RunButton.Text := UiText(FLanguage, 'common.ok', 'OK');
     Dialog.QueueButton.Visible := False;
-    Dialog.ApplyNameLayout(False);
+    Dialog.ApplyNameLayout(False, False);
     if FShowDialog(Dialog) <> mrOk then
       Exit(False);
     AText := Dialog.NameEdit.Text;
@@ -977,17 +1033,21 @@ begin
         Dialog.ActiveControl := Dialog.RunButton;
       end;
       if ARequest.Kind = fpName then
+      begin
         if ARequest.CommandId = CopySameCommandId then
           Dialog.Description.Text := Format(UiText(FLanguage, 'operation.copy_here',
             'Copy %s here'), [ARequest.ItemName])
+        else if ARequest.CommandId = CreateTextFileCommandId then
+          Dialog.Description.Text := Format(UiText(FLanguage, 'operation.create_file_in',
+            'Create in %s'), [ARequest.SourceDirectory])
         else if ARequest.ItemName = '' then
           Dialog.Description.Text := Format(UiText(FLanguage, 'operation.create_in',
             'Create folder in %s'), [ARequest.SourceDirectory])
         else
           Dialog.Description.Text := Format(UiText(FLanguage, 'operation.rename_item',
             'Rename %s'), [ARequest.ItemName]);
-      if ARequest.Kind = fpName then
-        Dialog.ApplyNameLayout(False);
+        Dialog.ApplyNameLayout(False, ARequest.CommandId = CreateDirectoryCommandId);
+      end;
     end;
     case FShowDialog(Dialog) of
       mrOk: Result.Mode := tmForeground;

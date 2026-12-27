@@ -95,6 +95,8 @@ function BuildMultiRenamePlan(const AEntries: TArray<TFileEntry>;
   const ASettings: TMultiRenameSettings;
   const AExistingNames: TArray<string>;
   const ARegex: IRegexEngine = nil): TMultiRenamePlan;
+function ExpandCreateName(const AText, ACursorName, AParentName: string;
+  ACursorIsDirectory: Boolean; const ANow: TDateTime): string;
 
 implementation
 
@@ -297,6 +299,35 @@ begin
     end;
   end;
   Result := True;
+end;
+
+function ExpandCreateName(const AText, ACursorName, AParentName: string;
+  ACursorIsDirectory: Boolean; const ANow: TDateTime): string;
+var
+  Entry: TFileEntry;
+  Base, Extension, Expanded, Error: string;
+  DotIndex: Integer;
+begin
+  Result := AText;
+  if Pos('[', AText) = 0 then
+    Exit;
+  Base := ACursorName;
+  Extension := '';
+  if not ACursorIsDirectory then
+  begin
+    DotIndex := LastDelimiter('.', ACursorName);
+    if (DotIndex > 1) and (DotIndex < Length(ACursorName)) then
+    begin
+      Base := Copy(ACursorName, 1, DotIndex - 1);
+      Extension := Copy(ACursorName, DotIndex + 1, MaxInt);
+    end;
+  end;
+  Entry := Default(TFileEntry);
+  Entry.Name := ACursorName;
+  Entry.IsDirectory := ACursorIsDirectory;
+  Entry.ModifiedAt := ANow;
+  if ExpandMask(AText, Base, Extension, AParentName, '1', Entry, Expanded, Error) then
+    Result := Expanded;
 end;
 
 function CounterText(const ASettings: TMultiRenameSettings; AIndex: Integer): string;

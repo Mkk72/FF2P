@@ -2649,8 +2649,12 @@ begin
         (Dialog.Description.Position.Y = 12) and
         (Dialog.RunButton.Position.Y = Dialog.Description.Position.Y +
           Dialog.Description.Height + 10) and
-        (Dialog.RunButton.Position.X = 12) and
-        (Dialog.DeclineButton.Position.X = 106) and
+        (Dialog.RunButton.Position.X = 168) and
+        (Dialog.DeclineButton.Position.X = 262) and
+        (Dialog.DeclineButton.Position.X + Dialog.DeclineButton.Width =
+          Dialog.ClientWidth - 12) and
+        (Dialog.DeclineButton.Position.X -
+          (Dialog.RunButton.Position.X + Dialog.RunButton.Width) = 8) and
         (Dialog.DeclineButton.Position.Y = Dialog.RunButton.Position.Y) and
         (Dialog.RunButton.Position.Y + Dialog.RunButton.Height + 8 <= Dialog.ClientHeight) and
         (Dialog.DeclineButton.Position.X + Dialog.DeclineButton.Width <= Dialog.ClientWidth);
@@ -2669,6 +2673,10 @@ begin
         (Dialog.Description.Height >= 40) and
         (Dialog.RunButton.Position.Y = Dialog.Description.Position.Y +
           Dialog.Description.Height + 10) and
+        (Dialog.RunButton.Position.X = 168) and
+        (Dialog.DeclineButton.Position.X = 262) and
+        (Dialog.DeclineButton.Position.X + Dialog.DeclineButton.Width =
+          Dialog.ClientWidth - 12) and
         (Dialog.DeclineButton.Position.Y = Dialog.RunButton.Position.Y) and
         (Dialog.RunButton.Position.Y + Dialog.RunButton.Height + 8 <= Dialog.ClientHeight) and
         Dialog.DeclineButton.Default;
@@ -2685,7 +2693,7 @@ var
   Prompt: IFileCommandPrompt;
   Request: TFileConfirmation;
   Decision: TFileDecision;
-  FolderLayout, RenameLayout: Boolean;
+  FolderLayout, RenameLayout, CreateFileLayout: Boolean;
 begin
   Request := Default(TFileConfirmation);
   Request.Kind := fpName;
@@ -2697,33 +2705,69 @@ begin
   FolderLayout := False;
   Prompt := TFileCommandPrompt.Create(nil, nil,
     function(Dialog: TFileOperationForm): TModalResult
+    var
+      ItemIndex: Integer;
     begin
       FolderLayout := (Dialog.Caption = 'Create folder') and
         (Dialog.Description.Text =
           'Create folder in E:\Video\Men.in.Black.II.2002.x264.BDRip.1080p') and
         Dialog.NameEdit.Visible and (Dialog.NameEdit.Text = '') and
         not Dialog.AddressEdit.Visible and not Dialog.QueueButton.Visible and
-        not Dialog.NewFolderButton.Visible and
+        Dialog.NewFolderButton.Visible and (Dialog.NewFolderButton.Text = '+') and
+        (Dialog.NewFolderButton.Position.X = 406) and
+        (Dialog.NewFolderButton.Position.Y = 34) and
+        (Dialog.NewFolderButton.Width = 32) and
+        (Dialog.NewFolderButton.Height = 24) and
+        (Dialog.NewFolderButton.Position.X + Dialog.NewFolderButton.Width =
+          Dialog.ClientWidth - 12) and
+        (Dialog.NameEdit.Width = 390) and
+        (Dialog.NameEdit.Position.X + Dialog.NameEdit.Width <
+          Dialog.NewFolderButton.Position.X) and
         (Dialog.RunButton.Text = 'OK') and Dialog.CancelButton.Visible and
         (Dialog.CancelButton.Text = 'Cancel') and
-        (Dialog.ClientWidth <= 460) and (Dialog.ClientHeight <= 112) and
+        (Dialog.ClientWidth = 450) and (Dialog.ClientHeight = 106) and
         (Dialog.Description.Position.Y = 10) and
         (Dialog.NameEdit.Position.Y =
           Dialog.Description.Position.Y + Dialog.Description.Height + 4) and
-        (Dialog.NameEdit.Width >= Dialog.ClientWidth - 40) and
         (Dialog.RunButton.Position.Y =
           Dialog.NameEdit.Position.Y + Dialog.NameEdit.Height + 10) and
+        (Dialog.RunButton.Position.X = 262) and
+        (Dialog.CancelButton.Position.X = 354) and
+        (Dialog.CancelButton.Position.X + Dialog.CancelButton.Width =
+          Dialog.ClientWidth - 12) and
+        (Dialog.CancelButton.Position.X -
+          (Dialog.RunButton.Position.X + Dialog.RunButton.Width) = 8) and
         (Dialog.CancelButton.Position.Y = Dialog.RunButton.Position.Y) and
-        (Dialog.CancelButton.Position.X > Dialog.RunButton.Position.X) and
         (Dialog.RunButton.Position.Y + Dialog.RunButton.Height + 8 <= Dialog.ClientHeight) and
-        (Dialog.ActiveControl = Dialog.NameEdit);
+        (Dialog.ActiveControl = Dialog.NameEdit) and
+        (Dialog.NameTemplateMenu.ItemsCount = 7) and
+        (Dialog.NameTemplateMenu.Items[0].Text = '[N]') and
+        (Dialog.NameTemplateMenu.Items[1].Text = '[E]') and
+        (Dialog.NameTemplateMenu.Items[2].Text = '[C]') and
+        (Dialog.NameTemplateMenu.Items[3].Text = '[YMD]') and
+        (Dialog.NameTemplateMenu.Items[4].Text = '[hms]') and
+        (Dialog.NameTemplateMenu.Items[5].Text = '[N2-]') and
+        (Dialog.NameTemplateMenu.Items[6].Text = '[E1-2]');
+      for ItemIndex := 0 to Dialog.NameTemplateMenu.ItemsCount - 1 do
+        if not Assigned(Dialog.NameTemplateMenu.Items[ItemIndex].OnClick) then
+          FolderLayout := False;
+      Dialog.NameEdit.Text := 'abc';
+      Dialog.NameEdit.SelStart := 1;
+      Dialog.NameEdit.SelLength := 1;
+      Dialog.InsertNameToken('[YMD]');
+      if Dialog.NameEdit.Text <> 'a[YMD]c' then
+        FolderLayout := False;
+      Dialog.InsertNameToken('[N]');
+      Dialog.InsertNameToken('[C]');
+      if Dialog.NameEdit.Text <> 'a[YMD][N][C]c' then
+        FolderLayout := False;
       Dialog.NameEdit.Text := 'NewFolder';
       Result := mrOk;
     end);
   Decision := Prompt.Confirm(Request);
   Check(FolderLayout and (Decision.Mode = tmForeground) and
     (Decision.Value = 'NewFolder'),
-    'create-folder dialog is compact like Total Commander: label, input, then OK/Cancel with no empty area');
+    'create-folder dialog is compact, buttons align right, and + offers the multi-rename name tokens');
 
   Request.CommandId := 'files.rename';
   Request.Caption := 'Rename';
@@ -2736,8 +2780,13 @@ begin
       RenameLayout := (Dialog.Description.Text = 'Rename fixture.txt') and
         (Dialog.NameEdit.Text = 'fixture.txt') and
         (Dialog.ClientHeight <= 112) and
+        not Dialog.NewFolderButton.Visible and (Dialog.NameEdit.Width = 426) and
         (Dialog.NameEdit.Position.Y =
           Dialog.Description.Position.Y + Dialog.Description.Height + 4) and
+        (Dialog.RunButton.Position.X = 262) and
+        (Dialog.CancelButton.Position.X = 354) and
+        (Dialog.CancelButton.Position.X + Dialog.CancelButton.Width =
+          Dialog.ClientWidth - 12) and
         (Dialog.RunButton.Position.Y =
           Dialog.NameEdit.Position.Y + Dialog.NameEdit.Height + 10) and
         (Dialog.RunButton.Position.Y + Dialog.RunButton.Height + 8 <= Dialog.ClientHeight);
@@ -2745,8 +2794,39 @@ begin
     end);
   Decision := Prompt.Confirm(Request);
   Check(RenameLayout and (Decision.Mode = tmCancel),
-    'rename prompt uses the same compact name layout and still cancels cleanly');
-  WriteSmokeLine('Create Folder Dialog Tests Found: 2; Passed: 2');
+    'rename prompt uses the same compact name layout without tokens and cancels cleanly');
+
+  Request.CommandId := CreateTextFileCommandId;
+  Request.Caption := 'Create text file';
+  Request.ItemName := '';
+  Request.InitialValue := '';
+  Request.SourceDirectory := 'd:\0';
+  CreateFileLayout := False;
+  Prompt := TFileCommandPrompt.Create(nil, nil,
+    function(Dialog: TFileOperationForm): TModalResult
+    begin
+      CreateFileLayout := (Dialog.Caption = 'Create text file') and
+        (Dialog.Description.Text = 'Create in d:\0') and
+        Dialog.NameEdit.Visible and (Dialog.NameEdit.Text = '') and
+        not Dialog.NewFolderButton.Visible and (Dialog.NameEdit.Width = 426) and
+        (Dialog.RunButton.Text = 'OK') and (Dialog.CancelButton.Text = 'Cancel') and
+        (Dialog.ClientWidth = 450) and (Dialog.ClientHeight = 106) and
+        (Dialog.RunButton.Position.X = 262) and
+        (Dialog.CancelButton.Position.X = 354) and
+        (Dialog.CancelButton.Position.X + Dialog.CancelButton.Width =
+          Dialog.ClientWidth - 12) and
+        (Dialog.RunButton.Position.Y =
+          Dialog.NameEdit.Position.Y + Dialog.NameEdit.Height + 10) and
+        (Dialog.RunButton.Position.Y + Dialog.RunButton.Height + 8 <= Dialog.ClientHeight) and
+        (Dialog.ActiveControl = Dialog.NameEdit);
+      Dialog.NameEdit.Text := 'notes.txt';
+      Result := mrOk;
+    end);
+  Decision := Prompt.Confirm(Request);
+  Check(CreateFileLayout and (Decision.Mode = tmForeground) and
+    (Decision.Value = 'notes.txt'),
+    'Shift+F4 create-file dialog says Create in <folder>, uses right-aligned buttons and has no token button');
+  WriteSmokeLine('Create Folder Dialog Tests Found: 3; Passed: 3');
 end;
 
 procedure CheckConflictRenameDialog(AForm: TWorkspaceForm; const ARoot: string);
