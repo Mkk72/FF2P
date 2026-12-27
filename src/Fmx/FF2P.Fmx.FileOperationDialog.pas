@@ -89,6 +89,8 @@ type
     FOptionsMoreText, FOptionsLessText: string;
     function AttributeCheckFor(const AAttribute: TFileAttribute): TCheckBox;
     procedure ApplyTransferLayout;
+    procedure ApplyNameLayout(AWithAddress: Boolean);
+    procedure ApplyWarningLayout(const AText: string);
     procedure UpdateOptionsLayout;
     procedure ChooseDestinationFolder;
     procedure SetDestinationFolder(const ADirectory: string);
@@ -207,6 +209,7 @@ begin
     if AFolder then
       Dialog.Description.Text := UiText(ALanguage, 'prompt.folder_name',
         'Folder name');
+    Dialog.ApplyNameLayout(not AFolder);
     Dialog.QueueButton.Visible := False;
     Dialog.RunButton.Text := UiText(ALanguage, 'prompt.apply', 'Apply');
     Dialog.CancelButton.Text := UiText(ALanguage, 'common.cancel', 'Cancel');
@@ -419,6 +422,75 @@ begin
     Exit;
   FOptionsExpanded := not FOptionsExpanded;
   UpdateOptionsLayout;
+end;
+
+procedure TFileOperationForm.ApplyNameLayout(AWithAddress: Boolean);
+var
+  ButtonsY: Single;
+begin
+  ClientWidth := 450;
+  Description.Position.X := 12;
+  Description.Position.Y := 10;
+  Description.Size.Width := 426;
+  Description.Size.Height := 20;
+  Description.WordWrap := False;
+  NameEdit.Visible := True;
+  NameEdit.Position.X := 12;
+  NameEdit.Position.Y := 34;
+  NameEdit.Size.Width := 426;
+  if NameEdit.Size.Height < 24 then
+    NameEdit.Size.Height := 24;
+  AddressEdit.Visible := AWithAddress;
+  if AWithAddress then
+  begin
+    AddressEdit.Position.X := 12;
+    AddressEdit.Position.Y := 64;
+    AddressEdit.Size.Width := 426;
+    if AddressEdit.Size.Height < 24 then
+      AddressEdit.Size.Height := 24;
+    ButtonsY := 98;
+  end
+  else
+    ButtonsY := 68;
+  RunButton.Position.X := 135;
+  RunButton.Position.Y := ButtonsY;
+  RunButton.Size.Width := 84;
+  RunButton.Size.Height := 26;
+  CancelButton.Position.X := 227;
+  CancelButton.Position.Y := ButtonsY;
+  CancelButton.Size.Width := 84;
+  CancelButton.Size.Height := 26;
+  ClientHeight := Round(ButtonsY) + 26 + 12;
+end;
+
+procedure TFileOperationForm.ApplyWarningLayout(const AText: string);
+var
+  Line: string;
+  Lines: Integer;
+  TextHeight, ButtonsY: Single;
+begin
+  ClientWidth := 360;
+  Lines := 0;
+  for Line in AText.Split([#13#10, #10, #13]) do
+    Inc(Lines, (Length(Line) + 39) div 40);
+  if Lines < 1 then
+    Lines := 1;
+  TextHeight := Lines * 20;
+  Description.Position.X := 12;
+  Description.Position.Y := 12;
+  Description.Size.Width := 336;
+  Description.Size.Height := TextHeight;
+  Description.WordWrap := True;
+  ButtonsY := 12 + TextHeight + 10;
+  RunButton.Position.X := 12;
+  RunButton.Position.Y := ButtonsY;
+  RunButton.Size.Width := 86;
+  RunButton.Size.Height := 26;
+  DeclineButton.Position.X := 106;
+  DeclineButton.Position.Y := ButtonsY;
+  DeclineButton.Size.Width := 86;
+  DeclineButton.Size.Height := 26;
+  ClientHeight := Round(ButtonsY) + 26 + 12;
 end;
 
 procedure TFileOperationForm.ApplyTransferLayout;
@@ -678,6 +750,7 @@ begin
     Dialog.NameEdit.SelectAll;
     Dialog.RunButton.Text := UiText(FLanguage, 'common.ok', 'OK');
     Dialog.QueueButton.Visible := False;
+    Dialog.ApplyNameLayout(False);
     if FShowDialog(Dialog) <> mrOk then
       Exit(False);
     AText := Dialog.NameEdit.Text;
@@ -913,6 +986,8 @@ begin
         else
           Dialog.Description.Text := Format(UiText(FLanguage, 'operation.rename_item',
             'Rename %s'), [ARequest.ItemName]);
+      if ARequest.Kind = fpName then
+        Dialog.ApplyNameLayout(False);
     end;
     case FShowDialog(Dialog) of
       mrOk: Result.Mode := tmForeground;
@@ -985,15 +1060,16 @@ function TFileCommandPrompt.ConfirmWarning(const ACaptionKey, ACaptionDefault,
   AMessageKey, AMessageDefault: string): Boolean;
 var
   Dialog: TFileOperationForm;
+  MessageText: string;
 begin
   Result := False;
   Dialog := TFileOperationForm.Create(FOwner);
   try
     ApplyLanguage(Dialog);
     Dialog.Caption := UiText(FLanguage, ACaptionKey, ACaptionDefault);
-    Dialog.Description.Text := UiText(FLanguage, AMessageKey, AMessageDefault);
-    Dialog.Description.TextSettings.WordWrap := True;
-    Dialog.Description.Size.Height := 96;
+    MessageText := UiText(FLanguage, AMessageKey, AMessageDefault);
+    Dialog.Description.Text := MessageText;
+    Dialog.ApplyWarningLayout(MessageText);
     Dialog.NameEdit.Visible := False;
     Dialog.AddressEdit.Visible := False;
     Dialog.SummaryLabel.Visible := False;
@@ -1006,9 +1082,6 @@ begin
     Dialog.DeclineButton.Text := UiText(FLanguage, 'common.no', 'No');
     Dialog.DeclineButton.Default := True;
     Dialog.RunButton.Default := False;
-    Dialog.ClientHeight := 170;
-    Dialog.RunButton.Position.Y := 126;
-    Dialog.DeclineButton.Position.Y := 126;
     Dialog.ActiveControl := Dialog.DeclineButton;
     Result := FShowDialog(Dialog) = mrOk;
   finally

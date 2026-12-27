@@ -2510,7 +2510,7 @@ var
   Response: TModalResult;
   Transfer, OptionsExpanded, DefaultDelete, DeleteQuestionMatches,
     PermanentQuestion: Boolean;
-  WarningLayout: Boolean;
+  WarningLayout, WarnLongLayout: Boolean;
 begin
   Request := Default(TFileConfirmation);
   Request.Kind := fpTransfer;
@@ -2644,13 +2644,109 @@ begin
         not Dialog.CancelButton.Visible and Dialog.DeclineButton.Visible and
         Dialog.DeclineButton.Default and (Dialog.RunButton.Text = 'Yes') and
         (Dialog.DeclineButton.Text = 'No') and
-        (Dialog.Description.Text = 'Perform?');
+        (Dialog.Description.Text = 'Perform?') and
+        (Dialog.ClientWidth <= 380) and (Dialog.ClientHeight <= 90) and
+        (Dialog.Description.Position.Y = 12) and
+        (Dialog.RunButton.Position.Y = Dialog.Description.Position.Y +
+          Dialog.Description.Height + 10) and
+        (Dialog.RunButton.Position.X = 12) and
+        (Dialog.DeclineButton.Position.X = 106) and
+        (Dialog.DeclineButton.Position.Y = Dialog.RunButton.Position.Y) and
+        (Dialog.RunButton.Position.Y + Dialog.RunButton.Height + 8 <= Dialog.ClientHeight) and
+        (Dialog.DeclineButton.Position.X + Dialog.DeclineButton.Width <= Dialog.ClientWidth);
       Result := mrNo;
     end);
   Check((not Prompt.ConfirmWarning('files.copy', 'Copy', 'confirmation.drag_drop',
     'Perform?')) and WarningLayout,
-    'warning confirmation shows Yes/No with a safe No default');
-  Writeln('Configured File Confirmation Tests Found: 8; Passed: 8');
+    'warning confirmation is a compact dialog with Yes/No directly below the text and a safe No default');
+  WarnLongLayout := False;
+  Prompt := TFileCommandPrompt.Create(nil, nil,
+    function(Dialog: TFileOperationForm): TModalResult
+    begin
+      WarnLongLayout := (Dialog.Description.Text =
+          'The selection contains read-only items. Continue?') and
+        (Dialog.ClientWidth <= 380) and (Dialog.ClientHeight <= 110) and
+        (Dialog.Description.Height >= 40) and
+        (Dialog.RunButton.Position.Y = Dialog.Description.Position.Y +
+          Dialog.Description.Height + 10) and
+        (Dialog.DeclineButton.Position.Y = Dialog.RunButton.Position.Y) and
+        (Dialog.RunButton.Position.Y + Dialog.RunButton.Height + 8 <= Dialog.ClientHeight) and
+        Dialog.DeclineButton.Default;
+      Result := mrNo;
+    end);
+  Check((not Prompt.ConfirmWarning('files.delete', 'Delete', 'confirmation.readonly.items',
+    'The selection contains read-only items. Continue?')) and WarnLongLayout,
+    'a long warning grows only as needed and keeps its buttons right below the wrapped text');
+  Writeln('Configured File Confirmation Tests Found: 9; Passed: 9');
+end;
+
+procedure CheckCreateFolderDialogLayout;
+var
+  Prompt: IFileCommandPrompt;
+  Request: TFileConfirmation;
+  Decision: TFileDecision;
+  FolderLayout, RenameLayout: Boolean;
+begin
+  Request := Default(TFileConfirmation);
+  Request.Kind := fpName;
+  Request.CommandId := CreateDirectoryCommandId;
+  Request.Caption := 'Create folder';
+  Request.SourceDirectory := 'E:\Video\Men.in.Black.II.2002.x264.BDRip.1080p';
+  Request.InitialValue := '';
+  Request.ItemName := '';
+  FolderLayout := False;
+  Prompt := TFileCommandPrompt.Create(nil, nil,
+    function(Dialog: TFileOperationForm): TModalResult
+    begin
+      FolderLayout := (Dialog.Caption = 'Create folder') and
+        (Dialog.Description.Text =
+          'Create folder in E:\Video\Men.in.Black.II.2002.x264.BDRip.1080p') and
+        Dialog.NameEdit.Visible and (Dialog.NameEdit.Text = '') and
+        not Dialog.AddressEdit.Visible and not Dialog.QueueButton.Visible and
+        not Dialog.NewFolderButton.Visible and
+        (Dialog.RunButton.Text = 'OK') and Dialog.CancelButton.Visible and
+        (Dialog.CancelButton.Text = 'Cancel') and
+        (Dialog.ClientWidth <= 460) and (Dialog.ClientHeight <= 112) and
+        (Dialog.Description.Position.Y = 10) and
+        (Dialog.NameEdit.Position.Y =
+          Dialog.Description.Position.Y + Dialog.Description.Height + 4) and
+        (Dialog.NameEdit.Width >= Dialog.ClientWidth - 40) and
+        (Dialog.RunButton.Position.Y =
+          Dialog.NameEdit.Position.Y + Dialog.NameEdit.Height + 10) and
+        (Dialog.CancelButton.Position.Y = Dialog.RunButton.Position.Y) and
+        (Dialog.CancelButton.Position.X > Dialog.RunButton.Position.X) and
+        (Dialog.RunButton.Position.Y + Dialog.RunButton.Height + 8 <= Dialog.ClientHeight) and
+        (Dialog.ActiveControl = Dialog.NameEdit);
+      Dialog.NameEdit.Text := 'NewFolder';
+      Result := mrOk;
+    end);
+  Decision := Prompt.Confirm(Request);
+  Check(FolderLayout and (Decision.Mode = tmForeground) and
+    (Decision.Value = 'NewFolder'),
+    'create-folder dialog is compact like Total Commander: label, input, then OK/Cancel with no empty area');
+
+  Request.CommandId := 'files.rename';
+  Request.Caption := 'Rename';
+  Request.ItemName := 'fixture.txt';
+  Request.InitialValue := 'fixture.txt';
+  RenameLayout := False;
+  Prompt := TFileCommandPrompt.Create(nil, nil,
+    function(Dialog: TFileOperationForm): TModalResult
+    begin
+      RenameLayout := (Dialog.Description.Text = 'Rename fixture.txt') and
+        (Dialog.NameEdit.Text = 'fixture.txt') and
+        (Dialog.ClientHeight <= 112) and
+        (Dialog.NameEdit.Position.Y =
+          Dialog.Description.Position.Y + Dialog.Description.Height + 4) and
+        (Dialog.RunButton.Position.Y =
+          Dialog.NameEdit.Position.Y + Dialog.NameEdit.Height + 10) and
+        (Dialog.RunButton.Position.Y + Dialog.RunButton.Height + 8 <= Dialog.ClientHeight);
+      Result := mrCancel;
+    end);
+  Decision := Prompt.Confirm(Request);
+  Check(RenameLayout and (Decision.Mode = tmCancel),
+    'rename prompt uses the same compact name layout and still cancels cleanly');
+  WriteSmokeLine('Create Folder Dialog Tests Found: 2; Passed: 2');
 end;
 
 procedure CheckConflictRenameDialog(AForm: TWorkspaceForm; const ARoot: string);
@@ -5986,7 +6082,8 @@ begin
     CheckGenericFileIcon;
     CheckFileDragGesture;
     CheckFileConfirmationDialog;
-    CheckConfiguredFileConfirmation;
+  CheckConfiguredFileConfirmation;
+  CheckCreateFolderDialogLayout;
     CheckConflictRenameDialog(AForm, ASmokeRoot);
     CheckQueuePanel(AForm);
     CheckFlatListAndBars(AForm, AHost, ASkinDirectory, ASmokeRoot);
