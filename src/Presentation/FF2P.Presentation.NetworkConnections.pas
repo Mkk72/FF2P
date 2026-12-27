@@ -62,6 +62,8 @@ type
     function FindIndex(const AId: string): Integer;
     function IsRecordConnected(const ARecord: TConnectionRecord): Boolean;
     function NormalizeLocalName(const AValue: string; out ALocalName: string): Boolean;
+    function PrepareFtp(const ARecord: TConnectionRecord; AExcludeIndex: Integer;
+      out ARec: TConnectionRecord; out AError: string): Boolean;
   public
     constructor Create(const AStorage: IConnectionStorage;
       const AMapped: IMappedDrivePort; const ARemote: IRemoteConnectionPort;
@@ -73,6 +75,8 @@ type
     function AddNetwork(const ALocalName, ARemoteName, AUserName, APassword: string;
       out AError: string): Boolean;
     function AddFtp(const ARecord: TConnectionRecord; out AError: string): Boolean;
+    function ValidateFtp(const ARecord: TConnectionRecord; out AError: string): Boolean;
+    function UpdateFtp(const ARecord: TConnectionRecord; out AError: string): Boolean;
     function Connect(ARow: Integer; out AMessage: string): Boolean;
     function Disconnect(ARow: Integer; out AMessage: string): Boolean;
     function Delete(ARow: Integer; out AMessage: string): Boolean;
@@ -340,53 +344,113 @@ begin
   Result := True;
 end;
 
-function TNetworkConnectionsModel.AddFtp(const ARecord: TConnectionRecord;
+function TNetworkConnectionsModel.PrepareFtp(const ARecord: TConnectionRecord;
+  AExcludeIndex: Integer; out ARec: TConnectionRecord;
   out AError: string): Boolean;
 var
-  Rec: TConnectionRecord;
-  Existing: TConnectionRecord;
+  Index: Integer;
   Protocol: string;
 begin
   Result := False;
   AError := '';
-  Rec := ARecord;
-  Rec.Kind := nckFtp;
-  Rec.Name := Rec.Name.Trim;
-  Rec.RemoteName := Rec.RemoteName.Trim;
-  Rec.UserName := Rec.UserName.Trim;
-  Rec.RemotePath := Rec.RemotePath.Trim;
-  Protocol := UpperCase(Rec.Protocol.Trim);
+  ARec := ARecord;
+  ARec.Kind := nckFtp;
+  ARec.Name := ARec.Name.Trim;
+  ARec.RemoteName := ARec.RemoteName.Trim;
+  ARec.UserName := ARec.UserName.Trim;
+  ARec.RemotePath := ARec.RemotePath.Trim;
+  Protocol := UpperCase(ARec.Protocol.Trim);
   if Protocol = '' then
     Protocol := 'SFTP';
   if (Protocol <> 'SFTP') and (Protocol <> 'FTP') and (Protocol <> 'FTPS') then
   begin
     AError := Format(UiText(FLanguage, 'network.protocol_invalid',
-      'Unknown protocol: %s'), [Rec.Protocol]);
+      'Unknown protocol: %s'), [ARec.Protocol]);
     Exit;
   end;
-  Rec.Protocol := Protocol;
-  if Rec.RemoteName = '' then
+  ARec.Protocol := Protocol;
+  if ARec.RemoteName = '' then
   begin
     AError := UiText(FLanguage, 'network.host_required', 'Host name is required');
     Exit;
   end;
-  if Rec.Name = '' then
-    Rec.Name := Protocol + ' ' + Rec.RemoteName;
-  if Rec.Port <= 0 then
+  if ARec.Name = '' then
+    ARec.Name := Protocol + ' ' + ARec.RemoteName;
+  if ARec.Port <= 0 then
     if Protocol = 'SFTP' then
-      Rec.Port := 22
+      ARec.Port := 22
     else
-      Rec.Port := 21;
-  for Existing in FRecords do
-    if (Existing.Kind = nckFtp) and SameText(Existing.Name, Rec.Name) then
+      ARec.Port := 21;
+  for Index := 0 to High(FRecords) do
+    if (Index <> AExcludeIndex) and (FRecords[Index].Kind = nckFtp) and
+      SameText(FRecords[Index].Name, ARec.Name) then
     begin
       AError := Format(UiText(FLanguage, 'network.name_exists',
-        'A connection named "%s" already exists'), [Rec.Name]);
+        'A connection named "%s" already exists'), [ARec.Name]);
       Exit;
     end;
+  Result := True;
+end;
+
+function TNetworkConnectionsModel.AddFtp(const ARecord: TConnectionRecord;
+  out AError: string): Boolean;
+var
+  Rec: TConnectionRecord;
+begin
+  Result := False;
+  AError := '';
+  if not PrepareFtp(ARecord, -1, Rec, AError) then
+    Exit;
   Rec.Id := 'ftp:' + LowerCase(Rec.Name);
   Rec.LocalName := '';
   FRecords := FRecords + [Rec];
+  SaveRecords;
+  Result := True;
+end;
+
+function TNetworkConnectionsModel.ValidateFtp(const ARecord: TConnectionRecord;
+  out AError: string): Boolean;
+var
+  Index: Integer;
+  Rec: TConnectionRecord;
+begin
+  Result := False;
+  AError := '';
+  Index := FindIndex(ARecord.Id);
+  if (Index < 0) or (FRecords[Index].Kind <> nckFtp) then
+  begin
+    AError := UiText(FLanguage, 'network.select_connection', 'Select a connection');
+    Exit;
+  end;
+  Result := PrepareFtp(ARecord, Index, Rec, AError);
+end;
+
+function TNetworkConnectionsModel.UpdateFtp(const ARecord: TConnectionRecord;
+  out AError: string): Boolean;
+var
+  Index: Integer;
+  Rec: TConnectionRecord;
+  OldLocalName: string;
+begin
+  Result := False;
+  AError := '';
+  Index := FindIndex(ARecord.Id);
+  if (Index < 0) or (FRecords[Index].Kind <> nckFtp) then
+  begin
+    AError := UiText(FLanguage, 'network.select_connection', 'Select a connection');
+    Exit;
+  end;
+  if not PrepareFtp(ARecord, Index, Rec, AError) then
+    Exit;
+  OldLocalName := FRecords[Index].LocalName;
+  if OldLocalName <> '' then
+  begin
+    if Assigned(FRemote) and FRemote.IsConnected(OldLocalName) then
+      FRemote.Disconnect(OldLocalName);
+    Rec.LocalName := '';
+  end;
+  Rec.Id := FRecords[Index].Id;
+  FRecords[Index] := Rec;
   SaveRecords;
   Result := True;
 end;

@@ -288,6 +288,25 @@ begin
         (Model.Rows[3].Rec.Name = 'FTP ftp.local') and
         (Model.Rows[3].Rec.Port = 21),
         'a blank FTP name falls back to protocol and host and FTP defaults to port 21');
+      Rec := Model.Rows[3].Rec;
+      Rec.Name := 'Office SFTP';
+      Check(not Model.ValidateFtp(Rec, ErrorText) and (Pos('Office SFTP', ErrorText) > 0) and
+        not Model.UpdateFtp(Rec, ErrorText) and (Model.Rows[3].Rec.Name = 'FTP ftp.local'),
+        'editing an FTP record rejects a duplicate name without changing the record');
+      Rec := Model.Rows[3].Rec;
+      Rec.Name := 'Home FTP';
+      Rec.RemoteName := 'home.local';
+      Rec.Protocol := 'FTPS';
+      Rec.Port := 990;
+      Rec.UserName := 'bob';
+      Rec.Password := 'newpw';
+      Rec.RemotePath := '/home';
+      Check(Model.ValidateFtp(Rec, ErrorText) and Model.UpdateFtp(Rec, ErrorText) and
+        (Model.RowCount = 4) and (Model.Rows[3].Rec.Name = 'Home FTP') and
+        (Model.Rows[3].Rec.Protocol = 'FTPS') and (Model.Rows[3].Rec.Port = 990) and
+        (Model.Rows[3].Rec.Password = 'newpw') and
+        (Model.Rows[3].Rec.RemoteName = 'home.local') and not Model.Rows[3].Connected,
+        'editing an FTP record updates its name, host, protocol, port and credentials in place');
       Check(Model.Connect(1, ErrorText) and (Mapped.ConnectCalls = 1) and
         (Pos('G:', ErrorText) > 0),
         'Connect maps the selected network drive from its saved information');
@@ -311,10 +330,26 @@ begin
         (Model.RowCount = 4) and not Model.Rows[2].Connected and
         not Remote.IsConnected('Office SFTP'),
         'Disconnect removes the FTP plugin from the drive list but keeps its record');
-      Check(Model.Connect(2, ErrorText) and Model.Delete(2, ErrorText) and
-        (Remote.DisconnectCalls = 2) and (Model.RowCount = 3) and
-        not Remote.IsConnected('Office SFTP'),
-        'Delete unmounts a connected FTP record and removes it from the table');
+      Check(Model.Connect(2, ErrorText) and Remote.IsConnected('Office SFTP') and
+        (Remote.ConnectCalls = 2),
+        'an FTP record can be reconnected after Disconnect');
+      Rec := Model.Rows[2].Rec;
+      Rec.Name := 'Office SFTP New';
+      Rec.RemoteName := 'new.files.local';
+      Rec.UserName := 'olga';
+      Rec.Password := 'newsecret';
+      Check(Model.ValidateFtp(Rec, ErrorText) and Model.UpdateFtp(Rec, ErrorText) and
+        (Remote.DisconnectCalls = 2) and not Remote.IsConnected('Office SFTP') and
+        not Remote.IsConnected('Office SFTP New') and (Model.RowCount = 4) and
+        not Model.Rows[2].Connected and (Model.Rows[2].Rec.Name = 'Office SFTP New') and
+        (Model.Rows[2].Rec.Password = 'newsecret'),
+        'updating a connected FTP record disconnects its old plugin and saves the new settings');
+      Check(Model.Connect(2, ErrorText) and Remote.IsConnected('Office SFTP New') and
+        (Model.Rows[2].Connected),
+        'the edited FTP record connects with its new settings');
+      Check(Model.Delete(2, ErrorText) and (Remote.DisconnectCalls = 3) and
+        (Model.RowCount = 3) and not Remote.IsConnected('Office SFTP New'),
+        'Delete unmounts the edited connected FTP record and removes it from the table');
       Remote.FailConnect := True;
       Check(not Model.Connect(2, ErrorText) and
         (ErrorText = 'FTP connection refused') and (Model.RowCount = 3) and
@@ -341,12 +376,13 @@ begin
       Check((Length(Rows) = 2) and (Rows[0].Rec.Kind = nckNet) and
         (Rows[0].Rec.RemoteName = '\\192.168.50.117\HGST') and
         not Rows[0].Connected and (Rows[1].Rec.Kind = nckFtp) and
-        (Rows[1].Rec.RemoteName = 'ftp.local'),
+        (Rows[1].Rec.Name = 'Home FTP') and (Rows[1].Rec.RemoteName = 'home.local') and
+        (Rows[1].Rec.Protocol = 'FTPS') and (Rows[1].Rec.Password = 'newpw'),
         'records survive a fresh model instance and disconnected drives stay in the table');
     finally
       Model.Free;
     end;
-    Writeln('Network Connections Tests Found: 21; Passed: 21');
+    Writeln('Network Connections Tests Found: 26; Passed: 26');
   finally
     RemoveSmokeRoot(Root);
   end;

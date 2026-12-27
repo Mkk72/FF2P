@@ -28,6 +28,7 @@ type
     StatusLabel: TLabel;
     CreateNetButton: TButton;
     CreateFtpButton: TButton;
+    EditFtpButton: TButton;
     DiskManagementButton: TButton;
     ConnectButton: TButton;
     DisconnectButton: TButton;
@@ -36,6 +37,7 @@ type
     procedure FormShow(Sender: TObject);
     procedure CreateNetClick(Sender: TObject);
     procedure CreateFtpClick(Sender: TObject);
+    procedure EditFtpClick(Sender: TObject);
     procedure ConnectClick(Sender: TObject);
     procedure DisconnectClick(Sender: TObject);
     procedure DeleteClick(Sender: TObject);
@@ -112,6 +114,7 @@ begin
     'Create network drive');
   CreateFtpButton.Text := UiText(FLanguage, 'network.create_ftp',
     'Create FTP connection');
+  EditFtpButton.Text := UiText(FLanguage, 'network.edit_ftp', 'Edit FTP');
   DiskManagementButton.Text := UiText(FLanguage, 'network.disk_management',
     'Disk management');
   ConnectButton.Text := UiText(FLanguage, 'network.connect', 'Connect');
@@ -256,6 +259,7 @@ begin
   ConnectButton.Enabled := Valid and not Connected;
   DisconnectButton.Enabled := Valid and Connected;
   DeleteButton.Enabled := Valid;
+  EditFtpButton.Enabled := Valid and (FRows[Row].Rec.Kind = nckFtp);
 end;
 
 procedure TNetworkConnectionsForm.SelectConnection(ARow: Integer);
@@ -424,6 +428,66 @@ begin
           [Dialog.RecordResult.Name]);
       end;
       UpdateButtons;
+    end;
+  finally
+    Dialog.Free;
+  end;
+end;
+
+procedure TNetworkConnectionsForm.EditFtpClick(Sender: TObject);
+var
+  Row: Integer;
+  Rec: TConnectionRecord;
+  Dialog: TWinScpConnectionForm;
+begin
+  Row := SelectedRow;
+  if (Row < 0) or not Assigned(FModel) then
+  begin
+    StatusLabel.Text := UiText(FLanguage, 'network.select_connection',
+      'Select a connection');
+    Exit;
+  end;
+  Rec := FRows[Row].Rec;
+  if Rec.Kind <> nckFtp then
+  begin
+    StatusLabel.Text := UiText(FLanguage, 'network.edit_ftp_select',
+      'Select an FTP connection to edit');
+    Exit;
+  end;
+  Dialog := TWinScpConnectionForm.Create(Self);
+  try
+    Dialog.AttachExisting(FLanguage, Rec,
+      function(const ARecord: TConnectionRecord; out AError: string): Boolean
+      var
+        Current: TConnectionRecord;
+      begin
+        Result := False;
+        if not FModel.ValidateFtp(ARecord, AError) then
+          Exit;
+        if (Row >= 0) and (Row < Length(FRows)) then
+        begin
+          Current := FRows[Row].Rec;
+          if FRows[Row].Connected and (Current.LocalName <> '') and
+            Assigned(FBeforePluginClose) then
+            FBeforePluginClose(Current.LocalName);
+        end;
+        Result := FModel.UpdateFtp(ARecord, AError);
+      end,
+      function(const ARecord: TConnectionRecord; out AMessage: string): Boolean
+      begin
+        Result := RunFtpTest(ARecord, AMessage);
+      end,
+      function(const ARecord: TConnectionRecord; out AMessage: string): Boolean
+      begin
+        Result := RunPutty(ARecord, AMessage);
+      end);
+    if Dialog.ShowModal = mrOk then
+    begin
+      RefreshRows(Rec.Id);
+      RefreshDriveBars;
+      UpdateButtons;
+      StatusLabel.Text := Format(UiText(FLanguage, 'network.ftp_updated',
+        'FTP connection "%s" updated'), [Dialog.RecordResult.Name]);
     end;
   finally
     Dialog.Free;

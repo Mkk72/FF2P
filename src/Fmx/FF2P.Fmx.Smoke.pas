@@ -70,6 +70,7 @@ uses
   FF2P.Presentation.ClipboardSave,
   FF2P.Presentation.Copy,
   FF2P.Presentation.NetworkConnections,
+  FF2P.Presentation.Language,
   FF2P.Presentation.TransferConflicts,
   FF2P.Presentation.FilePanel,
   FF2P.Presentation.Workspace,
@@ -2668,12 +2669,32 @@ begin
   Result := Pass;
 end;
 
+function NetworkButtonCaptionFits(AButton: TButton): Boolean;
+var
+  Layout: TTextLayout;
+begin
+  Result := False;
+  if not Assigned(AButton) or (AButton.Text = '') then
+    Exit;
+  Layout := TTextLayoutManager.DefaultTextLayout.Create;
+  try
+    Layout.Font.Assign(AButton.TextSettings.Font);
+    Layout.WordWrap := False;
+    Layout.Text := AButton.Text;
+    Result := (Layout.TextWidth <= AButton.Width - 12) and
+      (Layout.TextHeight <= AButton.Height - 4);
+  finally
+    Layout.Free;
+  end;
+end;
+
 procedure CheckNetworkDriveDialog;
 var
   Dialog: TNetworkDriveForm;
   SaveCalls: Integer;
   SaveOK: Boolean;
   SaveError, GotLocal, GotRemote, GotUser, GotPassword: string;
+  RuLang: IUiLanguage;
 begin
   SaveCalls := 0;
   SaveOK := False;
@@ -2718,10 +2739,23 @@ begin
       (Dialog.ModalResult = mrOk) and (Dialog.LocalName = 'h:') and
       (Dialog.RemoteName = '\\server\share'),
       'the network drive dialog returns the entered drive and path');
+    RuLang := LoadUiLanguage(TPath.Combine(ExtractFileDir(ParamStr(0)), 'languages'), 'ru');
+    Dialog.ModalResult := 0;
+    Dialog.Attach(RuLang, ['Z:'],
+      function(const ALocalName, ARemoteName, AUserName, APassword: string;
+        out AError: string): Boolean
+      begin
+        AError := '';
+        Result := True;
+      end);
+    Check(NetworkButtonCaptionFits(Dialog.CreateButton) and
+      NetworkButtonCaptionFits(Dialog.CancelButton) and
+      (Dialog.CreateButton.Text <> 'Create'),
+      'Russian captions of the network drive dialog buttons fit on one line');
   finally
     Dialog.Free;
   end;
-  WriteSmokeLine('Network Drive Dialog Tests Found: 2; Passed: 2');
+  WriteSmokeLine('Network Drive Dialog Tests Found: 3; Passed: 3');
 end;
 
 procedure CheckFtpConnectionDialog;
@@ -2730,7 +2764,8 @@ var
   SaveOK, TestOK, PuttyOK: Boolean;
   SaveError, TestReply, PuttyReply: string;
   SaveCalls, TestCalls, PuttyCalls: Integer;
-  SavedRecord, TestRecord: TConnectionRecord;
+  SavedRecord, TestRecord, EditRecord: TConnectionRecord;
+  RuLang: IUiLanguage;
 begin
   SaveOK := False;
   SaveError := 'A connection named "Home" already exists';
@@ -2821,10 +2856,71 @@ begin
       (Dialog.RecordResult.UserName = 'anna') and (Dialog.RecordResult.Password = 'pw') and
       (Dialog.RecordResult.RemotePath = '/pub'),
       'Save returns the FTP record with a default name when the text field is empty');
+    EditRecord := Default(TConnectionRecord);
+    EditRecord.Id := 'ftp:office';
+    EditRecord.Kind := nckFtp;
+    EditRecord.Name := 'Office SFTP';
+    EditRecord.RemoteName := 'files.local';
+    EditRecord.Protocol := 'FTPS';
+    EditRecord.Port := 990;
+    EditRecord.UserName := 'anna';
+    EditRecord.Password := 'pw';
+    EditRecord.RemotePath := '/pub';
+    SaveCalls := 0;
+    Dialog.ModalResult := 0;
+    Dialog.AttachExisting(nil, EditRecord,
+      function(const ARecord: TConnectionRecord; out AError: string): Boolean
+      begin
+        Inc(SaveCalls);
+        SavedRecord := ARecord;
+        Result := True;
+      end,
+      function(const ARecord: TConnectionRecord; out AMessage: string): Boolean
+      begin
+        Result := True;
+      end,
+      function(const ARecord: TConnectionRecord; out AMessage: string): Boolean
+      begin
+        Result := True;
+      end);
+    Check((Dialog.Caption = 'FTP/SFTP connection settings') and
+      (Dialog.NameEdit.Text = 'Office SFTP') and
+      (Dialog.ProtocolCombo.ItemIndex = 2) and
+      (Dialog.HostEdit.Text = 'files.local') and (Dialog.PortEdit.Text = '990') and
+      (Dialog.UserNameEdit.Text = 'anna') and (Dialog.PasswordEdit.Text = 'pw') and
+      (Dialog.RemotePathEdit.Text = '/pub') and not Dialog.PuTTYButton.Enabled,
+      'editing an FTP record pre-fills its name, protocol, host, port, credentials and remote path');
+    Dialog.SaveClick(nil);
+    Check((SaveCalls = 1) and (Dialog.ModalResult = mrOk) and
+      (SavedRecord.Id = 'ftp:office') and (Dialog.RecordResult.Id = 'ftp:office') and
+      (Dialog.RecordResult.Name = 'Office SFTP') and
+      (Dialog.RecordResult.Protocol = 'FTPS') and (Dialog.RecordResult.Port = 990),
+      'saving an edited FTP record keeps its identity and returns the updated settings');
+    RuLang := LoadUiLanguage(TPath.Combine(ExtractFileDir(ParamStr(0)), 'languages'), 'ru');
+    Dialog.ModalResult := 0;
+    Dialog.Attach(RuLang,
+      function(const ARecord: TConnectionRecord; out AError: string): Boolean
+      begin
+        Result := True;
+      end,
+      function(const ARecord: TConnectionRecord; out AMessage: string): Boolean
+      begin
+        Result := True;
+      end,
+      function(const ARecord: TConnectionRecord; out AMessage: string): Boolean
+      begin
+        Result := True;
+      end);
+    Check(NetworkButtonCaptionFits(Dialog.TestButton) and
+      NetworkButtonCaptionFits(Dialog.PuTTYButton) and
+      NetworkButtonCaptionFits(Dialog.SaveButton) and
+      NetworkButtonCaptionFits(Dialog.CancelButton) and
+      (Dialog.SaveButton.Text <> 'Save'),
+      'Russian captions of the FTP dialog buttons fit on one line');
   finally
     Dialog.Free;
   end;
-  WriteSmokeLine('FTP Connection Dialog Tests Found: 6; Passed: 6');
+  WriteSmokeLine('FTP Connection Dialog Tests Found: 9; Passed: 9');
 end;
 
 procedure CheckNetworkConnectionsDialog;
@@ -2839,6 +2935,7 @@ var
   OpenedPath: string;
   ClosedPlugin: string;
   OpenCalls, CloseCalls: Integer;
+  RuLang: IUiLanguage;
 begin
   Storage := TNetworkStorageFixture.Create;
   Mapped := TNetworkMappedFixture.Create;
@@ -2885,23 +2982,25 @@ begin
         ClosedPlugin := APluginName;
         Inc(CloseCalls);
       end, Tester);
-    Check((Form.ClientWidth = 680) and (Form.ClientHeight = 398) and
+    Check((Form.ClientWidth = 780) and (Form.ClientHeight = 398) and
       (Form.ConnectionsGrid.RowCount = 3) and
       (Form.TypeColumn.Header = 'Type') and (Form.ConnectionColumn.Header = 'Connection') and
       (Form.AddressColumn.Header = 'Address') and (Form.StateColumn.Header = 'State') and
-      (Form.TypeColumn.Width = 70) and (Form.ConnectionColumn.Width = 190) and
-      (Form.AddressColumn.Width = 276) and (Form.StateColumn.Width = 120) and
+      (Form.TypeColumn.Width = 72) and (Form.ConnectionColumn.Width = 204) and
+      (Form.AddressColumn.Width = 336) and (Form.StateColumn.Width = 144) and
       (Form.CreateNetButton.Text = 'Create network drive') and
       (Form.CreateFtpButton.Text = 'Create FTP connection') and
+      (Form.EditFtpButton.Text = 'Edit FTP') and
       (Form.DiskManagementButton.Text = 'Disk management') and
       (Form.ConnectButton.Text = 'Connect') and (Form.DisconnectButton.Text = 'Disconnect') and
       (Form.DeleteButton.Text = 'Delete') and (Form.CancelButton.Text = 'Close') and
       (Form.CreateNetButton.Position.X = 12) and (Form.CreateFtpButton.Position.X = 210) and
-      (Form.DiskManagementButton.Position.X = 508) and
+      (Form.EditFtpButton.Position.X = 438) and
+      (Form.DiskManagementButton.Position.X = 598) and
       (Form.DiskManagementButton.Position.X + Form.DiskManagementButton.Width =
         Form.ClientWidth - 12) and
       (Form.ConnectButton.Position.X = 12) and (Form.DisconnectButton.Position.X = 150) and
-      (Form.DeleteButton.Position.X = 288) and (Form.CancelButton.Position.X = 568) and
+      (Form.DeleteButton.Position.X = 288) and (Form.CancelButton.Position.X = 668) and
       (Form.CancelButton.Position.X + Form.CancelButton.Width = Form.ClientWidth - 12) and
       (Form.CreateNetButton.Position.Y = 312) and (Form.ConnectButton.Position.Y = 354) and
       (Form.CancelButton.Position.Y = 354),
@@ -2918,13 +3017,18 @@ begin
       (Form.ConnectionsGrid.Cells[1, 2] = 'Backup FTP') and
       (Form.ConnectionsGrid.Cells[2, 2] = 'FTP://backup.local:21') and
       Form.ConnectButton.Enabled and not Form.DisconnectButton.Enabled and
-      Form.DeleteButton.Enabled,
+      Form.DeleteButton.Enabled and not Form.EditFtpButton.Enabled,
       'rows show Net/FTP type, name, address and state; a disconnected row enables Connect and Delete only');
+    Form.EditFtpClick(nil);
+    Check((Form.StatusLabel.Text = 'Select an FTP connection to edit') and
+      not Form.EditFtpButton.Enabled,
+      'Edit FTP refuses a Net row and is enabled only for FTP rows');
     Form.SelectConnection(1);
     Form.ConnectClick(nil);
     Check((Remote.ConnectCalls = 1) and Remote.IsConnected('Office SFTP') and
       (Form.ConnectionsGrid.Cells[3, 1] = 'Connected') and
       not Form.ConnectButton.Enabled and Form.DisconnectButton.Enabled and
+      Form.EditFtpButton.Enabled and
       (Form.StatusLabel.Text = 'Connected: Office SFTP') and (OpenedPath = ''),
       'Connect acts on the selected FTP row from its stored settings and shows it as connected');
     Form.DisconnectClick(nil);
@@ -2955,11 +3059,23 @@ begin
       (Form.ConnectionsGrid.Cells[1, 0] = 'Backup FTP') and
       (Storage.Records[0].Name = 'Backup FTP'),
       'Delete removes the disconnected network drive record and persists the remaining table');
+    RuLang := LoadUiLanguage(TPath.Combine(ExtractFileDir(ParamStr(0)), 'languages'), 'ru');
+    Form.AttachModel(Model, RuLang, nil, nil, Tester);
+    Check(NetworkButtonCaptionFits(Form.CreateNetButton) and
+      NetworkButtonCaptionFits(Form.CreateFtpButton) and
+      NetworkButtonCaptionFits(Form.EditFtpButton) and
+      NetworkButtonCaptionFits(Form.DiskManagementButton) and
+      NetworkButtonCaptionFits(Form.ConnectButton) and
+      NetworkButtonCaptionFits(Form.DisconnectButton) and
+      NetworkButtonCaptionFits(Form.DeleteButton) and
+      NetworkButtonCaptionFits(Form.CancelButton) and
+      (Form.EditFtpButton.Text <> 'Edit FTP'),
+      'Russian captions of all network connections buttons fit on one line');
   finally
     Form.Free;
     Model.Free;
   end;
-  WriteSmokeLine('Network Connections Dialog Tests Found: 6; Passed: 6');
+  WriteSmokeLine('Network Connections Dialog Tests Found: 8; Passed: 8');
 end;
 
 procedure CheckConfiguredFileConfirmation;

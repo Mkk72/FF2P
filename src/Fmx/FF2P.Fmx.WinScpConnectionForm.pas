@@ -46,6 +46,7 @@ type
     FOnTest: TConnectionTestEvent;
     FOnPutty: TConnectionPuttyEvent;
     FRecord: TConnectionRecord;
+    FEditId: string;
     FLoading: Boolean;
     function SelectedProtocol: string;
     function BuildRecord(out ARecord: TConnectionRecord; out AError: string): Boolean;
@@ -54,6 +55,9 @@ type
     procedure Attach(const ALanguage: IUiLanguage; const AOnSave: TConnectionSaveEvent;
       const AOnTest: TConnectionTestEvent; const AOnPutty: TConnectionPuttyEvent;
       const ADefaultProtocol: string = ''; ADefaultPort: Integer = 0);
+    procedure AttachExisting(const ALanguage: IUiLanguage;
+      const AExisting: TConnectionRecord; const AOnSave: TConnectionSaveEvent;
+      const AOnTest: TConnectionTestEvent; const AOnPutty: TConnectionPuttyEvent);
     property RecordResult: TConnectionRecord read FRecord;
   end;
 
@@ -73,6 +77,7 @@ begin
   FOnTest := AOnTest;
   FOnPutty := AOnPutty;
   FRecord := Default(TConnectionRecord);
+  FEditId := '';
   Caption := UiText(ALanguage, 'network.ftp_caption', 'FTP/SFTP connection');
   NameLabel.Text := UiText(ALanguage, 'network.connection_name', 'Connection name:');
   NameEdit.TextPrompt := UiText(ALanguage, 'network.connection_name_prompt',
@@ -118,6 +123,29 @@ begin
   finally
     FLoading := False;
   end;
+  UpdateProtocolState;
+end;
+
+procedure TWinScpConnectionForm.AttachExisting(const ALanguage: IUiLanguage;
+  const AExisting: TConnectionRecord; const AOnSave: TConnectionSaveEvent;
+  const AOnTest: TConnectionTestEvent; const AOnPutty: TConnectionPuttyEvent);
+var
+  Index: Integer;
+begin
+  Attach(ALanguage, AOnSave, AOnTest, AOnPutty, AExisting.Protocol, AExisting.Port);
+  FEditId := AExisting.Id;
+  Caption := UiText(ALanguage, 'network.ftp_edit_caption', 'FTP/SFTP connection settings');
+  NameEdit.Text := AExisting.Name;
+  Index := ProtocolCombo.Items.IndexOf(AExisting.Protocol);
+  if Index >= 0 then
+    ProtocolCombo.ItemIndex := Index;
+  HostEdit.Text := AExisting.RemoteName;
+  if AExisting.Port > 0 then
+    PortEdit.Text := IntToStr(AExisting.Port);
+  UserNameEdit.Text := AExisting.UserName;
+  PasswordEdit.Text := AExisting.Password;
+  RemotePathEdit.Text := AExisting.RemotePath;
+  StatusLabel.Text := '';
   UpdateProtocolState;
 end;
 
@@ -184,6 +212,7 @@ begin
   if Name = '' then
     Name := Protocol + ' ' + Host;
   ARecord.Kind := nckFtp;
+  ARecord.Id := FEditId;
   ARecord.Name := Name;
   ARecord.RemoteName := Host;
   ARecord.Protocol := Protocol;
