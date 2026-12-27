@@ -6866,7 +6866,7 @@ begin
     CommanderBindings := Skin.Bindings;
     Hints := BuildMenuShortcutHints(Skin.Bindings, Ru);
     CheckHints(Hints, 'every commander menu hotkey is shown on its menu item');
-    Check(AuditMenuShortcutCoverage(Skin.Bindings, Missing) and (Length(Missing) = 0),
+  Check(AuditMenuShortcutCoverage(Skin.Bindings, Missing) and (Length(Missing) = 0),
       'every key-bound commander action has a menu item (cursor keys are exempt)');
   finally
     Skin.Free;
@@ -6915,6 +6915,74 @@ begin
   WriteSmokeLine('Menu Shortcut FMX Tests Found: 9; Passed: 9');
 end;
 
+procedure CheckAddBookmarkShortcut(AForm: TWorkspaceForm; AHost: TFrameHost;
+  const ASkinDirectory, ASmokeRoot: string);
+const
+  FirstTitle = 'Bookmark Shortcut One';
+  SecondTitle = 'Bookmark Shortcut Two';
+var
+  En: IUiLanguage;
+  Bar: TBookmarkBarFrame;
+  Panel: TFilePanelPresenter;
+  Item: TMenuItem;
+  Root, FirstFolder, SecondFolder, StatusText: string;
+  Before, After: Integer;
+
+  function LastCaption: string;
+  begin
+    Result := '';
+    if Assigned(Bar) and (Bar.TopButtons.ChildrenCount > 0) then
+      Result := TBookmarkButtonFrame(
+        Bar.TopButtons.Children[Bar.TopButtons.ChildrenCount - 1]).Caption.Text;
+  end;
+
+begin
+  En := LoadUiLanguage(TPath.Combine(ExtractFileDir(ParamStr(0)), 'languages'), 'en');
+  RequireSkin(AForm, TPath.Combine(ASkinDirectory, 'commander.json'));
+  AForm.ApplyLanguage(En);
+  Bar := TBookmarkBarFrame(FindFrameOfType(AForm.WorkspaceArea, TBookmarkBarFrame));
+  Check(Assigned(Bar) and Assigned(Bar.TopButtons), 'bookmark bar frame is mounted for Ctrl+D');
+  Root := TPath.Combine(ASmokeRoot, 'bookmark-shortcut');
+  FirstFolder := TPath.Combine(Root, FirstTitle);
+  SecondFolder := TPath.Combine(Root, SecondTitle);
+  TDirectory.CreateDirectory(FirstFolder);
+  TDirectory.CreateDirectory(SecondFolder);
+  AHost.FocusFilePanel('files.left');
+  Panel := AHost.FindFilePanel('files.left');
+  Panel.Activate;
+  Panel.Navigate(FirstFolder);
+  Check(WaitForDirectory(Panel, FirstFolder), 'bookmark shortcut test opens the first folder');
+  AHost.FocusFilePanel('files.left');
+  Before := Bar.TopButtons.ChildrenCount;
+  ClickWorkspaceMenu(AForm, 'MenuAddBookmark');
+  After := Bar.TopButtons.ChildrenCount;
+  StatusText := AForm.StatusLabel.Text;
+  Check((After = Before + 1) and (LastCaption = FirstTitle) and
+    (Pos(FirstFolder, StatusText) > 0) and (Pos('added', StatusText) > 0),
+    'the menu adds the active folder to the bookmarks bar and reports it');
+  Check(AForm.HandleModifierShortcut('Ctrl+D', [ssCtrl]) and
+    (Bar.TopButtons.ChildrenCount = After) and
+    (Pos(FirstFolder, AForm.StatusLabel.Text) > 0) and
+    (Pos('already', AForm.StatusLabel.Text) > 0),
+    'Ctrl+D does not create a duplicate bookmark and reports that it already exists');
+  AHost.FocusFilePanel('files.right');
+  Panel := AHost.FindFilePanel('files.right');
+  Panel.Activate;
+  Panel.Navigate(SecondFolder);
+  Check(WaitForDirectory(Panel, SecondFolder), 'bookmark shortcut test opens the second folder in the right panel');
+  AHost.FocusFilePanel('files.right');
+  Check(AForm.HandleModifierShortcut('Ctrl+D', [ssCtrl]) and
+    (Bar.TopButtons.ChildrenCount = After + 1) and (LastCaption = SecondTitle) and
+    (Pos(SecondFolder, AForm.StatusLabel.Text) > 0) and
+    (Pos('added', AForm.StatusLabel.Text) > 0),
+    'Ctrl+D bookmarks the active right-panel folder, not the previously active left folder');
+  Item := TMenuItem(AForm.FindComponent('MenuAddBookmark'));
+  Check(Assigned(Item) and (Item.Text = 'Add current folder to bookmarks (Ctrl+D)') and
+    (Item.Tag = 181) and Assigned(Item.OnClick),
+    'the Add bookmark menu item is wired with tag 181 and the Ctrl+D hint');
+  WriteSmokeLine('Add Bookmark Shortcut FMX Tests Found: 5; Passed: 5');
+end;
+
 procedure RunSelectionFmxSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
   AActivity: TWorkspaceActivity; const ASkinDirectory, ASmokeRoot: string);
 var
@@ -6950,6 +7018,7 @@ begin
     CheckAltNameSearch(AForm, AHost, Root);
     CheckCommandBarExit(AForm, ASkinDirectory, Root);
     CheckMenuShortcutsInWorkspace(AForm, AHost, ASkinDirectory, ASmokeRoot);
+    CheckAddBookmarkShortcut(AForm, AHost, ASkinDirectory, ASmokeRoot);
 
 end;
 

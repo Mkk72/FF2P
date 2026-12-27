@@ -119,6 +119,7 @@ type
     procedure ApplyMenuSettings(const ASettings: TBookmarkMenuSettings);
     procedure ApplyTheme;
     procedure Attach(APresenter: TBookmarkPresenter);
+    function PinFolder(const APath: string): TBookmarkPinOutcome;
     procedure BindStripHeight(const AChanged: TProc<Single>);
     procedure ConfigureEditor(const AToggle: TProc; AEditing: Boolean);
     function TopButton(AIndex: Integer): TRectangle;
@@ -357,6 +358,14 @@ begin
   ConfigureDrop(EditButton, '');
   ConfigureDrop(StatusText, '');
   FPresenter.Refresh;
+end;
+
+function TBookmarkBarFrame.PinFolder(const APath: string): TBookmarkPinOutcome;
+begin
+  if Assigned(FPresenter) then
+    Result := FPresenter.PinFolder(APath)
+  else
+    Result := bpoFailed;
 end;
 
 procedure TBookmarkBarFrame.ConfigureEditor(const AToggle: TProc; AEditing: Boolean);

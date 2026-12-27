@@ -9,7 +9,12 @@ uses
   FF2P.Presentation.Language,
   FF2P.Presentation.Skin;
 
+const
+  BookmarksAddCurrentCommandId = 'bookmarks.add-current';
+
 type
+  TBookmarkPinOutcome = (bpoAdded, bpoExists, bpoEmpty, bpoFailed);
+
   TBookmarkMenuSettings = record
     MaxWidth, MaxTopButtonWidth, MaxRows, RowHeight: Integer;
     PanelGap, ButtonGap: Integer;
@@ -74,7 +79,7 @@ type
     procedure Move(const AId, AParentId: string);
     procedure Reorder(const AId, AParentId: string; AIndex: Integer);
     procedure Remove(const AId: string);
-    procedure PinFolder(const APath: string);
+    function PinFolder(const APath: string): TBookmarkPinOutcome;
     procedure DropFolder(const APath, AHoveredId: string; const AAlias: string = '');
     procedure RefuseGroupDrop;
     procedure DropLink(const AId, AHoveredId: string);
@@ -397,17 +402,27 @@ begin
     Result := AId;
 end;
 
-procedure TBookmarkPresenter.PinFolder(const APath: string);
+function TBookmarkPresenter.PinFolder(const APath: string): TBookmarkPinOutcome;
 var
   Item: TBookmark;
 begin
+  Result := bpoEmpty;
   if APath = '' then
     Exit;
   for Item in FBookmarks.Snapshot do
     if (Item.Kind = bkLink) and SameText(ExcludeTrailingPathDelimiter(Item.Address),
       ExcludeTrailingPathDelimiter(APath)) then
-      Exit;
-  Add(bkLink, '', '', APath);
+      Exit(bpoExists);
+  try
+    FBookmarks.Add(bkLink, '', '', APath);
+    Result := bpoAdded;
+  except
+    on Error: Exception do
+    begin
+      FView.ShowBookmarkStatus(Error.Message);
+      Result := bpoFailed;
+    end;
+  end;
 end;
 
 procedure TBookmarkPresenter.DropFolder(const APath, AHoveredId, AAlias: string);

@@ -95,6 +95,11 @@ begin
     View.ApplyTheme;
     ApplyFontToControlTree(View, GetCurrentUiFonts.Bookmarks);
     Result.View := View;
+    Result.PinBookmark :=
+      function(const APath: string): TBookmarkPinOutcome
+      begin
+        Result := View.PinFolder(APath);
+      end;
     if ASpec.ActionOrientation = aoHorizontal then
       Result.BindStripHeight := View.BindStripHeight;
   except

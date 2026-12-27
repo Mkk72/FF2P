@@ -550,6 +550,11 @@ begin
   AActions.RegisterCommand(RunAsUserCommandId, TFileVerbAction.Create(
     AHost.TryCursorEntry, VerbLauncher, 'runasuser',
     UiText(ALanguage, 'external.file_required', 'Place the cursor on a file')));
+  AActions.RegisterCommand(BookmarksAddCurrentCommandId, TBindingAction.Create(
+    procedure(const ABinding: TSkinBinding)
+    begin
+      AForm.AddActiveFolderToBookmarks;
+    end));
 end;
 
 procedure WriteClipboardText(const AText: string);

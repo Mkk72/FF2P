@@ -11,6 +11,7 @@ uses
   FF2P.Core.FilePorts,
   FF2P.Presentation.Skin,
   FF2P.Presentation.SplitRatio,
+  FF2P.Presentation.Bookmarks,
   FF2P.Presentation.FilePanel,
   FF2P.Presentation.Workspace,
   FF2P.Fmx.Files;
@@ -18,6 +19,7 @@ uses
 type
   TVisibilityBinder = reference to procedure(const AChanged: TProc<Boolean>);
   TStripHeightBinder = reference to procedure(const AChanged: TProc<Single>);
+  TBookmarkPin = reference to function(const APath: string): TBookmarkPinOutcome;
 
   TFrameLayoutBindings = record
     Visibility: TVisibilityBinder;
@@ -31,6 +33,7 @@ type
     FileList: TControl;
     FileFrame: TFilePanelFrame;
     PinFolder: TProc<string>;
+    PinBookmark: TBookmarkPin;
     BindVisibility: TVisibilityBinder;
     BindStripHeight: TStripHeightBinder;
   end;
@@ -90,6 +93,7 @@ type
     FBindings: TArray<TSkinBinding>;
     FBuildingSkinId: string;
     FBuildingPins, FPins: TArray<TQuickPinSlot>;
+    FBuildingBookmarkPins, FBookmarkPins: TArray<TBookmarkPin>;
     FBuildingLayout: TDictionary<TFrame, TFrameLayoutBindings>;
     FSlots, FBuildingSlots: TObjectList<TFrameVisibilitySlot>;
     function PanelForSource(const ASource: string): TFilePanelPresenter;
@@ -121,6 +125,7 @@ type
     function FocusForKey(const AKey: string): Boolean;
     function OpenTabForKey(const AKey: string): Boolean;
     function PinForKey(const AKey: string): Boolean;
+    function PinBookmarkFolder(const APath: string): TBookmarkPinOutcome;
     property Bindings: TArray<TSkinBinding> read FBindings;
   end;
 
@@ -245,6 +250,8 @@ begin
       PinSlot.Pin := Instance.PinFolder;
       FBuildingPins := FBuildingPins + [PinSlot];
     end;
+    if Assigned(Instance.PinBookmark) then
+      FBuildingBookmarkPins := FBuildingBookmarkPins + [Instance.PinBookmark];
     if Assigned(Instance.BindVisibility) or Assigned(Instance.BindStripHeight) then
     begin
       Layout.Visibility := Instance.BindVisibility;
@@ -314,6 +321,7 @@ begin
   try
     FBuildingSkinId := ASkin.Id;
     FBuildingPins := nil;
+    FBuildingBookmarkPins := nil;
     FBuildingLayout := TDictionary<TFrame, TFrameLayoutBindings>.Create;
     NewRoot := BuildNode(ASkin.Root, Panels, Order);
     Attach(NewRoot, FViewport);
@@ -332,6 +340,7 @@ begin
     OldSlots.Free;
     FFileOrder := Order;
     FPins := FBuildingPins;
+    FBookmarkPins := FBuildingBookmarkPins;
     if Length(Order) > 0 then
       FActivity.Activate(Order[0].Id)
     else
@@ -340,6 +349,7 @@ begin
     FreeAndNil(FBuildingLayout);
     FBuildingSlots.Free;
     FBuildingPins := nil;
+    FBuildingBookmarkPins := nil;
     Panels.Free;
   end;
 end;
@@ -531,6 +541,18 @@ begin
       Slot.Pin(Panel.CurrentLocation.Path);
       Exit(True);
     end;
+end;
+
+function TFrameHost.PinBookmarkFolder(const APath: string): TBookmarkPinOutcome;
+var
+  Pin: TBookmarkPin;
+begin
+  if APath = '' then
+    Exit(bpoEmpty);
+  for Pin in FBookmarkPins do
+    if Assigned(Pin) then
+      Exit(Pin(APath));
+  Result := bpoFailed;
 end;
 
 function TFrameHost.OpenTabForKey(const AKey: string): Boolean;

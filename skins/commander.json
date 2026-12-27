@@ -378,6 +378,13 @@
     },
     {
       "trigger": {
+        "key": "Ctrl+D"
+      },
+      "command": "bookmarks.add-current",
+      "source": "active"
+    },
+    {
+      "trigger": {
         "key": "Ctrl+Shift+N"
       },
       "command": "files.copy-names",

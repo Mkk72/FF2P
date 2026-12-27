@@ -249,6 +249,7 @@ type
     function RestoreWorkspace(const ADefaultSkin, AOverrideSkin: string): Boolean;
     procedure ConfigureBookmarkEditor(AFrame: TFrame; const AReset: TProc);
     procedure ToggleBookmarkEditor;
+    procedure AddActiveFolderToBookmarks;
     procedure MountSkin(ASkin: TSkinDefinition);
     procedure ShowSkinError(const AMessage: string);
     property CommandBar: TCommandBarFrame read FCommandBar;
@@ -909,6 +910,34 @@ begin
   UpdateStatusVisibility;
   if Editing and Assigned(FResetBookmarks) then
     FResetBookmarks();
+end;
+
+procedure TWorkspaceForm.AddActiveFolderToBookmarks;
+var
+  Path: string;
+  Outcome: TBookmarkPinOutcome;
+begin
+  if BookmarkEditorArea.Visible or not Assigned(FHost) then
+    Exit;
+  Path := FHost.DirectoryPath('active');
+  if Path = '' then
+  begin
+    ShowCopyStatus(UiText(FMenuLanguage, 'bookmark.add_empty',
+      'There is no active folder to bookmark'));
+    Exit;
+  end;
+  Outcome := FHost.PinBookmarkFolder(Path);
+  case Outcome of
+    bpoAdded:
+      ShowCopyStatus(Format(UiText(FMenuLanguage, 'bookmark.added',
+        'Folder added to bookmarks: %s'), [Path]));
+    bpoExists:
+      ShowCopyStatus(Format(UiText(FMenuLanguage, 'bookmark.exists',
+        'Folder is already in bookmarks: %s'), [Path]));
+    bpoFailed:
+      ShowCopyStatus(UiText(FMenuLanguage, 'bookmark.add_failed',
+        'Could not add the folder to bookmarks'));
+  end;
 end;
 
 function TWorkspaceForm.LoadSkin(const AFileName: string): Boolean;
@@ -2982,6 +3011,7 @@ begin
   if BookmarkEditorArea.Visible then
     Exit;
   case AAction of
+    181: begin AddActiveFolderToBookmarks; Exit; end;
     175: begin InvokeMenuTriggers('MenuDeletePermanent', 'Shift+Delete'); Exit; end;
     176: begin InvokeMenuTriggers('MenuOpenWith', 'Ctrl+Shift+O'); Exit; end;
     177: begin InvokeMenuTriggers('MenuRunAs', 'Ctrl+Shift+R'); Exit; end;

@@ -480,6 +480,7 @@ begin
     MenuBinding('files.delete-permanent', 'Shift+Delete', 'active', ''),
     MenuBinding('files.open-with', 'Ctrl+Shift+O', 'active', ''),
     MenuBinding('files.run-as', 'Ctrl+Shift+R', 'active', ''),
+    MenuBinding('bookmarks.add-current', 'Ctrl+D', 'active', ''),
     MenuBinding('selection.up', 'Up', '', '')
   ];
   Hints := BuildMenuShortcutHints(Bindings);
@@ -507,11 +508,14 @@ begin
     (MenuShortcutHintText(Hints, 'MenuQuickFile') = 'Alt+letters') and
     (MenuShortcutHintText(Hints, 'MenuQuickFolder') = 'Alt+Shift+letters'),
     'fixed and pattern hotkeys are shown on their menu items');
+  Check(MenuShortcutHintText(Hints, 'MenuAddBookmark') = 'Ctrl+D',
+    'the active-folder bookmark action is shown on its menu item with Ctrl+D');
   Check((MenuShortcutCommandId('MenuCopy') = 'files.copy') and
     (MenuShortcutCommandId('MenuDeletePermanent') = 'files.delete-permanent') and
     (MenuShortcutCommandId('MenuOpenWith') = 'files.open-with') and
     (MenuShortcutCommandId('MenuRunAs') = 'files.run-as') and
     (MenuShortcutCommandId('MenuOpenOtherBackgroundTab') = 'panel.open-in-tab') and
+    (MenuShortcutCommandId('MenuAddBookmark') = 'bookmarks.add-current') and
     (MenuShortcutCommandId('MenuExit') = '') and
     (Length(MenuShortcutTriggers(Hints, 'MenuRecycle')) = 2) and
     (MenuShortcutHintText(Hints, 'MenuFiles') = ''),
@@ -522,7 +526,7 @@ begin
   Check(not AuditMenuShortcutCoverage(WithUnknown, Missing) and
     (Length(Missing) = 1) and (Missing[0] = 'files.unknown'),
     'the menu audit reports a key-bound command that has no menu item');
-  Writeln('Menu Shortcut Tests Found: 9; Passed: 9');
+  Writeln('Menu Shortcut Tests Found: 10; Passed: 10');
 end;
 
 procedure RunDriveSmoke;

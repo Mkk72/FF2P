@@ -486,6 +486,47 @@ begin
   Check(Catalog.Text('common.cancel', '') = 'Cancel', 'language identifier cannot contain a path');
 end;
 
+procedure CheckPinFolder(const AFileName: string);
+var
+  Bookmarks: IBookmarks;
+  View: TBookmarkView;
+  Presenter: TBookmarkPresenter;
+  Items: TArray<TBookmark>;
+begin
+  Bookmarks := TBookmarkManager.Create(TBookmarkJsonStore.Create(AFileName));
+  View := TBookmarkView.Create;
+  Presenter := TBookmarkPresenter.Create('bar', View, Bookmarks, nil);
+  try
+    Check(Presenter.PinFolder('D:\Work\Pinned Folder\') = bpoAdded,
+      'adding an active folder creates a bookmark link');
+    Items := Bookmarks.Snapshot;
+    Check((Length(Items) = 1) and (Items[0].Kind = bkLink) and
+      (Items[0].ParentId = '') and (Items[0].Title = 'Pinned Folder') and
+      (Items[0].Address = 'D:\Work\Pinned Folder\'),
+      'a pinned folder becomes a root bookmark titled after the folder');
+    Check((Presenter.PinFolder('D:\Work\Pinned Folder') = bpoExists) and
+      (Length(Bookmarks.Snapshot) = 1),
+      'the same folder with a trailing separator is not bookmarked twice');
+    Check((Presenter.PinFolder('D:\Work\Second') = bpoAdded) and
+      (Length(Bookmarks.Snapshot) = 2) and
+      (Bookmarks.Snapshot[1].Title = 'Second') and
+      (Presenter.PinFolder('') = bpoEmpty) and (Length(Bookmarks.Snapshot) = 2),
+      'another folder is appended to the bookmarks bar and an empty path is ignored');
+  finally
+    Presenter.Free;
+  end;
+  Bookmarks := TBookmarkManager.Create(TFailingStore.Create);
+  View := TBookmarkView.Create;
+  Presenter := TBookmarkPresenter.Create('bar', View, Bookmarks, nil);
+  try
+    Check((Presenter.PinFolder('D:\Work\Fail') = bpoFailed) and
+      (View.Status = 'Write failed') and (Length(Bookmarks.Snapshot) = 0),
+      'a failed bookmark write is reported without changing the bar');
+  finally
+    Presenter.Free;
+  end;
+end;
+
 procedure RunBookmarkSmoke;
 var
   Root, Path: string;
@@ -498,6 +539,7 @@ begin
     CheckFailure(Path);
     CheckRouting;
     CheckFolderDrop(TPath.Combine(Root, 'drop.json'));
+    CheckPinFolder(TPath.Combine(Root, 'pin.json'));
     CheckBookmarkBatch(TPath.Combine(Root, 'batch.json'));
     CheckWindowsDocumentBookmarks(TPath.Combine(Root, 'windows.json'));
     CheckReorder(TPath.Combine(Root, 'reorder.json'));
@@ -513,7 +555,7 @@ begin
       'top bookmark layout uses real widths, gap and padding');
     CheckBookmarkIni(TPath.Combine(Root, 'ff2p.ini'));
     CheckLanguage(Root);
-    Writeln('Bookmark Headless Tests Found: 50; Passed: 50');
+    Writeln('Bookmark Headless Tests Found: 54; Passed: 54');
   finally
     RemoveSmokeRoot(Root);
   end;

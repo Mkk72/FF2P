@@ -48,7 +48,7 @@ const
   ExemptCursorCommands: array[0..3] of string = (
     'selection.up', 'selection.down', 'selection.extend-up', 'selection.extend-down'
   );
-  Rules: array[0..65] of TMenuShortcutRule = (
+  Rules: array[0..66] of TMenuShortcutRule = (
     (ItemName: 'MenuPack'; FixedTriggers: 'Alt+F5'),
     (ItemName: 'MenuUnpack'; FixedTriggers: 'Alt+F9'),
     (ItemName: 'MenuTestArchives'; FixedTriggers: 'Alt+Shift+F9'),
@@ -106,6 +106,7 @@ const
     (ItemName: 'MenuNextPane'; CommandId: 'panel.next'),
     (ItemName: 'MenuPrevPane'; CommandId: 'panel.previous'),
     (ItemName: 'MenuPin'; CommandId: 'tabs.pin-current'),
+    (ItemName: 'MenuAddBookmark'; CommandId: 'bookmarks.add-current'),
     (ItemName: 'MenuCompareDirectories'; FixedTriggers: 'Shift+F2'),
     (ItemName: 'MenuBranchView'; FixedTriggers: 'Ctrl+B'),
     (ItemName: 'MenuSearch'; CommandId: 'files.search'),

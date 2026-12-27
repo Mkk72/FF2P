@@ -106,7 +106,7 @@ type
   end;
 
 const
-  CommandTitles: array[0..50] of TKeyCommandTitle = (
+  CommandTitles: array[0..51] of TKeyCommandTitle = (
     (Id: 'files.clipboard-copy'; Title: 'Copy to clipboard'),
     (Id: 'files.clipboard-cut'; Title: 'Cut to clipboard'),
     (Id: 'files.clipboard-paste'; Title: 'Paste from clipboard'),
@@ -157,7 +157,8 @@ const
     (Id: 'selection.toggle'; Title: 'Toggle mark'),
     (Id: 'selection.toggle-next'; Title: 'Toggle mark and move down'),
     (Id: 'selection.up'; Title: 'Up'),
-    (Id: 'tabs.pin-current'; Title: 'Pin current folder')
+    (Id: 'tabs.pin-current'; Title: 'Pin current folder'),
+    (Id: 'bookmarks.add-current'; Title: 'Add current folder to bookmarks')
   );
 
 function IsKeyBindingInput(const ABinding: TSkinBinding): Boolean;

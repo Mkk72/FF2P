@@ -355,6 +355,11 @@ object WorkspaceForm: TWorkspaceForm
         Tag = 124
         OnClick = WorkspaceMenuClick
       end
+      object MenuAddBookmark: TMenuItem
+        Text = 'Add current folder to bookmarks'
+        Tag = 181
+        OnClick = WorkspaceMenuClick
+      end
       object MenuBookmarks: TMenuItem
         Text = 'Edit bookmarks'
         Tag = 6
