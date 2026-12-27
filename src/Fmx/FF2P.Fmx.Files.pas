@@ -454,7 +454,8 @@ begin
   InlineRenameEdit.TextSettings.Font.Assign(DetailGrid.TextSettings.Font);
   InlineRenameEdit.TextSettings.FontColor := FAppearance.TextColor;
   InlineRenameEdit.Text := Entry.Name;
-  Cell := DetailGrid.CellRect(0, Row);
+  // CellRect includes the header row at index 0; data row R is at R + 1.
+  Cell := DetailGrid.CellRect(0, Row + 1);
   Origin := AbsoluteToLocal(DetailGrid.LocalToAbsolute(PointF(Cell.Left, Cell.Top)));
   IconOffset := 22;
   InlineRenameEdit.Position.X := Origin.X + IconOffset;

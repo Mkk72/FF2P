@@ -574,6 +574,57 @@ begin
     'second column button press hides the column frame');
 end;
 
+procedure CheckInlineRenameOnRow(AForm: TWorkspaceForm; AHost: TFrameHost;
+  const ASmokeRoot: string);
+var
+  Root: string;
+  Frame: TFilePanelFrame;
+  Panel: TFilePanelPresenter;
+  Entries: TArray<TFileEntry>;
+  Index, I, HitRow: Integer;
+  LocalPoint: TPointF;
+  RowCaption: string;
+begin
+  Root := TPath.Combine(ASmokeRoot, 'inline rename');
+  TDirectory.CreateDirectory(Root);
+  TFile.WriteAllText(TPath.Combine(Root, 'alpha.txt'), 'alpha', TEncoding.UTF8);
+  TFile.WriteAllText(TPath.Combine(Root, 'bravo.txt'), 'bravo', TEncoding.UTF8);
+  Frame := AHost.FileFrames[0];
+  Panel := AHost.FindFilePanel('files.left');
+  Panel.Activate;
+  Panel.Navigate(Root);
+  Check(WaitForDirectory(Panel, Root), 'the inline rename fixture folder opens');
+  Entries := Panel.AllEntries;
+  Index := -1;
+  for I := 0 to High(Entries) do
+    if Entries[I].Name = 'bravo.txt' then
+      Index := I;
+  Check(Index >= 0, 'the inline rename fixture file is listed');
+  Panel.Select(Index);
+  Frame.DetailGrid.Row := Index;
+  Application.ProcessMessages;
+  try
+    Check(Frame.StartInlineRename and Frame.InlineRenameEdit.Visible and
+      (Frame.InlineRenameEdit.Text = 'bravo.txt'),
+      'F2 starts inline rename on the selected file name');
+    Application.ProcessMessages;
+    LocalPoint := Frame.DetailGrid.AbsoluteToLocal(
+      Frame.InlineRenameEdit.AbsoluteRect.CenterPoint);
+    HitRow := Frame.DetailGrid.RowByPoint(LocalPoint.X, LocalPoint.Y);
+    RowCaption := '';
+    if (HitRow >= 0) and (HitRow < Frame.DetailGrid.RowCount) then
+      RowCaption := Frame.DetailGrid.Cells[0, HitRow];
+    Check((HitRow = Frame.DetailGrid.Row) and (Pos('bravo', RowCaption) > 0) and
+      (Frame.InlineRenameEdit.AbsoluteRect.Top >= Frame.DetailGrid.AbsoluteRect.Top) and
+      (Frame.InlineRenameEdit.AbsoluteRect.Bottom <= Frame.DetailGrid.AbsoluteRect.Bottom + 1),
+      Format('the inline rename editor sits on the file row itself (edit=%.0f..%.0f row=%d hit=%d caption=%s)',
+        [Frame.InlineRenameEdit.AbsoluteRect.Top,
+         Frame.InlineRenameEdit.AbsoluteRect.Bottom, Frame.DetailGrid.Row, HitRow, RowCaption]));
+  finally
+    Frame.CancelInlineRename;
+  end;
+end;
+
 procedure CheckAddressHistoryDropdown(AFrame: TFilePanelFrame; APanel: TFilePanelPresenter;
   const ALeftPath, ARightPath: string);
 var
@@ -903,6 +954,8 @@ begin
   CheckFileColumnWidths(AForm, AHost, TPath.Combine(ASkinDirectory, 'commander.json'));
   CheckDriveStripOverflow(AForm);
   CheckFileRowOverflow(AForm);
+  CheckInlineRenameOnRow(AForm, AHost,
+    TPath.Combine(TPath.GetTempPath, 'FF2P\InlineRenameSmoke'));
 
   LeftPanel := AHost.FindFilePanel('files.left');
   RightPanel := AHost.FindFilePanel('files.right');
@@ -4664,7 +4717,7 @@ var
   Panel: TFilePanelPresenter;
   Outcome: TOperationOutcome;
   Index, I: Integer;
-  Found: Boolean;
+  Found, LocalMatch: Boolean;
   SearchOperation: TFileSearch;
   Query: TFileSearchRequest;
   SearchFound: TArray<TFileEntry>;
@@ -4730,9 +4783,19 @@ begin
   Query.SearchArchives := True;
   Query.Criteria.MaxDepth := 0;
   Outcome := SearchOperation.Execute(Query, Default(TOperationContext), SearchFound);
-  Check((Outcome.Status = osSucceeded) and (Length(SearchFound) = 1) and
-    (SearchFound[0].Location.Path = ArchivePath + '\sub\b.txt'),
-    'search inside archives finds matching archived content');
+  Found := False;
+  LocalMatch := False;
+  for I := 0 to High(SearchFound) do
+  begin
+    if SearchFound[I].Location.Path = ArchivePath + '\sub\b.txt' then
+      Found := True;
+    if SameText(SearchFound[I].Location.Path,
+      TPath.Combine(SourceDirectory, 'sub\b.txt')) then
+      LocalMatch := True;
+  end;
+  Check((Outcome.Status = osSucceeded) and (Length(SearchFound) = 2) and
+    Found and LocalMatch,
+    'search inside archives finds archived content alongside matching local files');
 
   Panel := AHost.FindFilePanel('files.left');
   Panel.Navigate(Root);

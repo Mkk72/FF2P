@@ -182,13 +182,14 @@ end;
 
 function Repack(const AEngine: IArchiveEngine; const AStaging,
   AArchivePath: string; AAdd, ADelete: Boolean;
-  out ASkipped: Boolean): TOperationOutcome;
+  out ASkipped: Boolean; const ATgzTarMemberName: string = ''): TOperationOutcome;
 var
   Format: TArchiveFormat;
   TempArchive: string;
   Items: TArray<string>;
   Item: string;
   Index: Integer;
+  Request: TArchivePackRequest;
 begin
   Result := TOperationOutcome.Create(osSucceeded);
   ASkipped := False;
@@ -209,10 +210,16 @@ begin
         Exit(TOperationOutcome.Create(osFailed, E.Message));
     end;
   end;
-  Result := AEngine.Pack(BuildPackRequest(AStaging, TempArchive, Items, Format,
-    9, True, False));
+  Request := BuildPackRequest(AStaging, TempArchive, Items, Format, 9, True, False);
+  if (Format = afTgz) and (ATgzTarMemberName <> '') then
+    Request.TgzTarMemberName := ATgzTarMemberName;
+  Result := AEngine.Pack(Request);
   if Result.Status <> osSucceeded then
+  begin
+    if TFile.Exists(TempArchive) then
+      TFile.Delete(TempArchive);
     Exit;
+  end;
   try
     if TFile.Exists(AArchivePath) then
       TFile.Delete(AArchivePath);
@@ -220,6 +227,125 @@ begin
   except
     on E: Exception do
       Result := TOperationOutcome.Create(osFailed, E.Message);
+  end;
+end;
+
+function RepackTgzFromTar(const AEngine: IArchiveEngine;
+  const ASourceTar, AArchivePath: string; out ASkipped: Boolean): TOperationOutcome;
+var
+  TempArchive: string;
+  Request: TArchivePackRequest;
+begin
+  Result := TOperationOutcome.Create(osSucceeded);
+  ASkipped := False;
+  TempArchive := TPath.Combine(TPath.GetTempPath,
+    'ff2p-archive-edit-' + IntToHex(Random(MaxInt), 8) + '.tgz');
+  Request := Default(TArchivePackRequest);
+  Request.ArchivePath := TempArchive;
+  Request.BaseDirectory := ExtractFileDir(ASourceTar);
+  Request.Items := [ExtractFileName(ASourceTar)];
+  Request.Format := afTgz;
+  Request.Compression := 9;
+  Request.Recursive := False;
+  Request.TgzSourceTar := ASourceTar;
+  Request.TgzTarMemberName := ExtractFileName(ASourceTar);
+  Result := AEngine.Pack(Request);
+  if Result.Status <> osSucceeded then
+  begin
+    if TFile.Exists(TempArchive) then
+      TFile.Delete(TempArchive);
+    Exit;
+  end;
+  try
+    if TFile.Exists(AArchivePath) then
+      TFile.Delete(AArchivePath);
+    TFile.Move(TempArchive, AArchivePath);
+  except
+    on E: Exception do
+    begin
+      if TFile.Exists(TempArchive) then
+        try
+          TFile.Delete(TempArchive);
+        except
+        end;
+      Result := TOperationOutcome.Create(osFailed, E.Message);
+    end;
+  end;
+end;
+
+function IsTgzSingleTarStaging(const AStaging: string;
+  out ATarName: string): Boolean;
+var
+  Entries: TArray<string>;
+begin
+  Result := False;
+  ATarName := '';
+  Entries := TDirectory.GetFileSystemEntries(AStaging);
+  if (Length(Entries) = 1) and TFile.Exists(Entries[0]) and
+    SameText(ExtractFileExt(Entries[0]), '.tar') then
+  begin
+    ATarName := ExtractFileName(Entries[0]);
+    Result := True;
+  end;
+end;
+
+function TgzTargetInternal(const AInternal, ATarName: string;
+  AAdd: Boolean): string;
+var
+  Position: Integer;
+  First: string;
+begin
+  Result := AInternal;
+  if not AAdd or (ATarName = '') then
+    Exit;
+  if AInternal = '' then
+    Exit(ATarName);
+  Position := Pos('\', AInternal);
+  if Position > 0 then
+    First := Copy(AInternal, 1, Position - 1)
+  else
+    First := AInternal;
+  if SameText(First, ATarName) then
+    Result := ATarName + Copy(AInternal, Length(First) + 1, MaxInt)
+  else
+    Result := ATarName + '\' + AInternal;
+end;
+
+function FindNestedArchive(const AStaging, AInternalDirectory: string;
+  out ANestedPath, ANestedInternal: string): Boolean;
+var
+  Normalized, Prefix, Segment, Candidate, Rest: string;
+  Segments: TArray<string>;
+  I, J: Integer;
+begin
+  Result := False;
+  ANestedPath := '';
+  ANestedInternal := '';
+  Normalized := NormalizeArchiveInternalPath(AInternalDirectory);
+  if Normalized = '' then
+    Exit;
+  Segments := Normalized.Split(['\']);
+  Prefix := AStaging;
+  for I := 0 to High(Segments) do
+  begin
+    Segment := Segments[I];
+    Candidate := TPath.Combine(Prefix, Segment);
+    if IsArchiveFile(Segment) and TFile.Exists(Candidate) then
+    begin
+      Rest := '';
+      for J := I + 1 to High(Segments) do
+      begin
+        if Rest <> '' then
+          Rest := Rest + '\';
+        Rest := Rest + Segments[J];
+      end;
+      ANestedPath := Candidate;
+      ANestedInternal := Rest;
+      Exit(True);
+    end;
+    if not TDirectory.Exists(Candidate) then
+      Exit;
+    Prefix := Candidate;
   end;
 end;
 
@@ -240,16 +366,17 @@ var
   Source: TFileLocation;
   Index: Integer;
   Policy: TConflictPolicy;
+  Format: TArchiveFormat;
   Skipped, AnyChanged: Boolean;
   CopyOutcome: TOperationOutcome;
   CurrentArchive, Remaining, InternalPrefix: string;
-  Internal, FirstSegment, RestInternal, NestedPath: string;
+  Internal, RestInternal, NestedPath, TgzTarName: string;
   NestedPaths: TArray<string>;
-  Position: Integer;
 begin
   Result := TOperationOutcome.Create(osSucceeded);
   if not TFile.Exists(AArchivePath) then
     Exit(TOperationOutcome.Create(osFailed, 'Archive not found: ' + AArchivePath));
+  Format := ArchiveFormatFromExtension(AArchivePath);
   Staging := TPath.Combine(TPath.GetTempPath,
     'ff2p-archive-edit-' + IntToHex(Random(MaxInt), 8));
   TDirectory.CreateDirectory(Staging);
@@ -259,30 +386,25 @@ begin
     if Result.Status <> osSucceeded then
       Exit;
     Internal := NormalizeArchiveInternalPath(AInternalDirectory);
-    Position := Pos('\', Internal);
-    if Position > 0 then
+    TgzTarName := '';
+    if Format = afTgz then
+      IsTgzSingleTarStaging(Staging, TgzTarName);
+    if TgzTarName <> '' then
+      Internal := TgzTargetInternal(Internal, TgzTarName, AAdd);
+    if FindNestedArchive(Staging, Internal, NestedPath, RestInternal) then
     begin
-      FirstSegment := Copy(Internal, 1, Position - 1);
-      RestInternal := Copy(Internal, Position + 1, MaxInt);
-    end
-    else
-    begin
-      FirstSegment := Internal;
-      RestInternal := '';
-    end;
-    if (FirstSegment <> '') and IsArchiveFile(FirstSegment) then
-    begin
-      NestedPath := TPath.Combine(Staging, FirstSegment);
-      if TFile.Exists(NestedPath) then
-      begin
-        Result := ModifyArchive(NestedPath, RestInternal, ASources,
-          ARequestName, AAdd, AContext);
-        if Result.Status <> osSucceeded then
-          Exit;
-        Result := Repack(FEngine, Staging, AArchivePath, AAdd, not AAdd,
-          Skipped);
+      Result := ModifyArchive(NestedPath, RestInternal, ASources,
+        ARequestName, AAdd, AContext);
+      if Result.Status <> osSucceeded then
         Exit;
-      end;
+      if (Format = afTgz) and (TgzTarName <> '') and
+        TFile.Exists(TPath.Combine(Staging, TgzTarName)) then
+        Result := RepackTgzFromTar(FEngine,
+          TPath.Combine(Staging, TgzTarName), AArchivePath, Skipped)
+      else
+        Result := Repack(FEngine, Staging, AArchivePath, AAdd, not AAdd,
+          Skipped, TgzTarName);
+      Exit;
     end;
     TargetDirectory := Staging;
     if AInternalDirectory <> '' then
@@ -301,33 +423,17 @@ begin
           not Location.IsArchive or (Location.InternalPath = '') then
           Continue;
         Internal := NormalizeArchiveInternalPath(Location.InternalPath);
-        Position := Pos('\', Internal);
-        if Position > 0 then
+        if FindNestedArchive(Staging, Internal, NestedPath, RestInternal) and
+          (RestInternal <> '') then
         begin
-          FirstSegment := Copy(Internal, 1, Position - 1);
-          RestInternal := Copy(Internal, Position + 1, MaxInt);
-        end
-        else
-        begin
-          FirstSegment := Internal;
-          RestInternal := '';
+          NestedPaths := [RestInternal];
+          Result := DeleteItems(NestedPath, NestedPaths, AContext);
+          if Result.Status <> osSucceeded then
+            Exit;
+          AnyChanged := True;
+          Continue;
         end;
-        if (FirstSegment <> '') and (RestInternal <> '') and
-          IsArchiveFile(FirstSegment) then
-        begin
-          NestedPath := TPath.Combine(Staging, FirstSegment);
-          if TFile.Exists(NestedPath) then
-          begin
-            NestedPaths := [RestInternal];
-            Result := DeleteItems(NestedPath, NestedPaths, AContext);
-            if Result.Status <> osSucceeded then
-              Exit;
-            AnyChanged := True;
-            Continue;
-          end;
-        end;
-        TargetPath := TPath.Combine(Staging,
-          NormalizeArchiveInternalPath(Location.InternalPath));
+        TargetPath := TPath.Combine(Staging, Internal);
         if TDirectory.Exists(TargetPath) then
           TDirectory.Delete(TargetPath, True)
         else if TFile.Exists(TargetPath) then
@@ -358,7 +464,13 @@ begin
     end;
     if not AnyChanged then
       Exit(TOperationOutcome.Create(osSucceeded));
-    Result := Repack(FEngine, Staging, AArchivePath, AAdd, not AAdd, Skipped);
+    if (Format = afTgz) and (TgzTarName <> '') and
+      TFile.Exists(TPath.Combine(Staging, TgzTarName)) then
+      Result := RepackTgzFromTar(FEngine, TPath.Combine(Staging, TgzTarName),
+        AArchivePath, Skipped)
+    else
+      Result := Repack(FEngine, Staging, AArchivePath, AAdd, not AAdd,
+        Skipped, TgzTarName);
   finally
     if TDirectory.Exists(Staging) then
       TDirectory.Delete(Staging, True);

@@ -104,7 +104,9 @@ uses
   FF2P.Smoke.HighlightCases in 'FF2P.Smoke.HighlightCases.pas',
   FF2P.Smoke.HtmlCases in 'FF2P.Smoke.HtmlCases.pas',
   FF2P.Smoke.StructuredCases in 'FF2P.Smoke.StructuredCases.pas',
-  FF2P.Smoke.ViewerZoomCases in 'FF2P.Smoke.ViewerZoomCases.pas';
+  FF2P.Smoke.ViewerZoomCases in 'FF2P.Smoke.ViewerZoomCases.pas',
+  FF2P.Smoke.ArchiveCases in 'FF2P.Smoke.ArchiveCases.pas',
+  FF2P.Smoke.ArchiveIntegrationCases in 'FF2P.Smoke.ArchiveIntegrationCases.pas';
 
 begin
   try
@@ -132,6 +134,8 @@ begin
     RunHtmlSmoke;
     RunStructuredSmoke;
     RunViewerZoomSmoke;
+    RunArchiveSmoke;
+    RunArchiveIntegrationSmoke;
   except
     on Error: Exception do
     begin

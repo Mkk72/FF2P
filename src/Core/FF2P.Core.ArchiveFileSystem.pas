@@ -178,8 +178,10 @@ function ResolveArchiveLocation(const ACatalog: IArchiveCatalog;
   AInternalPrefix: string): Boolean;
 var
   Location: TArchiveLocation;
-  Segment, Rest, NestedPath: string;
-  Position: Integer;
+  Segments: TArray<string>;
+  Entries: TArray<TArchiveEntry>;
+  I, J, BestIndex: Integer;
+  EntryPath, NestedPath, RemainingPath: string;
   Outcome: TOperationOutcome;
 begin
   Result := False;
@@ -193,25 +195,42 @@ begin
   ARemaining := Location.InternalPath;
   while ARemaining <> '' do
   begin
-    Position := Pos('\', ARemaining);
-    if Position > 0 then
+    Segments := ARemaining.Split(['\']);
+    BestIndex := -1;
+    EntryPath := '';
+    for I := 0 to High(Segments) do
     begin
-      Segment := Copy(ARemaining, 1, Position - 1);
-      Rest := Copy(ARemaining, Position + 1, MaxInt);
-    end
-    else
-    begin
-      Segment := ARemaining;
-      Rest := '';
+      if EntryPath <> '' then
+        EntryPath := EntryPath + '\';
+      EntryPath := EntryPath + Segments[I];
+      if not IsArchiveFile(Segments[I]) then
+        Continue;
+      if ACatalog.ListEntries(ACurrentArchive, Entries).Status <> osSucceeded then
+        Exit(False);
+      for J := 0 to High(Entries) do
+        if (not Entries[J].IsDirectory) and SameText(Entries[J].Path, EntryPath) then
+        begin
+          BestIndex := I;
+          Break;
+        end;
+      if BestIndex >= 0 then
+        Break;
     end;
-    if not IsArchiveFile(Segment) then
+    if BestIndex < 0 then
       Break;
-    Outcome := ACatalog.Materialize(ACurrentArchive, Segment, False, NestedPath);
+    Outcome := ACatalog.Materialize(ACurrentArchive, EntryPath, False, NestedPath);
     if (Outcome.Status <> osSucceeded) or not TFile.Exists(NestedPath) then
       Break;
-    AInternalPrefix := AInternalPrefix + Segment + '\';
+    AInternalPrefix := AInternalPrefix + EntryPath + '\';
     ACurrentArchive := NestedPath;
-    ARemaining := Rest;
+    RemainingPath := '';
+    for J := BestIndex + 1 to High(Segments) do
+    begin
+      if RemainingPath <> '' then
+        RemainingPath := RemainingPath + '\';
+      RemainingPath := RemainingPath + Segments[J];
+    end;
+    ARemaining := RemainingPath;
   end;
   Result := True;
 end;

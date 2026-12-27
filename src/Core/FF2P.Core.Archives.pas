@@ -33,6 +33,8 @@ type
     Password: string;
     VolumeSize: Integer;
     Sfx: Boolean;
+    TgzSourceTar: string;
+    TgzTarMemberName: string;
   end;
 
   TArchiveExtractRequest = record
@@ -71,8 +73,8 @@ function DefaultArchiveSettings: TArchiveSettings;
 implementation
 
 const
-  FormatNames: array[TArchiveFormat] of string = ('ZIP', 'RAR', 'TAR', '7ZIP', 'TGZ');
-  FormatExtensions: array[TArchiveFormat] of string = ('zip', 'rar', 'tar', '7z', 'tgz');
+  FormatNames: array[TArchiveFormat] of string = ('ZIP', 'RAR', '7ZIP', 'TAR', 'TGZ');
+  FormatExtensions: array[TArchiveFormat] of string = ('zip', 'rar', '7z', 'tar', 'tgz');
 var
   ExtraArchiveExtensions: TArray<string>;
 

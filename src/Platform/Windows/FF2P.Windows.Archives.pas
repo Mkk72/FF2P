@@ -239,35 +239,59 @@ begin
         Exit(TOperationOutcome.Create(osFailed, '7-Zip tool not found: ' + Tool));
       if ARequest.Format = afTgz then
       begin
-        TempDir := TPath.Combine(TPath.GetTempPath,
-          'ff2p-archive-' + IntToHex(Random(MaxInt), 8));
-        TDirectory.CreateDirectory(TempDir);
-        try
-          TempTar := TPath.Combine(TempDir,
-            TPath.GetFileNameWithoutExtension(ARequest.ArchivePath) + '.tar');
-          ListPath := TPath.Combine(TempDir, 'list.txt');
-          WriteListFile(ListPath, ARequest.Items);
-          Params := 'a -ttar -y ';
+        if ARequest.TgzSourceTar <> '' then
+        begin
+          if not TFile.Exists(ARequest.TgzSourceTar) then
+            Exit(TOperationOutcome.Create(osFailed,
+              'Tar source not found: ' + ARequest.TgzSourceTar));
+          Params := 'a -tgzip -mx=' +
+            IntToStr(Max(0, Min(9, ARequest.Compression))) + ' -y ';
           if Assigned(FProgress) then
             Params := Params + '-bsp1 ';
-          Params := Params + '"' + TempTar + '" @"' + ListPath + '"';
-          if not RunTool(Tool, Params, ARequest.BaseDirectory, ExitCode) then
+          Params := Params + '"' + ARequest.ArchivePath + '" "' +
+            ARequest.TgzSourceTar + '"';
+          if not RunTool(Tool, Params, ExtractFileDir(ARequest.TgzSourceTar),
+            ExitCode) then
             Exit(TOperationOutcome.Create(osFailed, 'Could not start ' + Tool));
           if ExitCode > 1 then
             Exit(TOperationOutcome.Create(osFailed,
               '7-Zip finished with code ' + IntToStr(ExitCode)));
-          Params := 'a -tgzip -y ';
-          if Assigned(FProgress) then
-            Params := Params + '-bsp1 ';
-          Params := Params + '"' + ARequest.ArchivePath + '" "' + TempTar + '"';
-          if not RunTool(Tool, Params, TempDir, ExitCode) then
-            Exit(TOperationOutcome.Create(osFailed, 'Could not start ' + Tool));
-          if ExitCode > 1 then
-            Exit(TOperationOutcome.Create(osFailed,
-              '7-Zip finished with code ' + IntToStr(ExitCode)));
-        finally
-          if TDirectory.Exists(TempDir) then
-            TDirectory.Delete(TempDir, True);
+        end
+        else
+        begin
+          TempDir := TPath.Combine(TPath.GetTempPath,
+            'ff2p-archive-' + IntToHex(Random(MaxInt), 8));
+          TDirectory.CreateDirectory(TempDir);
+          try
+            if ARequest.TgzTarMemberName <> '' then
+              TempTar := TPath.Combine(TempDir, ARequest.TgzTarMemberName)
+            else
+              TempTar := TPath.Combine(TempDir,
+                TPath.GetFileNameWithoutExtension(ARequest.ArchivePath) + '.tar');
+            ListPath := TPath.Combine(TempDir, 'list.txt');
+            WriteListFile(ListPath, ARequest.Items);
+            Params := 'a -ttar -scsUTF-8 -y ';
+            if Assigned(FProgress) then
+              Params := Params + '-bsp1 ';
+            Params := Params + '"' + TempTar + '" @"' + ListPath + '"';
+            if not RunTool(Tool, Params, ARequest.BaseDirectory, ExitCode) then
+              Exit(TOperationOutcome.Create(osFailed, 'Could not start ' + Tool));
+            if ExitCode > 1 then
+              Exit(TOperationOutcome.Create(osFailed,
+                '7-Zip finished with code ' + IntToStr(ExitCode)));
+            Params := 'a -tgzip -y ';
+            if Assigned(FProgress) then
+              Params := Params + '-bsp1 ';
+            Params := Params + '"' + ARequest.ArchivePath + '" "' + TempTar + '"';
+            if not RunTool(Tool, Params, TempDir, ExitCode) then
+              Exit(TOperationOutcome.Create(osFailed, 'Could not start ' + Tool));
+            if ExitCode > 1 then
+              Exit(TOperationOutcome.Create(osFailed,
+                '7-Zip finished with code ' + IntToStr(ExitCode)));
+          finally
+            if TDirectory.Exists(TempDir) then
+              TDirectory.Delete(TempDir, True);
+          end;
         end;
       end
       else
