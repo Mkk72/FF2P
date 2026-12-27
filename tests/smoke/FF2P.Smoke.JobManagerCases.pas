@@ -142,29 +142,28 @@ begin
     Result := True;
   end;
   for JobIndex := High(Jobs) downto 0 do
-    if Jobs[JobIndex].State = jsQueued then
-    begin
-      Count := 0;
-      Bytes := 0;
-      for FileIndex := 0 to High(Files) do
-        if Files[FileIndex].JobId = Jobs[JobIndex].Id then
-        begin
-          Inc(Count);
-          if not Files[FileIndex].IsDirectory and (Files[FileIndex].SizeBytes > 0) then
-            Inc(Bytes, Files[FileIndex].SizeBytes);
-        end;
-      if Count = 0 then
+  begin
+    Count := 0;
+    Bytes := 0;
+    for FileIndex := 0 to High(Files) do
+      if Files[FileIndex].JobId = Jobs[JobIndex].Id then
       begin
-        for Target := JobIndex to High(Jobs) - 1 do
-          Jobs[Target] := Jobs[Target + 1];
-        SetLength(Jobs, Length(Jobs) - 1);
-      end
-      else
-      begin
-        Jobs[JobIndex].FileTotal := Count;
-        Jobs[JobIndex].FileBytesTotal := Bytes;
+        Inc(Count);
+        if not Files[FileIndex].IsDirectory and (Files[FileIndex].SizeBytes > 0) then
+          Inc(Bytes, Files[FileIndex].SizeBytes);
       end;
+    if (Jobs[JobIndex].State = jsQueued) and (Count = 0) then
+    begin
+      for Target := JobIndex to High(Jobs) - 1 do
+        Jobs[Target] := Jobs[Target + 1];
+      SetLength(Jobs, Length(Jobs) - 1);
+    end
+    else
+    begin
+      Jobs[JobIndex].FileTotal := Count;
+      Jobs[JobIndex].FileBytesTotal := Bytes;
     end;
+  end;
 end;
 
 function Snapshot(AId: Integer; AState: TFileJobState; APausable: Boolean;
@@ -292,7 +291,7 @@ begin
       'queue summary separates total, done and remaining files and bytes');
     Check(Presenter.State.SummaryText =
       'Files in queue: 5 | size: 6.9 KB' + sLineBreak +
-      'Done: 1 | files left: 4' + sLineBreak +
+      'Done: 1 | files left: 4 | Marked: 0' + sLineBreak +
       'Left to copy: 6.3 KB | time left: 00:00:06',
       'summary text reports queue totals, done, left and estimated time without a copy-selection label');
     Check((Presenter.State.SummaryText.IndexOf('Selected:') < 0) and
@@ -334,81 +333,87 @@ begin
   ];
   Presenter := TQueuePanelPresenter.Create(View, Control);
   try
-    Presenter.SelectRow(11, False, False);
-    Check(Presenter.State.Selected[0] and not Presenter.State.Selected[1] and
-      (Presenter.State.Summary.SelectedCount = 1) and
-      (Presenter.State.Summary.SelectedBytes = 1000) and
-      (Presenter.State.Summary.DeleteCount = 0) and
-      not Presenter.State.CanDelete and
+    Check((Presenter.State.CursorIndex = 0) and
+      (Presenter.State.Summary.SelectedCount = 0) and
+      (Presenter.State.Summary.DeleteCount = 0) and not Presenter.State.CanDelete and
+      Presenter.State.SummaryText.Contains('Marked: 0') and
       not Presenter.State.SummaryText.Contains('To delete:'),
-      'clicking the active row selects it without offering deletion and without copy-selection text');
+      'an unmarked queue starts with Marked: 0 and a protected cursor row cannot be deleted');
+    Presenter.SelectRow(11, False, False);
+    Check(not Presenter.State.Selected[0] and
+      (Presenter.State.Summary.SelectedCount = 0) and
+      not Presenter.State.CanDelete and Presenter.State.SummaryText.Contains('Marked: 0'),
+      'clicking a protected row moves the cursor without marking it');
     Presenter.SelectRow(12, True, False);
-    Check(Presenter.State.Selected[0] and Presenter.State.Selected[1] and
-      (Presenter.State.Summary.SelectedCount = 2) and
-      (Presenter.State.Summary.SelectedBytes = 3000) and
+    Check(not Presenter.State.Selected[0] and Presenter.State.Selected[1] and
+      (Presenter.State.Summary.SelectedCount = 1) and
+      (Presenter.State.Summary.SelectedBytes = 2000) and
       (Presenter.State.Summary.DeleteCount = 1) and
       (Presenter.State.Summary.DeleteBytes = 2000) and
       Presenter.State.CanDelete and
-      Presenter.State.SummaryText.Contains('To delete: 1 (2.0 KB)'),
-      'ctrl click adds a queued row to the multiselect and marks it for deletion');
+      Presenter.State.SummaryText.Contains('Marked: 1 (2.0 KB)') and
+      not Presenter.State.SummaryText.Contains('To delete:'),
+      'ctrl click marks a queued row and reports the marked count');
     Presenter.SelectRow(11, True, False);
     Check(not Presenter.State.Selected[0] and Presenter.State.Selected[1] and
-      Presenter.State.CanDelete,
-      'ctrl click toggles an already selected row off');
+      (Presenter.State.CursorIndex = 0) and Presenter.State.CanDelete and
+      (Presenter.State.Summary.SelectedCount = 1),
+      'ctrl click on a protected row keeps the existing marks and only moves the cursor');
+    Presenter.SelectRow(12, True, False);
+    Check((Presenter.State.Summary.SelectedCount = 0) and
+      (Presenter.State.Summary.DeleteCount = 0) and
+      (Presenter.State.CursorIndex = 1) and Presenter.State.CanDelete and
+      Presenter.State.SummaryText.Contains('Marked: 0'),
+      'unmarking the cursor row leaves cursor-only deletion enabled with Marked: 0');
     Presenter.SelectRow(11, False, False);
     Presenter.SelectRow(13, False, True);
-    Check(Presenter.State.Selected[0] and Presenter.State.Selected[1] and
-      Presenter.State.Selected[2] and (Presenter.State.Summary.DeleteCount = 2) and
-      (Presenter.State.Summary.DeleteBytes = 5000),
-      'shift click selects the range and counts only queued rows for deletion');
+    Check(not Presenter.State.Selected[0] and Presenter.State.Selected[1] and
+      Presenter.State.Selected[2] and
+      (Presenter.State.Summary.SelectedCount = 2) and
+      (Presenter.State.Summary.SelectedBytes = 5000) and
+      (Presenter.State.Summary.DeleteCount = 2) and
+      Presenter.State.SummaryText.Contains('Marked: 2 (4.9 KB)'),
+      'shift click marks only removable rows in the range');
     Presenter.SelectRow(12, True, False);
-    Check(Presenter.State.Selected[0] and not Presenter.State.Selected[1] and
-      Presenter.State.Selected[2] and (Presenter.State.Summary.DeleteCount = 1),
-      'ctrl click removes the middle row from a range selection');
-    Presenter.ClearSelection;
-    Check((Presenter.State.Summary.SelectedCount = 0) and
-      (Presenter.State.Summary.DeleteCount = 0) and not Presenter.State.CanDelete and
-      not Presenter.State.SummaryText.Contains('To delete:'),
-      'clear selection resets selected and delete totals');
-    Presenter.MoveCursor(-MaxInt, False);
-    Check((Presenter.State.CursorIndex = 0) and Presenter.State.Selected[0] and
-      not Presenter.State.Selected[1] and not Presenter.State.CanDelete,
-      'keyboard home moves the cursor to the active row and selects only it');
-    Presenter.MoveCursor(1, True);
-    Check((Presenter.State.CursorIndex = 1) and Presenter.State.Selected[0] and
-      Presenter.State.Selected[1] and Presenter.State.CanDelete and
+    Check(not Presenter.State.Selected[1] and Presenter.State.Selected[2] and
+      (Presenter.State.Summary.SelectedCount = 1) and
       (Presenter.State.Summary.DeleteCount = 1),
-      'shift down extends the selection with a deletable queued row');
+      'ctrl click removes the middle row from a range selection');
     Presenter.SelectAll;
     Check((Presenter.State.Summary.SelectedCount = 2) and
       (Presenter.State.Summary.SelectedBytes = 5000) and
       (Presenter.State.Summary.DeleteCount = 2) and
       not Presenter.State.Selected[0] and Presenter.State.Selected[1] and
       Presenter.State.Selected[2],
-      'select all selects the queued rows that can be removed, not the running job');
-
-    Presenter.SelectRow(12, False, False);
-    Check(not Presenter.State.Paused and Presenter.State.CanDelete and
-      Presenter.DeleteSelected and (Control.RemoveCalls = 1) and
+      'select all marks every removable row and leaves the protected row out');
+    Presenter.ClearSelection;
+    Check((Presenter.State.Summary.SelectedCount = 0) and
+      (Presenter.State.Summary.DeleteCount = 0) and
+      (Presenter.State.CursorIndex = 1) and Presenter.State.CanDelete and
+      Presenter.State.SummaryText.Contains('Marked: 0') and
+      not Presenter.State.SummaryText.Contains('To delete:'),
+      'clearing marks keeps Marked: 0 and allows deleting the removable cursor row');
+    Check(Presenter.DeleteSelected and (Control.RemoveCalls = 1) and
       (Length(Control.LastRemoved) = 1) and (Control.LastRemoved[0] = 12) and
       (Length(Presenter.State.Files) = 2) and
       (Presenter.State.CursorIndex = 1) and
       (Presenter.State.Files[Presenter.State.CursorIndex].Name = 'c.bin') and
       (Presenter.State.Summary.SelectedCount = 0) and
+      Presenter.State.SummaryText.Contains('Marked: 0') and
+      Presenter.State.CanDelete and
       (Presenter.State.Summary.RemainingCount = 2),
-      'delete removes a selected queued file while the active copy keeps running and keeps the cursor nearby');
-    Presenter.SelectRow(11, False, False);
-    Check(not Presenter.DeleteSelected and (Control.RemoveCalls = 1),
-      'delete never removes the active job row');
-    Presenter.SelectRow(13, False, False);
-    Presenter.SelectRow(11, True, False);
-    Check((Presenter.State.Summary.SelectedCount = 2) and
-      (Presenter.State.Summary.DeleteCount = 1) and Presenter.State.CanDelete,
-      'active and queued rows can be selected together while running');
+      'Delete with nothing marked removes the file under the cursor and keeps Marked at zero');
     Check(Presenter.DeleteSelected and (Control.RemoveCalls = 2) and
       (Length(Control.LastRemoved) = 1) and (Control.LastRemoved[0] = 13) and
-      (Length(Presenter.State.Files) = 1),
-      'delete passes only removable ids from a mixed selection');
+      (Length(Presenter.State.Files) = 1) and
+      (Presenter.State.CursorIndex = 0) and
+      not Presenter.State.CanDelete and
+      (Presenter.State.Summary.SelectedCount = 0) and
+      Presenter.State.SummaryText.Contains('Marked: 0'),
+      'repeated Delete keeps removing cursor files one by one while Marked stays zero');
+    Presenter.SelectRow(11, False, False);
+    Check(not Presenter.DeleteSelected and (Control.RemoveCalls = 2),
+      'delete never removes the protected active row, marked or under the cursor');
 
     Presenter.Pause;
     Check((Control.PausedId = 1) and Presenter.State.Paused and
@@ -486,7 +491,7 @@ begin
       'an empty queue hides the panel and clears active flags');
     Check(Presenter.State.SummaryText =
       'Files in queue: 0 | size: 0 B' + sLineBreak +
-      'Done: 0 | files left: 0' + sLineBreak +
+      'Done: 0 | files left: 0 | Marked: 0' + sLineBreak +
       'Left to copy: 0 B | time left: --',
       'empty queue summary shows zero counts and no estimate');
     Job := Snapshot(6, jsRunning, True, 'Copy', 'foreground.bin');
@@ -567,6 +572,90 @@ begin
   end;
 end;
 
+procedure CheckTotalsRecalculateOnDeleteAndProgress;
+var
+  View: TQueueViewFixture;
+  Control: TQueueControlFixture;
+  Presenter: TQueuePanelPresenter;
+  Active: TFileJobSnapshot;
+begin
+  View := TQueueViewFixture.Create;
+  Control := TQueueControlFixture.Create;
+  Active := Snapshot(1, jsRunning, True, 'Copy', 'a.bin');
+  Active.WorkCompleted := 500;
+  Active.WorkTotal := 2000;
+  Active.CurrentFile := 'C:\src\a.bin';
+  Active.CurrentWorkCompleted := 500;
+  Active.CurrentWorkTotal := 1000;
+  Active.SpeedBytesPerSecond := 500;
+  Active.FileTotal := 2;
+  Active.FilesDone := 0;
+  Active.FileBytesTotal := 2000;
+  Active.FileBytesDone := 500;
+  Control.Jobs := [Active];
+  Control.Files := [
+    QueueFile(11, 1, 'C:\src', 'a.bin', 1000, True, False, jsRunning),
+    QueueFile(14, 1, 'C:\src', 'pending.bin', 1000, True, True, jsRunning)
+  ];
+  Presenter := TQueuePanelPresenter.Create(View, Control);
+  try
+    Check((Presenter.State.Summary.TotalBytes = 2000) and
+      (Presenter.State.Summary.CopiedBytes = 500) and
+      (Presenter.State.Summary.RemainingBytes = 1500) and
+      Presenter.State.HasTotalPercent and
+      (Abs(Presenter.State.TotalPercent - 25) < 0.01) and
+      (Presenter.State.TotalProgressText = 'Total copied: 500 B of 2.0 KB (25%)') and
+      (Abs(Presenter.State.Summary.EstimatedSeconds - 3) < 0.01),
+      'initial total copied percent and ETA derive from the full queue and copied bytes');
+    Presenter.MoveCursor(1, False);
+    Check((Presenter.State.CursorIndex = 1) and
+      (Presenter.State.Summary.SelectedCount = 0) and Presenter.State.CanDelete and
+      Presenter.State.SummaryText.Contains('Marked: 0'),
+      'the cursor can reach a pending file without marking it');
+    Check(Presenter.DeleteSelected and (Control.RemoveCalls = 1) and
+      (Length(Control.LastRemoved) = 1) and (Control.LastRemoved[0] = 14),
+      'deleting the cursor file removes the pending file from the list');
+    Check((Presenter.State.Summary.TotalCount = 1) and
+      (Presenter.State.Summary.TotalBytes = 1000) and
+      (Presenter.State.Summary.CopiedBytes = 500) and
+      (Presenter.State.Summary.RemainingBytes = 500) and
+      (Abs(Presenter.State.TotalPercent - 50) < 0.01) and
+      (Presenter.State.TotalProgressText = 'Total copied: 500 B of 1000 B (50%)') and
+      (Presenter.State.SummaryText =
+        'Files in queue: 1 | size: 1000 B' + sLineBreak +
+        'Done: 0 | files left: 1 | Marked: 0' + sLineBreak +
+        'Left to copy: 500 B | time left: 00:00:01'),
+      'deleting a pending file recalculates total size, copied percent, remaining bytes and ETA');
+    Control.Jobs[0].FileBytesDone := 800;
+    Control.Jobs[0].FilesDone := 0;
+    Control.Jobs[0].CurrentWorkCompleted := 800;
+    Control.Jobs[0].CurrentWorkTotal := 1000;
+    Control.Jobs[0].WorkCompleted := 800;
+    Presenter.Refresh;
+    Check((Presenter.State.Summary.TotalBytes = 1000) and
+      (Presenter.State.Summary.CopiedBytes = 800) and
+      (Presenter.State.Summary.RemainingBytes = 200) and
+      (Abs(Presenter.State.TotalPercent - 80) < 0.01) and
+      (Presenter.State.TotalProgressText = 'Total copied: 800 B of 1000 B (80%)') and
+      (Presenter.State.CurrentFileInfoText = 'Copied: 800 B of 1000 B (80%)') and
+      (Abs(Presenter.State.Summary.EstimatedSeconds - 0.4) < 0.01),
+      'advancing total copied progress recalculates the bar, remaining bytes, current file info and ETA');
+    Control.Jobs[0].FileBytesDone := 1000;
+    Control.Jobs[0].FilesDone := 1;
+    Control.Jobs[0].CurrentWorkCompleted := 1000;
+    Control.Jobs[0].WorkCompleted := 1000;
+    Presenter.Refresh;
+    Check((Presenter.State.Summary.DoneCount = 1) and
+      (Presenter.State.Summary.RemainingCount = 0) and
+      (Presenter.State.Summary.RemainingBytes = 0) and
+      (Abs(Presenter.State.TotalPercent - 100) < 0.01) and
+      (Presenter.State.TotalProgressText = 'Total copied: 1000 B of 1000 B (100%)'),
+      'finishing every remaining file fills total copied progress to 100 percent');
+  finally
+    Presenter.Free;
+  end;
+end;
+
 procedure CheckFormatting;
 begin
   Check((QueueFileSizeText(QueueFile(1, 1, 'C:\src', 'a.bin', 1536, False, True, jsQueued)) = '1.5 KB') and
@@ -587,6 +676,7 @@ begin
   CheckSelectionAndDelete;
   CheckEdgeStates;
   CheckTotalsUpdateWhenQueueGrows;
+  CheckTotalsRecalculateOnDeleteAndProgress;
   CheckFormatting;
   Writeln(Format('Queue Panel Headless Tests Found: %d; Passed: %d',
     [CheckTotal, CheckTotal]));

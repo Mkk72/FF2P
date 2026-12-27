@@ -121,12 +121,12 @@ begin
   CancelButton.Text := SplitButtonCaption(UiText(FLanguage, 'jobs.cancel_job',
     'Cancel job'));
   DeleteButton.Text := SplitButtonCaption(UiText(FLanguage, 'jobs.delete_selected',
-    'Delete selected'));
+    'Delete'));
   PauseButton.Hint := UiText(FLanguage, 'jobs.pause', 'Pause');
   ResumeButton.Hint := UiText(FLanguage, 'jobs.resume', 'Resume');
   CancelButton.Hint := UiText(FLanguage, 'jobs.cancel_job', 'Cancel job');
   DeleteButton.Hint := UiText(FLanguage, 'jobs.delete_hint',
-    'Remove selected queued files (Delete)');
+    'Remove marked files or the file under the cursor (Delete)');
   CurrentFileLabel.Text := UiText(FLanguage, 'jobs.current_file', 'Current file');
   CurrentFileInfoLabel.Text := '';
   TotalProgressLabel.Text := UiText(FLanguage, 'jobs.total_progress_zero',

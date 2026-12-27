@@ -1129,8 +1129,7 @@ begin
       #$041E#$0442#$043C#$0435#$043D#$0438#$0442#$044C + sLineBreak +
       #$0437#$0430#$0434#$0430#$043D#$0438#$0435) and
     (AForm.QueueFrame.DeleteButton.Text =
-      #$0423#$0434#$0430#$043B#$0438#$0442#$044C + sLineBreak +
-      #$0432#$044B#$0431#$0440#$0430#$043D#$043D#$044B#$0435),
+      #$0423#$0434#$0430#$043B#$0438#$0442#$044C),
     'workspace applies packaged Russian translation');
   Check((AForm.FindComponent('MenuFiles') is TMenuItem) and
     (TMenuItem(AForm.FindComponent('MenuFiles')).Text = #$0424#$0430#$0439#$043B#$044B),
@@ -1139,7 +1138,7 @@ begin
   Check((TMenuItem(AForm.FindComponent('MenuFiles')).Text = 'Files') and
     (AForm.QueueFrame.PauseButton.Text = 'Pause') and
     (AForm.QueueFrame.CancelButton.Text = 'Cancel' + sLineBreak + 'job') and
-    (AForm.QueueFrame.DeleteButton.Text = 'Delete' + sLineBreak + 'selected'),
+    (AForm.QueueFrame.DeleteButton.Text = 'Delete'),
     'workspace switches the top menu and queue panel to English');
   AForm.ApplyLanguage(nil);
   if not AForm.LoadSkin(TPath.Combine(ASkinDirectory, 'commander.json')) then
@@ -3020,10 +3019,10 @@ begin
       (Frame.DeleteButton.Width >= 100),
       'queue buttons are enlarged to fit tall two-line captions');
     Check((Frame.CancelButton.Text = 'Cancel' + sLineBreak + 'job') and
-      (Frame.DeleteButton.Text = 'Delete' + sLineBreak + 'selected') and
+      (Frame.DeleteButton.Text = 'Delete') and
       (Frame.PauseButton.Text = 'Pause') and (Frame.ResumeButton.Text = 'Resume') and
       Frame.CancelButton.TextSettings.WordWrap and Frame.DeleteButton.TextSettings.WordWrap,
-      'queue button captions wrap the longer commands onto two lines');
+      'queue button captions fit: Cancel job wraps onto two lines, Delete is a short single line');
     Check(QueueButtonCaptionFits(Frame.CancelButton) and
       QueueButtonCaptionFits(Frame.PauseButton) and
       QueueButtonCaptionFits(Frame.ResumeButton) and
@@ -3079,9 +3078,9 @@ begin
       'queue info blocks are compact: logical order with gaps of at most half a row');
     Check(Frame.SummaryLabel.Text =
       'Files in queue: 4 | size: 5.5 KB' + sLineBreak +
-      'Done: 1 | files left: 3' + sLineBreak +
+      'Done: 1 | files left: 3 | Marked: 0' + sLineBreak +
       'Left to copy: 4.4 KB | time left: 00:00:05',
-      'queue summary shows total, done and remaining files, size, left bytes and time');
+      'queue summary shows total, done and remaining files, size, left bytes, time and Marked: 0');
     Check(Frame.JobStatusLabel.Visible and
       (Frame.JobStatusLabel.Text = 'Copying...   0.0 MB/s'),
       'queue panel shows the running state and speed without misleading per-folder counters');
@@ -3096,37 +3095,54 @@ begin
     KeyChar := #0;
     Frame.GridKeyDown(Frame.QueueGrid, Key, KeyChar, []);
     Check((Frame.QueueGrid.Row = 1) and Frame.DeleteButton.Enabled and
-      Frame.SummaryLabel.Text.Contains('To delete: 1 (2.0 KB)') and
-      not Frame.SummaryLabel.Text.Contains('Selected:'),
-      'keyboard down selects a queued row and shows the pending-deletion count without copy-selection wording');
+      Frame.SummaryLabel.Text.Contains('| Marked: 0') and
+      not Frame.SummaryLabel.Text.Contains('To delete:'),
+      'keyboard down moves the cursor to a removable row without marking it; cursor-only Delete is enabled');
+    Key := vkDelete;
+    Frame.GridKeyDown(Frame.QueueGrid, Key, KeyChar, []);
+    Check((Length(ControlObj.LastRemoved) = 1) and
+      (ControlObj.LastRemoved[0] = 2) and
+      (Frame.QueueGrid.RowCount = 2) and (Frame.QueueGrid.Row = 1) and
+      Frame.SummaryLabel.Text.Contains('| Marked: 0') and Frame.DeleteButton.Enabled,
+      'Delete with nothing marked removes the file under the cursor and leaves Marked at 0');
+    Check((Frame.SummaryLabel.Text =
+      'Files in queue: 3 | size: 3.5 KB' + sLineBreak +
+      'Done: 1 | files left: 2 | Marked: 0' + sLineBreak +
+      'Left to copy: 2.4 KB | time left: 00:00:02') and
+      (Frame.TotalProgressLabel.Text = 'Total copied: 1.0 KB of 3.5 KB (29%)') and
+      (Abs(Frame.TotalProgress.Value - 29.4118) < 0.05),
+      'removing a cursor file recalculates queue totals, the total copied bar and ETA');
 
     Key := Ord('A');
     Frame.GridKeyDown(Frame.QueueGrid, Key, KeyChar, [ssCtrl]);
-    Check(Frame.SummaryLabel.Text.Contains('To delete: 2 (3.5 KB)') and
-      (Frame.QueueGrid.RowCount = 3) and Frame.DeleteButton.Enabled,
-      'ctrl+a selects all removable queued rows but leaves the running job untouched');
+    Check(Frame.SummaryLabel.Text.Contains('| Marked: 1 (1.5 KB)') and
+      (Frame.QueueGrid.RowCount = 2) and Frame.DeleteButton.Enabled,
+      'ctrl+a marks all removable rows: the remaining queued file counts, the running row does not');
     Key := vkDelete;
     Frame.GridKeyDown(Frame.QueueGrid, Key, KeyChar, []);
-    Check((Length(ControlObj.LastRemoved) = 2) and
-      (ControlObj.LastRemoved[0] = 2) and (ControlObj.LastRemoved[1] = 3) and
+    Check((Length(ControlObj.LastRemoved) = 1) and
+      (ControlObj.LastRemoved[0] = 3) and
       (Frame.QueueGrid.RowCount = 1) and (Frame.QueueGrid.Row = 0),
-      'delete removes the multiselected queued files while the active copy keeps running');
+      'Delete removes the marked queued file while the active copy keeps running');
     Check((Frame.SummaryLabel.Text =
       'Files in queue: 2 | size: 2.0 KB' + sLineBreak +
-      'Done: 1 | files left: 1' + sLineBreak +
+      'Done: 1 | files left: 1 | Marked: 0' + sLineBreak +
       'Left to copy: 960 B | time left: 00:00:01') and
       (Frame.TotalProgressLabel.Text = 'Total copied: 1.0 KB of 2.0 KB (52%)') and
+      (Abs(Frame.TotalProgress.Value - 52) < 0.05) and
       not Frame.DeleteButton.Enabled,
-      'queue summary, total copied bytes and buttons update immediately after removing queued files');
+      'after removing marked files the summary, total copied bar and buttons reset to Marked: 0');
 
     Key := vkHome;
     Frame.GridKeyDown(Frame.QueueGrid, Key, KeyChar, []);
     Key := vkDelete;
     Frame.GridKeyDown(Frame.QueueGrid, Key, KeyChar, []);
-    Check((Length(ControlObj.LastRemoved) = 2) and (Frame.QueueGrid.RowCount = 1) and
+    Check((Length(ControlObj.LastRemoved) = 1) and (ControlObj.LastRemoved[0] = 3) and
+      (Frame.QueueGrid.RowCount = 1) and
       not Frame.DeleteButton.Enabled and
-      not Frame.SummaryLabel.Text.Contains('To delete:'),
-      'the active copy row cannot be removed from the queue');
+      not Frame.SummaryLabel.Text.Contains('To delete:') and
+      Frame.SummaryLabel.Text.Contains('| Marked: 0'),
+      'the protected active row cannot be removed under the cursor');
 
     Frame.PauseClick(nil);
     Check((ControlObj.PausedId = 1) and not Frame.PauseButton.Enabled and
@@ -3148,14 +3164,14 @@ begin
       'cancel stops the active job and clears its progress labels');
     Check((Frame.SummaryLabel.Text =
       'Files in queue: 0 | size: 0 B' + sLineBreak +
-      'Done: 0 | files left: 0' + sLineBreak +
+      'Done: 0 | files left: 0 | Marked: 0' + sLineBreak +
       'Left to copy: 0 B | time left: --') and not Frame.Visible,
       'empty queue hides the panel and resets the summary');
   finally
     Frame.Free;
     Control := nil;
   end;
-  WriteSmokeLine('Queue Panel FMX Tests Found: 23; Passed: 23');
+  WriteSmokeLine('Queue Panel FMX Tests Found: 25; Passed: 25');
 end;
 procedure CheckFileDragGesture;
 var

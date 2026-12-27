@@ -237,6 +237,7 @@ function QueueSummaryText(const ASummary: TQueuePanelSummary;
 var
   Estimate: string;
   Lines: TArray<string>;
+  Marked: string;
 begin
   if ASummary.HasEstimate then
     Estimate := FormatEstimate(ASummary.EstimatedSeconds)
@@ -252,9 +253,11 @@ begin
       'Left to copy: %s | time left: %s'),
       [FormatBytes(ASummary.RemainingBytes), Estimate])
   ];
-  if ASummary.DeleteCount > 0 then
-    Lines[1] := Lines[1] + ' | ' + Format(UiText(ALanguage, 'jobs.summary_delete',
-      'To delete: %d (%s)'), [ASummary.DeleteCount, FormatBytes(ASummary.DeleteBytes)]);
+  Marked := Format(UiText(ALanguage, 'jobs.summary_marked', 'Marked: %d'),
+    [ASummary.SelectedCount]);
+  if ASummary.SelectedCount > 0 then
+    Marked := Marked + ' (' + FormatBytes(ASummary.SelectedBytes) + ')';
+  Lines[1] := Lines[1] + ' | ' + Marked;
   Result := string.Join(#13#10, Lines);
 end;
 
@@ -541,7 +544,8 @@ begin
   FState.HasActive := HasActive;
   FState.Paused := HasActive and (Active.State = jsPaused);
   FState.Pausable := HasActive and Active.Pausable;
-  FState.CanDelete := Summary.DeleteCount > 0;
+  FState.CanDelete := (Summary.DeleteCount > 0) or
+    ((Cursor >= 0) and (Cursor < Length(Files)) and Files[Cursor].Removable);
 
   if HasActive then
   begin
@@ -688,17 +692,22 @@ begin
       Last := Cursor;
     end;
     for Cursor := First to Last do
-      SetSelected(FFiles[Cursor].RowId, True);
+      if FFiles[Cursor].Removable then
+        SetSelected(FFiles[Cursor].RowId, True);
     FCursorRowId := ARowId;
   end
   else if ACtrl then
   begin
-    SetSelected(ARowId, not FState.Selected[Index]);
+    if FFiles[Index].Removable then
+      SetSelected(ARowId, not FState.Selected[Index]);
     FCursorRowId := ARowId;
   end
   else
   begin
-    FSelectedIds := [ARowId];
+    if FFiles[Index].Removable then
+      FSelectedIds := [ARowId]
+    else
+      FSelectedIds := nil;
     FCursorRowId := ARowId;
   end;
   Refresh;
@@ -722,11 +731,11 @@ begin
   FCursorRowId := FFiles[NewIndex].RowId;
   if AExtend then
   begin
-    SetSelected(OldRowId, True);
-    SetSelected(FCursorRowId, True);
-  end
-  else
-    FSelectedIds := [FCursorRowId];
+    if FFiles[Index].Removable then
+      SetSelected(OldRowId, True);
+    if FFiles[NewIndex].Removable then
+      SetSelected(FCursorRowId, True);
+  end;
   Refresh;
 end;
 
@@ -759,9 +768,14 @@ begin
   if not Assigned(FControl) then
     Exit;
   Ids := RemovableSelectedIds;
+  Cursor := IndexOfRow(FCursorRowId);
+  if Length(Ids) = 0 then
+  begin
+    if (Cursor >= 0) and (Cursor < Length(FFiles)) and FFiles[Cursor].Removable then
+      Ids := [FFiles[Cursor].RowId];
+  end;
   if Length(Ids) = 0 then
     Exit;
-  Cursor := IndexOfRow(FCursorRowId);
   if not FControl.RemoveQueuedFiles(Ids) then
     Exit;
   NewFiles := FControl.QueueFiles;
