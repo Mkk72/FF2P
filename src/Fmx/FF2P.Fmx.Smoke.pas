@@ -51,6 +51,7 @@ uses
   FF2P.Storage.ToolbarJson,
   FF2P.Storage.ToolbarTcImport,
   FF2P.Fmx.CommandBar,
+  FF2P.Fmx.ModifierShortcuts,
   FMX.ListBox,
   FF2P.Fmx.BookmarkDrag,
   System.Diagnostics,
@@ -6923,12 +6924,14 @@ const
   ThirdTitle = 'Bookmark Shortcut Three';
   FourthTitle = 'Bookmark Shortcut Four';
   FifthTitle = 'Bookmark Shortcut Five';
+  SixthTitle = 'Bookmark Shortcut Six';
 var
   En: IUiLanguage;
   Bar: TBookmarkBarFrame;
   Panel: TFilePanelPresenter;
   Item: TMenuItem;
-  Root, FirstFolder, SecondFolder, ThirdFolder, FourthFolder, FifthFolder, StatusText: string;
+  Root, FirstFolder, SecondFolder, ThirdFolder, FourthFolder, FifthFolder, SixthFolder,
+    StatusText: string;
   Before, After: Integer;
 
   function LastCaption: string;
@@ -6980,11 +6983,15 @@ begin
   ThirdFolder := TPath.Combine(Root, ThirdTitle);
   FourthFolder := TPath.Combine(Root, FourthTitle);
   FifthFolder := TPath.Combine(Root, FifthTitle);
+  SixthFolder := TPath.Combine(Root, SixthTitle);
   TDirectory.CreateDirectory(FirstFolder);
   TDirectory.CreateDirectory(SecondFolder);
   TDirectory.CreateDirectory(ThirdFolder);
   TDirectory.CreateDirectory(FourthFolder);
   TDirectory.CreateDirectory(FifthFolder);
+  TDirectory.CreateDirectory(SixthFolder);
+  TFile.WriteAllText(TPath.Combine(SixthFolder, 'alpha.txt'), 'alpha');
+  TFile.WriteAllText(TPath.Combine(SixthFolder, 'beta.txt'), 'beta');
   AHost.FocusFilePanel('files.left');
   Panel := AHost.FindFilePanel('files.left');
   Panel.Activate;
@@ -7049,11 +7056,27 @@ begin
     (Pos(FifthFolder, AForm.StatusLabel.Text) > 0) and
     (Pos('added', AForm.StatusLabel.Text) > 0),
     'hardware scan code identifies the D key even when the virtual key arrives as VK_C');
+  Panel.Navigate(SixthFolder);
+  Check(WaitForDirectory(Panel, SixthFolder), 'bookmark shortcut test opens the sixth folder');
+  AHost.FocusFilePanel('files.left');
+  PressCtrlKey(Ord('C'), Byte(MapVirtualKey(Ord('A'), MAPVK_VK_TO_VSC)));
+  Application.ProcessMessages;
+  Check(Length(Panel.SelectedLocations) = 2,
+    'hardware scan code identifies the A key even when the virtual key arrives as VK_C (Ctrl+A marks all)');
+  Check(
+    (ResolveHardwareShortcutKey(Ord('C'), $20, False) = Ord('D')) and
+    (ResolveHardwareShortcutKey(Ord('C'), $2E, False) = Ord('C')) and
+    (ResolveHardwareShortcutKey(Ord('C'), $29, False) = $C0) and
+    (ResolveHardwareShortcutKey(Ord('C'), $48, True) = $26) and
+    (ResolveHardwareShortcutKey(Ord('C'), $35, True) = $6F) and
+    (ResolveHardwareShortcutKey($64, $47, False) = $64) and
+    (ResolveHardwareShortcutKey($74, $3F, False) = $74),
+    'hardware scan-code resolver maps letters, Yo, arrows, numpad, and F-keys consistently');
   Item := TMenuItem(AForm.FindComponent('MenuAddBookmark'));
   Check(Assigned(Item) and (Item.Text = 'Add current folder to bookmarks (Ctrl+D)') and
     (Item.Tag = 181) and Assigned(Item.OnClick),
     'the Add bookmark menu item is wired with tag 181 and the Ctrl+D hint');
-  WriteSmokeLine('Add Bookmark Shortcut FMX Tests Found: 8; Passed: 8');
+  WriteSmokeLine('Add Bookmark Shortcut FMX Tests Found: 10; Passed: 10');
 end;
 
 procedure RunSelectionFmxSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;

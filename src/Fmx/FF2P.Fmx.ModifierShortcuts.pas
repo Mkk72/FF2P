@@ -22,6 +22,9 @@ type
     destructor Destroy; override;
   end;
 
+function ResolveHardwareShortcutKey(ARawKey, AScanCode: Word;
+  AExtended: Boolean): Word;
+
 implementation
 
 uses
@@ -31,7 +34,7 @@ uses
 
 const
   AltKeyContext = $20000000;
-  VkOem3 = $C0;
+  VkDivide = $6F;
 
 var
   UsLayoutHandle: NativeUInt = 0;
@@ -40,11 +43,6 @@ function LoadKeyboardLayoutW(APkInputLocaleID: PWideChar; AFlags: UINT): NativeU
   stdcall; external 'user32.dll' name 'LoadKeyboardLayoutW';
 function MapVirtualKeyExW(AUCode, AUMapType: UINT; AHkl: NativeUInt): UINT;
   stdcall; external 'user32.dll' name 'MapVirtualKeyExW';
-
-function IsLetterKey(AKey: Word): Boolean;
-begin
-  Result := (AKey >= Ord('A')) and (AKey <= Ord('Z'));
-end;
 
 function PhysicalKeyForScan(AScan: Word): Word;
 begin
@@ -57,6 +55,28 @@ begin
     Result := Word(MapVirtualKeyExW(AScan, 3, UsLayoutHandle))
   else
     Result := Word(MapVirtualKey(AScan, 1));
+end;
+
+function ResolveHardwareShortcutKey(ARawKey, AScanCode: Word;
+  AExtended: Boolean): Word;
+var
+  PhysicalKey: Word;
+begin
+  Result := ARawKey;
+  if AScanCode = 0 then
+    Exit;
+  // Numpad digits and operators without the E0 prefix keep their virtual key,
+  // so NumLock still chooses between numpad and navigation (Home/End/arrows).
+  if not AExtended then
+  begin
+    if (AScanCode = $37) or ((AScanCode >= $47) and (AScanCode <= $53)) then
+      Exit;
+  end
+  else if AScanCode = $35 then
+    Exit(VkDivide);
+  PhysicalKey := PhysicalKeyForScan(AScanCode);
+  if PhysicalKey <> 0 then
+    Result := PhysicalKey;
 end;
 
 function ModifierSubclassProc(AWindow: HWND; AMessage: UINT; AWParam: WPARAM;
@@ -103,7 +123,7 @@ end;
 function TModifierShortcutHook.HandleKeyMessage(AMessage: UINT; AWParam: WPARAM;
   ALParam: LPARAM): Boolean;
 var
-  Key, RawKey, ScanCode, PhysicalKey: Word;
+  Key, RawKey, ScanCode: Word;
   Shift: TShiftState;
   Shortcut: string;
 begin
@@ -124,18 +144,12 @@ begin
     Include(Shift, ssAlt);
   if (AMessage = WM_SYSKEYDOWN) and ((ALParam and AltKeyContext) <> 0) then
     Include(Shift, ssAlt);
-  // Identify letter keys by their hardware scan code mapped through the US layout.
-  // This keeps Ctrl+D tied to the physical D key even when the active layout or an input tool
-  // reports a different virtual key (for example VK_C for the Yo/tilde key or for D).
+  // Resolve every physical key through its hardware scan code mapped to the US layout.
+  // This keeps shortcuts tied to key positions even when the layout or an input tool
+  // reports a wrong virtual key (for example VK_C for the Yo/tilde key or for D).
+  // Numpad digits/operators keep their virtual key inside the resolver so NumLock works.
   ScanCode := Word((ALParam shr 16) and $FF);
-  PhysicalKey := 0;
-  if ScanCode <> 0 then
-  begin
-    PhysicalKey := PhysicalKeyForScan(ScanCode);
-    if (PhysicalKey <> 0) and (IsLetterKey(RawKey) or IsLetterKey(PhysicalKey) or
-      (PhysicalKey = VkOem3)) then
-      Key := PhysicalKey;
-  end;
+  Key := ResolveHardwareShortcutKey(RawKey, ScanCode, ((ALParam shr 24) and 1) <> 0);
   // Some remote/automation input layers deliver Ctrl+D on a Russian layout as VK_C with a zero scan code.
   // Only the scan-less synthetic form is remapped; a real keyboard Ctrl+C carries the C scan code (0x2E).
   if (Key = Ord('C')) and (ScanCode = 0) and (ssCtrl in Shift) and not (ssAlt in Shift) and
