@@ -104,6 +104,7 @@ type
     FHost: TFrameHost;
     FBarToggles: TArray<TPaintBox>;
     FBarToggleIcons: TArray<TBitmap>;
+    FBarToggleSources: TArray<TRect>;
     FBarHoverButton: TControl;
     FPresenter: TWorkspacePresenter;
     FSessionStore: IWorkspaceSessionStore;
@@ -641,13 +642,20 @@ begin
   UpdateMenuQuickBarLayout;
   SetLength(FBarToggles, Length(BarToggleBars));
   SetLength(FBarToggleIcons, Length(BarToggleBars));
+  SetLength(FBarToggleSources, Length(BarToggleBars));
   for Index := 0 to High(FBarToggleIcons) do
+  begin
     FBarToggleIcons[Index] := nil;
+    FBarToggleSources[Index] := Rect(0, 0, 0, 0);
+  end;
   for Index := 0 to High(BarToggleIconSources) do
   begin
     Icon := FMX.Graphics.TBitmap.Create;
     if LoadToolbarIcon(TotalCommanderIconPath(BarToggleIconSources[Index]), Icon) then
-      FBarToggleIcons[Index] := Icon
+    begin
+      FBarToggleIcons[Index] := Icon;
+      FBarToggleSources[Index] := ToolbarIconContentRect(Icon);
+    end
     else
       Icon.Free;
   end;
@@ -661,7 +669,7 @@ begin
     Button.Position.X := Index * 26;
     Button.Position.Y := 0;
     Button.Width := 26;
-    Button.Height := 20;
+    Button.Height := 24;
     Button.HitTest := True;
     Button.Cursor := crHandPoint;
     Button.ShowHint := True;
@@ -735,6 +743,7 @@ var
   Theme: TAppTheme;
   Active: Boolean;
   Glyph: string;
+  SourceRect, TargetRect: TRectF;
   Saved: TCanvasSaveState;
 begin
   Button := TPaintBox(Sender);
@@ -749,24 +758,29 @@ begin
   if Button = FBarHoverButton then
   begin
     Canvas.Fill.Color := Theme.HoverSurface;
-    Canvas.FillRect(RectF(2, 0, Button.Width - 2, Button.Height - 1), 4, 4, AllCorners, 1);
+    Canvas.FillRect(RectF(2, 1, Button.Width - 2, Button.Height - 1), 4, 4, AllCorners, 1);
   end;
   if Active then
   begin
     Canvas.Fill.Color := Theme.TextPrimary;
-    Canvas.FillRect(RectF(8, Button.Height - 4, Button.Width - 8, Button.Height - 2),
+    Canvas.FillRect(RectF(8, Button.Height - 3, Button.Width - 8, Button.Height - 1),
       1, 1, AllCorners, 1);
   end;
   if (Index <= High(FBarToggleIcons)) and Assigned(FBarToggleIcons[Index]) then
   begin
-    if Active then
-      Canvas.DrawBitmap(FBarToggleIcons[Index],
-        RectF(0, 0, FBarToggleIcons[Index].Width, FBarToggleIcons[Index].Height),
-        RectF(4, 0, Button.Width - 4, Button.Height - 2), 1)
+    TargetRect := ToolbarIconTargetRect(Button.Width, Button.Height);
+    if (Index <= High(FBarToggleSources)) and
+      (FBarToggleSources[Index].Right > FBarToggleSources[Index].Left) and
+      (FBarToggleSources[Index].Bottom > FBarToggleSources[Index].Top) then
+      SourceRect := RectF(FBarToggleSources[Index].Left, FBarToggleSources[Index].Top,
+        FBarToggleSources[Index].Right, FBarToggleSources[Index].Bottom)
     else
-      Canvas.DrawBitmap(FBarToggleIcons[Index],
-        RectF(0, 0, FBarToggleIcons[Index].Width, FBarToggleIcons[Index].Height),
-        RectF(4, 0, Button.Width - 4, Button.Height - 2), 0.32);
+      SourceRect := RectF(0, 0, FBarToggleIcons[Index].Width,
+        FBarToggleIcons[Index].Height);
+    if Active then
+      Canvas.DrawBitmap(FBarToggleIcons[Index], SourceRect, TargetRect, 1)
+    else
+      Canvas.DrawBitmap(FBarToggleIcons[Index], SourceRect, TargetRect, 0.32);
     Exit;
   end;
   Canvas.Font.Family := MenuBarIconFont;
@@ -777,7 +791,7 @@ begin
   else
     Canvas.Fill.Color := Theme.SidebarMuted;
   Glyph := WideChar(BarToggleGlyphs[Index]);
-  Canvas.FillText(RectF(0, -2, Button.Width, Button.Height - 2), Glyph, False, 1, [],
+  Canvas.FillText(RectF(0, 1, Button.Width, Button.Height - 3), Glyph, False, 1, [],
     TTextAlign.Center, TTextAlign.Center);
   finally
     Canvas.RestoreState(Saved);

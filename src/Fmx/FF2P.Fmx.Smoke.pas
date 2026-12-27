@@ -2669,6 +2669,62 @@ begin
   Result := Pass;
 end;
 
+procedure CheckBarToggleIconAlignment(AForm: TWorkspaceForm);
+const
+  Names: array[0..3] of string = ('BarToggleButtons', 'BarToggleDrives',
+    'BarToggleBookmarks', 'BarToggleQuickFolders');
+var
+  Index, X, Y: Integer;
+  Control: TPaintBox;
+  Bitmap: FMX.Graphics.TBitmap;
+  Data: TBitmapData;
+  Row: PByte;
+  Bounds: TRect;
+  Target: TRectF;
+  FirstTop: Single;
+begin
+  FirstTop := -1;
+  for Index := 0 to High(Names) do
+  begin
+    Control := TPaintBox(AForm.FindComponent(Names[Index]));
+    Check(Assigned(Control) and Assigned(Control.OnPaint), 'bar toggle icon control exists');
+    if Index = 0 then
+      FirstTop := Control.AbsoluteRect.Top;
+    Check((Abs(Control.Height - 24) < 0.5) and (Control.Position.Y = 0) and
+      (Abs(Control.AbsoluteRect.Top - FirstTop) < 0.5) and
+      (Abs(Control.AbsoluteRect.Top - AForm.WorkspaceMenu.AbsoluteRect.Top) < 1),
+      'all four menu-bar icon toggles occupy the same 24 px row and align vertically');
+  end;
+  Target := ToolbarIconTargetRect(26, 24);
+  Check((Abs(Target.Left - 5) < 0.01) and (Abs(Target.Top - 3) < 0.01) and
+    (Abs(Target.Right - 21) < 0.01) and (Abs(Target.Bottom - 19) < 0.01) and
+    (24 - 3 >= Target.Bottom + 1),
+    'every menu-bar icon is centered in the same 16 px box above the active underline');
+  Bitmap := FMX.Graphics.TBitmap.Create(32, 32);
+  try
+    Bitmap.Clear(0);
+    if not Bitmap.Map(TMapAccess.Write, Data) then
+      raise Exception.Create('FAIL: cannot map the icon test bitmap');
+    try
+      for Y := 3 to 29 do
+      begin
+        Row := Data.GetScanline(Y);
+        for X := 2 to 29 do
+          PByte(NativeUInt(Row) + NativeUInt(X) * 4 + 3)^ := 200;
+      end;
+    finally
+      Bitmap.Unmap(Data);
+    end;
+    Bounds := ToolbarIconContentRect(Bitmap);
+    Check((Bounds.Left = 2) and (Bounds.Top = 3) and (Bounds.Right = 30) and
+      (Bounds.Bottom = 30),
+      'transparent padding around an icon is cropped before scaling into the shared target box');
+  finally
+    Bitmap.Free;
+  end;
+  WriteSmokeLine('Bar Toggle Icon Alignment Tests Found: 3; Passed: 3');
+end;
+
 function NetworkButtonCaptionFits(AButton: TButton): Boolean;
 var
   Layout: TTextLayout;
@@ -6744,8 +6800,9 @@ begin
   CheckFtpConnectionDialog;
   CheckNetworkConnectionsDialog;
     CheckConflictRenameDialog(AForm, ASmokeRoot);
-    CheckQueuePanel(AForm);
+  CheckQueuePanel(AForm);
     CheckFlatListAndBars(AForm, AHost, ASkinDirectory, ASmokeRoot);
+    CheckBarToggleIconAlignment(AForm);
     CheckSettingsDialog(AForm, ASmokeRoot);
     WriteSmokeLine('B1/B2 FMX Tests Found: 37; Passed: 37');
     WriteSmokeLine('Quick Folders FMX Tests Found: 5; Passed: 5');

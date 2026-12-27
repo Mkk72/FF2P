@@ -2,7 +2,7 @@ unit FF2P.Fmx.ToolbarIcons;
 
 interface
 
-uses FMX.Graphics;
+uses System.Types, FMX.Graphics;
 
 function LoadToolbarIcon(const ASource: string; ABitmap: FMX.Graphics.TBitmap): Boolean;
 function LoadDriveIcon(const APath: string; ABitmap: FMX.Graphics.TBitmap): Boolean;
@@ -10,12 +10,14 @@ function LoadGenericFileIcon(ABitmap: FMX.Graphics.TBitmap): Boolean;
 function LoadStockIcon(AStockId: Integer; ABitmap: FMX.Graphics.TBitmap): Boolean;
 function LoadLinkIcon(const APath: string; ABitmap: FMX.Graphics.TBitmap): Boolean;
 function IsToolbarGlyph(const ASource: string): Boolean;
+function ToolbarIconContentRect(const ABitmap: FMX.Graphics.TBitmap): TRect;
+function ToolbarIconTargetRect(AButtonWidth, AButtonHeight: Single): TRectF;
 procedure SaveToolbarIcon(const AFileName: string; ABitmap: FMX.Graphics.TBitmap);
 
 implementation
 
 uses
-  System.SysUtils, System.Types, System.IOUtils, System.Classes, Winapi.Windows, Winapi.ShellAPI,
+  System.SysUtils, System.IOUtils, System.Classes, Winapi.Windows, Winapi.ShellAPI,
   FMX.Surfaces;
 
 procedure SaveToolbarIcon(const AFileName: string; ABitmap: FMX.Graphics.TBitmap);
@@ -129,6 +131,55 @@ begin
   finally
     DeleteObject(DIB);
   end;
+end;
+
+function ToolbarIconContentRect(const ABitmap: FMX.Graphics.TBitmap): TRect;
+var
+  Data: TBitmapData;
+  X, Y, MinX, MinY, MaxX, MaxY: Integer;
+  Row: PByte;
+begin
+  Result := Rect(0, 0, ABitmap.Width, ABitmap.Height);
+  if ABitmap.IsEmpty or not ABitmap.Map(TMapAccess.Read, Data) then
+    Exit;
+  try
+    MinX := ABitmap.Width;
+    MinY := ABitmap.Height;
+    MaxX := -1;
+    MaxY := -1;
+    for Y := 0 to ABitmap.Height - 1 do
+    begin
+      Row := Data.GetScanline(Y);
+      for X := 0 to ABitmap.Width - 1 do
+        if PByte(NativeUInt(Row) + NativeUInt(X) * 4 + 3)^ > 16 then
+        begin
+          if X < MinX then
+            MinX := X;
+          if X > MaxX then
+            MaxX := X;
+          if Y < MinY then
+            MinY := Y;
+          if Y > MaxY then
+            MaxY := Y;
+        end;
+    end;
+    if MaxX >= MinX then
+      Result := Rect(MinX, MinY, MaxX + 1, MaxY + 1);
+  finally
+    ABitmap.Unmap(Data);
+  end;
+end;
+
+function ToolbarIconTargetRect(AButtonWidth, AButtonHeight: Single): TRectF;
+const
+  Side = 16;
+var
+  Top: Single;
+begin
+  Top := (AButtonHeight - Side - 2) / 2;
+  if Top < 0 then
+    Top := 0;
+  Result := RectF((AButtonWidth - Side) / 2, Top, (AButtonWidth + Side) / 2, Top + Side);
 end;
 
 function LoadToolbarIcon(const ASource: string; ABitmap: FMX.Graphics.TBitmap): Boolean;
