@@ -43,5 +43,6 @@ SOFTWARE.
   <https://icons8.com>; terms are described at <https://icons8.com/license>.
 - Usage: the 48x48 transparent color PNGs in `assets/driveicons/` are unmodified Icons8
   icons: `hdd` (HDD), `save` (floppy disk / FDD), `cd` (CD), `usb-memory-stick` (flash),
-  `network` (network drives and the network root) and `ftp` (FTP/SFTP connections).
+  `network` (network drives and the network root), `ftp` (FTP/SFTP connections),
+  `my-computer` (My Computer entry) and `opened-folder` (My Documents entry).
   The mapping and source URLs are listed in `tools/driveicons/README.md`.

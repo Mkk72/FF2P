@@ -16,6 +16,8 @@ credit is included in `THIRD_PARTY_NOTICES.md` and `README.md`.
 | `flash.png` | removable / USB flash | USB Memory Stick | <https://img.icons8.com/color/48/usb-memory-stick.png> |
 | `net.png` | mapped network drive and network root | Network | <https://img.icons8.com/color/48/network.png> |
 | `ftp.png` | FTP/SFTP WFX connection | FTP | <https://img.icons8.com/color/48/ftp.png> |
+| `computer.png` | compact drive list: My Computer | My Computer | <https://img.icons8.com/color/48/my-computer.png> |
+| `documents.png` | compact drive list: My Documents | Opened Folder | <https://img.icons8.com/color/48/opened-folder.png> |
 
 To update an icon, download the same-named 48x48 PNG from the column above and
 replace the file in `assets/driveicons/`; no build step is required.

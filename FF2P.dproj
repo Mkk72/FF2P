@@ -109,10 +109,6 @@
       <Form>SelectionMaskForm</Form>
       <FormType>fmx</FormType>
     </DCCReference>
-    <DCCReference Include="src\Fmx\FF2P.Fmx.DriveChooser.pas">
-      <Form>DriveChooserForm</Form>
-      <FormType>fmx</FormType>
-    </DCCReference>
     <DCCReference Include="src\Fmx\FF2P.Fmx.ArchivePackDialog.pas">
       <Form>ArchivePackForm</Form>
       <FormType>fmx</FormType>
@@ -270,6 +266,7 @@
       <DesignClass>TFrame</DesignClass>
     </DCCReference>
     <DCCReference Include="src\Presentation\FF2P.Presentation.Drives.pas"/>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.DriveList.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.NetworkConnections.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.Actions.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.Toolbar.pas"/>
@@ -304,6 +301,16 @@
     </DCCReference>
     <DCCReference Include="src\Fmx\FF2P.Fmx.DriveBar.pas">
       <Form>DriveBarFrame</Form>
+      <FormType>fmx</FormType>
+      <DesignClass>TFrame</DesignClass>
+    </DCCReference>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.DriveListRow.pas">
+      <Form>DriveListRowFrame</Form>
+      <FormType>fmx</FormType>
+      <DesignClass>TFrame</DesignClass>
+    </DCCReference>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.DriveList.pas">
+      <Form>DriveListFrame</Form>
       <FormType>fmx</FormType>
       <DesignClass>TFrame</DesignClass>
     </DCCReference>

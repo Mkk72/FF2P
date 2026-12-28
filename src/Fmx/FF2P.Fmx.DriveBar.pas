@@ -65,9 +65,15 @@ type
     procedure ShowSelectedDrive(const APath: string);
     procedure ShowDriveStatus(const AMessage: string);
     procedure ApplyLanguage(const ALanguage: IUiLanguage);
+    function DriveListAnchor: TControl;
+    property DriveItems: TArray<TDriveItem> read FDriveItems;
     property SelectedDriveIndex: Integer read FSelectedDriveIndex;
   end;
 
+function FindDriveBarForPanel(ARoot: TFmxObject;
+  const ABindings: TArray<TSkinBinding>; const APanelId, AActiveId: string): TDriveBarFrame;
+
+type
   TDriveBarFactory = class(TInterfacedObject, IFrameFactory)
   private
     FReader: IVolumeReader;
@@ -208,7 +214,7 @@ begin
   FSelectedDriveIndex := -1;
   for Index := 0 to FButtons.Count - 1 do
   begin
-    if (Index <= High(FDriveItems)) and DrivePathMatches(FDriveItems[Index].Path, APath) then
+    if (Index <= High(FDriveItems)) and DriveItemMatchesPath(FDriveItems[Index], APath) then
     begin
       FSelectedDriveIndex := Index;
       FButtons[Index].ChooseDrive.IsPressed := True;
@@ -237,6 +243,34 @@ begin
     Items[Index].Title := ATitles[Index];
   end;
   ShowDrives(Items);
+end;
+
+function TDriveBarFrame.DriveListAnchor: TControl;
+begin
+  if Assigned(FButtons) and (FButtons.Count > 0) then
+    Exit(FButtons[0].ChooseDrive);
+  Result := DriveScroll;
+end;
+
+function FindDriveBarForPanel(ARoot: TFmxObject;
+  const ABindings: TArray<TSkinBinding>; const APanelId, AActiveId: string): TDriveBarFrame;
+var
+  Index: Integer;
+begin
+  Result := nil;
+  if not Assigned(ARoot) then
+    Exit;
+  if ARoot is TDriveBarFrame then
+    if SameText(OpenLocationDestination(ABindings,
+      TDriveBarFrame(ARoot).TagString, AActiveId), APanelId) then
+      Exit(TDriveBarFrame(ARoot));
+  for Index := 0 to ARoot.ChildrenCount - 1 do
+  begin
+    Result := FindDriveBarForPanel(ARoot.Children[Index], ABindings, APanelId,
+      AActiveId);
+    if Assigned(Result) then
+      Exit;
+  end;
 end;
 
 procedure TDriveBarFrame.BindStripHeight(const AChanged: TProc<Single>);

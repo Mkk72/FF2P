@@ -805,6 +805,12 @@ object WorkspaceForm: TWorkspaceForm
     end
     end
   end
+  object DriveListPopup: TPopup
+    Size.Width = 236.000000000000000000
+    Size.Height = 200.000000000000000000
+    Size.PlatformDefault = False
+    Placement = Bottom
+  end
   object FileProgressTimer: TTimer
     Enabled = False
     Interval = 150

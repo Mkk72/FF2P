@@ -1195,6 +1195,7 @@ begin
         begin
           Result := SmokeCommandDirectory;
         end);
+      RunDriveListSmoke(WorkspaceForm, Host, ActivityObject, ASmokeRoot);
     finally
       FreeAndNil(WorkspaceForm);
     end;

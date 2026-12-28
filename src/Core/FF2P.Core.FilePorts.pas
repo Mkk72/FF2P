@@ -113,6 +113,8 @@ type
   TVolumeInfo = record
     Root: TFileLocation;
     Kind: TVolumeKind;
+    LabelText: string;
+    RemoteName: string;
   end;
 
   IAliasTargets = interface

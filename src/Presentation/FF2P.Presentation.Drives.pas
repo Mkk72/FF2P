@@ -18,6 +18,8 @@ type
     IconStock: Integer;
     IconKind: TDriveIconKind;
     Title: string;
+    LabelText: string;
+    RemoteName: string;
     IsNetwork: Boolean;
     IsNetworkRoot: Boolean;
   end;
@@ -61,6 +63,7 @@ function DriveTitle(const ARootPath: string; AIsNetwork: Boolean): string;
 function DriveButtonWidth(ATextWidth, ALabelPadding, AControlMargin: Single): Single;
 function DriveButtonsSpan(const AWidths: TArray<Single>): Single;
 function DrivePathMatches(const ADrivePath, APanelPath: string): Boolean;
+function DriveItemMatchesPath(const AItem: TDriveItem; const APath: string): Boolean;
 function DriveIconKindForVolume(const AVolumeKind: TVolumeKind): TDriveIconKind;
 function DriveIconAssetName(const AKind: TDriveIconKind): string;
 function NetworkDriveItem: TDriveItem;
@@ -165,6 +168,46 @@ begin
     IncludeTrailingPathDelimiter(PanelRoot));
 end;
 
+function DriveItemMatchesPath(const AItem: TDriveItem; const APath: string): Boolean;
+var
+  DrivePath, EntryRoot, NormalizedEntry, NormalizedPath: string;
+begin
+  Result := False;
+  if (APath = '') or (AItem.Path = '') then
+    Exit;
+  if AItem.IsNetworkRoot then
+  begin
+    Result := SameText(APath, AItem.Path);
+    Exit;
+  end;
+  NormalizedPath := ExcludeTrailingPathDelimiter(APath);
+  if AItem.Path.StartsWith('wfx:', True) then
+  begin
+    NormalizedEntry := ExcludeTrailingPathDelimiter(AItem.Path);
+    Result := SameText(NormalizedPath, NormalizedEntry) or
+      NormalizedPath.StartsWith(IncludeTrailingPathDelimiter(NormalizedEntry), True);
+    Exit;
+  end;
+  if AItem.RemoteName <> '' then
+  begin
+    NormalizedEntry := ExcludeTrailingPathDelimiter(AItem.RemoteName);
+    if SameText(NormalizedPath, NormalizedEntry) or
+      NormalizedPath.StartsWith(IncludeTrailingPathDelimiter(NormalizedEntry), True) then
+    begin
+      Result := True;
+      Exit;
+    end;
+  end;
+  DrivePath := ExtractFileDrive(APath);
+  EntryRoot := ExtractFileDrive(AItem.Path);
+  if EntryRoot = '' then
+    EntryRoot := AItem.Path;
+  if (DrivePath = '') or (EntryRoot = '') then
+    Exit;
+  Result := SameText(IncludeTrailingPathDelimiter(DrivePath),
+    IncludeTrailingPathDelimiter(ExcludeTrailingPathDelimiter(EntryRoot)));
+end;
+
 function DriveIconKindForVolume(const AVolumeKind: TVolumeKind): TDriveIconKind;
 begin
   case AVolumeKind of
@@ -243,6 +286,8 @@ begin
     AItems[Index].IconStock := DriveIconStockForKind(AItems[Index].IconKind);
     AItems[Index].Title := DriveTitle(Volumes[Index].Root.Path,
       Volumes[Index].Kind = vkNetwork);
+    AItems[Index].LabelText := Volumes[Index].LabelText;
+    AItems[Index].RemoteName := Volumes[Index].RemoteName;
     AItems[Index].IsNetwork := Volumes[Index].Kind = vkNetwork;
   end;
   if Assigned(FAdditionalDrives) then

@@ -6,6 +6,8 @@ uses
   FMX.Graphics,
   FF2P.Presentation.Drives;
 
+function LoadDriveAsset(const AAssetName: string;
+  ABitmap: FMX.Graphics.TBitmap): Boolean;
 function LoadDriveKindIcon(const AKind: TDriveIconKind;
   ABitmap: FMX.Graphics.TBitmap): Boolean;
 
@@ -16,22 +18,25 @@ uses
   System.IOUtils,
   FF2P.Fmx.ToolbarIcons;
 
-function LoadDriveKindIcon(const AKind: TDriveIconKind;
+function LoadDriveAsset(const AAssetName: string;
   ABitmap: FMX.Graphics.TBitmap): Boolean;
 var
-  AssetName, AssetPath: string;
+  AssetPath: string;
 begin
   Result := False;
-  if AKind = dikNone then
-    Exit;
-  AssetName := DriveIconAssetName(AKind);
-  if AssetName = '' then
+  if AAssetName = '' then
     Exit;
   AssetPath := TPath.Combine(TPath.Combine(ExtractFilePath(ParamStr(0)),
-    'assets\driveicons'), AssetName);
+    'assets\driveicons'), AAssetName);
   if not TFile.Exists(AssetPath) then
     Exit;
   Result := LoadToolbarIcon(AssetPath, ABitmap);
+end;
+
+function LoadDriveKindIcon(const AKind: TDriveIconKind;
+  ABitmap: FMX.Graphics.TBitmap): Boolean;
+begin
+  Result := LoadDriveAsset(DriveIconAssetName(AKind), ABitmap);
 end;
 
 end.

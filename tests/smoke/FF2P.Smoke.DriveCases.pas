@@ -12,6 +12,7 @@ uses
   FF2P.Core.FilePorts,
   FF2P.Core.Operations,
   FF2P.Presentation.Drives,
+  FF2P.Presentation.DriveList,
   FF2P.Presentation.MenuShortcuts,
   FF2P.Presentation.NetworkConnections,
   FF2P.Presentation.Skin,
@@ -494,8 +495,11 @@ begin
   Volumes[2].Kind := vkOptical;
   Volumes[3].Root.Path := 'E:\';
   Volumes[3].Kind := vkFlash;
+  Volumes[3].LabelText := 'Data';
   Volumes[4].Root.Path := 'H:\';
   Volumes[4].Kind := vkNetwork;
+  Volumes[4].LabelText := 'HGST';
+  Volumes[4].RemoteName := '\\192.168.50.117\HGST';
   Reader := TDriveVolumeFixture.Create;
   Reader.Volumes := Volumes;
   View := TDriveBarViewFixture.Create;
@@ -539,7 +543,10 @@ begin
     Check(not View.Items[0].IsNetwork and View.Items[4].IsNetwork and
       (View.Items[4].Title = 'H: (net)') and (View.Items[0].IconStock = 8) and
       (View.Items[1].IconStock = 6) and (View.Items[2].IconStock = 11) and
-      (View.Items[3].IconStock = 7) and (View.Items[4].IconStock = 9),
+      (View.Items[3].IconStock = 7) and (View.Items[4].IconStock = 9) and
+      (View.Items[3].LabelText = 'Data') and
+      (View.Items[4].RemoteName = '\\192.168.50.117\HGST') and
+      (View.Items[4].LabelText = 'HGST'),
       'network markers and shell fallback stocks follow the icon kind');
     Presenter.OpenDrive(6);
     Check((NetworkCalls = 1) and (OpenCalls = 0) and (OpenedAddress = '') and
@@ -561,6 +568,90 @@ begin
   finally
     Presenter.Free;
   end;
+end;
+
+procedure CheckDriveListModel;
+var
+  Items: TArray<TDriveItem>;
+  Item: TDriveItem;
+  Entries, Empty: TDriveListEntries;
+begin
+  Item := Default(TDriveItem);
+  Item.Path := 'C:\';
+  Item.Title := 'C:';
+  Item.IconKind := dikHdd;
+  Item.IconStock := 8;
+  Items := Items + [Item];
+  Item := Default(TDriveItem);
+  Item.Path := 'D:\';
+  Item.Title := 'D:';
+  Item.LabelText := 'Media';
+  Item.IconKind := dikHdd;
+  Item.IconStock := 8;
+  Items := Items + [Item];
+  Item := Default(TDriveItem);
+  Item.Path := 'H:\';
+  Item.Title := 'H: (net)';
+  Item.LabelText := 'HGST';
+  Item.RemoteName := '\\192.168.50.117\HGST';
+  Item.IsNetwork := True;
+  Item.IconKind := dikNetwork;
+  Item.IconStock := 9;
+  Items := Items + [Item];
+  Item := Default(TDriveItem);
+  Item.Path := 'wfx:Office SFTP\';
+  Item.Title := 'Office SFTP';
+  Item.IsNetwork := True;
+  Item.IconKind := dikFtp;
+  Item.IconStock := 9;
+  Items := Items + [Item];
+  Item := Default(TDriveItem);
+  Item.Path := '\\';
+  Item.Title := '\';
+  Item.IsNetwork := True;
+  Item.IsNetworkRoot := True;
+  Item.IconKind := dikNetwork;
+  Item.IconStock := 9;
+  Items := Items + [Item];
+
+  Entries := BuildDriveList(Items, nil);
+  Check((Length(Entries) = 7) and (Entries[0].Kind = dlkDrive) and
+    (Entries[0].Key = 'c') and (Entries[0].Title = '') and
+    (Entries[1].Key = 'd') and (Entries[1].Title = 'Media') and
+    (Entries[2].Key = 'h') and (Entries[2].Title = '\\192.168.50.117\HGST') and
+    (Entries[3].Key = '>') and (Entries[3].Title = 'Office SFTP'),
+    'the compact drive list shows drive letters, labels, network UNC paths and FTP roots');
+  Check((Entries[0].IconAsset = 'hdd.png') and (Entries[1].IconAsset = 'hdd.png') and
+    (Entries[2].IconAsset = 'net.png') and (Entries[3].IconAsset = 'ftp.png') and
+    (Entries[2].RemoteName = '\\192.168.50.117\HGST') and
+    (Entries[2].IsNetwork = True) and (Entries[3].IsNetwork = True),
+    'drive list rows keep the matching icon assets and network markers');
+  Check((Entries[4].Kind = dlkComputer) and (Entries[4].Key = '+') and
+    (Entries[4].Title = 'My Computer') and (Entries[4].IconAsset = 'computer.png') and
+    (Entries[5].Kind = dlkDocuments) and (Entries[5].Key = '-') and
+    (Entries[5].Title = 'My Documents') and (Entries[5].IconAsset = 'documents.png') and
+    (Entries[6].Kind = dlkNetwork) and (Entries[6].Key = '\') and
+    (Entries[6].Title = 'Network / FS plugins') and
+    (Entries[6].IconAsset = 'net.png') and Entries[6].IsNetwork,
+    'the drive list ends with My Computer, My Documents and Network / FS plugins');
+  Check(DriveListInitialIndex(Entries, 'C:\', 'D:\folder') = 1,
+    'the initial drive list cursor is on the opposite panel drive');
+  Check(DriveListInitialIndex(Entries, 'D:\folder', '') = 1,
+    'without an opposite drive the target panel drive is selected');
+  Check(DriveListInitialIndex(Entries, 'C:\', 'H:\folder') = 2,
+    'a mapped network letter selects its network drive row');
+  Check(DriveListInitialIndex(Entries, 'C:\', '\\192.168.50.117\HGST\docs') = 2,
+    'a UNC path selects the mapped drive row with the same remote name');
+  Check((DriveListInitialIndex(Entries, 'C:\', 'wfx:Office SFTP\sub') = 3) and
+    (DriveListInitialIndex(Entries, 'C:\', 'wfx:Office SFTP') = 3),
+    'an FTP path selects the matching WFX row');
+  Check(not DriveListEntryMatchesPath(Entries[4], 'C:\') and
+    (DriveListInitialIndex(Entries, 'D:\', 'Z:\missing') = 1),
+    'special rows are skipped and an unknown opposite path falls back to the target drive');
+  Empty := nil;
+  Check(DriveListInitialIndex(Empty, 'C:\', 'D:\') = -1,
+    'an empty drive list has no initial cursor');
+  Writeln('Drive List Model Tests Found: 10; Passed: 10');
 end;
 
 function MenuBinding(const ACommandId, AKey, ASource, ADestination: string): TSkinBinding;
@@ -649,6 +740,7 @@ begin
   CheckDriveLabels;
   CheckDriveBarAdditionalItems;
   CheckDriveIconKinds;
+  CheckDriveListModel;
   CheckNetworkConnections;
   CheckMenuShortcuts;
 end;

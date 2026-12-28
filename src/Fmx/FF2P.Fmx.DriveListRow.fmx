@@ -1,0 +1,55 @@
+object DriveListRowFrame: TDriveListRowFrame
+  Align = Client
+  HitTest = False
+  Size.Width = 234.000000000000000000
+  Size.Height = 19.000000000000000000
+  Size.PlatformDefault = False
+  object Surface: TRectangle
+    Align = Client
+    HitTest = False
+    Fill.Color = claWhite
+    Stroke.Kind = None
+    object DriveIcon: TImage
+      Align = Left
+      HitTest = False
+      Margins.Left = 3.000000000000000000
+      Size.Width = 18.000000000000000000
+      Size.PlatformDefault = False
+      WrapMode = Fit
+    end
+    object KeyLabel: TLabel
+      Align = Left
+      HitTest = False
+      Margins.Left = 2.000000000000000000
+      Size.Width = 15.000000000000000000
+      Size.PlatformDefault = False
+      StyledSettings = [Family, Style]
+      TextSettings.FontColor = xFF1F2937
+      TextSettings.HorzAlign = Leading
+      TextSettings.VertAlign = Center
+      TextSettings.WordWrap = False
+    end
+    object Divider: TRectangle
+      Align = Left
+      HitTest = False
+      Margins.Top = 2.000000000000000000
+      Margins.Bottom = 2.000000000000000000
+      Size.Width = 1.000000000000000000
+      Size.PlatformDefault = False
+      Fill.Color = xFFC7CED8
+      Stroke.Kind = None
+    end
+    object TitleLabel: TLabel
+      Align = Client
+      HitTest = False
+      Margins.Left = 4.000000000000000000
+      Margins.Right = 4.000000000000000000
+      StyledSettings = [Family, Style]
+      TextSettings.FontColor = xFF1F2937
+      TextSettings.HorzAlign = Leading
+      TextSettings.Trimming = Character
+      TextSettings.VertAlign = Center
+      TextSettings.WordWrap = False
+    end
+  end
+end

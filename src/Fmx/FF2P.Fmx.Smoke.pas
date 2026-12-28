@@ -40,7 +40,9 @@ uses
   FF2P.Storage.FilterPresetsJson,
   FF2P.Fmx.DriveBar,
   FF2P.Fmx.DriveIcons,
+  FF2P.Fmx.DriveList,
   FF2P.Presentation.Drives,
+  FF2P.Presentation.DriveList,
   FF2P.Fmx.DriveButton,
   FF2P.Fmx.QuickFolders,
   FMX.StdCtrls,
@@ -186,6 +188,8 @@ procedure RunFileTextCopySmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
   const ASkinDirectory, ASmokeRoot: string; const ARead: TFunc<string>);
 procedure RunCommandLineSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
   const ASkinDirectory, ASmokeRoot: string; const AReadCommand, AReadDirectory: TFunc<string>);
+procedure RunDriveListSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
+  AActivity: TWorkspaceActivity; const ASmokeRoot: string);
 
 procedure RunSelectionFmxSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
   AActivity: TWorkspaceActivity; const ASkinDirectory, ASmokeRoot: string);
@@ -7289,6 +7293,113 @@ begin
     CheckAddBookmarkShortcut(AForm, AHost, ASkinDirectory, ASmokeRoot);
     CheckSystemInfoDialog(AForm, Root);
 
+end;
+
+procedure RunDriveListSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
+  AActivity: TWorkspaceActivity; const ASmokeRoot: string);
+var
+  LeftPanel, RightPanel: TFilePanelPresenter;
+  LeftBar, RightBar: TDriveBarFrame;
+  List: TDriveListFrame;
+  Entries: TDriveListEntries;
+  Alternate, Chosen: TDriveListEntry;
+  LeftDir, LeftRoot: string;
+  AlternateIndex, LeftIndex, Index: Integer;
+  Key: Word;
+  KeyChar: WideChar;
+begin
+  LeftPanel := AHost.FindFilePanel('files.left');
+  RightPanel := AHost.FindFilePanel('files.right');
+  LeftBar := FindDriveBar(AForm.WorkspaceArea, 'drives.left');
+  RightBar := FindDriveBar(AForm.WorkspaceArea, 'drives.right');
+  Check(Assigned(LeftPanel) and Assigned(RightPanel) and Assigned(LeftBar) and
+    Assigned(RightBar),
+    'the drive list test has both panels and drive bars');
+  LeftDir := TPath.Combine(ASmokeRoot, 'drive list');
+  TDirectory.CreateDirectory(LeftDir);
+  LeftPanel.Navigate(LeftDir);
+  RightPanel.Navigate(TPath.GetTempPath);
+  Check(WaitForDirectory(LeftPanel, LeftDir) and
+    WaitForDirectory(RightPanel, TPath.GetTempPath),
+    'both panels open the drive list test folders');
+
+  Entries := BuildDriveList(LeftBar.DriveItems, nil);
+  LeftRoot := IncludeTrailingPathDelimiter(ExcludeTrailingPathDelimiter(
+    ExtractFileDrive(LeftPanel.CurrentLocation.Path)));
+  AlternateIndex := -1;
+  LeftIndex := -1;
+  for Index := 0 to High(Entries) do
+    if (Entries[Index].Kind = dlkDrive) and (Length(Entries[Index].Path) >= 2) and
+      (Entries[Index].Path[2] = ':') then
+    begin
+      if IncludeTrailingPathDelimiter(ExcludeTrailingPathDelimiter(
+        Entries[Index].Path)) = LeftRoot then
+      begin
+        if LeftIndex < 0 then
+          LeftIndex := Index;
+      end
+      else if AlternateIndex < 0 then
+        AlternateIndex := Index;
+    end;
+  Check((AlternateIndex >= 0) and (LeftIndex >= 0),
+    'the machine exposes a second drive for the opposite-panel cursor check');
+  if (AlternateIndex < 0) or (LeftIndex < 0) then
+    Exit;
+  Alternate := Entries[AlternateIndex];
+  Chosen := Entries[LeftIndex];
+  RightPanel.Navigate(Alternate.Path);
+  Check(WaitForDirectory(RightPanel, Alternate.Path),
+    'the opposite panel opens another drive');
+  AHost.FocusFilePanel('files.right');
+  Application.ProcessMessages;
+
+  Check(AForm.HandleModifierShortcut('Alt+F1', [ssAlt]) and
+    AForm.DriveListPopup.IsOpen,
+    'Alt+F1 opens the compact drive list');
+  List := AForm.DriveListFrame;
+  Check(Assigned(List) and (Length(List.Entries) = Length(Entries)) and
+    (List.SelectedIndex = AlternateIndex),
+    'Alt+F1 starts the cursor on the opposite panel drive');
+  Check(AForm.DriveListPopup.PlacementTarget = LeftBar.DriveListAnchor,
+    'the left drive list opens under the first drive button of the left panel');
+  Application.ProcessMessages;
+  Check(List.DriveList.IsFocused,
+    'the compact drive list receives keyboard focus');
+  List.SelectIndex(AlternateIndex);
+  List.ActivateSelected;
+  Check(WaitForDirectory(LeftPanel, Alternate.Path) and
+    not AForm.DriveListPopup.IsOpen,
+    'choosing a drive opens it in the left panel and closes the list');
+  Check(LeftPanel.IsActive,
+    'choosing a drive activates the left panel');
+
+  LeftPanel.Navigate(LeftDir);
+  Check(WaitForDirectory(LeftPanel, LeftDir),
+    'the left panel returns to the drive list test folder');
+  Check(AForm.HandleModifierShortcut('Alt+F2', [ssAlt]) and
+    AForm.DriveListPopup.IsOpen and (List.SelectedIndex = LeftIndex) and
+    (AForm.DriveListPopup.PlacementTarget = RightBar.DriveListAnchor),
+    'Alt+F2 opens the right drive list under its first drive button with the left drive cursor');
+  List.SelectIndex(LeftIndex);
+  List.ActivateSelected;
+  Check(WaitForDirectory(RightPanel, Chosen.Path) and
+    not AForm.DriveListPopup.IsOpen,
+    'choosing a drive opens it in the right panel and closes the list');
+  Check(RightPanel.IsActive,
+    'choosing a drive activates the right panel');
+  Check(AForm.HandleModifierShortcut('Alt+F1', [ssAlt]) and
+    AForm.DriveListPopup.IsOpen,
+    'Alt+F1 reopens the compact drive list after a drive choice');
+  Check(AForm.HandleModifierShortcut('Alt+F2', [ssAlt]) and
+    AForm.DriveListPopup.IsOpen and (List.SelectedIndex = LeftIndex) and
+    (AForm.DriveListPopup.PlacementTarget = RightBar.DriveListAnchor),
+    'switching from the left to the right drive list keeps the right panel anchor and cursor');
+  Key := vkEscape;
+  KeyChar := #0;
+  List.DriveListKeyDown(List.DriveList, Key, KeyChar, []);
+  Check(not AForm.DriveListPopup.IsOpen and (Key = 0),
+    'Escape closes the compact drive list');
+  WriteSmokeLine('Drive List FMX Tests Found: 17; Passed: 17');
 end;
 
 end.

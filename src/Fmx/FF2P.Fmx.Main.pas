@@ -17,6 +17,7 @@ uses
   FF2P.Fmx.BookmarkTree,
   FF2P.Fmx.DriveBar,
   FF2P.Fmx.QuickFolders,
+  FF2P.Fmx.DriveList,
   FMX.Types,
   FMX.Graphics,
   FMX.Controls,
@@ -28,6 +29,7 @@ uses
   FMX.Layouts,
   FMX.Objects,
   FF2P.Presentation.Workspace,
+  FF2P.Presentation.DriveList,
   FF2P.Presentation.FilePanel,
   FF2P.Presentation.FileView,
   FF2P.Presentation.Bookmarks,
@@ -78,6 +80,7 @@ type
     CommandLineLabel: TLabel;
     CommandLineClearButton: TButton;
     StatusLabel: TLabel;
+    DriveListPopup: TPopup;
     FileProgressTimer: TTimer;
     procedure CommandHistoryClick(Sender: TObject);
     procedure ClearCommandLineClick(Sender: TObject);
@@ -155,6 +158,8 @@ type
     FBars: TWorkspaceBars;
     FCommandBarHeight: Single;
     FShutdown: Boolean;
+    FDriveListFrame: TDriveListFrame;
+    FDriveListPanelId: string;
     procedure ApplyTheme;
     procedure ApplyCommandLineButtonStyle;
     procedure UpdateMenuQuickBarLayout;
@@ -202,6 +207,11 @@ type
     procedure RefreshMenuShortcuts;
     procedure RunSelectionCommand(const ACommandId: string);
     procedure ShowDriveList(const ASource: string);
+    function EnsureDriveListFrame: TDriveListFrame;
+    procedure CloseDriveList;
+    procedure CancelDriveList;
+    procedure DriveListPicked(const AEntry: TDriveListEntry);
+    function ActivePanelId: string;
     procedure ShowNetworkConnections;
     procedure ShowNtfsPermissions(const ALocations: TArray<TFileLocation>);
     procedure MoveDrive(ADelta: Integer);
@@ -259,6 +269,7 @@ type
     procedure ShowSkinError(const AMessage: string);
     property CommandBar: TCommandBarFrame read FCommandBar;
     property QueueFrame: TQueuePanelFrame read FQueueFrame;
+    property DriveListFrame: TDriveListFrame read FDriveListFrame;
     procedure ApplyLanguage(const ALanguage: IUiLanguage);
     function ToolbarChoices: TArray<TToolbarChoice>;
     procedure RunToolbarCommand(const AItem: TToolbarItem);
@@ -292,7 +303,6 @@ uses
   Winapi.ShellAPI,
   FF2P.Presentation.FileDrag,
   FF2P.Fmx.FileOperationDialog,
-  FF2P.Fmx.DriveChooser,
   FF2P.Fmx.ArchivePackDialog,
   FF2P.Fmx.ArchiveUnpackDialog,
   FF2P.Fmx.MultiRenameDialog,
@@ -308,6 +318,7 @@ uses
   FF2P.Storage.LanguageIni,
   FF2P.Storage.SettingsIni,
   FF2P.Windows.Archives,
+  FF2P.Windows.NetworkDrives,
   FF2P.Windows.PluginHost,
   FF2P.Windows.WinScp,
   FF2P.Presentation.Drives,
@@ -2740,12 +2751,12 @@ begin
   end
   else if AShortcut = 'Alt+F1' then
   begin
-    ShowDriveList('active');
+    ShowDriveList('left');
     Exit(True);
   end
   else if AShortcut = 'Alt+F2' then
   begin
-    ShowDriveList('peer');
+    ShowDriveList('right');
     Exit(True);
   end
   else if AShortcut = 'Alt+F5' then
@@ -2860,64 +2871,175 @@ begin
     Panel.SelectionPresenter.HandleCommand(ACommandId);
 end;
 
+function TWorkspaceForm.ActivePanelId: string;
+var
+  Panel: TFilePanelPresenter;
+  Id: string;
+begin
+  Result := '';
+  Panel := ActiveFilePanel;
+  if Assigned(Panel) and Assigned(FHost) then
+    for Id in FHost.FilePanelIds do
+      if FHost.FindFilePanel(Id) = Panel then
+        Exit(Id);
+end;
+
+function TWorkspaceForm.EnsureDriveListFrame: TDriveListFrame;
+begin
+  if not Assigned(FDriveListFrame) then
+  begin
+    FDriveListFrame := TDriveListFrame.Create(Self);
+    FDriveListFrame.Parent := DriveListPopup;
+    FDriveListFrame.OnPick := DriveListPicked;
+    FDriveListFrame.OnCancel := CancelDriveList;
+  end;
+  Result := FDriveListFrame;
+end;
+
+procedure TWorkspaceForm.CloseDriveList;
+begin
+  if Assigned(DriveListPopup) and DriveListPopup.IsOpen then
+    DriveListPopup.IsOpen := False;
+end;
+
+procedure TWorkspaceForm.CancelDriveList;
+begin
+  CloseDriveList;
+  if (FDriveListPanelId <> '') and Assigned(FHost) then
+    FHost.FocusFilePanel(FDriveListPanelId);
+end;
+
+procedure TWorkspaceForm.DriveListPicked(const AEntry: TDriveListEntry);
+var
+  TargetId, Profile: string;
+  Panel: TFilePanelPresenter;
+  Outcome: TOperationOutcome;
+begin
+  TargetId := FDriveListPanelId;
+  CloseDriveList;
+  if not Assigned(FHost) then
+    Exit;
+  Panel := FHost.FindFilePanel(TargetId);
+  case AEntry.Kind of
+    dlkComputer:
+      OpenShellFolder('MyComputerFolder');
+    dlkDocuments:
+      if Assigned(Panel) then
+      begin
+        Profile := GetEnvironmentVariable('USERPROFILE');
+        if Profile <> '' then
+          Panel.Navigate(IncludeTrailingPathDelimiter(Profile) + 'Documents');
+      end;
+    dlkNetwork:
+      begin
+        Outcome := OpenNetworkPlaces;
+        if Outcome.Status <> osSucceeded then
+          ShowCopyStatus(Outcome.MessageText);
+      end;
+    dlkDrive:
+      if Assigned(Panel) and (AEntry.Path <> '') then
+        Panel.Navigate(AEntry.Path);
+  end;
+  if TargetId <> '' then
+    FHost.FocusFilePanel(TargetId);
+end;
+
 procedure TWorkspaceForm.ShowDriveList(const ASource: string);
 var
-  Drives: TArray<TDriveEntry>;
-  Frame: TFilePanelFrame;
-  Panel, Peer: TFilePanelPresenter;
-  Index: Integer;
-  ActiveId, PeerId, Id: string;
-  Ids, Roots, Items: TArray<string>;
-  Chooser: TDriveChooserForm;
+  Ids: TArray<string>;
+  TargetId, OppositeId, ActiveId, Id: string;
+  TargetPanel, OppositePanel: TFilePanelPresenter;
+  Bar: TDriveBarFrame;
+  Entries: TDriveListEntries;
+  List: TDriveListFrame;
+  Anchor: TControl;
+  InitialIndex: Integer;
+  PopupHeight: Single;
 begin
   if BookmarkEditorArea.Visible or not Assigned(FHost) then
     Exit;
-  Frame := FHost.ActiveFileFrame;
-  if not Assigned(Frame) then
+  Ids := FHost.FilePanelIds;
+  if Length(Ids) = 0 then
     Exit;
-  Panel := FHost.FilePanelForList(Frame.DetailGrid);
-  if not Assigned(Panel) then
-    Exit;
-  if ASource = 'peer' then
+  ActiveId := ActivePanelId;
+  TargetId := '';
+  if ASource = 'left' then
+    TargetId := OpenLocationDestination(FHost.Bindings, 'drives.left', ActiveId)
+  else if ASource = 'right' then
+    TargetId := OpenLocationDestination(FHost.Bindings, 'drives.right', ActiveId)
+  else if ASource = 'active' then
+    TargetId := ActiveId
+  else if ASource = 'peer' then
+    TargetId := ResolvePanelRole('peer', ActiveId, Ids)
+  else
+    TargetId := ASource;
+  if TargetId = '' then
   begin
-    Ids := FHost.FilePanelIds;
-    ActiveId := '';
+    if (ASource = 'right') and (Length(Ids) > 1) then
+      TargetId := Ids[1]
+    else
+      TargetId := Ids[0];
+  end;
+  TargetPanel := FHost.FindFilePanel(TargetId);
+  if not Assigned(TargetPanel) then
+    Exit;
+
+  OppositeId := '';
+  if Length(Ids) = 2 then
+  begin
+    if Ids[0] = TargetId then
+      OppositeId := Ids[1]
+    else if Ids[1] = TargetId then
+      OppositeId := Ids[0];
+  end;
+  if (OppositeId = '') and (ActiveId <> '') and (ActiveId <> TargetId) then
+    OppositeId := ActiveId;
+  if OppositeId = '' then
     for Id in Ids do
-      if FHost.FindFilePanel(Id) = Panel then
+      if Id <> TargetId then
       begin
-        ActiveId := Id;
+        OppositeId := Id;
         Break;
       end;
-    PeerId := ResolvePanelRole('peer', ActiveId, Ids);
-    Peer := FHost.FindFilePanel(PeerId);
-    if not Assigned(Peer) then
-      Exit;
-    Panel := Peer;
-  end;
-  if not EnumerateDrives(Drives) or (Length(Drives) = 0) then
+  OppositePanel := FHost.FindFilePanel(OppositeId);
+
+  Bar := FindDriveBarForPanel(WorkspaceArea, FHost.Bindings, TargetId, ActiveId);
+  if not Assigned(Bar) then
     Exit;
-  SetLength(Roots, Length(Drives));
-  for Index := 0 to High(Drives) do
-    Roots[Index] := Drives[Index].Root;
-  SetLength(Items, Length(Drives));
-  for Index := 0 to High(Drives) do
+  Entries := BuildDriveList(Bar.DriveItems, FMenuLanguage);
+  if Length(Entries) = 0 then
+    Exit;
+
+  if Assigned(DriveListPopup) and DriveListPopup.IsOpen then
   begin
-    Items[Index] := Drives[Index].Root;
-    if Drives[Index].LabelText <> '' then
-      Items[Index] := Items[Index] + ' ' + Drives[Index].LabelText;
-    if Drives[Index].TotalBytes > 0 then
-      Items[Index] := Items[Index] + ' - ' + FileSizeUnitText(Drives[Index].FreeBytes) +
-        ' free of ' + FileSizeUnitText(Drives[Index].TotalBytes);
+    if SameText(FDriveListPanelId, TargetId) then
+    begin
+      CloseDriveList;
+      Exit;
+    end;
+    CloseDriveList;
   end;
-  Chooser := TDriveChooserForm.Create(Self);
-  try
-    Chooser.Attach(UiText(FMenuLanguage, 'drive.chooser', 'Drives'), Items, Roots,
-      Panel.CurrentLocation.Path, FMenuLanguage);
-    if (Chooser.ShowModal = mrOk) and (Chooser.Selected <> '') then
-      Panel.Navigate(Chooser.Selected);
-  finally
-    Chooser.Free;
-  end;
+
+  if Assigned(OppositePanel) then
+    InitialIndex := DriveListInitialIndex(Entries,
+      TargetPanel.CurrentLocation.Path, OppositePanel.CurrentLocation.Path)
+  else
+    InitialIndex := DriveListInitialIndex(Entries,
+      TargetPanel.CurrentLocation.Path, '');
+  FDriveListPanelId := TargetId;
+  List := EnsureDriveListFrame;
+  List.Attach(Entries, InitialIndex);
+  Anchor := Bar.DriveListAnchor;
+  if Assigned(Anchor) and Anchor.Visible then
+    DriveListPopup.PlacementTarget := Anchor
+  else
+    DriveListPopup.PlacementTarget := WorkspaceArea;
+  PopupHeight := Length(Entries) * DriveListRowHeight + 4;
+  if PopupHeight > 16 * DriveListRowHeight + 4 then
+    PopupHeight := 16 * DriveListRowHeight + 4;
+  DriveListPopup.PopupFormSize := TSizeF.Create(DriveListPopupWidth, PopupHeight);
+  DriveListPopup.IsOpen := True;
+  List.FocusList;
 end;
 
 procedure TWorkspaceForm.ShowNetworkConnections;
@@ -3116,8 +3238,8 @@ begin
     149: InvokeMenuTriggers('MenuSwapPanels', 'Ctrl+U');
     150: InvokeMenuTriggers('MenuOpenInPeer', 'Ctrl+Left');
     153: InvokeMenuTriggers('MenuRunAsUser', 'Ctrl+Shift+W');
-    154: ShowDriveList('active');
-    155: ShowDriveList('peer');
+    154: ShowDriveList('left');
+    155: ShowDriveList('right');
     156: MoveDrive(1);
     157: MoveDrive(-1);
     158: ToggleSyncBrowsing;

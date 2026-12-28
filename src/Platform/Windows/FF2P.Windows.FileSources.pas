@@ -37,11 +37,19 @@ implementation
 
 uses
   System.Classes, System.Hash, System.IOUtils, System.StrUtils, System.Zip,
-  FF2P.Core.SearchText;
+  FF2P.Core.SearchText,
+  FF2P.Windows.NetworkDrives;
 
 function FindFirstFileExLong(lpFileName: PWideChar; fInfoLevelId: DWORD;
   lpFindFileData: Pointer; fSearchOp: DWORD; lpSearchFilter: Pointer;
   dwAdditionalFlags: DWORD): THandle; stdcall; external 'kernel32.dll' name 'FindFirstFileExW';
+
+function GetVolumeInformationFF2P(lpRootPathName: LPCWSTR;
+  lpVolumeNameBuffer: LPWSTR; nVolumeNameSize: DWORD;
+  lpVolumeSerialNumber: PDWORD; lpMaximumComponentLength: PDWORD;
+  lpFileSystemFlags: PDWORD; lpFileSystemNameBuffer: LPWSTR;
+  nFileSystemNameSize: DWORD): BOOL; stdcall;
+  external 'kernel32.dll' name 'GetVolumeInformationW';
 
 const
   IoctlStorageQueryProperty = $002D1400;
@@ -125,6 +133,21 @@ begin
   else
     Result := vkUnknown;
   end;
+end;
+
+function VolumeLabelText(const ARoot: string): string;
+var
+  Buffer: array[0..MAX_PATH] of WideChar;
+  Serial, MaxComponentLength, FileSystemFlags: DWORD;
+begin
+  Result := '';
+  ZeroMemory(@Buffer[0], SizeOf(Buffer));
+  Serial := 0;
+  MaxComponentLength := 0;
+  FileSystemFlags := 0;
+  if GetVolumeInformationFF2P(PWideChar(ARoot), @Buffer[0], Length(Buffer),
+    @Serial, @MaxComponentLength, @FileSystemFlags, nil, 0) then
+    Result := string(PWideChar(@Buffer[0]));
 end;
 
 function TWindowsSearchText.Contains(const AFile: TFileLocation; const AText: string;
@@ -316,6 +339,7 @@ var
   Drive: PWideChar;
   Volume: TVolumeInfo;
   Volumes: TList<TVolumeInfo>;
+  RemoteName: string;
 begin
   AVolumes := nil;
   LengthNeeded := GetLogicalDriveStringsW(0, nil);
@@ -339,6 +363,16 @@ begin
     begin
       Volume.Root := LocalLocation(Drive);
       Volume.Kind := VolumeKindForRoot(Drive);
+      Volume.LabelText := '';
+      Volume.RemoteName := '';
+      if Volume.Kind = vkNetwork then
+      begin
+        RemoteName := '';
+        if NetworkDriveRemote(Volume.Root.Path, RemoteName) then
+          Volume.RemoteName := RemoteName;
+      end
+      else if Volume.Kind <> vkFloppy then
+        Volume.LabelText := VolumeLabelText(Volume.Root.Path);
       Volumes.Add(Volume);
       Inc(Drive, Length(Volume.Root.Path) + 1);
     end;

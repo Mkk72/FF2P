@@ -1,0 +1,28 @@
+object DriveListFrame: TDriveListFrame
+  Align = Client
+  Size.Width = 236.000000000000000000
+  Size.Height = 200.000000000000000000
+  Size.PlatformDefault = False
+  object Surface: TRectangle
+    Align = Client
+    HitTest = False
+    XRadius = 2.000000000000000000
+    YRadius = 2.000000000000000000
+    Fill.Color = claWhite
+    Stroke.Color = xFF6B7280
+    Stroke.Thickness = 1.000000000000000000
+    object DriveList: TListBox
+      Align = Client
+      Margins.Left = 1.000000000000000000
+      Margins.Top = 1.000000000000000000
+      Margins.Right = 1.000000000000000000
+      Margins.Bottom = 1.000000000000000000
+      Size.PlatformDefault = False
+      StyleLookup = 'scrollboxstyle'
+      ItemHeight = 19.000000000000000000
+      OnChange = DriveListChange
+      OnItemClick = DriveListClick
+      OnKeyDown = DriveListKeyDown
+    end
+  end
+end
