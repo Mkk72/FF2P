@@ -7,6 +7,7 @@ uses
   FF2P.Core.FilePorts,
   FF2P.Core.Operations,
   FF2P.Core.ArchiveFileSystem,
+  FF2P.Core.Signatures,
   FF2P.Presentation.Skin,
   FF2P.Presentation.ExternalPrograms;
 
@@ -25,6 +26,19 @@ type
       const AOpen: TFileViewerOpen; const ANoFileMessage: string);
     function Execute(const AInput: TSkinBinding; const AContext: TOperationContext;
       out AOutput: TNoOutput): TOperationOutcome;
+  end;
+
+  // Opens a local file whose extension does not identify an image, but whose signature
+  // is a known image format (for example a PNG named .tplv), through the configured
+  // viewer. Files with a normal extension or non-image content keep the usual opener.
+  TContentAwareFileOpener = class(TInterfacedObject, IFileOpen)
+  private
+    FInner: IFileOpen;
+    FOpenImage: TFileViewerOpen;
+  public
+    constructor Create(const AInner: IFileOpen; const AOpenImage: TFileViewerOpen);
+    function Open(const ALocation: TFileLocation;
+      const AContext: TOperationContext): TOperationOutcome;
   end;
 
 implementation
@@ -71,6 +85,37 @@ begin
       Exit(TOperationOutcome.Create(osFailed, Error.Message));
   end;
   Result := TOperationOutcome.Create(osSucceeded);
+end;
+
+constructor TContentAwareFileOpener.Create(const AInner: IFileOpen;
+  const AOpenImage: TFileViewerOpen);
+begin
+  inherited Create;
+  FInner := AInner;
+  FOpenImage := AOpenImage;
+end;
+
+function TContentAwareFileOpener.Open(const ALocation: TFileLocation;
+  const AContext: TOperationContext): TOperationOutcome;
+var
+  ErrorText: string;
+begin
+  if AContext.IsCancelled then
+    Exit(TOperationOutcome.Create(osCancelled));
+  if Assigned(FOpenImage) and IsLocalImageContentFile(ALocation.Path) then
+  begin
+    ErrorText := '';
+    try
+      if FOpenImage(ALocation.Path, ALocation.Path, ErrorText) then
+        Exit(TOperationOutcome.Create(osSucceeded));
+    except
+      on Error: Exception do
+        ErrorText := Error.Message;
+    end;
+    if ErrorText <> '' then
+      Exit(TOperationOutcome.Create(osFailed, ErrorText));
+  end;
+  Result := FInner.Open(ALocation, AContext);
 end;
 
 end.

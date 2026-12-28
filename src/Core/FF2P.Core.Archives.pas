@@ -5,7 +5,8 @@ interface
 uses
   System.SysUtils,
   FF2P.Core.FilePorts,
-  FF2P.Core.Operations;
+  FF2P.Core.Operations,
+  FF2P.Core.Signatures;
 
 type
   TArchiveFormat = (afZip, afRar, af7z, afTar, afTgz);
@@ -124,6 +125,19 @@ begin
   Result := FormatExtensions[AFormat];
 end;
 
+function IsNonArchiveContainerExtension(const AExtension: string): Boolean;
+const
+  // ZIP-based documents/apps keep their own application association; they must not be
+  // hijacked into the archive browser merely because ZIP is their container format.
+  Extensions =
+    '|.docx|.docm|.dotx|.dotm|.xlsx|.xlsm|.xltx|.xltm|.pptx|.pptm|.potx|.potm|' +
+    '.ppsx|.ppsm|.odt|.ods|.odp|.odg|.ott|.ots|.otp|.jar|.war|.ear|.apk|.aab|' +
+    '.xpi|.crx|.epub|.vsix|.vsdx|.vsdm|.xps|.oxps|.kmz|.nupkg|.appx|.msix|' +
+    '.ipa|.whl|.egg|.sb3|.pages|.numbers|.key|';
+begin
+  Result := (AExtension <> '') and (Pos('|' + AExtension + '|', Extensions) > 0);
+end;
+
 function ArchiveFormatFromExtension(const AFileName: string): TArchiveFormat;
 var
   Extension: string;
@@ -140,8 +154,21 @@ function IsArchiveFile(const AFileName: string): Boolean;
 var
   Extension: string;
   Index: Integer;
+  Signature: TFileSignature;
 begin
   Extension := LowerCase(ExtractFileExt(AFileName));
+  if IsNonArchiveContainerExtension(Extension) then
+    Exit(False);
+  // Content wins when the extension is absent, unknown, or simply wrong:
+  // a .tplv ZIP is an archive, while a .zip file that is actually an image is not.
+  if FileExists(AFileName) then
+  begin
+    Signature := DetectFileSignature(AFileName);
+    if Signature.ContentClass = fccImage then
+      Exit(False);
+    if Signature.ContentClass = fccArchive then
+      Exit(True);
+  end;
   Result := (Extension = '.zip') or (Extension = '.rar') or (Extension = '.7z') or
     (Extension = '.tar') or (Extension = '.gz') or (Extension = '.tgz') or
     (Extension = '.bz2') or (Extension = '.xz') or (Extension = '.cab') or

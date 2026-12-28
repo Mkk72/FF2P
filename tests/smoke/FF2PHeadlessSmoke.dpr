@@ -16,6 +16,8 @@ uses
   FF2P.Core.FileCommands in '..\..\src\Core\FF2P.Core.FileCommands.pas',
   FF2P.Core.FileCompare in '..\..\src\Core\FF2P.Core.FileCompare.pas',
   FF2P.Core.Archives in '..\..\src\Core\FF2P.Core.Archives.pas',
+  FF2P.Core.Signatures in '..\..\src\Core\FF2P.Core.Signatures.pas',
+  FF2P.Presentation.FileViewer in '..\..\src\Presentation\FF2P.Presentation.FileViewer.pas',
   FF2P.Core.ArchiveFileSystem in '..\..\src\Core\FF2P.Core.ArchiveFileSystem.pas',
   FF2P.Core.Lister in '..\..\src\Core\FF2P.Core.Lister.pas',
   FF2P.Core.Markdown in '..\..\src\Core\FF2P.Core.Markdown.pas',
@@ -92,6 +94,7 @@ uses
   FF2P.Storage.SearchTemplates in '..\..\src\Storage\FF2P.Storage.SearchTemplates.pas',
   FF2P.Storage.FilterPresetsJson in '..\..\src\Storage\FF2P.Storage.FilterPresetsJson.pas',
   FF2P.Smoke.BookmarkCases in 'FF2P.Smoke.BookmarkCases.pas',
+  FF2P.Smoke.SignatureCases in 'FF2P.Smoke.SignatureCases.pas',
   FF2P.Smoke.SystemInfoCases in 'FF2P.Smoke.SystemInfoCases.pas',
   FF2P.Smoke.CopyCases in 'FF2P.Smoke.CopyCases.pas',
   FF2P.Smoke.SelectionCases in 'FF2P.Smoke.SelectionCases.pas',
@@ -144,6 +147,7 @@ begin
     RunStructuredSmoke;
     RunViewerZoomSmoke;
     RunArchiveSmoke;
+    RunSignatureSmoke;
     RunArchiveIntegrationSmoke;
     RunFileListSmoke;
   except

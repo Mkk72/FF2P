@@ -54,6 +54,7 @@ uses
   FF2P.Fmx.ModifierShortcuts,
   FF2P.Fmx.SystemInfoForm,
   FF2P.Core.SystemInfo,
+  FF2P.Core.Lister,
   FF2P.Presentation.SystemInfo,
   FMX.ListBox,
   FF2P.Fmx.BookmarkDrag,
@@ -5889,7 +5890,8 @@ end;
 procedure RunArchiveBrowseSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
   const ASmokeRoot: string);
 var
-  Root, SourceDirectory, ArchivePath, TarPath, TgzPath, LocalPath, Tool, GzipTarMember: string;
+  Root, SourceDirectory, ArchivePath, TplvPath, ZipAsImagePath, TarPath, TgzPath,
+    LocalPath, Tool, GzipTarMember, PictureTplv: string;
   Engine: IArchiveEngine;
   Catalog: IArchiveCatalog;
   Entries: TArray<TArchiveEntry>;
@@ -5897,6 +5899,7 @@ var
   Outcome: TOperationOutcome;
   Index, I: Integer;
   Found, LocalMatch: Boolean;
+  Viewer: TViewerForm;
   SearchOperation: TFileSearch;
   Query: TFileSearchRequest;
   SearchFound: TArray<TFileEntry>;
@@ -5995,6 +5998,53 @@ begin
   Check(FindEntry(ArchivePath + '\sub\b.txt') >= 0,
     'the archive child folder lists its file');
 
+  TplvPath := TPath.Combine(Root, 'sample.tplv');
+  TFile.Copy(ArchivePath, TplvPath);
+  ZipAsImagePath := TPath.Combine(Root, 'sample-as-image.png');
+  TFile.Copy(ArchivePath, ZipAsImagePath);
+  Panel.Navigate(Root);
+  Check(WaitForDirectory(Panel, Root), 'the signature archive fixture folder opens');
+  Index := FindEntry(TplvPath);
+  Check(Index >= 0, 'the .tplv archive is visible in its folder');
+  Panel.Select(Index);
+  Panel.OpenSelected;
+  Check(WaitForDirectory(Panel, TplvPath) and
+    (FindEntry(TplvPath + '\a.txt') >= 0) and (FindEntry(TplvPath + '\sub') >= 0),
+    'a ZIP archive named .tplv opens as a directory by its signature');
+  Index := FindEntry(TplvPath + '\sub');
+  Panel.Select(Index);
+  Panel.OpenSelected;
+  Check(WaitForDirectory(Panel, TplvPath + '\sub') and
+    (FindEntry(TplvPath + '\sub\b.txt') >= 0),
+    'a folder inside a .tplv archive opens like a normal directory');
+  Panel.Navigate(Root);
+  Check(WaitForDirectory(Panel, Root), 'the wrong-extension archive fixture folder opens');
+  Index := FindEntry(ZipAsImagePath);
+  Check(Index >= 0, 'a ZIP file with an image extension is visible');
+  Panel.Select(Index);
+  Panel.OpenSelected;
+  Check(WaitForDirectory(Panel, ZipAsImagePath) and
+    (FindEntry(ZipAsImagePath + '\a.txt') >= 0),
+    'ZIP content wins over a .png extension when opening a file');
+  PictureTplv := TPath.Combine(Root, 'picture.tplv');
+  TFile.Copy(TPath.Combine(ExtractFileDir(ParamStr(0)), 'FF2P-32.png'), PictureTplv);
+  Panel.Navigate(Root);
+  Check(WaitForDirectory(Panel, Root), 'the signature image fixture folder opens');
+  Index := FindEntry(PictureTplv);
+  Check(Index >= 0, 'the PNG file named .tplv is visible in its folder');
+  Panel.Select(Index);
+  Panel.OpenSelected;
+  Application.ProcessMessages;
+  Viewer := nil;
+  for I := 0 to Screen.FormCount - 1 do
+    if Screen.Forms[I] is TViewerForm then
+      Viewer := TViewerForm(Screen.Forms[I]);
+  Check(Assigned(Viewer) and Viewer.ContentImage.Visible and
+    (Viewer.ContentImage.Bitmap.Width > 0),
+    'opening a PNG file named .tplv by click/Enter uses the internal viewer by signature');
+  if Assigned(Viewer) then
+    Viewer.Free;
+
   TarPath := TPath.Combine(Root, 'inner.tar');
   TgzPath := TPath.Combine(Root, 'outer.tgz');
   Outcome := Engine.Pack(BuildPackRequest(SourceDirectory, TarPath,
@@ -6016,6 +6066,13 @@ begin
 
   Panel.Navigate(Root);
   Check(WaitForDirectory(Panel, Root), 'the nested archive fixture folder opens');
+  Panel.Refresh;
+  for I := 1 to 100 do
+  begin
+    if FindEntry(TgzPath) >= 0 then
+      Break;
+    CheckSynchronize(15);
+  end;
   Index := FindEntry(TgzPath);
   Check(Index >= 0, 'the tgz wrapper is visible in its folder');
   Panel.Select(Index);
@@ -6039,12 +6096,12 @@ begin
   Check(WaitForDirectory(Panel, TgzPath + '\' + GzipTarMember + '\inner.tar\sub') and
     (FindEntry(TgzPath + '\' + GzipTarMember + '\inner.tar\sub\b.txt') >= 0),
     'folders inside the nested tar archive open like normal folders');
-  WriteSmokeLine('Archive Browse FMX Tests Found: 20; Passed: 20');
+  WriteSmokeLine('Archive Browse FMX Tests Found: 30; Passed: 30');
 end;
 
 procedure RunViewerFormSmoke(AForm: TWorkspaceForm; const ASmokeRoot: string);
 var
-  Root, Path, ImagePath, MarkdownPath, HtmlPath, JsonPath, XmlPath: string;
+  Root, Path, ImagePath, TplvImagePath, MarkdownPath, HtmlPath, JsonPath, XmlPath: string;
   Viewer: TViewerForm;
   Bitmap: FMX.Graphics.TBitmap;
   Surface: TBitmapSurface;
@@ -6169,6 +6226,19 @@ begin
     Check(Handled and (Abs(Viewer.ImageZoom - 1.0) < 0.001) and
       (Abs(Viewer.ContentImage.Width - WidthBefore) < 2),
       'Ctrl+wheel down restores the PNG image size');
+  finally
+    Viewer.Free;
+  end;
+  TplvImagePath := TPath.Combine(Root, 'sample-picture.tplv');
+  TFile.Copy(ImagePath, TplvImagePath);
+  Check(ViewerFileKind(TplvImagePath) = vfkImage,
+    'viewer detects PNG content by signature when the extension is .tplv');
+  Viewer := TViewerForm.Create(Application);
+  try
+    Check(Viewer.Attach(nil, TplvImagePath, TplvImagePath) and
+      Viewer.ContentImage.Visible and not Viewer.ContentMemo.Visible and
+      (Viewer.ContentImage.Bitmap.Width = 4),
+      'internal viewer opens a PNG image renamed to .tplv');
   finally
     Viewer.Free;
   end;
@@ -6351,7 +6421,7 @@ begin
   finally
     Viewer.Free;
   end;
-  WriteSmokeLine('Internal Viewer FMX Tests Found: 43; Passed: 43');
+  WriteSmokeLine('Internal Viewer FMX Tests Found: 45; Passed: 45');
 end;
 
 procedure TToolbarDialogProbe.Respond(Sender: TObject);

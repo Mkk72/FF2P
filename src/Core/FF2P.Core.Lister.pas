@@ -50,6 +50,9 @@ function IsInternalViewerSupported(const AFileName: string): Boolean;
 
 implementation
 
+uses
+  FF2P.Core.Signatures;
+
 const
   TextPageSize = 64 * 1024;
   HexPageSize = 16 * 256;
@@ -65,8 +68,6 @@ const
     '.docx|.xls|.xlsx|.ppt|.pptx|.zip|.rar|.7z|.tar|.gz|.bz2|.xz|.cab|' +
     '.iso|.exe|.dll|.sys|.com|.msi|.mp3|.wav|.ogg|.flac|.mp4|.avi|.mkv|' +
     '.mov|.wmv|.ttf|.otf|.woff|.woff2|';
-  ImageViewerExtensions =
-    '|.png|.jpg|.jpeg|.bmp|.gif|.tif|.tiff|.webp|.ico|';
   PdfViewerExtensions = '|.pdf|';
   DjVuViewerExtensions = '|.djvu|.djv|';
 
@@ -148,9 +149,14 @@ end;
 function ViewerFileKind(const AFileName: string): TViewerFileKind;
 var
   Extension: string;
+  Signature: TFileSignature;
 begin
   Extension := LowerCase(ExtractFileExt(AFileName));
-  if Pos('|' + Extension + '|', ImageViewerExtensions) > 0 then
+  // Image content wins over a missing or wrong extension (for example a PNG named .tplv).
+  Signature := DetectFileSignature(AFileName);
+  if Signature.ImageFormat <> difUnknown then
+    Exit(vfkImage);
+  if IsKnownImageExtension(AFileName) then
     Exit(vfkImage);
   if Pos('|' + Extension + '|', PdfViewerExtensions) > 0 then
     Exit(vfkPdf);

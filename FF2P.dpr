@@ -21,6 +21,7 @@ uses
   FF2P.Windows.NetworkPaths in 'src\Platform\Windows\FF2P.Windows.NetworkPaths.pas',
   FF2P.Windows.Volumes in 'src\Platform\Windows\FF2P.Windows.Volumes.pas',
   FF2P.Core.Archives in 'src\Core\FF2P.Core.Archives.pas',
+  FF2P.Core.Signatures in 'src\Core\FF2P.Core.Signatures.pas',
   FF2P.Core.ArchiveFileSystem in 'src\Core\FF2P.Core.ArchiveFileSystem.pas',
   FF2P.Core.Lister in 'src\Core\FF2P.Core.Lister.pas',
   FF2P.Core.Markdown in 'src\Core\FF2P.Core.Markdown.pas',

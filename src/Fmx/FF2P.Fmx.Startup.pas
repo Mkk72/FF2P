@@ -173,7 +173,8 @@ procedure RegisterFactories(AHost: TFrameHost; const AActivity: IPanelActivity;
   const AColumnWidthStore: IFileColumnWidthStore; const AMaskHistory: IFileMaskHistory;
   const AFilterPresets: IFileFilterPresetStore; const AToolbarStore: IToolbarStore;
   const AToolbarDefaults: TToolbarDefaults; const AContextMenu: ISystemContextMenu;
-  const AArchiveCatalog: IArchiveCatalog; APluginHost: TPluginHost);
+  const AArchiveCatalog: IArchiveCatalog; APluginHost: TPluginHost;
+  const AOpenImageViewer: TFileViewerOpen);
 var
   Settings: TShellSettings;
   ToolbarRuns: array[TToolbarKind] of TToolbarRun;
@@ -188,8 +189,9 @@ begin
       AArchiveCatalog), APluginHost);
   Navigate := TOpenLocation.Create(Reader);
   Opener := TWFXFileOpener.Create(
-    TArchiveAwareFileOpener.Create(TShellFileOpener.Create(Settings),
-      AArchiveCatalog), APluginHost);
+    TArchiveAwareFileOpener.Create(
+      TContentAwareFileOpener.Create(TShellFileOpener.Create(Settings),
+        AOpenImageViewer), AArchiveCatalog), APluginHost);
   AHost.RegisterFrameType('files', TFilePanelFactory.Create(TDirectoryJobs.Create(Navigate),
     TWindowsLocationNavigator.Create(AAliases), Opener, AActivity, TPath.GetHomePath, AViewStore,
     TFolderSizeJobs.Create(TMeasureFolder.Create(Reader)), AAppearance, ALanguage, ANavigationStore,
@@ -1082,7 +1084,12 @@ begin
       Result := nil;
       if not ASmoke then
         Result := ReadCommanderToolbars(TPath.Combine(GetEnvironmentVariable('ProgramFiles(x86)'), 'Total Commander'));
-    end, SystemContextMenu, ArchiveCatalog, PluginHost);
+    end, SystemContextMenu, ArchiveCatalog, PluginHost,
+    function(const ALocalPath, ADisplayPath: string; out AError: string): Boolean
+    begin
+      Result := OpenViewerFile(Language, SettingsName, ALocalPath, ADisplayPath,
+        '', Default(TContentSearchOptions), False, PluginHost, AError);
+    end);
   ConfigureSearch(WorkspaceForm, Host, ActivityObject, Aliases, Language, ProfileDirectory,
     SettingsName, ArchiveCatalog, PluginHost);
   ConfigureExternalPrograms(WorkspaceForm, Host, Actions, SettingsName, Language,

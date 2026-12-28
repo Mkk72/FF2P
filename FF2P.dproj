@@ -35,6 +35,7 @@
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.NetworkPaths.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.Volumes.pas"/>
     <DCCReference Include="src\Core\FF2P.Core.Archives.pas"/>
+    <DCCReference Include="src\Core\FF2P.Core.Signatures.pas"/>
     <DCCReference Include="src\Core\FF2P.Core.ArchiveFileSystem.pas"/>
     <DCCReference Include="src\Core\FF2P.Core.Lister.pas"/>
     <DCCReference Include="src\Core\FF2P.Core.Markdown.pas"/>

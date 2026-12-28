@@ -42,6 +42,8 @@
     <DCCReference Include="..\..\src\Core\FF2P.Core.FileCommands.pas"/>
     <DCCReference Include="..\..\src\Core\FF2P.Core.FileCompare.pas"/>
     <DCCReference Include="..\..\src\Core\FF2P.Core.Archives.pas"/>
+    <DCCReference Include="..\..\src\Core\FF2P.Core.Signatures.pas"/>
+    <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.FileViewer.pas"/>
     <DCCReference Include="..\..\src\Core\FF2P.Core.ArchiveFileSystem.pas"/>
     <DCCReference Include="..\..\src\Core\FF2P.Core.Lister.pas"/>
     <DCCReference Include="FF2P.Smoke.CommandCases.pas"/>
@@ -93,6 +95,7 @@
     <DCCReference Include="..\..\src\Storage\FF2P.Storage.SearchTemplates.pas"/>
     <DCCReference Include="..\..\src\Storage\FF2P.Storage.FilterPresetsJson.pas"/>
     <DCCReference Include="FF2P.Smoke.BookmarkCases.pas"/>
+    <DCCReference Include="FF2P.Smoke.SignatureCases.pas"/>
     <DCCReference Include="FF2P.Smoke.SystemInfoCases.pas"/>
     <DCCReference Include="FF2P.Smoke.CopyCases.pas"/>
     <DCCReference Include="FF2P.Smoke.SelectionCases.pas"/>
