@@ -108,10 +108,11 @@ type
       AScreenX, AScreenY: Integer): TOperationOutcome;
   end;
 
+  TVolumeKind = (vkUnknown, vkFixed, vkFloppy, vkOptical, vkFlash, vkNetwork);
+
   TVolumeInfo = record
     Root: TFileLocation;
-    IsNetwork: Boolean;
-    Removable: Boolean;
+    Kind: TVolumeKind;
   end;
 
   IAliasTargets = interface

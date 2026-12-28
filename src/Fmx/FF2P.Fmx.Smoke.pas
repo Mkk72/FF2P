@@ -39,6 +39,7 @@ uses
   FF2P.Storage.FileViewJson,
   FF2P.Storage.FilterPresetsJson,
   FF2P.Fmx.DriveBar,
+  FF2P.Fmx.DriveIcons,
   FF2P.Presentation.Drives,
   FF2P.Fmx.DriveButton,
   FF2P.Fmx.QuickFolders,
@@ -490,12 +491,42 @@ procedure CheckDriveBars(AForm: TWorkspaceForm; ALeft, ARight: TFilePanelPresent
 var
   LeftBar, RightBar: TDriveBarFrame;
   DriveRoot, LeftPath: string;
+  Child: TFmxObject;
+  LastButton: TDriveButtonFrame;
+  IconBitmap: FMX.Graphics.TBitmap;
+  Kind: TDriveIconKind;
+  AllIcons, AllAssets: Boolean;
 begin
   LeftBar := FindDriveBar(AForm.WorkspaceArea, 'drives.left');
   RightBar := FindDriveBar(AForm.WorkspaceArea, 'drives.right');
   Check(Assigned(LeftBar) and Assigned(RightBar) and (LeftBar <> RightBar) and
     (LeftBar.DriveButtons.ChildrenCount > 0) and (RightBar.DriveButtons.ChildrenCount > 0),
     'commander mounts a row of system drive buttons for each file panel');
+  AllIcons := True;
+  LastButton := nil;
+  for Child in LeftBar.DriveButtons.Children do
+    if Child is TDriveButtonFrame then
+    begin
+      LastButton := TDriveButtonFrame(Child);
+      if not LastButton.DriveIcon.Visible or LastButton.DriveIcon.Bitmap.IsEmpty then
+        AllIcons := False;
+    end;
+  Check(AllIcons and Assigned(LastButton) and
+    ((LastButton.DriveCaption.Text = '\ ' + #$0421#$0435#$0442#$044C) or
+      (LastButton.DriveCaption.Text = '\ Network')) and
+    (LastButton.ChooseDrive.Hint <> ''),
+    'every drive bar button shows a custom icon and the network root is labeled');
+  IconBitmap := FMX.Graphics.TBitmap.Create;
+  try
+    AllAssets := True;
+    for Kind := Low(TDriveIconKind) to High(TDriveIconKind) do
+      if Kind <> dikNone then
+        AllAssets := AllAssets and LoadDriveKindIcon(Kind, IconBitmap) and
+          (IconBitmap.Width = 48) and (IconBitmap.Height = 48);
+    Check(AllAssets, 'all six bundled drive icons load from assets');
+  finally
+    IconBitmap.Free;
+  end;
   Check((PressedDriveCount(LeftBar) = 1) and (PressedDriveCount(RightBar) = 1) and
     (SelectedDriveCaption(LeftBar) <> '') and (SelectedDriveCaption(RightBar) <> ''),
     Format('each drive bar presses exactly one current drive button (left idx=%d pressed=%d caption=%s path=%s; right idx=%d pressed=%d caption=%s path=%s)',
@@ -1294,7 +1325,7 @@ begin
   end;
   Check(AForm.LoadSkin(TPath.Combine(ASkinDirectory, 'commander.json')) and
     (AHost.FilePanelCount = 2), 'skin reload releases the previous tree');
-  WriteSmokeLine('A3 Tests Found: 47; Passed: 47');
+  WriteSmokeLine('A3 Tests Found: 49; Passed: 49');
   WriteSmokeLine('B3 FMX Tests Found: 4; Passed: 4');
 end;
 

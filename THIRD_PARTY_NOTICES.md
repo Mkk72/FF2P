@@ -1,6 +1,6 @@
 # Third-party notices
 
-FF2P includes the following third-party component.
+FF2P includes the following third-party components.
 
 ## hwinfo
 
@@ -35,3 +35,13 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Icons8
+
+- Source: **Icons8** — <https://icons8.com>
+- License: free use with attribution to **Icons by Icons8** and a link to
+  <https://icons8.com>; terms are described at <https://icons8.com/license>.
+- Usage: the 48x48 transparent color PNGs in `assets/driveicons/` are unmodified Icons8
+  icons: `hdd` (HDD), `save` (floppy disk / FDD), `cd` (CD), `usb-memory-stick` (flash),
+  `network` (network drives and the network root) and `ftp` (FTP/SFTP connections).
+  The mapping and source URLs are listed in `tools/driveicons/README.md`.

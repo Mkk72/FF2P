@@ -109,6 +109,7 @@ uses
   FF2P.Storage.ToolbarJson in 'src\Storage\FF2P.Storage.ToolbarJson.pas',
   FF2P.Windows.Toolbar in 'src\Platform\Windows\FF2P.Windows.Toolbar.pas',
   FF2P.Fmx.ToolbarIcons in 'src\Fmx\FF2P.Fmx.ToolbarIcons.pas',
+  FF2P.Fmx.DriveIcons in 'src\Fmx\FF2P.Fmx.DriveIcons.pas',
   FF2P.Fmx.ToolbarTile in 'src\Fmx\FF2P.Fmx.ToolbarTile.pas' {ToolbarTile: TFrame},
   FF2P.Fmx.ToolbarEditor in 'src\Fmx\FF2P.Fmx.ToolbarEditor.pas' {ToolbarEditorForm},
   FF2P.Fmx.ActionBar in 'src\Fmx\FF2P.Fmx.ActionBar.pas' {ActionBarFrame: TFrame},

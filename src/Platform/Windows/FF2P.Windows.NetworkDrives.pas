@@ -18,6 +18,7 @@ function ConnectNetworkDrive(const ALocalName, ARemoteName, AUserName,
 function DisconnectNetworkDrive(const ALocalName: string;
   AForce: Boolean): TOperationOutcome;
 function OpenDiskManagement: TOperationOutcome;
+function OpenNetworkPlaces: TOperationOutcome;
 function OpenMapNetworkDriveDialog: TOperationOutcome;
 
 implementation
@@ -177,6 +178,16 @@ begin
   else
     Result := TOperationOutcome.Create(osFailed,
       'Could not start Windows Disk Management');
+end;
+
+function OpenNetworkPlaces: TOperationOutcome;
+begin
+  if ShellExecuteW(0, 'open', 'explorer.exe', 'shell:NetworkPlacesFolder', nil,
+    SW_SHOWNORMAL) > 32 then
+    Result := TOperationOutcome.Create(osSucceeded)
+  else
+    Result := TOperationOutcome.Create(osFailed,
+      'Could not open Windows Network places');
 end;
 
 function OpenMapNetworkDriveDialog: TOperationOutcome;

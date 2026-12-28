@@ -277,6 +277,7 @@
     <DCCReference Include="src\Storage\FF2P.Storage.ToolbarJson.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.Toolbar.pas"/>
     <DCCReference Include="src\Fmx\FF2P.Fmx.ToolbarIcons.pas"/>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.DriveIcons.pas"/>
     <DCCReference Include="src\Fmx\FF2P.Fmx.ToolbarTile.pas">
       <Form>ToolbarTile</Form>
       <FormType>fmx</FormType>

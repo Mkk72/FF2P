@@ -31,6 +31,8 @@ type
     function ListVolumes(out AVolumes: TArray<TVolumeInfo>): TOperationOutcome;
   end;
 
+function VolumeKindForRoot(const ARoot: string): TVolumeKind;
+
 implementation
 
 uses
@@ -92,6 +94,36 @@ begin
       Result := PStorageDeviceDescriptor(@Buffer)^.BusType = BusTypeUsbValue;
   finally
     CloseHandle(Handle);
+  end;
+end;
+
+function VolumeKindForRoot(const ARoot: string): TVolumeKind;
+var
+  DriveType: DWORD;
+begin
+  DriveType := GetDriveTypeW(PWideChar(ARoot));
+  case DriveType of
+    DRIVE_FIXED:
+      // USB hard drives are reported as fixed; treat them as removable media.
+      if IsUsbVolume(ARoot) then
+        Result := vkFlash
+      else
+        Result := vkFixed;
+    DRIVE_REMOVABLE:
+      // Windows has no distinct drive type for floppy and flash media. Classic
+      // floppy letters A/B identify FDD; all other removable drives are flash.
+      if (ARoot <> '') and CharInSet(UpCase(ARoot[1]), ['A', 'B']) then
+        Result := vkFloppy
+      else
+        Result := vkFlash;
+    DRIVE_REMOTE:
+      Result := vkNetwork;
+    DRIVE_CDROM:
+      Result := vkOptical;
+    DRIVE_RAMDISK:
+      Result := vkFixed;
+  else
+    Result := vkUnknown;
   end;
 end;
 
@@ -306,8 +338,7 @@ begin
     while Drive^ <> #0 do
     begin
       Volume.Root := LocalLocation(Drive);
-      Volume.IsNetwork := GetDriveTypeW(Drive) = DRIVE_REMOTE;
-      Volume.Removable := (GetDriveTypeW(Drive) = DRIVE_REMOVABLE) or IsUsbVolume(Drive);
+      Volume.Kind := VolumeKindForRoot(Drive);
       Volumes.Add(Volume);
       Inc(Drive, Length(Volume.Root.Path) + 1);
     end;

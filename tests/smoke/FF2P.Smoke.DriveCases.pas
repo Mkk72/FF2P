@@ -404,7 +404,7 @@ begin
   Volume := Default(TVolumeInfo);
   Volume.Root := Default(TFileLocation);
   Volume.Root.Path := 'C:\';
-  Volume.IsNetwork := False;
+  Volume.Kind := vkFixed;
   Reader.Volumes := [Volume];
   View := TDriveBarViewFixture.Create;
   Extra := nil;
@@ -412,6 +412,7 @@ begin
   Item.Path := 'wfx:Office SFTP\';
   Item.Title := 'Office SFTP';
   Item.IsNetwork := True;
+  Item.IconKind := dikFtp;
   Item.IconStock := 9;
   Extra := [Item];
   Presenter := TDriveBarPresenter.Create('drives.test', View, Reader,
@@ -429,20 +430,134 @@ begin
     Check((Length(View.Items) = 3) and (View.Items[0].Path = 'C:\') and
       (View.Items[1].Path = 'wfx:Office SFTP\') and
       (View.Items[1].Title = 'Office SFTP') and View.Items[1].IsNetwork and
-      (View.Items[2].Path = '\\') and (View.Shown = 1),
+      (View.Items[1].IconKind = dikFtp) and
+      (View.Items[2].Path = '\\') and View.Items[2].IsNetworkRoot and
+      (View.Items[2].IconKind = dikNetwork) and (View.Shown = 1),
       'the drive bar shows connected FTP/WFX items between local drives and the network root');
-    Presenter.OpenDrive(1);
-    Check(OpenedAddress = 'wfx:Office SFTP\',
-      'clicking the FTP drive opens its WFX root in the bound panel');
-    Extra := nil;
+  Presenter.OpenDrive(1);
+  Check(OpenedAddress = 'wfx:Office SFTP\',
+    'clicking the FTP drive opens its WFX root in the bound panel');
+  OpenedAddress := '';
+  Presenter.OpenDrive(2);
+  Check((OpenedAddress = '') and (View.Status <> ''),
+    'the network root reports unavailable network browsing instead of navigating to a backslash path');
+  Extra := nil;
+  Presenter.RefreshIfChanged;
+  Check((Length(View.Items) = 2) and (View.Items[0].Path = 'C:\') and
+    (View.Items[0].IconKind = dikHdd) and
+    (View.Items[1].Path = '\\') and View.Items[1].IsNetworkRoot and
+    (View.Shown = 2),
+    'disconnecting an FTP connection removes its button from the drive bar');
+  Presenter.RefreshIfChanged;
+  Check(View.Shown = 2,
+    'an unchanged drive list does not repaint the drive bar');
+  Writeln('Drive Bar WFX Items Tests Found: 4; Passed: 4');
+  finally
+    Presenter.Free;
+  end;
+end;
+
+procedure CheckDriveIconKinds;
+var
+  Reader: TDriveVolumeFixture;
+  View: TDriveBarViewFixture;
+  Presenter: TDriveBarPresenter;
+  Volumes: TArray<TVolumeInfo>;
+  Extra: TArray<TDriveItem>;
+  Item: TDriveItem;
+  OpenedAddress: string;
+  NetworkCalls, OpenCalls: Integer;
+  NetworkOutcome: TOperationOutcome;
+begin
+  Check((DriveIconKindForVolume(vkFixed) = dikHdd) and
+    (DriveIconKindForVolume(vkFloppy) = dikFloppy) and
+    (DriveIconKindForVolume(vkOptical) = dikOptical) and
+    (DriveIconKindForVolume(vkFlash) = dikFlash) and
+    (DriveIconKindForVolume(vkNetwork) = dikNetwork) and
+    (DriveIconKindForVolume(vkUnknown) = dikNone),
+    'every volume kind maps to its drive icon');
+  Check((DriveIconAssetName(dikHdd) = 'hdd.png') and
+    (DriveIconAssetName(dikFloppy) = 'fdd.png') and
+    (DriveIconAssetName(dikOptical) = 'cd.png') and
+    (DriveIconAssetName(dikFlash) = 'flash.png') and
+    (DriveIconAssetName(dikNetwork) = 'net.png') and
+    (DriveIconAssetName(dikFtp) = 'ftp.png') and
+    (DriveIconAssetName(dikNone) = ''),
+    'drive icon kinds resolve to the bundled asset names');
+
+  SetLength(Volumes, 5);
+  Volumes[0].Root.Path := 'C:\';
+  Volumes[0].Kind := vkFixed;
+  Volumes[1].Root.Path := 'A:\';
+  Volumes[1].Kind := vkFloppy;
+  Volumes[2].Root.Path := 'F:\';
+  Volumes[2].Kind := vkOptical;
+  Volumes[3].Root.Path := 'E:\';
+  Volumes[3].Kind := vkFlash;
+  Volumes[4].Root.Path := 'H:\';
+  Volumes[4].Kind := vkNetwork;
+  Reader := TDriveVolumeFixture.Create;
+  Reader.Volumes := Volumes;
+  View := TDriveBarViewFixture.Create;
+  Item := Default(TDriveItem);
+  Item.Path := 'wfx:Office SFTP\';
+  Item.Title := 'Office SFTP';
+  Item.IsNetwork := True;
+  Item.IconKind := dikFtp;
+  Extra := [Item];
+  OpenedAddress := '';
+  NetworkCalls := 0;
+  OpenCalls := 0;
+  NetworkOutcome := TOperationOutcome.Create(osSucceeded);
+  Presenter := TDriveBarPresenter.Create('drives.icons', View, Reader,
+    function(const AFrameId, AAddress: string): Boolean
+    begin
+      Inc(OpenCalls);
+      OpenedAddress := AAddress;
+      Result := True;
+    end, nil,
+    function: TArray<TDriveItem>
+    begin
+      Result := Extra;
+    end,
+    function: TOperationOutcome
+    begin
+      Inc(NetworkCalls);
+      Result := NetworkOutcome;
+    end);
+  try
+    Presenter.Refresh;
+    Check((Length(View.Items) = 7) and
+      (View.Items[0].IconKind = dikHdd) and
+      (View.Items[1].IconKind = dikFloppy) and
+      (View.Items[2].IconKind = dikOptical) and
+      (View.Items[3].IconKind = dikFlash) and
+      (View.Items[4].IconKind = dikNetwork) and
+      (View.Items[5].IconKind = dikFtp) and
+      (View.Items[6].IconKind = dikNetwork) and View.Items[6].IsNetworkRoot,
+      'fixed, floppy, optical, flash, network, FTP and network-root entries receive distinct icon kinds');
+    Check(not View.Items[0].IsNetwork and View.Items[4].IsNetwork and
+      (View.Items[4].Title = 'H: (net)') and (View.Items[0].IconStock = 8) and
+      (View.Items[1].IconStock = 6) and (View.Items[2].IconStock = 11) and
+      (View.Items[3].IconStock = 7) and (View.Items[4].IconStock = 9),
+      'network markers and shell fallback stocks follow the icon kind');
+    Presenter.OpenDrive(6);
+    Check((NetworkCalls = 1) and (OpenCalls = 0) and (OpenedAddress = '') and
+      (View.Status = ''),
+      'clicking the network root opens network places without navigating to a backslash path');
+    Presenter.OpenDrive(5);
+    Check((OpenCalls = 1) and (OpenedAddress = 'wfx:Office SFTP\'),
+      'the FTP drive keeps opening its WFX path through the panel navigator');
+    NetworkOutcome := TOperationOutcome.Create(osFailed, 'Explorer launch failed');
+    Presenter.OpenDrive(6);
+    Check((NetworkCalls = 2) and (OpenCalls = 1) and
+      (View.Status = 'Explorer launch failed'),
+      'a network browse failure is shown in the drive status');
+    Reader.Volumes[2].Kind := vkFlash;
     Presenter.RefreshIfChanged;
-    Check((Length(View.Items) = 2) and (View.Items[0].Path = 'C:\') and
-      (View.Items[1].Path = '\\') and (View.Shown = 2),
-      'disconnecting an FTP connection removes its button from the drive bar');
-    Presenter.RefreshIfChanged;
-    Check(View.Shown = 2,
-      'an unchanged drive list does not repaint the drive bar');
-    Writeln('Drive Bar WFX Items Tests Found: 3; Passed: 3');
+    Check((View.Shown = 2) and (View.Items[2].IconKind = dikFlash),
+      'a changed drive icon kind repaints the drive bar');
+    Writeln('Drive Icon Tests Found: 8; Passed: 8');
   finally
     Presenter.Free;
   end;
@@ -533,6 +648,7 @@ procedure RunDriveSmoke;
 begin
   CheckDriveLabels;
   CheckDriveBarAdditionalItems;
+  CheckDriveIconKinds;
   CheckNetworkConnections;
   CheckMenuShortcuts;
 end;

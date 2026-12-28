@@ -25,6 +25,7 @@ uses
   FF2P.Fmx.FrameHost,
   FF2P.Fmx.AppFonts,
   FF2P.Fmx.DriveButton,
+  FF2P.Fmx.DriveIcons,
   FF2P.Fmx.ToolbarIcons,
   FF2P.Fmx.StripScroll;
 
@@ -75,11 +76,13 @@ type
     FLanguage: IUiLanguage;
     FPathProvider: TDrivePathProvider;
     FAdditionalDrives: TDriveItemProvider;
+    FOpenNetworkPlaces: TDriveNetworkPlaces;
   public
     constructor Create(const AReader: IVolumeReader; const AOpenLocation: TSkinOpenLocation;
       APaddingTop, APaddingBottom: Integer; const ALanguage: IUiLanguage;
       const APathProvider: TDrivePathProvider = nil;
-      const AAdditionalDrives: TDriveItemProvider = nil);
+      const AAdditionalDrives: TDriveItemProvider = nil;
+      const AOpenNetworkPlaces: TDriveNetworkPlaces = nil);
     function MakeFrame(const ASpec: TFrameSpec): TFrameInstance;
   end;
 
@@ -93,29 +96,6 @@ implementation
 
 uses
   FF2P.Windows.NetworkDrives;
-
-procedure MarkUsbIcon(ABitmap: TBitmap);
-var
-  Width, Height: Single;
-  Badge: TRectF;
-begin
-  if not Assigned(ABitmap) or (ABitmap.Width <= 0) or (ABitmap.Height <= 0) then
-    Exit;
-  Width := ABitmap.Width;
-  Height := ABitmap.Height;
-  if not ABitmap.Canvas.BeginScene then
-    Exit;
-  try
-    Badge := RectF(Width * 0.45, Height * 0.6, Width, Height);
-    ABitmap.Canvas.Fill.Color := TAlphaColorRec.Dodgerblue;
-    ABitmap.Canvas.FillRect(Badge, 1, 1, AllCorners, 1);
-    ABitmap.Canvas.Fill.Color := TAlphaColorRec.White;
-    ABitmap.Canvas.Font.Size := Max(6, Round(Height * 0.3));
-    ABitmap.Canvas.FillText(Badge, 'USB', False, 1, [], TTextAlign.Center, TTextAlign.Center);
-  finally
-    ABitmap.Canvas.EndScene;
-  end;
-end;
 
 destructor TDriveBarFrame.Destroy;
 begin
@@ -140,7 +120,7 @@ end;
 procedure TDriveBarFrame.ShowDrives(const AItems: TArray<TDriveItem>);
 const
   DriveLabelPadding = 4;
-  DriveIconWidth = 16;
+  DriveIconWidth = 20;
   DriveIconGap = 2;
   DriveMaxButtonWidth = 140;
 var
@@ -148,7 +128,7 @@ var
   Button: TDriveButtonFrame;
   Metric: TTextLayout;
   Widths: TArray<Single>;
-  IconSource: string;
+  IconSource, Caption: string;
   HasIcon: Boolean;
 begin
   Widths := nil;
@@ -169,30 +149,40 @@ begin
         Button.ChooseDrive.Tag := Index;
         Button.ChooseDrive.OnClick := DriveClick;
         Button.ChooseDrive.OnMouseDown := DriveMouseDown;
-        Button.DriveCaption.Text := AItems[Index].Title;
+        if AItems[Index].IsNetworkRoot then
+        begin
+          Caption := '\ ' + UiText(FLanguage, 'drive.network', 'Network');
+          Button.ChooseDrive.Hint := UiText(FLanguage, 'drive.network.hint',
+            'Browse the network');
+        end
+        else
+          Caption := AItems[Index].Title;
+        Button.DriveCaption.Text := Caption;
+        HasIcon := False;
         if DriveIconsVisible then
         begin
-          if AItems[Index].IconStock <> 0 then
-            HasIcon := LoadStockIcon(AItems[Index].IconStock, Button.DriveIcon.Bitmap)
-          else
+          if AItems[Index].IconKind <> dikNone then
+            HasIcon := LoadDriveKindIcon(AItems[Index].IconKind, Button.DriveIcon.Bitmap);
+          if not HasIcon then
           begin
-            if AItems[Index].IconPath <> '' then
-              IconSource := AItems[Index].IconPath
+            if AItems[Index].IconStock <> 0 then
+              HasIcon := LoadStockIcon(AItems[Index].IconStock, Button.DriveIcon.Bitmap)
             else
-              IconSource := AItems[Index].Path;
-            HasIcon := (IconSource <> '') and LoadDriveIcon(IconSource, Button.DriveIcon.Bitmap);
+            begin
+              if AItems[Index].IconPath <> '' then
+                IconSource := AItems[Index].IconPath
+              else
+                IconSource := AItems[Index].Path;
+              HasIcon := (IconSource <> '') and LoadDriveIcon(IconSource, Button.DriveIcon.Bitmap);
+            end;
           end;
         end;
-        if not DriveIconsVisible then
-          HasIcon := False;
         if AItems[Index].IsNetwork and not NetworkIconsVisible then
           HasIcon := False;
-        if HasIcon and (AItems[Index].IconStock = 7) then
-          MarkUsbIcon(Button.DriveIcon.Bitmap);
         Button.DriveIcon.Visible := HasIcon;
         Button.Parent := DriveButtons;
         Metric.Font.Assign(Button.DriveCaption.TextSettings.Font);
-        Metric.Text := AItems[Index].Title;
+        Metric.Text := Caption;
         if HasIcon then
           Button.Width := Min(DriveButtonWidth(Metric.TextWidth, DriveLabelPadding, 0) +
             DriveIconWidth + DriveIconGap, Single(DriveMaxButtonWidth))
@@ -351,7 +341,8 @@ end;
 constructor TDriveBarFactory.Create(const AReader: IVolumeReader; const AOpenLocation: TSkinOpenLocation;
       APaddingTop, APaddingBottom: Integer; const ALanguage: IUiLanguage;
       const APathProvider: TDrivePathProvider;
-      const AAdditionalDrives: TDriveItemProvider);
+      const AAdditionalDrives: TDriveItemProvider;
+      const AOpenNetworkPlaces: TDriveNetworkPlaces);
 begin
   inherited Create;
   FReader := AReader;
@@ -361,6 +352,7 @@ begin
   FLanguage := ALanguage;
   FPathProvider := APathProvider;
   FAdditionalDrives := AAdditionalDrives;
+  FOpenNetworkPlaces := AOpenNetworkPlaces;
 end;
 
 function TDriveBarFactory.MakeFrame(const ASpec: TFrameSpec): TFrameInstance;
@@ -373,7 +365,7 @@ begin
     View.ApplyLanguage(FLanguage);
     View.TagString := ASpec.Id;
     View.Attach(TDriveBarPresenter.Create(ASpec.Id, View, FReader, FOpenLocation,
-      FPathProvider, FAdditionalDrives),
+      FPathProvider, FAdditionalDrives, FOpenNetworkPlaces),
       FPaddingTop, FPaddingBottom);
     ApplyFontToControlTree(View, GetCurrentUiFonts.Drives);
     Result.View := View;

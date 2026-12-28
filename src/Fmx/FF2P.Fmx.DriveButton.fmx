@@ -20,7 +20,7 @@ object DriveButtonFrame: TDriveButtonFrame
     object DriveIcon: TImage
       Align = Left
       HitTest = False
-      Size.Width = 16.000000000000000000
+      Size.Width = 20.000000000000000000
       WrapMode = Fit
       Visible = False
     end

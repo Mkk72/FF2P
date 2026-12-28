@@ -332,6 +332,9 @@ var
   Path: string;
   Navigate: IOperation<TFileLocation, TDirectoryContents>;
   Contents: TDirectoryContents;
+  Index: Integer;
+  DriveType: DWORD;
+  KindsValid: Boolean;
 begin
   Context := Default(TOperationContext);
   Reader := TWindowsDirectoryReader.Create;
@@ -356,7 +359,30 @@ begin
   VolumeReader := TWindowsVolumeReader.Create;
   CheckStatus(VolumeReader.ListVolumes(Volumes), osSucceeded, 'drive list');
   Check((Length(Volumes) > 0) and (Volumes[0].Root.ProviderId = LocalProviderId) and
-    (Volumes[0].Root.Path <> ''), 'Windows logical drive enumeration');
+    (Volumes[0].Root.Path <> '') and (Volumes[0].Kind = vkFixed),
+    'Windows logical drive enumeration');
+  KindsValid := True;
+  for Index := 0 to High(Volumes) do
+  begin
+    DriveType := GetDriveTypeW(PWideChar(Volumes[Index].Root.Path));
+    case DriveType of
+      DRIVE_FIXED:
+        KindsValid := KindsValid and (Volumes[Index].Kind in [vkFixed, vkFlash]);
+      DRIVE_REMOVABLE:
+        KindsValid := KindsValid and (Volumes[Index].Kind in [vkFloppy, vkFlash]);
+      DRIVE_REMOTE:
+        KindsValid := KindsValid and (Volumes[Index].Kind = vkNetwork);
+      DRIVE_CDROM:
+        KindsValid := KindsValid and (Volumes[Index].Kind = vkOptical);
+      DRIVE_RAMDISK:
+        KindsValid := KindsValid and (Volumes[Index].Kind = vkFixed);
+    else
+      KindsValid := False;
+    end;
+  end;
+  Check(KindsValid and (VolumeKindForRoot('C:\') = vkFixed) and
+    (VolumeKindForRoot('1:\') = vkUnknown),
+    'logical drive kinds match Windows drive types and fixed roots map to HDD');
 end;
 
 procedure CheckShellOperations(const ATempRoot: string);

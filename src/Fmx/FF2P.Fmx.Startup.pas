@@ -70,6 +70,7 @@ uses
   FF2P.Windows.ArchiveSearch,
   FF2P.Windows.ArchiveWrite,
   FF2P.Windows.Archives,
+  FF2P.Windows.NetworkDrives,
   FF2P.Windows.PluginHost,
   FF2P.Windows.WinScp,
   FF2P.Windows.PluginFiles,
@@ -233,11 +234,16 @@ begin
           Item := Default(TDriveItem);
           Item.Path := 'wfx:' + Plugin.Name + '\';
           Item.IconPath := '';
+          Item.IconKind := dikFtp;
           Item.IconStock := 9;
           Item.Title := Plugin.RootName;
           Item.IsNetwork := True;
           Result := Result + [Item];
         end;
+    end,
+    function: TOperationOutcome
+    begin
+      Result := OpenNetworkPlaces;
     end));
   ToolbarRuns[tkProgram] := RunToolbarProgram;
   ToolbarRuns[tkWindows] := RunToolbarWindows;
