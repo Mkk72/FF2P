@@ -160,6 +160,7 @@ type
     FShutdown: Boolean;
     FDriveListFrame: TDriveListFrame;
     FDriveListPanelId: string;
+    FDriveListOppositeId: string;
     procedure ApplyTheme;
     procedure ApplyCommandLineButtonStyle;
     procedure UpdateMenuQuickBarLayout;
@@ -2911,8 +2912,8 @@ end;
 
 procedure TWorkspaceForm.DriveListPicked(const AEntry: TDriveListEntry);
 var
-  TargetId, Profile: string;
-  Panel: TFilePanelPresenter;
+  TargetId, Profile, NavigationPath: string;
+  Panel, OppositePanel: TFilePanelPresenter;
   Outcome: TOperationOutcome;
 begin
   TargetId := FDriveListPanelId;
@@ -2938,7 +2939,16 @@ begin
       end;
     dlkDrive:
       if Assigned(Panel) and (AEntry.Path <> '') then
-        Panel.Navigate(AEntry.Path);
+      begin
+        OppositePanel := FHost.FindFilePanel(FDriveListOppositeId);
+        if Assigned(OppositePanel) then
+          NavigationPath := DriveListTargetPath(AEntry,
+            OppositePanel.CurrentLocation.Path, DriveChangeToRoot)
+        else
+          NavigationPath := DriveListTargetPath(AEntry, '', DriveChangeToRoot);
+        if NavigationPath <> '' then
+          Panel.Navigate(NavigationPath);
+      end;
   end;
   if TargetId <> '' then
     FHost.FocusFilePanel(TargetId);
@@ -3027,6 +3037,7 @@ begin
     InitialIndex := DriveListInitialIndex(Entries,
       TargetPanel.CurrentLocation.Path, '');
   FDriveListPanelId := TargetId;
+  FDriveListOppositeId := OppositeId;
   List := EnsureDriveListFrame;
   List.Attach(Entries, InitialIndex);
   Anchor := Bar.DriveListAnchor;

@@ -7302,9 +7302,8 @@ var
   LeftBar, RightBar: TDriveBarFrame;
   List: TDriveListFrame;
   Entries: TDriveListEntries;
-  Alternate, Chosen: TDriveListEntry;
-  LeftDir, LeftRoot: string;
-  AlternateIndex, LeftIndex, Index: Integer;
+  LeftDir, RightDir, LeftRoot, RightRoot, EntryRoot: string;
+  LeftIndex, RightIndex, Index: Integer;
   Key: Word;
   KeyChar: WideChar;
 begin
@@ -7317,39 +7316,60 @@ begin
     'the drive list test has both panels and drive bars');
   LeftDir := TPath.Combine(ASmokeRoot, 'drive list');
   TDirectory.CreateDirectory(LeftDir);
+  RightDir := ExtractFileDir(ParamStr(0));
   LeftPanel.Navigate(LeftDir);
-  RightPanel.Navigate(TPath.GetTempPath);
+  RightPanel.Navigate(RightDir);
   Check(WaitForDirectory(LeftPanel, LeftDir) and
-    WaitForDirectory(RightPanel, TPath.GetTempPath),
+    WaitForDirectory(RightPanel, RightDir),
     'both panels open the drive list test folders');
 
   Entries := BuildDriveList(LeftBar.DriveItems, nil);
   LeftRoot := IncludeTrailingPathDelimiter(ExcludeTrailingPathDelimiter(
     ExtractFileDrive(LeftPanel.CurrentLocation.Path)));
-  AlternateIndex := -1;
+  RightRoot := IncludeTrailingPathDelimiter(ExcludeTrailingPathDelimiter(
+    ExtractFileDrive(RightPanel.CurrentLocation.Path)));
   LeftIndex := -1;
+  RightIndex := -1;
   for Index := 0 to High(Entries) do
     if (Entries[Index].Kind = dlkDrive) and (Length(Entries[Index].Path) >= 2) and
       (Entries[Index].Path[2] = ':') then
     begin
-      if IncludeTrailingPathDelimiter(ExcludeTrailingPathDelimiter(
-        Entries[Index].Path)) = LeftRoot then
+      EntryRoot := IncludeTrailingPathDelimiter(ExcludeTrailingPathDelimiter(
+        Entries[Index].Path));
+      if SameText(EntryRoot, LeftRoot) then
       begin
         if LeftIndex < 0 then
           LeftIndex := Index;
       end
-      else if AlternateIndex < 0 then
-        AlternateIndex := Index;
+      else if SameText(EntryRoot, RightRoot) then
+        RightIndex := Index;
     end;
-  Check((AlternateIndex >= 0) and (LeftIndex >= 0),
+  if SameText(LeftRoot, RightRoot) then
+  begin
+    // The executable and the smoke root share a drive on this run; use another
+    // drive root so the same-folder assertion below still exercises a real tab.
+    RightIndex := -1;
+    for Index := 0 to High(Entries) do
+      if (Entries[Index].Kind = dlkDrive) and (Length(Entries[Index].Path) >= 2) and
+        (Entries[Index].Path[2] = ':') then
+      begin
+        EntryRoot := IncludeTrailingPathDelimiter(ExcludeTrailingPathDelimiter(
+          Entries[Index].Path));
+        if not SameText(EntryRoot, LeftRoot) then
+        begin
+          RightIndex := Index;
+          RightDir := Entries[Index].Path;
+          Break;
+        end;
+      end;
+  end;
+  Check((RightIndex >= 0) and (LeftIndex >= 0),
     'the machine exposes a second drive for the opposite-panel cursor check');
-  if (AlternateIndex < 0) or (LeftIndex < 0) then
+  if (RightIndex < 0) or (LeftIndex < 0) then
     Exit;
-  Alternate := Entries[AlternateIndex];
-  Chosen := Entries[LeftIndex];
-  RightPanel.Navigate(Alternate.Path);
-  Check(WaitForDirectory(RightPanel, Alternate.Path),
-    'the opposite panel opens another drive');
+  RightPanel.Navigate(RightDir);
+  Check(WaitForDirectory(RightPanel, RightDir),
+    'the opposite panel opens a folder on another drive');
   AHost.FocusFilePanel('files.right');
   Application.ProcessMessages;
 
@@ -7358,18 +7378,18 @@ begin
     'Alt+F1 opens the compact drive list');
   List := AForm.DriveListFrame;
   Check(Assigned(List) and (Length(List.Entries) = Length(Entries)) and
-    (List.SelectedIndex = AlternateIndex),
+    (List.SelectedIndex = RightIndex),
     'Alt+F1 starts the cursor on the opposite panel drive');
   Check(AForm.DriveListPopup.PlacementTarget = LeftBar.DriveListAnchor,
     'the left drive list opens under the first drive button of the left panel');
   Application.ProcessMessages;
   Check(List.DriveList.IsFocused,
     'the compact drive list receives keyboard focus');
-  List.SelectIndex(AlternateIndex);
+  List.SelectIndex(RightIndex);
   List.ActivateSelected;
-  Check(WaitForDirectory(LeftPanel, Alternate.Path) and
+  Check(WaitForDirectory(LeftPanel, RightDir) and
     not AForm.DriveListPopup.IsOpen,
-    'choosing a drive opens it in the left panel and closes the list');
+    'choosing the opposite panel drive opens its current folder in the left panel');
   Check(LeftPanel.IsActive,
     'choosing a drive activates the left panel');
 
@@ -7382,9 +7402,9 @@ begin
     'Alt+F2 opens the right drive list under its first drive button with the left drive cursor');
   List.SelectIndex(LeftIndex);
   List.ActivateSelected;
-  Check(WaitForDirectory(RightPanel, Chosen.Path) and
+  Check(WaitForDirectory(RightPanel, LeftDir) and
     not AForm.DriveListPopup.IsOpen,
-    'choosing a drive opens it in the right panel and closes the list');
+    'choosing the left panel drive opens its current folder in the right panel');
   Check(RightPanel.IsActive,
     'choosing a drive activates the right panel');
   Check(AForm.HandleModifierShortcut('Alt+F1', [ssAlt]) and

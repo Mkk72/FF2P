@@ -31,6 +31,8 @@ function BuildDriveList(const AItems: TArray<TDriveItem>;
   const ALanguage: IUiLanguage = nil): TDriveListEntries;
 function DriveListEntryMatchesPath(const AEntry: TDriveListEntry;
   const APath: string): Boolean;
+function DriveListTargetPath(const AEntry: TDriveListEntry;
+  const AOppositePath: string; AGoToRoot: Boolean): string;
 function DriveListInitialIndex(const AEntries: TDriveListEntries;
   const ATargetPath, AOppositePath: string): Integer;
 
@@ -139,6 +141,19 @@ begin
     Result := 0
   else
     Result := -1;
+end;
+
+function DriveListTargetPath(const AEntry: TDriveListEntry;
+  const AOppositePath: string; AGoToRoot: Boolean): string;
+begin
+  Result := '';
+  if AEntry.Kind <> dlkDrive then
+    Exit;
+  if (not AGoToRoot) and (AOppositePath <> '') and
+    DriveListEntryMatchesPath(AEntry, AOppositePath) then
+    Result := AOppositePath
+  else
+    Result := AEntry.Path;
 end;
 
 end.

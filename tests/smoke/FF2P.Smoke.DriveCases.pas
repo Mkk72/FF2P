@@ -648,10 +648,20 @@ begin
   Check(not DriveListEntryMatchesPath(Entries[4], 'C:\') and
     (DriveListInitialIndex(Entries, 'D:\', 'Z:\missing') = 1),
     'special rows are skipped and an unknown opposite path falls back to the target drive');
+  Check((DriveListTargetPath(Entries[1], 'D:\folder\sub', False) = 'D:\folder\sub') and
+    (DriveListTargetPath(Entries[1], 'D:\folder\sub', True) = 'D:\') and
+    (DriveListTargetPath(Entries[2], 'D:\folder', False) = 'H:\') and
+    (DriveListTargetPath(Entries[4], 'D:\folder', False) = ''),
+    'choosing the drive already open on the opposite panel opens its current folder, not the root');
+  Check((DriveListTargetPath(Entries[2], '\\192.168.50.117\HGST\docs', False) =
+      '\\192.168.50.117\HGST\docs') and
+    (DriveListTargetPath(Entries[3], 'wfx:Office SFTP\sub', False) = 'wfx:Office SFTP\sub') and
+    (DriveListTargetPath(Entries[1], '', False) = 'D:\'),
+    'the opposite folder is reused for mapped UNC and FTP paths, and without a match the drive root is used');
   Empty := nil;
   Check(DriveListInitialIndex(Empty, 'C:\', 'D:\') = -1,
     'an empty drive list has no initial cursor');
-  Writeln('Drive List Model Tests Found: 10; Passed: 10');
+  Writeln('Drive List Model Tests Found: 12; Passed: 12');
 end;
 
 function MenuBinding(const ACommandId, AKey, ASource, ADestination: string): TSkinBinding;
