@@ -52,6 +52,9 @@ uses
   FF2P.Storage.ToolbarTcImport,
   FF2P.Fmx.CommandBar,
   FF2P.Fmx.ModifierShortcuts,
+  FF2P.Fmx.SystemInfoForm,
+  FF2P.Core.SystemInfo,
+  FF2P.Presentation.SystemInfo,
   FMX.ListBox,
   FF2P.Fmx.BookmarkDrag,
   System.Diagnostics,
@@ -191,6 +194,12 @@ procedure ClickWorkspaceMenu(AForm: TWorkspaceForm; const AName: string); forwar
 
 type
   TClickableButton = class(TButton);
+
+  TSmokeSystemInfoSource = class(TInterfacedObject, ISystemInfoJsonSource)
+  public
+    Json: string;
+    function LoadJson: string;
+  end;
 
   TToolbarDialogProbe = class
   public
@@ -7079,6 +7088,68 @@ begin
   WriteSmokeLine('Add Bookmark Shortcut FMX Tests Found: 10; Passed: 10');
 end;
 
+function TSmokeSystemInfoSource.LoadJson: string;
+begin
+  Result := Json;
+end;
+
+procedure CheckSystemInfoDialog(AForm: TWorkspaceForm; const ASmokeRoot: string);
+const
+  SampleJson =
+    '{"ok":true,"computerName":"TESTPC","computer":{"vendor":"Acme","model":"PC-1","chassis":"desktop"},' +
+    '"os":{"name":"Windows 11 Pro","version":"10.0.1","marketingName":"24H2","build":"26100",' +
+    '"architecture":"x86_64","bits":64},' +
+    '"cpus":[{"vendor":"Test","model":"Test CPU 9000","physicalCores":8,"logicalCores":16,' +
+    '"maxFrequencyHz":5000000000,"cacheL2Bytes":2097152,"cacheL3Bytes":33554432}]}';
+var
+  En: IUiLanguage;
+  Item: TMenuItem;
+  Source: TSmokeSystemInfoSource;
+  Form: TSystemInfoForm;
+  Presenter: TSystemInfoPresenter;
+  SavedPath, Expected, Error: string;
+  Bytes: TBytes;
+begin
+  En := LoadUiLanguage(TPath.Combine(ExtractFileDir(ParamStr(0)), 'languages'), 'en');
+  AForm.ApplyLanguage(En);
+  Item := TMenuItem(AForm.FindComponent('MenuSystemInfo'));
+  Check(Assigned(Item) and (Item.Tag = 182) and (Item.Text = 'System information') and
+    Assigned(Item.OnClick),
+    'the System information item is wired in Tools with tag 182');
+  Source := TSmokeSystemInfoSource.Create;
+  Source.Json := SampleJson;
+  Form := TSystemInfoForm.Create(Application);
+  try
+    Presenter := TSystemInfoPresenter.Create(Source, Form, En, nil);
+    Form.Attach(Presenter, En);
+    Check((Form.Caption = 'System information') and
+      (Form.HeaderLabel.Text = 'System information') and
+      (Form.SaveButton.Text = 'Save MD') and (Form.CloseButton.Text = 'Close') and
+      not Form.SaveButton.Enabled,
+      'the System information dialog applies captions and disables Save before loading');
+    Form.Show;
+    Application.ProcessMessages;
+    Check(Presenter.HasReport and Form.SaveButton.Enabled and
+      (Pos('TESTPC', Form.ReportMemo.Text) > 0) and
+      (Pos('PROCESSOR', Form.ReportMemo.Text) > 0) and
+      (Pos('  Processor: Test CPU 9000', Form.ReportMemo.Text) > 0),
+      'the System information page shows the collected summary and enables Save MD');
+    SavedPath := TPath.Combine(ASmokeRoot, 'system-info-save-test.md');
+    TDirectory.CreateDirectory(ASmokeRoot);
+    Expected := '# Test' + sLineBreak + '- **CPU:** Test';
+    Check(Form.SaveTextFile(SavedPath, Expected, Error),
+      'the System information page writes the Markdown file');
+    Bytes := TFile.ReadAllBytes(SavedPath);
+    Check((Length(Bytes) > 3) and
+      not ((Bytes[0] = $EF) and (Bytes[1] = $BB) and (Bytes[2] = $BF)) and
+      (TEncoding.UTF8.GetString(Bytes) = Expected),
+      'the saved System information Markdown is UTF-8 without BOM');
+  finally
+    Form.Free;
+  end;
+  WriteSmokeLine('System Information FMX Tests Found: 5; Passed: 5');
+end;
+
 procedure RunSelectionFmxSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
   AActivity: TWorkspaceActivity; const ASkinDirectory, ASmokeRoot: string);
 var
@@ -7115,6 +7186,7 @@ begin
     CheckCommandBarExit(AForm, ASkinDirectory, Root);
     CheckMenuShortcutsInWorkspace(AForm, AHost, ASkinDirectory, ASmokeRoot);
     CheckAddBookmarkShortcut(AForm, AHost, ASkinDirectory, ASmokeRoot);
+    CheckSystemInfoDialog(AForm, Root);
 
 end;
 

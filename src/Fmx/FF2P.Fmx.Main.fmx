@@ -668,6 +668,11 @@ object WorkspaceForm: TWorkspaceForm
         Tag = 128
         OnClick = WorkspaceMenuClick
       end
+      object MenuSystemInfo: TMenuItem
+        Text = 'System information'
+        Tag = 182
+        OnClick = WorkspaceMenuClick
+      end
     end
     object MenuStart: TMenuItem
       Text = 'Start'

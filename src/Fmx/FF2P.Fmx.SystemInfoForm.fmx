@@ -1,0 +1,69 @@
+object SystemInfoForm: TSystemInfoForm
+  Caption = 'System information'
+  ClientWidth = 900
+  ClientHeight = 640
+  Position = OwnerFormCenter
+  OnShow = FormShow
+  Padding.Left = 12.000000000000000000
+  Padding.Top = 10.000000000000000000
+  Padding.Right = 12.000000000000000000
+  Padding.Bottom = 10.000000000000000000
+  object HeaderLabel: TLabel
+    Align = Top
+    Size.Height = 30.000000000000000000
+    Size.PlatformDefault = False
+    TextSettings.Font.Size = 15.000000000000000000
+    TextSettings.Font.Style = [fsBold]
+    Text = 'System information'
+  end
+  object HintLabel: TLabel
+    Align = Top
+    Size.Height = 22.000000000000000000
+    Size.PlatformDefault = False
+    TextSettings.Font.Size = 11.000000000000000000
+    Text = 'Compact hardware and operating system summary'
+  end
+  object Footer: TLayout
+    Align = Bottom
+    Size.Height = 40.000000000000000000
+    Size.PlatformDefault = False
+    object SaveButton: TButton
+      Align = Right
+      Size.Width = 124.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Save MD'
+      OnClick = SaveClick
+    end
+    object CloseButton: TButton
+      Align = Right
+      Size.Width = 96.000000000000000000
+      Size.PlatformDefault = False
+      Text = 'Close'
+      ModalResult = 2
+      Cancel = True
+    end
+    object StatusLabel: TLabel
+      Align = Client
+      Margins.Right = 10.000000000000000000
+      Size.PlatformDefault = False
+      TextSettings.WordWrap = True
+      TextSettings.VertAlign = Center
+      Text = ''
+    end
+  end
+  object ReportMemo: TMemo
+    Align = Client
+    Margins.Top = 6.000000000000000000
+    Margins.Bottom = 6.000000000000000000
+    Size.Width = 876.000000000000000000
+    Size.Height = 520.000000000000000000
+    Size.PlatformDefault = False
+    ReadOnly = True
+    Text = ''
+  end
+  object SaveDialog: TSaveDialog
+    DefaultExt = 'md'
+    Filter = 'Markdown (*.md)|*.md'
+    Options = [ofOverwritePrompt, ofPathMustExist]
+  end
+end

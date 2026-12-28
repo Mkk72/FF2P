@@ -25,6 +25,7 @@
     <DCCReference Include="src\Core\FF2P.Core.FileCommands.pas"/>
     <DCCReference Include="src\Core\FF2P.Core.FileCompare.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.Paths.pas"/>
+    <DCCReference Include="src\Platform\Windows\FF2P.Windows.SystemInfo.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.FileSources.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.ShellProgress.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.ShellSession.pas"/>
@@ -195,6 +196,10 @@
       <Form>PathHistoryForm</Form>
       <FormType>fmx</FormType>
     </DCCReference>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.SystemInfoForm.pas">
+      <Form>SystemInfoForm</Form>
+      <FormType>fmx</FormType>
+    </DCCReference>
     <DCCReference Include="src\Fmx\FF2P.Fmx.PathHistoryList.pas">
       <Form>PathHistoryListFrame</Form>
       <FormType>fmx</FormType>
@@ -208,8 +213,10 @@
     <DCCReference Include="src\Presentation\FF2P.Presentation.JobManager.pas"/>
     <DCCReference Include="src\Fmx\FF2P.Fmx.FileDrag.pas"/>
     <DCCReference Include="src\Core\FF2P.Core.Bookmarks.pas"/>
+    <DCCReference Include="src\Core\FF2P.Core.SystemInfo.pas"/>
     <DCCReference Include="src\Storage\FF2P.Storage.BookmarkJson.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.Bookmarks.pas"/>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.SystemInfo.pas"/>
     <DCCReference Include="src\Fmx\FF2P.Fmx.BookmarkTree.pas">
       <Form>BookmarkTreeFrame</Form>
       <FormType>fmx</FormType>

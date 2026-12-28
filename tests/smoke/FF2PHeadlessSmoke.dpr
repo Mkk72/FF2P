@@ -65,6 +65,9 @@ uses
   FF2P.Windows.ExternalPrograms in '..\..\src\Platform\Windows\FF2P.Windows.ExternalPrograms.pas',
   FF2P.Smoke.WindowsCases in 'FF2P.Smoke.WindowsCases.pas',
   FF2P.Core.Bookmarks in '..\..\src\Core\FF2P.Core.Bookmarks.pas',
+  FF2P.Core.SystemInfo in '..\..\src\Core\FF2P.Core.SystemInfo.pas',
+  FF2P.Presentation.SystemInfo in '..\..\src\Presentation\FF2P.Presentation.SystemInfo.pas',
+  FF2P.Windows.SystemInfo in '..\..\src\Platform\Windows\FF2P.Windows.SystemInfo.pas',
   FF2P.Storage.SettingsIni in '..\..\src\Storage\FF2P.Storage.SettingsIni.pas',
   FF2P.Storage.Profile in '..\..\src\Storage\FF2P.Storage.Profile.pas',
   FF2P.Presentation.Language in '..\..\src\Presentation\FF2P.Presentation.Language.pas',
@@ -89,6 +92,7 @@ uses
   FF2P.Storage.SearchTemplates in '..\..\src\Storage\FF2P.Storage.SearchTemplates.pas',
   FF2P.Storage.FilterPresetsJson in '..\..\src\Storage\FF2P.Storage.FilterPresetsJson.pas',
   FF2P.Smoke.BookmarkCases in 'FF2P.Smoke.BookmarkCases.pas',
+  FF2P.Smoke.SystemInfoCases in 'FF2P.Smoke.SystemInfoCases.pas',
   FF2P.Smoke.CopyCases in 'FF2P.Smoke.CopyCases.pas',
   FF2P.Smoke.SelectionCases in 'FF2P.Smoke.SelectionCases.pas',
   FF2P.Smoke.DriveCases in 'FF2P.Smoke.DriveCases.pas',
@@ -131,6 +135,7 @@ begin
     RunContextMenuSmoke;
     RunViewSmoke;
     RunBookmarkSmoke;
+    RunSystemInfoSmoke;
     RunCopySmoke;
     RunSelectionSmoke;
     RunMarkdownSmoke;

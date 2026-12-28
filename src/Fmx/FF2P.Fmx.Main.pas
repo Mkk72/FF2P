@@ -50,8 +50,12 @@ uses
   FF2P.Presentation.KeyBindings,
   FF2P.Presentation.MenuShortcuts,
   FF2P.Presentation.Skin,
+  FF2P.Presentation.SystemInfo,
+  FF2P.Windows.SystemInfo,
+  FF2P.Core.SystemInfo,
   FF2P.Fmx.CommandBar,
   FF2P.Fmx.QueuePanel,
+  FF2P.Fmx.SystemInfoForm,
   FF2P.Fmx.FrameHost;
 
 type
@@ -241,7 +245,8 @@ type
     property WorkspaceBars: TWorkspaceBars read FBars;
     procedure ShowColorSettingsDialog;
     procedure ShowViewSettingsDialog;
-    procedure ShowSettingsDialog;
+  procedure ShowSettingsDialog;
+  procedure ShowSystemInfoDialog;
     procedure ApplyFileViewSettings(const ASettings: TFileViewSettings);
     procedure ApplyPanelAppearance(const AAppearance: TFilePanelAppearance);
     function LoadSkin(const AFileName: string): Boolean;
@@ -1968,6 +1973,23 @@ begin
   end;
 end;
 
+procedure TWorkspaceForm.ShowSystemInfoDialog;
+var
+  Dialog: TSystemInfoForm;
+  Presenter: TSystemInfoPresenter;
+  Source: ISystemInfoJsonSource;
+begin
+  Dialog := TSystemInfoForm.Create(Self);
+  try
+    Source := TWindowsSystemInfoSource.Create;
+    Presenter := TSystemInfoPresenter.Create(Source, Dialog, FMenuLanguage);
+    Dialog.Attach(Presenter, FMenuLanguage);
+    Dialog.ShowModal;
+  finally
+    Dialog.Free;
+  end;
+end;
+
 procedure TWorkspaceForm.ToggleBranchViewClick(Sender: TObject);
 var
   Panel: TFilePanelPresenter;
@@ -3021,6 +3043,7 @@ begin
     Exit;
   case AAction of
     181: begin AddActiveFolderToBookmarks; Exit; end;
+    182: begin ShowSystemInfoDialog; Exit; end;
     175: begin InvokeMenuTriggers('MenuDeletePermanent', 'Shift+Delete'); Exit; end;
     176: begin InvokeMenuTriggers('MenuOpenWith', 'Ctrl+Shift+O'); Exit; end;
     177: begin InvokeMenuTriggers('MenuRunAs', 'Ctrl+Shift+R'); Exit; end;

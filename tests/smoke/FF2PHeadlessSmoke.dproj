@@ -65,6 +65,9 @@
     <DCCReference Include="..\..\src\Storage\FF2P.Storage.AliasesJson.pas"/>
     <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.Navigation.pas"/>
     <DCCReference Include="..\..\src\Core\FF2P.Core.Bookmarks.pas"/>
+    <DCCReference Include="..\..\src\Core\FF2P.Core.SystemInfo.pas"/>
+    <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.SystemInfo.pas"/>
+    <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.SystemInfo.pas"/>
     <DCCReference Include="..\..\src\Storage\FF2P.Storage.SettingsIni.pas"/>
     <DCCReference Include="..\..\src\Storage\FF2P.Storage.Profile.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Language.pas"/>
@@ -90,6 +93,7 @@
     <DCCReference Include="..\..\src\Storage\FF2P.Storage.SearchTemplates.pas"/>
     <DCCReference Include="..\..\src\Storage\FF2P.Storage.FilterPresetsJson.pas"/>
     <DCCReference Include="FF2P.Smoke.BookmarkCases.pas"/>
+    <DCCReference Include="FF2P.Smoke.SystemInfoCases.pas"/>
     <DCCReference Include="FF2P.Smoke.CopyCases.pas"/>
     <DCCReference Include="FF2P.Smoke.SelectionCases.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Drives.pas"/>
