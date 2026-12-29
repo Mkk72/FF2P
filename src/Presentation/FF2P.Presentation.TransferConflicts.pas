@@ -72,7 +72,14 @@ function ValidateConflictRename(const AConflict: TTransferConflict;
   const ANewName: string; const AExists: TPathExistsProbe;
   out AError: TConflictRenameError): Boolean;
 
+function PlanMoveNames(const ASources: TArray<TFileLocation>;
+  const AContext: TOperationContext; const AExists: TPathExistsProbe;
+  out ANames: TArray<string>): TOperationOutcome;
+
 implementation
+
+uses
+  System.Classes;
 
 function DefaultConflictAction: TConflictAction;
 begin
@@ -325,6 +332,56 @@ begin
     Exit(False);
   end;
   Result := True;
+end;
+
+function PlanMoveNames(const ASources: TArray<TFileLocation>;
+  const AContext: TOperationContext; const AExists: TPathExistsProbe;
+  out ANames: TArray<string>): TOperationOutcome;
+var
+  Reserved: TStringList;
+  Name: string;
+  Policy: TConflictPolicy;
+  Index: Integer;
+  Taken: TPathExistsProbe;
+begin
+  SetLength(ANames, Length(ASources));
+  Reserved := TStringList.Create;
+  try
+    Reserved.Sorted := True;
+    Reserved.CaseSensitive := False;
+    Taken :=
+      function(const ACandidate: string): Boolean
+      begin
+        Result := (Reserved.IndexOf(ACandidate) >= 0) or AExists(ACandidate);
+      end;
+    for Index := 0 to High(ASources) do
+    begin
+      Name := EffectiveItemName(AContext, Index);
+      if Name = '' then
+        Name := ExtractFileName(ExcludeTrailingPathDelimiter(
+          ASources[Index].Path.Replace('/', '\')));
+      if InvalidConflictLeafName(Name) or (Name.Trim = '') then
+        Exit(TOperationOutcome.Create(osFailed, 'Invalid destination name: ' + Name));
+      Policy := EffectiveConflictPolicy(AContext, Index);
+      // Replace applies only to pre-existing targets, never to a preceding selection.
+      if (Reserved.IndexOf(Name) >= 0) and (Policy in [cpReplace, cpReplaceOlder]) then
+        Exit(TOperationOutcome.Create(osFailed, 'Duplicate move target: ' + Name));
+      if (Policy = cpKeepBoth) and Taken(Name) then
+      begin
+        Name := UniqueConflictPath(Name, False, Taken);
+        if Taken(Name) then
+          Exit(TOperationOutcome.Create(osFailed, 'No free destination name: ' + Name));
+      end;
+      if (Policy = cpSkip) and Taken(Name) then
+        Name := ''
+      else
+        Reserved.Add(Name);
+      ANames[Index] := Name;
+    end;
+    Result := TOperationOutcome.Create(osSucceeded);
+  finally
+    Reserved.Free;
+  end;
 end;
 
 end.

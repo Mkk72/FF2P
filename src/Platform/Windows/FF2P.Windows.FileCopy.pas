@@ -34,6 +34,59 @@ type
 
 implementation
 
+uses
+  System.IOUtils;
+
+function CanonicalDirectory(const APath: string): string;
+var
+  Current, Parent, Tail: string;
+  Handle: THandle;
+  LengthNeeded: DWORD;
+begin
+  Current := ExcludeTrailingPathDelimiter(TPath.GetFullPath(APath));
+  Tail := '';
+  // Resolve the existing parent as well as the source so junctions and
+  // short names cannot turn a distinct-looking destination into recursion.
+  while not DirectoryExists(Current) do
+  begin
+    Parent := ExcludeTrailingPathDelimiter(ExtractFileDir(Current));
+    if (Parent = '') or SameText(Current, Parent) then
+      Break;
+    Tail := PathDelim + ExtractFileName(Current) + Tail;
+    Current := Parent;
+  end;
+  Result := IncludeTrailingPathDelimiter(Current + Tail);
+  Handle := CreateFileW(PWideChar(Current), 0,
+    FILE_SHARE_READ or FILE_SHARE_WRITE or FILE_SHARE_DELETE, nil,
+    OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, 0);
+  if Handle = INVALID_HANDLE_VALUE then
+    Exit;
+  try
+    LengthNeeded := GetFinalPathNameByHandleW(Handle, nil, 0, 0);
+    if LengthNeeded = 0 then
+      Exit;
+    SetLength(Current, LengthNeeded);
+    LengthNeeded := GetFinalPathNameByHandleW(Handle, PWideChar(Current), LengthNeeded, 0);
+    if (LengthNeeded > 0) and (LengthNeeded < DWORD(Length(Current))) then
+    begin
+      SetLength(Current, LengthNeeded);
+      Result := IncludeTrailingPathDelimiter(Current + Tail);
+    end;
+  finally
+    CloseHandle(Handle);
+  end;
+end;
+
+function SameOrDescendant(const ASource, ATarget: string): Boolean;
+var
+  Source, Target: string;
+begin
+  Source := IncludeTrailingPathDelimiter(TPath.GetFullPath(ASource));
+  Target := IncludeTrailingPathDelimiter(TPath.GetFullPath(ATarget));
+  Result := Target.StartsWith(Source, True) or
+    CanonicalDirectory(Target).StartsWith(CanonicalDirectory(Source), True);
+end;
+
 type
   PCopyFileContext = ^TCopyFileContext;
   TCopyFileContext = record
@@ -356,6 +409,9 @@ begin
         DestinationLocation.Path := DestinationPath;
       end;
     end;
+    if IsDirectory and SameOrDescendant(SourcePath, DestinationPath) then
+      Exit(CopyOutcome(OutcomeSucceeded, OutcomeSkipped, OutcomeFailed + 1,
+        'Cannot copy a folder into itself: ' + SourcePath, False));
     if FSettings.MutationRoot <> '' then
       RequireContainedPath(FSettings.MutationRoot, DestinationPath);
     ItemFailedNow := False;

@@ -267,6 +267,10 @@ begin
       Rec.Name := 'Office SFTP';
       Rec.RemoteName := 'files.local';
       Rec.Protocol := 'sftp';
+      Check(not ValidSftpTrust(Rec), 'SFTP verification starts enabled');
+      Rec.HostKey := '*';
+      Check(not ValidSftpTrust(Rec), 'a wildcard cannot bypass the explicit skip option');
+      Rec.HostKey := 'ssh-ed25519 255 SHA256:example';
       Rec.UserName := 'anna';
       Rec.Password := 's3cret';
       Rec.RemotePath := '/pub';
@@ -341,12 +345,16 @@ begin
       Rec.RemoteName := 'new.files.local';
       Rec.UserName := 'olga';
       Rec.Password := 'newsecret';
+      Rec.SkipHostKeyCheck := True;
       Check(Model.ValidateFtp(Rec, ErrorText) and Model.UpdateFtp(Rec, ErrorText) and
         (Remote.DisconnectCalls = 2) and not Remote.IsConnected('Office SFTP') and
         not Remote.IsConnected('Office SFTP New') and (Model.RowCount = 4) and
         not Model.Rows[2].Connected and (Model.Rows[2].Rec.Name = 'Office SFTP New') and
         (Model.Rows[2].Rec.Password = 'newsecret'),
         'updating a connected FTP record disconnects its old plugin and saves the new settings');
+      Check(Storage.Load[2].SkipHostKeyCheck and
+        (Storage.Load[2].HostKey = 'ssh-ed25519 255 SHA256:example'),
+        'SFTP fingerprint and explicit exception survive profile reload');
       Check(Model.Connect(2, ErrorText) and Remote.IsConnected('Office SFTP New') and
         (Model.Rows[2].Connected),
         'the edited FTP record connects with its new settings');
@@ -385,7 +393,7 @@ begin
     finally
       Model.Free;
     end;
-    Writeln('Network Connections Tests Found: 26; Passed: 26');
+    Writeln('Network Connections Tests Found: 29; Passed: 29');
   finally
     RemoveSmokeRoot(Root);
   end;

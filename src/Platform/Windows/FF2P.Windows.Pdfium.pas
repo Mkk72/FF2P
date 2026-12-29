@@ -12,10 +12,22 @@ type
     Pixels: TBytes;
   end;
 
+  TPdfReadBlock = function(AContext: Pointer; APosition: Cardinal; AData: PByte;
+    ASize: Cardinal): Integer; cdecl;
+
+  TPdfFileAccess = record
+    Size: Cardinal;
+    ReadBlock: TPdfReadBlock;
+    Context: Pointer;
+  end;
+
   TWindowsPdfiumDocument = class
   private
     FLibrary: HMODULE;
+    FInitialized: Boolean;
     FDocument: Pointer;
+    FFile: THandle;
+    FAccess: TPdfFileAccess;
     FPageCount: Integer;
     FInitLibrary: Pointer;
     FDestroyLibrary: Pointer;
@@ -33,6 +45,9 @@ type
     FBitmapGetBuffer: Pointer;
     FBitmapGetStride: Pointer;
     procedure Clear;
+    procedure Open(const AFileName: string);
+    function DecodePage(AIndex, AMaxWidth, AMaxHeight: Integer;
+      out AResult: TPdfRenderResult): Boolean;
   public
     constructor Create(const AFileName: string);
     destructor Destroy; override;
@@ -45,12 +60,13 @@ implementation
 
 uses
   System.Math,
+  System.Classes,
   System.IOUtils;
 
 type
   TFPDFInitLibrary = procedure; cdecl;
   TFPDFDestroyLibrary = procedure; cdecl;
-  TFPDFLoadDocument = function(const AFileName, APassword: PAnsiChar): Pointer; cdecl;
+  TFPDFLoadDocument = function(var AAccess: TPdfFileAccess; APassword: PAnsiChar): Pointer; cdecl;
   TFPDFCloseDocument = procedure(ADocument: Pointer); cdecl;
   TFPDFGetPageCount = function(ADocument: Pointer): Integer; cdecl;
   TFPDFLoadPage = function(ADocument: Pointer; APageIndex: Integer): Pointer; cdecl;
@@ -100,15 +116,39 @@ begin
   Result := '';
 end;
 
+var
+  PdfLock: TObject;
+  PdfUsers: Integer;
+
+function ReadPdfBlock(AContext: Pointer; APosition: Cardinal; AData: PByte;
+  ASize: Cardinal): Integer; cdecl;
+var
+  FileHandle: THandle;
+  ReadCount: Cardinal;
+begin
+  // PDFium requires an unsigned long offset on Windows, including Win64.
+  FileHandle := THandle(AContext);
+  Result := Ord((FileSeek(FileHandle, Int64(APosition), soFromBeginning) = APosition) and
+    ReadFile(FileHandle, AData^, ASize, ReadCount, nil) and (ReadCount = ASize));
+end;
+
 procedure TWindowsPdfiumDocument.Clear;
 begin
   if Assigned(FDocument) and Assigned(FCloseDocument) then
     TFPDFCloseDocument(FCloseDocument)(FDocument);
   FDocument := nil;
+  if (FFile <> 0) and (FFile <> INVALID_HANDLE_VALUE) then
+    CloseHandle(FFile);
+  FFile := 0;
   if Assigned(FBitmapDestroy) then
     FBitmapDestroy := nil;
-  if Assigned(FDestroyLibrary) and (FLibrary <> 0) then
-    TFPDFDestroyLibrary(FDestroyLibrary)();
+  if FInitialized then
+  begin
+    FInitialized := False;
+    Dec(PdfUsers);
+    if PdfUsers = 0 then
+      TFPDFDestroyLibrary(FDestroyLibrary)();
+  end;
   FDestroyLibrary := nil;
   if FLibrary <> 0 then
     FreeLibrary(FLibrary);
@@ -129,11 +169,21 @@ begin
 end;
 
 constructor TWindowsPdfiumDocument.Create(const AFileName: string);
-var
-  LibraryPath: string;
-  FileNameUtf8: UTF8String;
 begin
   inherited Create;
+  TMonitor.Enter(PdfLock);
+  try
+    Open(AFileName);
+  finally
+    TMonitor.Exit(PdfLock);
+  end;
+end;
+
+procedure TWindowsPdfiumDocument.Open(const AFileName: string);
+var
+  LibraryPath: string;
+  DocumentSize: Int64;
+begin
   LibraryPath := FindPdfium;
   if LibraryPath = '' then
     raise Exception.Create('PDFium library is not available');
@@ -143,7 +193,7 @@ begin
   try
     FInitLibrary := Pointer(GetProcAddress(FLibrary, 'FPDF_InitLibrary'));
     FDestroyLibrary := Pointer(GetProcAddress(FLibrary, 'FPDF_DestroyLibrary'));
-    FLoadDocument := Pointer(GetProcAddress(FLibrary, 'FPDF_LoadDocument'));
+    FLoadDocument := Pointer(GetProcAddress(FLibrary, 'FPDF_LoadCustomDocument'));
     FCloseDocument := Pointer(GetProcAddress(FLibrary, 'FPDF_CloseDocument'));
     FGetPageCount := Pointer(GetProcAddress(FLibrary, 'FPDF_GetPageCount'));
     FLoadPage := Pointer(GetProcAddress(FLibrary, 'FPDF_LoadPage'));
@@ -165,9 +215,23 @@ begin
       not Assigned(FBitmapRender) or not Assigned(FBitmapGetBuffer) or
       not Assigned(FBitmapGetStride) then
       raise Exception.Create('PDFium library is incomplete');
-    TFPDFInitLibrary(FInitLibrary)();
-    FileNameUtf8 := UTF8String(AFileName);
-    FDocument := TFPDFLoadDocument(FLoadDocument)(PAnsiChar(FileNameUtf8), nil);
+    if PdfUsers = 0 then
+      TFPDFInitLibrary(FInitLibrary)();
+    Inc(PdfUsers);
+    FInitialized := True;
+    // Allow the OS to retire the pathname immediately if a window closes
+    // during decoding. The worker keeps its read handle until delivery.
+    FFile := CreateFileW(PWideChar(AFileName), GENERIC_READ, FILE_SHARE_READ or
+      FILE_SHARE_DELETE, nil, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+    if FFile = INVALID_HANDLE_VALUE then
+      RaiseLastOSError;
+    DocumentSize := FileSeek(FFile, Int64(0), soFromEnd);
+    if (DocumentSize <= 0) or (DocumentSize > High(Cardinal)) then
+      raise EReadError.Create('Unsupported PDF size');
+    FAccess.Size := Cardinal(DocumentSize);
+    FAccess.Context := Pointer(FFile);
+    FAccess.ReadBlock := ReadPdfBlock;
+    FDocument := TFPDFLoadDocument(FLoadDocument)(FAccess, nil);
     if not Assigned(FDocument) then
       raise Exception.Create('Could not open PDF document');
     FPageCount := TFPDFGetPageCount(FGetPageCount)(FDocument);
@@ -179,11 +243,27 @@ end;
 
 destructor TWindowsPdfiumDocument.Destroy;
 begin
-  Clear;
+  TMonitor.Enter(PdfLock);
+  try
+    Clear;
+  finally
+    TMonitor.Exit(PdfLock);
+  end;
   inherited;
 end;
 
 function TWindowsPdfiumDocument.RenderPage(AIndex, AMaxWidth, AMaxHeight: Integer;
+  out AResult: TPdfRenderResult): Boolean;
+begin
+  TMonitor.Enter(PdfLock);
+  try
+    Result := DecodePage(AIndex, AMaxWidth, AMaxHeight, AResult);
+  finally
+    TMonitor.Exit(PdfLock);
+  end;
+end;
+
+function TWindowsPdfiumDocument.DecodePage(AIndex, AMaxWidth, AMaxHeight: Integer;
   out AResult: TPdfRenderResult): Boolean;
 var
   Page: Pointer;
@@ -234,4 +314,8 @@ begin
   end;
 end;
 
+initialization
+  PdfLock := TObject.Create;
+finalization
+  PdfLock.Free;
 end.

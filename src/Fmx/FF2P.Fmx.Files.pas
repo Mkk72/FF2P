@@ -121,6 +121,7 @@ type
     procedure DropMoveItemClick(Sender: TObject);
     procedure DropShortcutItemClick(Sender: TObject);
     procedure AddressStyleApplied(Sender: TObject);
+    procedure GridStyleApplied(Sender: TObject);
     procedure DirectoryUpClick(Sender: TObject);
     procedure DirectoryRootClick(Sender: TObject);
     procedure ScrollRowsResized(Sender: TObject);
@@ -212,6 +213,7 @@ type
     FInlineRenameOriginal: string;
     FInlineRenameSelLength: Integer;
     procedure ApplyChromeVisibility;
+    procedure PaintGridSurface(Sender: TObject; Canvas: TCanvas; const Bounds: TRectF);
     function EnsureAddressHistoryList: TPathHistoryListFrame;
     procedure CloseAddressHistory;
     procedure AddressHistoryPicked(const APath: string);
@@ -899,6 +901,30 @@ begin
     FAddressScroll.Refresh;
   if Assigned(FColumnsScroll) then
     FColumnsScroll.Refresh;
+end;
+
+procedure TFilePanelFrame.GridStyleApplied(Sender: TObject);
+var
+  Background: TControl;
+begin
+  // The styled background also owns the grid header, cells and scrollbars.
+  if DetailGrid.FindStyleResource<TControl>('background', Background) then
+    Background.OnPaint := PaintGridSurface;
+end;
+
+procedure TFilePanelFrame.PaintGridSurface(Sender: TObject; Canvas: TCanvas;
+  const Bounds: TRectF);
+var
+  Saved: TCanvasSaveState;
+begin
+  Saved := Canvas.SaveState;
+  try
+    Canvas.Fill.Kind := TBrushKind.Solid;
+    Canvas.Fill.Color := FAppearance.BackgroundColor;
+    Canvas.FillRect(Bounds, 0, 0, [], 1);
+  finally
+    Canvas.RestoreState(Saved);
+  end;
 end;
 
 procedure TFilePanelFrame.AddressStyleApplied(Sender: TObject);

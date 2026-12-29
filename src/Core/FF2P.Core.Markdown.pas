@@ -512,29 +512,25 @@ begin
   for Index := 1 to Length(Normalized) do
     if Normalized[Index] = #10 then
     begin
-      SetLength(Result, Count + 1);
+      if Count = Length(Result) then
+        SetLength(Result, 64 + Count * 2);
       Result[Count] := Copy(Normalized, Start, Index - Start);
       Inc(Count);
       Start := Index + 1;
     end;
   if Start <= Length(Normalized) then
   begin
-    SetLength(Result, Count + 1);
+    if Count = Length(Result) then
+      SetLength(Result, Count + 1);
     Result[Count] := Copy(Normalized, Start, MaxInt);
+    Inc(Count);
   end;
+  SetLength(Result, Count);
 end;
 
 function JoinLines(const ALines: TStringArray): string;
-var
-  Index: Integer;
 begin
-  Result := '';
-  for Index := 0 to High(ALines) do
-  begin
-    if Index > 0 then
-      Result := Result + #10;
-    Result := Result + ALines[Index];
-  end;
+  Result := string.Join(#10, ALines);
 end;
 
 function LeadingSpaces(const ALine: string): Integer;
@@ -911,15 +907,28 @@ var
   HeaderCells, RowCells: TStringArray;
   Row: TMarkdownTableRow;
   Cell: TMarkdownTableCell;
+  BlockCount, LineCount: Integer;
+  QuotedBlock: TMarkdownBlock;
+
+  procedure AddLine(var ALinesBuffer: TStringArray; const ALine: string);
+  begin
+    if LineCount = Length(ALinesBuffer) then
+      SetLength(ALinesBuffer, 16 + 2 * LineCount);
+    ALinesBuffer[LineCount] := ALine;
+    Inc(LineCount);
+  end;
 
   procedure AddBlock(const ABlock: TMarkdownBlock);
   begin
-    SetLength(Result, Length(Result) + 1);
-    Result[High(Result)] := ABlock;
+    if BlockCount = Length(Result) then
+      SetLength(Result, 16 + 2 * BlockCount);
+    Result[BlockCount] := ABlock;
+    Inc(BlockCount);
   end;
 
 begin
   Result := nil;
+  BlockCount := 0;
   Index := 0;
   while Index < Length(ALines) do
   begin
@@ -932,7 +941,7 @@ begin
     if IsFenceStart(Line, Fence, FenceCount, Info) then
     begin
       Inc(Index);
-      CodeLines := nil;
+      LineCount := 0;
       while Index < Length(ALines) do
       begin
         if IsFenceEnd(ALines[Index], Fence, FenceCount) then
@@ -940,13 +949,14 @@ begin
           Inc(Index);
           Break;
         end;
-        CodeLines := CodeLines + [ALines[Index]];
+        AddLine(CodeLines, ALines[Index]);
         Inc(Index);
       end;
       Block := Default(TMarkdownBlock);
       Block.Kind := mbCode;
       Block.QuoteLevel := AQuoteLevel;
       Block.Info := Info;
+      SetLength(CodeLines, LineCount);
       Block.Text := JoinLines(CodeLines);
       AddBlock(Block);
       Continue;
@@ -985,13 +995,15 @@ begin
     end;
     if IsQuoteLine(Line, Body) then
     begin
-      QuoteLines := nil;
+      LineCount := 0;
       while (Index < Length(ALines)) and IsQuoteLine(ALines[Index], Body) do
       begin
-        QuoteLines := QuoteLines + [Body];
+        AddLine(QuoteLines, Body);
         Inc(Index);
       end;
-      Result := Result + ParseBlocks(QuoteLines, AQuoteLevel + 1);
+      SetLength(QuoteLines, LineCount);
+      for QuotedBlock in ParseBlocks(QuoteLines, AQuoteLevel + 1) do
+        AddBlock(QuotedBlock);
       Continue;
     end;
     if (Index + 1 < Length(ALines)) and (Pos('|', Line) > 0) and
@@ -1080,46 +1092,47 @@ begin
     end;
     if LeadingSpaces(Line) >= 4 then
     begin
-      CodeLines := nil;
+      LineCount := 0;
       while Index < Length(ALines) do
       begin
         if Trim(ALines[Index]) = '' then
         begin
-          CodeLines := CodeLines + [''];
+          AddLine(CodeLines, '');
           Inc(Index);
           Continue;
         end;
         if LeadingSpaces(ALines[Index]) >= 4 then
         begin
-          CodeLines := CodeLines + [SkipSpaces(ALines[Index], 4)];
+          AddLine(CodeLines, SkipSpaces(ALines[Index], 4));
           Inc(Index);
           Continue;
         end;
         Break;
       end;
-      while (Length(CodeLines) > 0) and (CodeLines[High(CodeLines)] = '') do
-        SetLength(CodeLines, Length(CodeLines) - 1);
+      while (LineCount > 0) and (CodeLines[LineCount - 1] = '') do
+        Dec(LineCount);
       Block := Default(TMarkdownBlock);
       Block.Kind := mbCode;
       Block.QuoteLevel := AQuoteLevel;
+      SetLength(CodeLines, LineCount);
       Block.Text := JoinLines(CodeLines);
       AddBlock(Block);
       Continue;
     end;
-    ParaLines := nil;
+    LineCount := 0;
     while (Index < Length(ALines)) and (Trim(ALines[Index]) <> '') and
       ((Index = 0) or not IsBlockStarter(ALines, Index)) do
     begin
-      ParaLines := ParaLines + [ALines[Index]];
+      AddLine(ParaLines, ALines[Index]);
       Inc(Index);
     end;
-    if Length(ParaLines) = 0 then
+    if LineCount = 0 then
     begin
       Inc(Index);
       Continue;
     end;
     Joined := '';
-    for J := 0 to High(ParaLines) do
+    for J := 0 to LineCount - 1 do
     begin
       if J > 0 then
       begin
@@ -1143,6 +1156,7 @@ begin
     Block.Inlines := ParseMarkdownInlines(Joined);
     AddBlock(Block);
   end;
+  SetLength(Result, BlockCount);
 end;
 
 function ParseMarkdown(const AText: string): TMarkdownDocument;

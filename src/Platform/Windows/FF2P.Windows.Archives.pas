@@ -8,12 +8,22 @@ uses
   FF2P.Core.Operations;
 
 type
+  TVerifiedArchiveSource = record
+  private
+    FPath, FExtracted: string;
+    FDirectory: Boolean;
+  public
+    class function Verify(const ASource, ACopy: string): TVerifiedArchiveSource; static;
+    procedure RemoveIfUnchanged;
+  end;
+
   TWindowsArchiveEngine = class(TInterfacedObject, IArchiveEngine)
   private
     FBaseDirectory: string;
     FSettings: TArchiveSettings;
     FProgress: TArchiveProgressHandler;
     FLastPercent: Integer;
+    function PackStaged(const ARequest: TArchivePackRequest): TOperationOutcome;
     function SevenZipPath: string;
     function RarPath: string;
     function RunTool(const AExecutable, AParameters, AWorkingDirectory: string;
@@ -34,6 +44,7 @@ implementation
 uses
   System.Classes,
   System.IOUtils,
+  System.Generics.Collections,
   System.Math,
   Winapi.Windows;
 
@@ -191,20 +202,215 @@ begin
   TFile.WriteAllBytes(APath, TEncoding.UTF8.GetBytes(Text));
 end;
 
+function MatchesExtracted(const ASource: TStream; const ACopy: string): Boolean;
+var
+  Saved: TFileStream;
+  Buffer1, Buffer2: TBytes;
+  Count: Integer;
+begin
+  Result := False;
+  Saved := TFileStream.Create(ACopy, fmOpenRead or fmShareDenyWrite);
+  try
+    if ASource.Size <> Saved.Size then
+      Exit;
+    SetLength(Buffer1, 65536);
+    SetLength(Buffer2, Length(Buffer1));
+    repeat
+      Count := ASource.Read(Buffer1[0], Length(Buffer1));
+      if (Saved.Read(Buffer2[0], Count) <> Count) or
+        not CompareMem(@Buffer1[0], @Buffer2[0], Count) then
+        Exit;
+    until Count = 0;
+    Result := True;
+  finally
+    Saved.Free;
+  end;
+end;
+
+class function TVerifiedArchiveSource.Verify(const ASource, ACopy: string): TVerifiedArchiveSource;
+var
+  Source: TFileStream;
+begin
+  if (FileGetAttr(ASource) and FILE_ATTRIBUTE_REPARSE_POINT) <> 0 then
+    raise EInOutError.Create('Cannot verify link or missing source: ' + ASource);
+  Result.FPath := ASource;
+  Result.FExtracted := ACopy;
+  Result.FDirectory := TDirectory.Exists(ASource);
+  if Result.FDirectory then
+  begin
+    if not TDirectory.Exists(ACopy) then
+      raise EInOutError.Create('Directory missing from archive: ' + ASource);
+    Exit;
+  end;
+  Source := TFileStream.Create(ASource, fmOpenRead or fmShareDenyWrite);
+  try
+    if not MatchesExtracted(Source, ACopy) then
+      raise EInOutError.Create('File missing or changed during packing: ' + ASource);
+  finally
+    Source.Free;
+  end;
+end;
+
+function SetDeletionInfo(AFile: THandle; AClass: Integer; AData: Pointer;
+  ASize: DWORD): BOOL; stdcall; external 'kernel32.dll' name 'SetFileInformationByHandle';
+
+procedure TVerifiedArchiveSource.RemoveIfUnchanged;
+const
+  FileDispositionInfo = 4;
+  DeleteAccess = $00010000;
+var
+  Handle: THandle;
+  Source: THandleStream;
+  MarkDelete: BOOL;
+  Info: TByHandleFileInformation;
+begin
+  if FDirectory then
+  begin
+    if not RemoveDirectoryW(PWideChar(FPath)) then
+      RaiseLastOSError;
+    Exit;
+  end;
+  // Compare and mark the very same file for deletion. Deny concurrent writes and renames.
+  Handle := CreateFileW(PWideChar(FPath), GENERIC_READ or DeleteAccess, FILE_SHARE_READ,
+    nil, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT or FILE_FLAG_SEQUENTIAL_SCAN, 0);
+  if Handle = INVALID_HANDLE_VALUE then
+    RaiseLastOSError;
+  try
+    if not GetFileInformationByHandle(Handle, Info) then
+      RaiseLastOSError;
+    if (Info.dwFileAttributes and FILE_ATTRIBUTE_REPARSE_POINT) <> 0 then
+      raise EInOutError.Create('Source became a link: ' + FPath);
+    Source := THandleStream.Create(Handle);
+    try
+      if not MatchesExtracted(Source, FExtracted) then
+        raise EInOutError.Create('Source changed after verification: ' + FPath);
+      MarkDelete := True;
+      if not SetDeletionInfo(Handle, FileDispositionInfo, @MarkDelete, SizeOf(MarkDelete)) then
+        RaiseLastOSError;
+    finally
+      Source.Free;
+    end;
+  finally
+    CloseHandle(Handle);
+  end;
+end;
+
+procedure VerifySource(const ASource, ACopy: string; const AVerified: TList<TVerifiedArchiveSource>);
+var
+  Entry: string;
+  Verified: TVerifiedArchiveSource;
+begin
+  Verified := TVerifiedArchiveSource.Verify(ASource, ACopy);
+  if Verified.FDirectory then
+    for Entry in TDirectory.GetFileSystemEntries(ASource) do
+      VerifySource(Entry, TPath.Combine(ACopy, ExtractFileName(Entry)), AVerified);
+  AVerified.Add(Verified);
+end;
+
 function TWindowsArchiveEngine.Pack(const ARequest: TArchivePackRequest): TOperationOutcome;
 var
-  ListPath, TempDir, TempTar, Tool, Params, FormatSwitch, ItemPath: string;
-  ExitCode: Cardinal;
+  Pending: TArchivePackRequest;
+  Destination, Work, Staged, FirstVolume, Output, VerifiedDir, Item, Source: string;
+  Outputs: TArray<string>;
+  Verified: TList<TVerifiedArchiveSource>;
   Index: Integer;
-  Success: Boolean;
 begin
   try
     if Length(ARequest.Items) = 0 then
       Exit(TOperationOutcome.Create(osFailed, 'No files selected for archiving'));
     if not TDirectory.Exists(ARequest.BaseDirectory) then
       Exit(TOperationOutcome.Create(osFailed, 'Directory not found: ' + ARequest.BaseDirectory));
-    if TFile.Exists(ARequest.ArchivePath) then
-      TFile.Delete(ARequest.ArchivePath);
+    if ARequest.ArchivePath.Trim = '' then
+      Exit(TOperationOutcome.Create(osFailed, 'Archive path is empty'));
+    Destination := ExpandFileName(ARequest.ArchivePath);
+    Work := TPath.Combine(ExtractFileDir(Destination), 'ff2p-pack-' + TGUID.NewGuid.ToString);
+    for Item in ARequest.Items do
+    begin
+      Source := ExcludeTrailingPathDelimiter(ExpandFileName(TPath.Combine(ARequest.BaseDirectory, Item)));
+      if SameText(Destination, Source) or
+        Destination.StartsWith(IncludeTrailingPathDelimiter(Source), True) then
+        Exit(TOperationOutcome.Create(osFailed, 'Archive destination is inside the selection'));
+      if ARequest.DeleteSources and not Source.StartsWith(
+        IncludeTrailingPathDelimiter(ExpandFileName(ARequest.BaseDirectory)), True) then
+        Exit(TOperationOutcome.Create(osFailed, 'Source outside the packing directory'));
+    end;
+    if not CreateDir(Work) then
+      RaiseLastOSError;
+    Verified := TList<TVerifiedArchiveSource>.Create;
+    try
+      Pending := ARequest;
+      Pending.ArchivePath := TPath.Combine(Work, ExtractFileName(Destination));
+      Pending.DeleteSources := False;
+      Result := PackStaged(Pending);
+      if Result.Status <> osSucceeded then
+        Exit;
+      Outputs := TDirectory.GetFiles(Work);
+      if Length(Outputs) = 0 then
+        Exit(TOperationOutcome.Create(osFailed, 'Archiver produced no output'));
+      TArray.Sort<string>(Outputs);
+      FirstVolume := Outputs[0];
+      if (ARequest.VolumeSize = 0) and ((Length(Outputs) <> 1) or
+        not SameText(FirstVolume, Pending.ArchivePath)) then
+        Exit(TOperationOutcome.Create(osFailed, 'Unexpected archive output name'));
+      Result := Test(FirstVolume, ARequest.Password);
+      if Result.Status <> osSucceeded then
+        Exit;
+      if ARequest.DeleteSources then
+      begin
+        VerifiedDir := TPath.Combine(Work, 'verify');
+        Result := Extract(BuildExtractRequest(FirstVolume, VerifiedDir, aoOverwrite, False,
+          '', ARequest.Password));
+        if Result.Status <> osSucceeded then
+          Exit;
+        for Item in ARequest.Items do
+        begin
+          Source := ExpandFileName(TPath.Combine(ARequest.BaseDirectory, Item));
+          VerifySource(Source, TPath.Combine(VerifiedDir, ExtractRelativePath(
+            IncludeTrailingPathDelimiter(ExpandFileName(ARequest.BaseDirectory)), Source)), Verified);
+        end;
+      end;
+      if ARequest.VolumeSize > 0 then
+      begin
+        // Never mix a new set of volumes with an existing set.
+        for Staged in Outputs do
+          if FileExists(TPath.Combine(ExtractFileDir(Destination), ExtractFileName(Staged))) then
+            Exit(TOperationOutcome.Create(osFailed, 'Volume already exists: ' + ExtractFileName(Staged)));
+        for Staged in Outputs do
+        begin
+          Output := TPath.Combine(ExtractFileDir(Destination), ExtractFileName(Staged));
+          TFile.Move(Staged, Output);
+        end;
+      end
+      else if not MoveFileExW(PWideChar(FirstVolume), PWideChar(Destination),
+        MOVEFILE_REPLACE_EXISTING or MOVEFILE_WRITE_THROUGH) then
+        RaiseLastOSError;
+      // The archive is published. Stop on the first changed, busy or non-empty source.
+      for Index := 0 to Verified.Count - 1 do
+      try
+        Verified[Index].RemoveIfUnchanged;
+      except
+        on E: Exception do
+          Exit(TOperationOutcome.Create(osPartial,
+            'Archive saved. Source retained: ' + Verified[Index].FPath + ' (' + E.Message + ')'));
+      end;
+      Result := TOperationOutcome.Create(osSucceeded);
+    finally
+      Verified.Free;
+      if TDirectory.Exists(Work) then
+        TDirectory.Delete(Work, True);
+    end;
+  except
+    on E: Exception do
+      Result := TOperationOutcome.Create(osFailed, E.Message);
+  end;
+end;
+
+function TWindowsArchiveEngine.PackStaged(const ARequest: TArchivePackRequest): TOperationOutcome;
+var
+  ListPath, TempDir, TempTar, Tool, Params, FormatSwitch: string;
+  ExitCode: Cardinal;
+begin
+  try
     if ARequest.Format = afRar then
     begin
       Tool := RarPath;
@@ -253,7 +459,7 @@ begin
           if not RunTool(Tool, Params, ExtractFileDir(ARequest.TgzSourceTar),
             ExitCode) then
             Exit(TOperationOutcome.Create(osFailed, 'Could not start ' + Tool));
-          if ExitCode > 1 then
+          if ExitCode <> 0 then
             Exit(TOperationOutcome.Create(osFailed,
               '7-Zip finished with code ' + IntToStr(ExitCode)));
         end
@@ -276,7 +482,7 @@ begin
             Params := Params + '"' + TempTar + '" @"' + ListPath + '"';
             if not RunTool(Tool, Params, ARequest.BaseDirectory, ExitCode) then
               Exit(TOperationOutcome.Create(osFailed, 'Could not start ' + Tool));
-            if ExitCode > 1 then
+            if ExitCode <> 0 then
               Exit(TOperationOutcome.Create(osFailed,
                 '7-Zip finished with code ' + IntToStr(ExitCode)));
             Params := 'a -tgzip -y ';
@@ -285,7 +491,7 @@ begin
             Params := Params + '"' + ARequest.ArchivePath + '" "' + TempTar + '"';
             if not RunTool(Tool, Params, TempDir, ExitCode) then
               Exit(TOperationOutcome.Create(osFailed, 'Could not start ' + Tool));
-            if ExitCode > 1 then
+            if ExitCode <> 0 then
               Exit(TOperationOutcome.Create(osFailed,
                 '7-Zip finished with code ' + IntToStr(ExitCode)));
           finally
@@ -336,7 +542,7 @@ begin
           Params := Params + '"' + ARequest.ArchivePath + '" @"' + ListPath + '"';
           if not RunTool(Tool, Params, ARequest.BaseDirectory, ExitCode) then
             Exit(TOperationOutcome.Create(osFailed, 'Could not start ' + Tool));
-          if ExitCode > 1 then
+          if ExitCode <> 0 then
             Exit(TOperationOutcome.Create(osFailed,
               '7-Zip finished with code ' + IntToStr(ExitCode)));
         finally
@@ -345,18 +551,7 @@ begin
         end;
       end;
     end;
-    Success := True;
-    if ARequest.DeleteSources then
-      for Index := 0 to High(ARequest.Items) do
-      begin
-        ItemPath := TPath.Combine(ARequest.BaseDirectory, ARequest.Items[Index]);
-        if TDirectory.Exists(ItemPath) then
-          TDirectory.Delete(ItemPath, True)
-        else if TFile.Exists(ItemPath) then
-          TFile.Delete(ItemPath);
-      end;
-    if Success then
-      Result := TOperationOutcome.Create(osSucceeded);
+    Result := TOperationOutcome.Create(osSucceeded);
   except
     on E: Exception do
       Result := TOperationOutcome.Create(osFailed, E.Message);
@@ -391,7 +586,8 @@ begin
         Params := Params + '-p' + ARequest.Password + ' ';
       case ARequest.Overwrite of
         aoSkip: Params := Params + '-o- ';
-        aoOverwrite, aoRename: Params := Params + '-o+ ';
+        aoOverwrite: Params := Params + '-o+ ';
+        aoRename: Params := Params + '-or ';
       end;
       Params := Params + '"' + ARequest.ArchivePath + '"';
       if (ARequest.Mask <> '') and (ARequest.Mask <> '*.*') then
@@ -399,7 +595,7 @@ begin
       Params := Params + ' "' + IncludeTrailingPathDelimiter(Destination) + '"';
       if not RunTool(Tool, Params, ExtractFileDir(ARequest.ArchivePath), ExitCode) then
         Exit(TOperationOutcome.Create(osFailed, 'Could not start ' + Tool));
-      if ExitCode > 1 then
+      if ExitCode <> 0 then
         Exit(TOperationOutcome.Create(osFailed,
           'RAR finished with code ' + IntToStr(ExitCode)));
     end
@@ -422,7 +618,7 @@ begin
         Params := Params + ' "' + ARequest.Mask + '"';
       if not RunTool(Tool, Params, ExtractFileDir(ARequest.ArchivePath), ExitCode) then
         Exit(TOperationOutcome.Create(osFailed, 'Could not start ' + Tool));
-      if ExitCode > 1 then
+      if ExitCode <> 0 then
         Exit(TOperationOutcome.Create(osFailed,
           '7-Zip finished with code ' + IntToStr(ExitCode)));
     end;
@@ -467,7 +663,7 @@ begin
     end;
     if not RunTool(Tool, Params, ExtractFileDir(AArchivePath), ExitCode) then
       Exit(TOperationOutcome.Create(osFailed, 'Could not start ' + Tool));
-    if ExitCode > 1 then
+    if ExitCode <> 0 then
       Exit(TOperationOutcome.Create(osFailed,
         'Archive test failed with code ' + IntToStr(ExitCode)));
     Result := TOperationOutcome.Create(osSucceeded);

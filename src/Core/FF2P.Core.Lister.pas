@@ -20,6 +20,16 @@ type
     AtEnd: Boolean;
   end;
 
+  TTextScrollStep = record
+    Extend: Boolean;
+    Forward: Boolean;
+    Position: Single;
+    class function Adjacent(AForward: Boolean): TTextScrollStep; static;
+    class function Plan(ATop, AContent, AViewport, ADelta: Single;
+      AHasPrevious, AHasNext: Boolean): TTextScrollStep; static;
+    function AnchoredTop(ASharedHeight, AWindowHeight, AViewport: Single): Single;
+  end;
+
   TFileViewer = class
   private
     FFileName: string;
@@ -28,12 +38,23 @@ type
     FEffectiveEncoding: TViewerEncoding;
     FTotalSize: Int64;
     function ResolveEncoding(AStream: TFileStream; AOffset: Int64): TViewerEncoding;
+    procedure ReadStreamPage(AStream: TFileStream; AOffset: Int64; out APage: TViewerPage;
+      AEncoding: TViewerEncoding);
     function DecodeText(const ABytes: TBytes; AEncoding: TViewerEncoding): string;
     function FormatHex(const ABytes: TBytes; AOffset: Int64): string;
   public
     constructor Create(const AFileName: string);
     function ReadPage(AOffset: Int64; out APage: TViewerPage): Boolean;
+    function MatchWithContext(const AText: string; AFirst, ALast: Int64;
+      const AMatch: TFunc<string, Integer, Integer, Boolean>): Boolean;
+    function LastPageStart(AFirst, ALast: Int64): Int64;
+    function ReadScrollWindow(AFirst, ALast: Int64; AForward: Boolean;
+      out AWindow, AShared: TViewerPage): Boolean;
     function ReadAllText(out AText: string): Boolean;
+    function PreferPagedText: Boolean;
+    function FindPage(AFrom: Int64; AForward: Boolean; const AMatch: TFunc<string, Boolean>;
+      out APage: TViewerPage; AOverlap: Integer = 0;
+      const AWindowMatch: TFunc<TViewerPage, Boolean> = nil): Boolean;
     function PageSize: Integer;
     property FileName: string read FFileName;
     property Mode: TViewerMode read FMode write FMode;
@@ -51,10 +72,14 @@ function IsInternalViewerSupported(const AFileName: string): Boolean;
 implementation
 
 uses
+  System.IOUtils,
+  System.Math,
   FF2P.Core.Signatures;
 
 const
   TextPageSize = 64 * 1024;
+  LargeTextThreshold = 256 * 1024;
+  LargeTextPageSize = 16 * 1024;
   HexPageSize = 16 * 256;
   TextViewerExtensions =
     '|.txt|.log|.ini|.cfg|.conf|.json|.jsonc|.xml|.csv|.tsv|.md|.markdown|' +
@@ -177,6 +202,41 @@ begin
   Result := vfkUnsupported;
 end;
 
+class function TTextScrollStep.Adjacent(AForward: Boolean): TTextScrollStep;
+begin
+  Result.Extend := True;
+  Result.Forward := AForward;
+  Result.Position := 0;
+end;
+
+class function TTextScrollStep.Plan(ATop, AContent, AViewport, ADelta: Single;
+  AHasPrevious, AHasNext: Boolean): TTextScrollStep;
+var
+  Bottom: Single;
+begin
+  Bottom := Max(Single(0), AContent - AViewport);
+  Result.Forward := ADelta > 0;
+  Result.Position := ATop + ADelta;
+  Result.Extend := (Result.Forward and AHasNext and (Result.Position >= Bottom)) or
+    ((ADelta < 0) and AHasPrevious and (Result.Position <= 0));
+  if Result.Extend and Result.Forward then
+    Result.Position := Result.Position - Bottom;
+  if not Result.Extend then
+    Result.Position := EnsureRange(Result.Position, Single(0), Bottom);
+end;
+
+function TTextScrollStep.AnchoredTop(ASharedHeight, AWindowHeight, AViewport: Single): Single;
+var
+  Anchor: Single;
+begin
+  if Forward then
+    Anchor := ASharedHeight - AViewport
+  else
+    Anchor := AWindowHeight - ASharedHeight;
+  Result := EnsureRange(Max(Single(0), Anchor) + Position,
+    Single(0), Max(Single(0), AWindowHeight - AViewport));
+end;
+
 constructor TFileViewer.Create(const AFileName: string);
 begin
   inherited Create;
@@ -186,12 +246,18 @@ begin
   FEffectiveEncoding := veUtf8;
 end;
 
+function TFileViewer.PreferPagedText: Boolean;
+begin
+  Result := TFile.GetSize(FFileName) > LargeTextThreshold;
+end;
+
 function TFileViewer.PageSize: Integer;
 begin
   if FMode = vmHex then
-    Result := HexPageSize
-  else
-    Result := TextPageSize;
+    Exit(HexPageSize);
+  if FTotalSize > LargeTextThreshold then
+    Exit(LargeTextPageSize);
+  Result := TextPageSize;
 end;
 
 function TFileViewer.ResolveEncoding(AStream: TFileStream;
@@ -309,49 +375,225 @@ end;
 function TFileViewer.ReadPage(AOffset: Int64; out APage: TViewerPage): Boolean;
 var
   Stream: TFileStream;
-  Bytes: TBytes;
-  Count, Read, Remaining: Integer;
-  EffectiveEncoding: TViewerEncoding;
 begin
   APage := Default(TViewerPage);
-  Result := False;
   if not FileExists(FFileName) then
-    Exit;
+    Exit(False);
   Stream := TFileStream.Create(FFileName, fmOpenRead or fmShareDenyNone);
   try
-    if AOffset < 0 then
-      AOffset := 0;
-    if AOffset > Stream.Size then
-      AOffset := Stream.Size;
-    APage.Offset := AOffset;
-    APage.TotalSize := Stream.Size;
     FTotalSize := Stream.Size;
-    APage.AtStart := AOffset <= 0;
-    EffectiveEncoding := ResolveEncoding(Stream, AOffset);
-    Count := PageSize;
-    Remaining := Stream.Size - AOffset;
-    if Remaining < Count then
-      Count := Remaining;
-    if Count < 0 then
-      Count := 0;
-    SetLength(Bytes, Count);
-    Stream.Position := AOffset;
-    Read := 0;
-    if Count > 0 then
-    begin
-      Read := Stream.Read(Bytes[0], Count);
-      SetLength(Bytes, Read);
-    end;
-    APage.NextOffset := AOffset + Read;
-    APage.AtEnd := APage.NextOffset >= Stream.Size;
-    if FMode = vmHex then
-      APage.Content := FormatHex(Bytes, AOffset)
-    else
-      APage.Content := DecodeText(Bytes, EffectiveEncoding);
+    ReadStreamPage(Stream, AOffset, APage, ResolveEncoding(Stream, AOffset));
     Result := True;
   finally
     Stream.Free;
   end;
+end;
+
+function TFileViewer.MatchWithContext(const AText: string; AFirst, ALast: Int64;
+  const AMatch: TFunc<string, Integer, Integer, Boolean>): Boolean;
+var
+  Neighbor: TViewerPage;
+  Prefix, Suffix: string;
+begin
+  // The guards only supply lookaround. Neither is selectable in the displayed text.
+  if (AFirst > 0) and ReadPage(Max(Int64(0), AFirst - PageSize), Neighbor) then
+    Prefix := Copy(Neighbor.Content, Max(1, Length(Neighbor.Content) - 1), 2);
+  if (ALast < FTotalSize) and ReadPage(ALast, Neighbor) then
+    Suffix := Copy(Neighbor.Content, 1, 2);
+  Result := AMatch(Prefix + AText + Suffix, Length(Prefix), Length(AText));
+end;
+
+function TFileViewer.LastPageStart(AFirst, ALast: Int64): Int64;
+begin
+  Result := Max(AFirst, ((ALast - 1) div PageSize) * PageSize);
+end;
+
+function TFileViewer.ReadScrollWindow(AFirst, ALast: Int64; AForward: Boolean;
+  out AWindow, AShared: TViewerPage): Boolean;
+var
+  Next: TViewerPage;
+  SharedOffset, NextOffset: Int64;
+begin
+  Result := False;
+  if AForward then
+  begin
+    SharedOffset := LastPageStart(AFirst, ALast);
+    NextOffset := ALast;
+  end
+  else
+  begin
+    if AFirst <= 0 then
+      Exit;
+    SharedOffset := AFirst;
+    NextOffset := Max(Int64(0), AFirst - PageSize);
+  end;
+  if not ReadPage(SharedOffset, AShared) or not ReadPage(NextOffset, Next) or
+    (Next.NextOffset <= Next.Offset) then
+    Exit;
+  if AForward then
+  begin
+    AWindow := AShared;
+    AWindow.Content := AShared.Content + Next.Content;
+    AWindow.NextOffset := Next.NextOffset;
+    AWindow.AtEnd := Next.AtEnd;
+  end
+  else
+  begin
+    AWindow := Next;
+    AWindow.Content := Next.Content + AShared.Content;
+    AWindow.NextOffset := AShared.NextOffset;
+    AWindow.AtEnd := AShared.AtEnd;
+  end;
+  Result := True;
+end;
+
+function TFileViewer.FindPage(AFrom: Int64; AForward: Boolean;
+  const AMatch: TFunc<string, Boolean>; out APage: TViewerPage; AOverlap: Integer;
+  const AWindowMatch: TFunc<TViewerPage, Boolean>): Boolean;
+var
+  Stream: TFileStream;
+  Last, Offset, Step, Index: Int64;
+  Encoding: TViewerEncoding;
+  Adjacent: TViewerPage;
+  Edge: string;
+
+  function MatchesEdge: Boolean;
+  begin
+    Result := False;
+    if (AOverlap <= 0) or (Abs(Adjacent.Offset - APage.Offset) <> Step) then
+      Exit;
+    if AForward <> (Adjacent.Offset < APage.Offset) then
+      Exit;
+    if AForward then
+      Edge := Adjacent.Content.Substring(Max(0, Length(Adjacent.Content) - AOverlap)) +
+        Copy(APage.Content, 1, AOverlap)
+    else
+      Edge := APage.Content.Substring(Max(0, Length(APage.Content) - AOverlap)) +
+        Copy(Adjacent.Content, 1, AOverlap);
+    if not AMatch(Edge) then
+      Exit;
+    if AForward then
+      APage.Content := Adjacent.Content.Substring(Max(0, Length(Adjacent.Content) - AOverlap)) + APage.Content
+    else
+      APage.Content := APage.Content + Copy(Adjacent.Content, 1, AOverlap);
+    Result := True;
+  end;
+begin
+  Result := False;
+  APage := Default(TViewerPage);
+  Stream := TFileStream.Create(FFileName, fmOpenRead or fmShareDenyNone);
+  try
+    FTotalSize := Stream.Size;
+    Step := PageSize;
+    Encoding := ResolveEncoding(Stream, 0);
+    if FTotalSize = 0 then
+      Exit;
+    Last := (FTotalSize - 1) div Step;
+    Index := AFrom div Step;
+    if AOverlap > 0 then
+      ReadStreamPage(Stream, AFrom, Adjacent, Encoding);
+    for Offset := 1 to Last + 1 do
+    begin
+      if AForward then
+        Inc(Index)
+      else
+        Dec(Index);
+      if Index > Last then
+        Index := 0;
+      if Index < 0 then
+        Index := Last;
+      ReadStreamPage(Stream, Index * Step, APage, Encoding);
+      if Assigned(AWindowMatch) then
+      begin
+        if not APage.AtEnd then
+        begin
+          ReadStreamPage(Stream, APage.NextOffset, Adjacent, Encoding);
+          APage.Content := APage.Content + Adjacent.Content;
+          APage.NextOffset := Adjacent.NextOffset;
+          APage.AtEnd := Adjacent.AtEnd;
+        end;
+        if AWindowMatch(APage) then
+          Exit(True);
+      end
+      else if MatchesEdge or AMatch(APage.Content) then
+        Exit(True);
+      if AOverlap > 0 then
+        Adjacent := APage;
+    end;
+  finally
+    Stream.Free;
+  end;
+end;
+
+procedure TFileViewer.ReadStreamPage(AStream: TFileStream; AOffset: Int64;
+  out APage: TViewerPage; AEncoding: TViewerEncoding);
+var
+  Bytes: TBytes;
+  Count, Read, First, Limit: Integer;
+  Remaining: Int64;
+  WordEncoding: Boolean;
+
+  function Utf16Unit(AIndex: Integer): Word;
+  begin
+    if AEncoding = veUtf16Le then
+      Result := Bytes[AIndex] or (Bytes[AIndex + 1] shl 8)
+    else
+      Result := (Bytes[AIndex] shl 8) or Bytes[AIndex + 1];
+  end;
+
+begin
+  APage := Default(TViewerPage);
+  if AOffset < 0 then
+    AOffset := 0;
+  if AOffset > FTotalSize then
+    AOffset := FTotalSize;
+  APage.Offset := AOffset;
+  APage.TotalSize := FTotalSize;
+  APage.AtStart := AOffset = 0;
+  Remaining := FTotalSize - AOffset;
+  Count := PageSize;
+  if Remaining < Count then
+    Count := Integer(Remaining);
+  // Keep logical offsets fixed. A character belongs to the page where it starts.
+  WordEncoding := (FMode = vmText) and ((AEncoding = veUtf16Le) or (AEncoding = veUtf16Be));
+  Limit := Count;
+  if WordEncoding then
+    Inc(Limit, Integer(Min(Int64(2), Remaining - Count)));
+  if (FMode = vmText) and (AEncoding = veUtf8) then
+    Inc(Limit, Integer(Min(Int64(3), Remaining - Count)));
+  SetLength(Bytes, Limit);
+  AStream.Position := AOffset;
+  Read := 0;
+  if Limit > 0 then
+    Read := AStream.Read(Bytes[0], Limit);
+  Count := Min(Count, Read);
+  APage.NextOffset := AOffset + Count;
+  APage.AtEnd := APage.NextOffset >= FTotalSize;
+  First := 0;
+  Limit := Count;
+  if WordEncoding then
+  begin
+    if (AOffset > 0) and (Count >= 2) and ((Utf16Unit(0) and $FC00) = $DC00) then
+      First := 2;
+    if (Count >= 2) and (Read >= Count + 2) and
+      ((Utf16Unit(Count - 2) and $FC00) = $D800) and ((Utf16Unit(Count) and $FC00) = $DC00) then
+      Inc(Limit, 2);
+  end;
+  if (FMode = vmText) and (AEncoding = veUtf8) then
+  begin
+    if AOffset > 0 then
+      while (First < Count) and (First < 3) and ((Bytes[First] and $C0) = $80) do
+        Inc(First);
+    while (Limit < Read) and ((Bytes[Limit] and $C0) = $80) do
+      Inc(Limit);
+  end;
+  SetLength(Bytes, Limit);
+  if First > 0 then
+    Delete(Bytes, 0, First);
+  if FMode = vmHex then
+    APage.Content := FormatHex(Bytes, AOffset)
+  else
+    APage.Content := DecodeText(Bytes, AEncoding);
 end;
 
 function TFileViewer.ReadAllText(out AText: string): Boolean;

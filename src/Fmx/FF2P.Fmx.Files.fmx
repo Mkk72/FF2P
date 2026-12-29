@@ -363,6 +363,7 @@ object FilePanelFrame: TFilePanelFrame
     end
   end
   object DetailGrid: TStringGrid
+    OnApplyStyleLookup = GridStyleApplied
     Align = Client
     ReadOnly = True
     RowCount = 0

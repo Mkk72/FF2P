@@ -52,13 +52,15 @@ type
   private
     FDocument: TMarkdownDocument;
     FBaseDirectory: string;
-    FWidth, FHeight: Single;
+    FWidth, FHeight, FLayoutZoom: Single;
     FZoom: Single;
     FOps: TArray<TMarkdownPaintOp>;
+    FOpCount: Integer;
     FLinks: TArray<TMarkdownLinkHit>;
     FBitmaps: TArray<TBitmap>;
     FHighlightedCodeBlocks: Integer;
     procedure Clear;
+    function AppendOp: Integer;
     procedure AddRect(const ARect: TRectF; AColor: TAlphaColor; ARadius: Single = 0);
     procedure AddText(const ARect: TRectF; const AText, AFamily: string; ASize: Single;
       ABold, AItalic: Boolean; AColor: TAlphaColor; AAlign: TTextAlign;
@@ -83,7 +85,7 @@ type
     destructor Destroy; override;
     procedure SetDocument(const ADocument: TMarkdownDocument; const ABaseDirectory: string);
     procedure Layout(const AWidth: Single);
-    procedure Paint(const ACanvas: TCanvas; const AWidth: Single);
+    procedure Paint(const ACanvas: TCanvas; const AWidth, ATop, ABottom: Single);
     function LinkAt(const AX, AY: Single): string;
     property Height: Single read FHeight;
     property Width: Single read FWidth;
@@ -243,6 +245,8 @@ procedure TMarkdownRenderer.Clear;
 var
   Bitmap: TBitmap;
 begin
+  FOpCount := 0;
+  FLayoutZoom := 0;
   SetLength(FOps, 0);
   SetLength(FLinks, 0);
   for Bitmap in FBitmaps do
@@ -261,6 +265,14 @@ begin
   Clear;
 end;
 
+function TMarkdownRenderer.AppendOp: Integer;
+begin
+  if FOpCount = Length(FOps) then
+    SetLength(FOps, Max(64, FOpCount * 2));
+  Result := FOpCount;
+  Inc(FOpCount);
+end;
+
 procedure TMarkdownRenderer.AddRect(const ARect: TRectF; AColor: TAlphaColor;
   ARadius: Single);
 var
@@ -268,9 +280,7 @@ var
 begin
   if (ARect.Right <= ARect.Left) or (ARect.Bottom <= ARect.Top) then
     Exit;
-  SetLength(FOps, Length(FOps) + 1);
-  Index := High(FOps);
-  FOps[Index] := Default(TMarkdownPaintOp);
+  Index := AppendOp;
   FOps[Index].Kind := mpkRect;
   FOps[Index].Rect := ARect;
   FOps[Index].FillColor := AColor;
@@ -294,9 +304,7 @@ var
 begin
   if (AText = '') or (ARect.Right <= ARect.Left) then
     Exit;
-  SetLength(FOps, Length(FOps) + 1);
-  Index := High(FOps);
-  FOps[Index] := Default(TMarkdownPaintOp);
+  Index := AppendOp;
   FOps[Index].Kind := mpkText;
   FOps[Index].Rect := ARect;
   FOps[Index].Text := AText;
@@ -344,6 +352,8 @@ var
   Block: TMarkdownBlock;
   Index: Integer;
 begin
+  if (Abs(FWidth - Max(AWidth, Single(80))) <= 0.5) and (FLayoutZoom = FZoom) then
+    Exit;
   Clear;
   FWidth := Max(AWidth, Single(80));
   Y := 18;
@@ -355,10 +365,12 @@ begin
     Block := FDocument.Blocks[Index];
     RenderBlock(Block, 24, Avail, Y);
   end;
+  SetLength(FOps, FOpCount);
   FHeight := Max(Y + 14, Single(1));
+  FLayoutZoom := FZoom;
 end;
 
-procedure TMarkdownRenderer.Paint(const ACanvas: TCanvas; const AWidth: Single);
+procedure TMarkdownRenderer.Paint(const ACanvas: TCanvas; const AWidth, ATop, ABottom: Single);
 var
   Op: TMarkdownPaintOp;
   Saved: TCanvasSaveState;
@@ -370,6 +382,8 @@ begin
   ACanvas.FillRect(RectF(0, 0, Max(AWidth, FWidth), FHeight), 0, 0, [], 1);
   for Op in FOps do
   begin
+    if (Op.Rect.Bottom < ATop) or (Op.Rect.Top > ABottom) then
+      Continue;
     case Op.Kind of
       mpkRect:
         begin
@@ -741,9 +755,7 @@ begin
       DrawH := Bitmap.Height * Scale;
       SetLength(FBitmaps, Length(FBitmaps) + 1);
       FBitmaps[High(FBitmaps)] := Bitmap;
-      SetLength(FOps, Length(FOps) + 1);
-      Index := High(FOps);
-      FOps[Index] := Default(TMarkdownPaintOp);
+      Index := AppendOp;
       FOps[Index].Kind := mpkBitmap;
       FOps[Index].Rect := RectF(ALeft, AY, ALeft + DrawW, AY + DrawH);
       FOps[Index].Bitmap := Bitmap;
@@ -768,14 +780,23 @@ var
   Size: Single;
   Bold, Italic, IsCode: Boolean;
   Color: TAlphaColor;
+  AtomCount: Integer;
+
+  procedure AppendAtom(const AAtom: TMarkdownAtom);
+  begin
+    if AtomCount = Length(AAtoms) then
+      SetLength(AAtoms, Max(16, AtomCount * 2));
+    AAtoms[AtomCount] := AAtom;
+    Inc(AtomCount);
+  end;
 
   procedure AddSpace;
   var
     Atom: TMarkdownAtom;
     W, H: Single;
   begin
-    if (Length(AAtoms) = 0) or AAtoms[High(AAtoms)].IsSpace or
-      AAtoms[High(AAtoms)].IsBreak then
+    if (AtomCount = 0) or AAtoms[AtomCount - 1].IsSpace or
+      AAtoms[AtomCount - 1].IsBreak then
       Exit;
     Atom := Default(TMarkdownAtom);
     Atom.IsSpace := True;
@@ -788,8 +809,7 @@ var
     Atom.Height := H;
     if Atom.Height <= 0 then
       Atom.Height := Size * 1.4;
-    SetLength(AAtoms, Length(AAtoms) + 1);
-    AAtoms[High(AAtoms)] := Atom;
+    AppendAtom(Atom);
   end;
 
   procedure AddWord;
@@ -813,8 +833,7 @@ var
       Atom.Width := Length(Word) * Size * 0.55;
     if Atom.Height <= 0 then
       Atom.Height := Size * 1.4;
-    SetLength(AAtoms, Length(AAtoms) + 1);
-    AAtoms[High(AAtoms)] := Atom;
+    AppendAtom(Atom);
     Word := '';
   end;
 
@@ -825,12 +844,12 @@ var
     AddWord;
     Atom := Default(TMarkdownAtom);
     Atom.IsBreak := True;
-    SetLength(AAtoms, Length(AAtoms) + 1);
-    AAtoms[High(AAtoms)] := Atom;
+    AppendAtom(Atom);
   end;
 
 begin
   AAtoms := nil;
+  AtomCount := 0;
   for Run in AInlines do
   begin
     Family := AStyle.Family;
@@ -872,6 +891,7 @@ begin
         Word := Word + RunText[Index];
     AddWord;
   end;
+  SetLength(AAtoms, AtomCount);
 end;
 
 function TMarkdownRenderer.MeasureInlinesWidth(const AInlines: TMarkdownInlines;

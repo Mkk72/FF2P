@@ -3,7 +3,7 @@ object WinScpConnectionForm: TWinScpConnectionForm
   Top = 0
   Caption = 'FTP/SFTP connection'
   ClientWidth = 560
-  ClientHeight = 300
+  ClientHeight = 368
   Position = ScreenCenter
   FormFactor.Width = 320
   FormFactor.Height = 480
@@ -69,9 +69,26 @@ object WinScpConnectionForm: TWinScpConnectionForm
     Size.Height = 28.000000000000000000
     Size.PlatformDefault = False
   end
-  object StatusLabel: TLabel
+  object HostKeyEdit: TEdit
     Position.X = 12.000000000000000000
     Position.Y = 188.000000000000000000
+    Size.Width = 536.000000000000000000
+    Size.Height = 28.000000000000000000
+    Size.PlatformDefault = False
+    TextPrompt = 'SFTP host key fingerprint (SHA-256)'
+  end
+  object SkipKeyCheck: TCheckBox
+    Position.X = 12.000000000000000000
+    Position.Y = 220.000000000000000000
+    Size.Width = 536.000000000000000000
+    Size.Height = 24.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Connect without checking the server key'
+    OnChange = ProtocolChanged
+  end
+  object StatusLabel: TLabel
+    Position.X = 12.000000000000000000
+    Position.Y = 250.000000000000000000
     Size.Width = 536.000000000000000000
     Size.Height = 52.000000000000000000
     Size.PlatformDefault = False
@@ -79,7 +96,7 @@ object WinScpConnectionForm: TWinScpConnectionForm
   end
   object TestButton: TButton
     Position.X = 12.000000000000000000
-    Position.Y = 256.000000000000000000
+    Position.Y = 324.000000000000000000
     Size.Width = 100.000000000000000000
     Size.Height = 32.000000000000000000
     Size.PlatformDefault = False
@@ -88,7 +105,7 @@ object WinScpConnectionForm: TWinScpConnectionForm
   end
   object PuTTYButton: TButton
     Position.X = 120.000000000000000000
-    Position.Y = 256.000000000000000000
+    Position.Y = 324.000000000000000000
     Size.Width = 100.000000000000000000
     Size.Height = 32.000000000000000000
     Size.PlatformDefault = False
@@ -97,7 +114,7 @@ object WinScpConnectionForm: TWinScpConnectionForm
   end
   object SaveButton: TButton
     Position.X = 438.000000000000000000
-    Position.Y = 256.000000000000000000
+    Position.Y = 324.000000000000000000
     Size.Width = 110.000000000000000000
     Size.Height = 32.000000000000000000
     Size.PlatformDefault = False
@@ -107,7 +124,7 @@ object WinScpConnectionForm: TWinScpConnectionForm
   end
   object CancelButton: TButton
     Position.X = 330.000000000000000000
-    Position.Y = 256.000000000000000000
+    Position.Y = 324.000000000000000000
     Size.Width = 100.000000000000000000
     Size.Height = 32.000000000000000000
     Size.PlatformDefault = False

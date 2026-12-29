@@ -3,6 +3,17 @@ unit FF2P.Core.ViewerZoom;
 interface
 
 type
+  TDocumentStrip = record
+    Count, Width, Height: Integer;
+    function Pitch: Integer;
+    function TotalHeight: Single;
+    function PageAt(AY: Single): Integer;
+    function ActivePage(ATop, AViewport: Single): Integer;
+    function RestoreTop(APreviousPitch, ATop: Single): Single;
+    function PageTop(AIndex: Integer): Single;
+    function ScrollTo(ATop, AViewport, ADelta: Single): Single;
+  end;
+
   TViewerZoomLimits = record
     MinFactor, MaxFactor, StepFactor: Single;
   end;
@@ -19,6 +30,13 @@ procedure PdfRenderTarget(AViewportWidth, AViewportHeight, AZoom: Single;
   out AWidth, AHeight: Integer);
 procedure LimitImageRenderSize(var AWidth, AHeight: Integer);
 
+const
+  ViewerPreviewSide = 1600;
+
+function NeedsImagePreview(AWidth, AHeight: Integer): Boolean;
+function PreviewTooSmall(ADisplayWidth, ADisplayHeight: Single;
+  APreviewWidth, APreviewHeight: Integer): Boolean;
+
 implementation
 
 uses
@@ -30,6 +48,58 @@ const
   MaxTextFontSize = 40.0;
   MaxRenderSide = 4096;
   MaxRenderPixels = 12000000;
+
+function TDocumentStrip.Pitch: Integer;
+begin
+  Result := Height + 8;
+end;
+
+function TDocumentStrip.TotalHeight: Single;
+begin
+  Result := Max(Int64(0), Int64(Count) * Pitch - 8);
+end;
+
+function TDocumentStrip.PageAt(AY: Single): Integer;
+begin
+  Result := EnsureRange(Floor(AY / Pitch), 0, Max(0, Count - 1));
+end;
+
+function TDocumentStrip.ActivePage(ATop, AViewport: Single): Integer;
+begin
+  Result := PageAt(ATop + AViewport / 2);
+  if ATop <= 0 then
+    Exit(0);
+  if ATop + AViewport >= TotalHeight - 1 then
+    Result := Max(0, Count - 1);
+end;
+
+function TDocumentStrip.RestoreTop(APreviousPitch, ATop: Single): Single;
+begin
+  if APreviousPitch <= 0 then
+    Exit(0);
+  Result := ATop / APreviousPitch * Pitch;
+end;
+
+function TDocumentStrip.PageTop(AIndex: Integer): Single;
+begin
+  Result := Int64(EnsureRange(AIndex, 0, Max(0, Count - 1))) * Pitch;
+end;
+
+function TDocumentStrip.ScrollTo(ATop, AViewport, ADelta: Single): Single;
+begin
+  Result := EnsureRange(ATop + ADelta, Single(0), Max(Single(0), TotalHeight - AViewport));
+end;
+
+function NeedsImagePreview(AWidth, AHeight: Integer): Boolean;
+begin
+  Result := (AWidth > 0) and (AHeight > 0) and (Int64(AWidth) * AHeight > 4000000);
+end;
+
+function PreviewTooSmall(ADisplayWidth, ADisplayHeight: Single;
+  APreviewWidth, APreviewHeight: Integer): Boolean;
+begin
+  Result := (ADisplayWidth > APreviewWidth + 1) or (ADisplayHeight > APreviewHeight + 1);
+end;
 
 function TextZoomLimits: TViewerZoomLimits;
 begin

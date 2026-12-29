@@ -61,7 +61,8 @@ var
   Security: TSecurityAttributes;
   ReadPipe, WritePipe: THandle;
   Buffer: array[0..8191] of AnsiChar;
-  Read: DWORD;
+  Read, Available: DWORD;
+  Started: UInt64;
   Bytes: TBytes;
 begin
   AOutput := '';
@@ -90,7 +91,24 @@ begin
     try
       CloseHandle(WritePipe);
       WritePipe := 0;
+      Started := GetTickCount64;
       repeat
+        if GetTickCount64 - Started > 30000 then
+        begin
+          TerminateProcess(Process.hProcess, ERROR_TIMEOUT);
+          WaitForSingleObject(Process.hProcess, 2000);
+          Exit;
+        end;
+        if not PeekNamedPipe(ReadPipe, nil, 0, nil, @Available, nil) then
+          Break;
+        if Available = 0 then
+        begin
+          if WaitForSingleObject(Process.hProcess, 15) <> WAIT_OBJECT_0 then
+            Continue;
+          // The tool may have emitted its output between Peek and process exit.
+          if not PeekNamedPipe(ReadPipe, nil, 0, nil, @Available, nil) or (Available = 0) then
+            Break;
+        end;
         if not ReadFile(ReadPipe, Buffer, SizeOf(Buffer), Read, nil) then
           Break;
         if Read = 0 then
@@ -100,7 +118,11 @@ begin
       until False;
       if Length(Bytes) > 0 then
         AOutput := TEncoding.UTF8.GetString(Bytes);
-      WaitForSingleObject(Process.hProcess, INFINITE);
+      if WaitForSingleObject(Process.hProcess, 1000) <> WAIT_OBJECT_0 then
+      begin
+        TerminateProcess(Process.hProcess, ERROR_TIMEOUT);
+        Exit;
+      end;
       GetExitCodeProcess(Process.hProcess, AExitCode);
       Result := True;
     finally
@@ -225,7 +247,7 @@ begin
   end;
   Tool := TPath.Combine(FToolDirectory, 'ddjvu.exe');
   OutputPath := TPath.Combine(TPath.GetTempPath, 'FF2P\Djvu',
-    Format('page-%d-%d.ppm', [GetCurrentProcessId, AIndex]));
+    'page-' + TGUID.NewGuid.ToString + '.ppm');
   try
     TDirectory.CreateDirectory(ExtractFileDir(OutputPath));
     if not RunProcess(Tool,

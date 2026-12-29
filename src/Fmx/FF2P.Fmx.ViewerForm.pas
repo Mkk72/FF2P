@@ -4,6 +4,7 @@ interface
 
 uses
   System.Classes,
+  System.Generics.Collections,
   System.SysUtils,
   System.Math,
   System.Types,
@@ -24,8 +25,7 @@ uses
   FF2P.Core.ViewerZoom,
   FF2P.Core.FileSearch,
   FF2P.Core.SearchText,
-  FF2P.Windows.Pdfium,
-  FF2P.Windows.Djvu,
+  FF2P.Windows.PageRenderer,
   FF2P.Fmx.ViewerSearchForm,
   FF2P.Fmx.MarkdownView,
   FF2P.Presentation.Language;
@@ -46,6 +46,7 @@ type
     StatusLabel: TLabel;
     ContentMemo: TMemo;
     ContentImage: TImage;
+    DocumentPaint: TPaintBox;
     ImageScroll: TScrollBox;
     MarkdownScroll: TVertScrollBox;
     MarkdownPaint: TPaintBox;
@@ -57,12 +58,15 @@ type
     procedure NextClick(Sender: TObject);
     procedure CloseClick(Sender: TObject);
     procedure SearchClick(Sender: TObject);
+    procedure DocumentPaintPaint(Sender: TObject; ACanvas: TCanvas);
     procedure MarkdownPaintPaint(Sender: TObject; ACanvas: TCanvas);
     procedure MarkdownPaintMouseDown(Sender: TObject; Button: TMouseButton;
       Shift: TShiftState; X, Y: Single);
     procedure MarkdownScrollResized(Sender: TObject);
     procedure ImageScrollResized(Sender: TObject);
     procedure ViewerShow(Sender: TObject);
+    procedure ViewportChanged(Sender: TObject; const OldPos, NewPos: TPointF;
+      const ContentSizeChanged: Boolean);
     procedure ViewerMouseWheel(Sender: TObject; Shift: TShiftState;
       WheelDelta: Integer; var Handled: Boolean);
   private
@@ -70,12 +74,15 @@ type
     FLanguage: IUiLanguage;
     FDisplayPath: string;
     FOffset, FNextOffset: Int64;
+    FChangingText: Boolean;
     FErrorText: string;
     FKind: TViewerFileKind;
-    FPdf: TWindowsPdfiumDocument;
-    FPdfPage: Integer;
-    FDjvu: TWindowsDjvuDocument;
-    FDjvuPage: Integer;
+    FPages: IPageRenderer;
+    FStrip: TDocumentStrip;
+    FPageCache: TObjectDictionary<Integer, FMX.Graphics.TBitmap>;
+    FCurrentPage: Integer;
+    FFailedPage: Integer;
+    FPageStatus: string;
     FSearchText: string;
     FSearchOptions: TContentSearchOptions;
     FSearchMatchCase, FSearchReverse: Boolean;
@@ -85,11 +92,12 @@ type
     FViewModeUpdating: Boolean;
     FTextZoom, FImageZoom: Single;
     FImageUpdating: Boolean;
-    FPrevWndProc: NativeInt;
-    FWndProcHooked: Boolean;
+    FOriginalWidth, FOriginalHeight: Integer;
+    FPreviewActive: Boolean;
+    FInputWindow: NativeUInt;
     FMarkdownRenderer: TMarkdownRenderer;
     FMarkdownDoc: TMarkdownDocument;
-    procedure InstallViewerWheelHook;
+    procedure InstallViewerInputHook;
     procedure ApplyLanguage;
     function IsRichDocument: Boolean;
     function IsFormattedDocument: Boolean;
@@ -104,9 +112,17 @@ type
     procedure RefreshDocument;
     procedure EnsureRawTextForSearch;
     procedure OpenMarkdownLink(const AUrl: string);
+    function ScrollNavigation(AKey: Word): Boolean;
+    function ScrollText(ADelta: Single): Boolean;
+    procedure ExtendText(const AStep: TTextScrollStep);
+    procedure DisplayPage(const APage: TViewerPage);
     procedure LoadPage(AOffset: Int64);
-    procedure RenderPdfPage(AIndex: Integer);
-    procedure RenderDjvuPage(AIndex: Integer);
+    procedure PageReady(AIndex: Integer; const APage: TPagePixels);
+    procedure OpenPages(const ASource: IPageSource);
+    procedure LayoutPages;
+    procedure UpdatePageStatus;
+    procedure JumpPage(ADirection: Integer);
+    function ScrollDocument(ADelta: Single): Boolean;
     procedure FillEncodingItems;
     procedure OpenSearchDialog;
     function FindText(AForward, AOpenDialogIfEmpty: Boolean): Boolean;
@@ -117,6 +133,7 @@ type
     function Attach(const ALanguage: IUiLanguage; const AFilePath,
       ADisplayPath: string): Boolean;
     function MarkdownHighlightedBlocks: Integer;
+    function PageAvailable(AIndex: Integer): Boolean;
     procedure SelectViewIndex(AIndex: Integer);
     procedure SearchInitial(const AText: string;
       const AOptions: TContentSearchOptions; AMatchCase: Boolean);
@@ -133,34 +150,45 @@ uses
   System.IOUtils,
   FMX.Platform.Win,
   Winapi.Windows,
+  Winapi.CommCtrl,
   Winapi.Messages,
   Winapi.ShellAPI;
 
-var
-  WheelHookOwner: TViewerForm;
-
 function ViewerWindowProc(AWnd: HWND; AMsg: UINT; AWParam: WPARAM;
-  ALParam: LPARAM): LRESULT; stdcall;
+  ALParam: LPARAM; AId: UINT_PTR; AReference: DWORD_PTR): LRESULT; stdcall;
 var
   Owner: TViewerForm;
   Handled: Boolean;
   WheelDelta: Integer;
 begin
-  Owner := WheelHookOwner;
+  Owner := TViewerForm(AReference);
   if Assigned(Owner) and Owner.Visible and (AMsg = WM_MOUSEWHEEL) and
-    ((AWParam and MK_CONTROL) <> 0) then
+    ((AWParam and MK_SHIFT) = 0) then
   begin
     WheelDelta := SmallInt((AWParam shr 16) and $FFFF);
     Handled := False;
-    Owner.ViewerMouseWheel(Owner, [ssCtrl], WheelDelta, Handled);
+    if (AWParam and MK_CONTROL) <> 0 then
+      Owner.ViewerMouseWheel(Owner, [ssCtrl], WheelDelta, Handled)
+    else
+      Owner.ViewerMouseWheel(Owner, [], WheelDelta, Handled);
     if Handled then
       Exit(0);
   end;
-  if Assigned(Owner) and (Owner.FPrevWndProc <> 0) then
-    Result := CallWindowProc(Pointer(Owner.FPrevWndProc), AWnd, AMsg, AWParam,
-      ALParam)
-  else
-    Result := DefWindowProc(AWnd, AMsg, AWParam, ALParam);
+  if Assigned(Owner) and Owner.Visible and (AMsg = WM_KEYDOWN) and
+    (AWParam in [vkUp, vkDown, vkPrior, vkNext]) and
+    (GetKeyState(VK_CONTROL) >= 0) and (GetKeyState(VK_SHIFT) >= 0) and
+    (GetKeyState(VK_MENU) >= 0) and not Owner.ViewModeCombo.IsFocused and
+    not Owner.EncodingCombo.IsFocused then
+  begin
+    if Owner.ScrollNavigation(AWParam) then
+      Exit(0);
+  end;
+  if AMsg = WM_NCDESTROY then
+  begin
+    RemoveWindowSubclass(AWnd, ViewerWindowProc, AId);
+    Owner.FInputWindow := 0;
+  end;
+  Result := DefSubclassProc(AWnd, AMsg, AWParam, ALParam);
 end;
 
 constructor TViewerForm.Create(AOwner: TComponent);
@@ -170,12 +198,15 @@ begin
   OnKeyDown := ViewerKeyDown;
   OnShow := ViewerShow;
   ContentMemo.OnKeyDown := ViewerKeyDown;
+  ContentMemo.OnViewportPositionChange := ViewportChanged;
+  ImageScroll.OnViewportPositionChange := ViewportChanged;
   MarkdownPaint.OnPaint := MarkdownPaintPaint;
   MarkdownPaint.OnMouseDown := MarkdownPaintMouseDown;
   MarkdownScroll.OnResize := MarkdownScrollResized;
   ImageScroll.OnResize := ImageScrollResized;
   ImageScroll.OnMouseWheel := ViewerMouseWheel;
   ContentImage.OnMouseWheel := ViewerMouseWheel;
+  DocumentPaint.OnMouseWheel := ViewerMouseWheel;
   ContentMemo.OnMouseWheel := ViewerMouseWheel;
   MarkdownScroll.OnMouseWheel := ViewerMouseWheel;
   MarkdownPaint.OnMouseWheel := ViewerMouseWheel;
@@ -183,51 +214,64 @@ begin
   FTextZoom := 1;
   FImageZoom := 1;
   FImageUpdating := False;
-  FPrevWndProc := 0;
-  FWndProcHooked := False;
-  InstallViewerWheelHook;
+  InstallViewerInputHook;
+  FPageCache := TObjectDictionary<Integer, FMX.Graphics.TBitmap>.Create([doOwnsValues]);
   FMarkdownRenderer := TMarkdownRenderer.Create;
 end;
 
 destructor TViewerForm.Destroy;
 begin
-  if FWndProcHooked then
-  begin
-    SetWindowLongPtr(WindowHandleToPlatform(Handle).Wnd, GWLP_WNDPROC,
-      FPrevWndProc);
-    FWndProcHooked := False;
-  end;
-  if WheelHookOwner = Self then
-    WheelHookOwner := nil;
+  if FInputWindow <> 0 then
+    RemoveWindowSubclass(FInputWindow, ViewerWindowProc, UINT_PTR(Self));
+  ImageScroll.OnViewportPositionChange := nil;
+  ContentMemo.OnViewportPositionChange := nil;
+  DocumentPaint.OnPaint := nil;
+  FStrip.Count := 0;
+  FPageCache.Free;
   FMarkdownRenderer.Free;
   FViewer.Free;
-  FPdf.Free;
-  FDjvu.Free;
+  if Assigned(FPages) then
+    FPages.Detach;
   inherited;
 end;
 
-procedure TViewerForm.InstallViewerWheelHook;
+procedure TViewerForm.InstallViewerInputHook;
 var
   Wnd: HWND;
-  Old: NativeInt;
 begin
-  if FWndProcHooked then
+  if FInputWindow <> 0 then
     Exit;
   Wnd := WindowHandleToPlatform(Handle).Wnd;
-  if Wnd = 0 then
-    Exit;
-  Old := SetWindowLongPtr(Wnd, GWLP_WNDPROC, NativeInt(@ViewerWindowProc));
-  if Old <> 0 then
+  if (Wnd <> 0) and SetWindowSubclass(Wnd, ViewerWindowProc, UINT_PTR(Self), DWORD_PTR(Self)) then
+    FInputWindow := Wnd;
+end;
+
+procedure TViewerForm.ViewportChanged(Sender: TObject; const OldPos, NewPos: TPointF;
+  const ContentSizeChanged: Boolean);
+var
+  Step: TTextScrollStep;
+begin
+  if Sender = ImageScroll then
   begin
-    FPrevWndProc := Old;
-    FWndProcHooked := True;
-    WheelHookOwner := Self;
+    if DocumentPaint.Visible and not FImageUpdating then
+    begin
+      UpdatePageStatus;
+      DocumentPaint.Repaint;
+    end;
+    Exit;
   end;
+  if (Sender <> ContentMemo) or FChangingText or ContentSizeChanged or (OldPos.Y = NewPos.Y) or
+    not Assigned(FViewer) or IsFormattedDocument or (FViewer.Mode <> vmText) then
+    Exit;
+  Step := TTextScrollStep.Plan(OldPos.Y, ContentMemo.ContentBounds.Height,
+    ContentMemo.ViewportSize.Height, NewPos.Y - OldPos.Y, FOffset > 0, FNextOffset < FViewer.TotalSize);
+  if Step.Extend then
+    ExtendText(Step);
 end;
 
 procedure TViewerForm.ViewerShow(Sender: TObject);
 begin
-  InstallViewerWheelHook;
+  InstallViewerInputHook;
 end;
 
 procedure TViewerForm.FillEncodingItems;
@@ -377,6 +421,7 @@ end;
 procedure TViewerForm.LayoutRasterImage;
 var
   ViewW, ViewH, DisplayW, DisplayH: Single;
+  Original: FMX.Graphics.TBitmap;
 begin
   if (FKind <> vfkImage) or (ContentImage.Bitmap.Width <= 0) or
     (ContentImage.Bitmap.Height <= 0) then
@@ -387,8 +432,28 @@ begin
     ViewW := 820;
   if ViewH < 64 then
     ViewH := 620;
-  ImageFitSize(ViewW, ViewH, ContentImage.Bitmap.Width,
-    ContentImage.Bitmap.Height, FImageZoom, DisplayW, DisplayH);
+  ImageFitSize(ViewW, ViewH, FOriginalWidth, FOriginalHeight, FImageZoom, DisplayW, DisplayH);
+  if FPreviewActive and PreviewTooSmall(DisplayW, DisplayH,
+    ContentImage.Bitmap.Width, ContentImage.Bitmap.Height) then
+  begin
+    Original := FMX.Graphics.TBitmap.Create;
+    try
+      try
+        Original.LoadFromFile(FFilePath);
+        if Original.IsEmpty then
+          raise EReadError.Create(UiText(FLanguage, 'viewer.cannot_open', 'Cannot open file'));
+        ContentImage.Bitmap.Assign(Original);
+        FPreviewActive := False;
+        StatusLabel.Text := Format(UiText(FLanguage, 'viewer.image.status',
+          'Image %d x %d'), [FOriginalWidth, FOriginalHeight]);
+      except
+        on Error: Exception do
+          StatusLabel.Text := Error.Message;
+      end;
+    finally
+      Original.Free;
+    end;
+  end;
   if (DisplayW <= 0) or (DisplayH <= 0) then
     Exit;
   SetImageDisplaySize(DisplayW, DisplayH);
@@ -398,8 +463,7 @@ procedure TViewerForm.LayoutImage;
 begin
   case FKind of
     vfkImage: LayoutRasterImage;
-    vfkPdf: RenderPdfPage(FPdfPage);
-    vfkDjVu: RenderDjvuPage(FDjvuPage);
+    vfkPdf, vfkDjVu: LayoutPages;
   end;
 end;
 
@@ -421,8 +485,14 @@ procedure TViewerForm.ViewerMouseWheel(Sender: TObject; Shift: TShiftState;
   WheelDelta: Integer; var Handled: Boolean);
 begin
   Handled := False;
-  if not (ssCtrl in Shift) or (WheelDelta = 0) then
+  if WheelDelta = 0 then
     Exit;
+  if not (ssCtrl in Shift) then
+  begin
+    if Shift = [] then
+      Handled := ScrollDocument(-WheelDelta * 0.4) or ScrollText(-WheelDelta * 0.4);
+    Exit;
+  end;
   if FKind in [vfkImage, vfkPdf, vfkDjVu] then
   begin
     FImageZoom := NextZoom(ImageZoomLimits, FImageZoom, WheelDelta);
@@ -533,7 +603,8 @@ end;
 procedure TViewerForm.MarkdownPaintPaint(Sender: TObject; ACanvas: TCanvas);
 begin
   if IsFormattedDocument and Assigned(FMarkdownRenderer) then
-    FMarkdownRenderer.Paint(ACanvas, MarkdownPaint.Width);
+    FMarkdownRenderer.Paint(ACanvas, MarkdownPaint.Width, MarkdownScroll.ViewportPosition.Y,
+      MarkdownScroll.ViewportPosition.Y + MarkdownScroll.Height);
 end;
 
 procedure TViewerForm.MarkdownPaintMouseDown(Sender: TObject; Button: TMouseButton;
@@ -557,21 +628,27 @@ end;
 
 function TViewerForm.Attach(const ALanguage: IUiLanguage; const AFilePath,
   ADisplayPath: string): Boolean;
+var
+  ImageSize: TPointF;
 begin
   Result := False;
   FErrorText := '';
-  InstallViewerWheelHook;
+  FPreviewActive := False;
+  InstallViewerInputHook;
   FLanguage := ALanguage;
   FDisplayPath := ADisplayPath;
   FFilePath := AFilePath;
   FViewer.Free;
   FViewer := nil;
-  FPdf.Free;
-  FPdf := nil;
-  FPdfPage := 0;
-  FDjvu.Free;
-  FDjvu := nil;
-  FDjvuPage := 0;
+  if Assigned(FPages) then
+    FPages.Detach;
+  FPages := nil;
+  FStrip := Default(TDocumentStrip);
+  FPageCache.Clear;
+  DocumentPaint.Visible := False;
+  ImageScroll.ViewportPosition := PointF(0, 0);
+  FFailedPage := -1;
+  FCurrentPage := 0;
   FSearchText := '';
   FSearchOptions := Default(TContentSearchOptions);
   FSearchMatchCase := False;
@@ -616,6 +693,11 @@ begin
       vfkText:
         begin
           FViewer := TFileViewer.Create(AFilePath);
+          if (FDocumentKind in [tdHtml, tdJson, tdXml]) and FViewer.PreferPagedText then
+          begin
+            FViewMode := vpmText;
+            FillViewModeItems;
+          end;
           EncodingCombo.ItemIndex := ViewerEncodingIndex(veAuto);
           ContentMemo.StyledSettings := [];
           ContentMemo.TextSettings.Font.Family := 'Consolas';
@@ -630,7 +712,28 @@ begin
         end;
       vfkImage:
         begin
-          ContentImage.Bitmap.LoadFromFile(AFilePath);
+          try
+            ImageSize := TBitmapCodecManager.GetImageSize(AFilePath);
+          except
+            on Exception do ImageSize := Default(TPointF);
+          end;
+          FOriginalWidth := Round(ImageSize.X);
+          FOriginalHeight := Round(ImageSize.Y);
+          if NeedsImagePreview(FOriginalWidth, FOriginalHeight) then
+          begin
+            try
+              ContentImage.Bitmap.LoadThumbnailFromFile(AFilePath, ViewerPreviewSide, ViewerPreviewSide, False);
+              FPreviewActive := not ContentImage.Bitmap.IsEmpty;
+            except
+              on Exception do FPreviewActive := False;
+            end;
+          end;
+          if not FPreviewActive then
+          begin
+            ContentImage.Bitmap.LoadFromFile(AFilePath);
+            FOriginalWidth := ContentImage.Bitmap.Width;
+            FOriginalHeight := ContentImage.Bitmap.Height;
+          end;
           ContentImage.WrapMode := TImageWrapMode.Fit;
           ImageScroll.Visible := True;
           ContentImage.Visible := True;
@@ -640,27 +743,21 @@ begin
           NextButton.Enabled := False;
           LayoutRasterImage;
           StatusLabel.Text := Format(UiText(FLanguage, 'viewer.image.status',
-            'Image %d x %d'), [ContentImage.Bitmap.Width, ContentImage.Bitmap.Height]);
+            'Image %d x %d'), [FOriginalWidth, FOriginalHeight]);
           Result := True;
         end;
       vfkPdf:
         begin
-          FPdf := TWindowsPdfiumDocument.Create(AFilePath);
-          ImageScroll.Visible := True;
-          ContentImage.Visible := True;
-          ContentMemo.Visible := False;
-          MarkdownScroll.Visible := False;
-          RenderPdfPage(0);
+          FFailedPage := -1;
+          FPageStatus := UiText(FLanguage, 'viewer.pdf.status', 'Page %d of %d');
+          OpenPages(OpenPdfSource(AFilePath));
           Result := FErrorText = '';
         end;
       vfkDjVu:
         begin
-          FDjvu := TWindowsDjvuDocument.Create(AFilePath);
-          ImageScroll.Visible := True;
-          ContentImage.Visible := True;
-          ContentMemo.Visible := False;
-          MarkdownScroll.Visible := False;
-          RenderDjvuPage(0);
+          FFailedPage := -1;
+          FPageStatus := UiText(FLanguage, 'viewer.djvu.status', 'Page %d of %d');
+          OpenPages(OpenDjvuSource(AFilePath));
           Result := FErrorText = '';
         end;
     else
@@ -677,110 +774,157 @@ begin
   FileLabel.Text := ADisplayPath;
 end;
 
-procedure TViewerForm.RenderPdfPage(AIndex: Integer);
+procedure TViewerForm.PageReady(AIndex: Integer; const APage: TPagePixels);
 var
+  Bitmap: FMX.Graphics.TBitmap;
   Data: TBitmapData;
-  Rendered: TPdfRenderResult;
-  MaxWidth, MaxHeight, Row: Integer;
-  ViewW, ViewH: Single;
+  Row: Integer;
 begin
-  FErrorText := '';
-  if not Assigned(FPdf) then
+  if FPageCache.ContainsKey(AIndex) then
     Exit;
-  ViewW := ImageScroll.Width - 20;
-  ViewH := ImageScroll.Height - 20;
-  if ViewW < 64 then
-    ViewW := 820;
-  if ViewH < 64 then
-    ViewH := 620;
-  PdfRenderTarget(ViewW, ViewH, FImageZoom, MaxWidth, MaxHeight);
-  if not FPdf.RenderPage(AIndex, MaxWidth, MaxHeight, Rendered) then
+  if (APage.Error <> '') or (Length(APage.Pixels) = 0) then
   begin
-    FErrorText := UiText(FLanguage, 'viewer.pdf.render_failed',
-      'Could not render PDF page');
+    FFailedPage := AIndex;
+    FErrorText := UiText(FLanguage, APage.Error, 'Could not render document page');
     StatusLabel.Text := FErrorText;
     Exit;
   end;
-  ContentImage.Bitmap.SetSize(Rendered.Width, Rendered.Height);
-  if ContentImage.Bitmap.Map(TMapAccess.Write, Data) then
+  Bitmap := FMX.Graphics.TBitmap.Create;
+  try
+    Bitmap.SetSize(APage.Width, APage.Height);
+    if not Bitmap.Map(TMapAccess.Write, Data) then
+      Exit;
     try
-      for Row := 0 to Rendered.Height - 1 do
-        Move(Rendered.Pixels[Row * Rendered.Width * 4],
-          Data.GetScanline(Row)^, Rendered.Width * 4);
+      for Row := 0 to APage.Height - 1 do
+        Move(APage.Pixels[Row * APage.Width * 4], Data.GetScanline(Row)^, APage.Width * 4);
     finally
-      ContentImage.Bitmap.Unmap(Data);
+      Bitmap.Unmap(Data);
     end;
-  SetImageDisplaySize(Rendered.Width, Rendered.Height);
-  FPdfPage := AIndex;
-  PreviousButton.Enabled := FPdfPage > 0;
-  NextButton.Enabled := FPdfPage + 1 < FPdf.PageCount;
-  StatusLabel.Text := Format(UiText(FLanguage, 'viewer.pdf.status',
-    'Page %d of %d'), [FPdfPage + 1, FPdf.PageCount]);
+    FPageCache.Add(AIndex, Bitmap);
+    Bitmap := nil;
+    DocumentPaint.Repaint;
+  finally
+    Bitmap.Free;
+  end;
 end;
 
-procedure TViewerForm.RenderDjvuPage(AIndex: Integer);
-var
-  Data: TBitmapData;
-  Rendered: TDjVuRenderResult;
-  MaxWidth, MaxHeight, Row, Column: Integer;
-  Source, Destination: PByte;
-  ViewW, ViewH: Single;
+function TViewerForm.PageAvailable(AIndex: Integer): Boolean;
 begin
-  FErrorText := '';
-  if not Assigned(FDjvu) then
+  Result := FPageCache.ContainsKey(AIndex);
+end;
+
+procedure TViewerForm.OpenPages(const ASource: IPageSource);
+begin
+  FStrip.Count := ASource.Count;
+  FPages := CreatePageRenderer(ASource, PageReady);
+  ContentMemo.Visible := False;
+  MarkdownScroll.Visible := False;
+  ContentImage.Visible := False;
+  DocumentPaint.Visible := True;
+  ImageScroll.Visible := True;
+  LayoutPages;
+  FPages.Request(0, 0, FStrip.Width, FStrip.Height);
+  UpdatePageStatus;
+end;
+
+procedure TViewerForm.LayoutPages;
+var
+  OldPitch, W, H: Integer;
+  Pos: TPointF;
+begin
+  if FStrip.Count <= 0 then
     Exit;
-  ViewW := ImageScroll.Width - 20;
-  ViewH := ImageScroll.Height - 20;
-  if ViewW < 64 then
-    ViewW := 820;
-  if ViewH < 64 then
-    ViewH := 620;
-  PdfRenderTarget(ViewW, ViewH, FImageZoom, MaxWidth, MaxHeight);
-  if not FDjvu.RenderPage(AIndex, MaxWidth, MaxHeight, Rendered) then
+  Pos := ImageScroll.ViewportPosition;
+  OldPitch := FStrip.Pitch;
+  PdfRenderTarget(Max(Single(64), ImageScroll.Width - 20),
+    Max(Single(64), ImageScroll.Height - 20), FImageZoom, W, H);
+  if (FStrip.Width = W) and (FStrip.Height = H) then
+    Exit;
+  FPageCache.Clear;
+  FFailedPage := -1;
+  FStrip.Width := W;
+  FStrip.Height := H;
+  DocumentPaint.SetBounds(0, 0, Max(ImageScroll.Width - 20, Single(W)), FStrip.TotalHeight);
+  ImageScroll.ViewportPosition := PointF(Pos.X, FStrip.RestoreTop(OldPitch, Pos.Y));
+  UpdatePageStatus;
+  DocumentPaint.Repaint;
+end;
+
+procedure TViewerForm.DocumentPaintPaint(Sender: TObject; ACanvas: TCanvas);
+var
+  First, Last, Index: Integer;
+  Top, Left: Single;
+  Page: FMX.Graphics.TBitmap;
+begin
+  if (FStrip.Count = 0) or (FStrip.Height = 0) or not Assigned(FPages) then
+    Exit;
+  Top := ImageScroll.ViewportPosition.Y;
+  First := FStrip.PageAt(Top);
+  Last := FStrip.PageAt(Top + ImageScroll.Height - 1);
+  for Index in FPageCache.Keys.ToArray do
+    if (Index < First - 1) or (Index > Last + 1) then
+      FPageCache.Remove(Index);
+  FPages.Request(First, Last, FStrip.Width, FStrip.Height);
+  for Index := First to Last do
   begin
-    FErrorText := UiText(FLanguage, 'viewer.djvu.render_failed',
-      'Could not render DjVu page');
-    StatusLabel.Text := FErrorText;
-    Exit;
+    if not FPageCache.TryGetValue(Index, Page) then
+      Continue;
+    Left := (DocumentPaint.Width - Page.Width) / 2;
+    Top := FStrip.PageTop(Index);
+    ACanvas.DrawBitmap(Page, RectF(0, 0, Page.Width, Page.Height),
+      RectF(Left, Top, Left + Page.Width, Top + Page.Height), 1);
   end;
-  ContentImage.Bitmap.SetSize(Rendered.Width, Rendered.Height);
-  if ContentImage.Bitmap.Map(TMapAccess.Write, Data) then
-    try
-      for Row := 0 to Rendered.Height - 1 do
-      begin
-        Source := PByte(@Rendered.Pixels[Row * Rendered.Width * 3]);
-        Destination := PByte(Data.GetScanline(Row));
-        for Column := 0 to Rendered.Width - 1 do
-        begin
-          Destination[Column * 4] := Source[Column * 3 + 2];
-          Destination[Column * 4 + 1] := Source[Column * 3 + 1];
-          Destination[Column * 4 + 2] := Source[Column * 3];
-          Destination[Column * 4 + 3] := $FF;
-        end;
-      end;
-    finally
-      ContentImage.Bitmap.Unmap(Data);
-    end;
-  SetImageDisplaySize(Rendered.Width, Rendered.Height);
-  FDjvuPage := AIndex;
-  PreviousButton.Enabled := FDjvuPage > 0;
-  NextButton.Enabled := FDjvuPage + 1 < FDjvu.PageCount;
-  StatusLabel.Text := Format(UiText(FLanguage, 'viewer.djvu.status',
-    'Page %d of %d'), [FDjvuPage + 1, FDjvu.PageCount]);
+end;
+
+procedure TViewerForm.UpdatePageStatus;
+begin
+  if FStrip.Count <= 0 then
+    Exit;
+  FCurrentPage := FStrip.ActivePage(ImageScroll.ViewportPosition.Y, ImageScroll.Height - 20);
+  PreviousButton.Enabled := FCurrentPage > 0;
+  NextButton.Enabled := FCurrentPage + 1 < FStrip.Count;
+  if FCurrentPage = FFailedPage then
+    StatusLabel.Text := FErrorText
+  else
+    StatusLabel.Text := Format(FPageStatus, [FCurrentPage + 1, FStrip.Count]);
+end;
+
+procedure TViewerForm.JumpPage(ADirection: Integer);
+begin
+  ImageScroll.ViewportPosition := PointF(ImageScroll.ViewportPosition.X,
+    FStrip.PageTop(FCurrentPage + ADirection));
+  UpdatePageStatus;
+end;
+
+function TViewerForm.ScrollDocument(ADelta: Single): Boolean;
+var
+  Pos: TPointF;
+begin
+  Result := DocumentPaint.Visible and (FStrip.Count > 0);
+  if not Result then
+    Exit;
+  Pos := ImageScroll.ViewportPosition;
+  Pos.Y := FStrip.ScrollTo(Pos.Y, ImageScroll.Height - 20, ADelta);
+  ImageScroll.ViewportPosition := Pos;
+  UpdatePageStatus;
 end;
 
 procedure TViewerForm.HighlightSearchMatch(AIndex, ALength: Integer);
 begin
-  ContentMemo.SelStart := AIndex;
-  ContentMemo.SelLength := ALength;
-  ContentMemo.SetFocus;
+  FChangingText := True;
+  try
+    ContentMemo.SelStart := AIndex;
+    ContentMemo.SelLength := ALength;
+    ContentMemo.SetFocus;
+  finally
+    FChangingText := False;
+  end;
 end;
 
 procedure TViewerForm.OpenSearchDialog;
 var
   Dialog: TViewerSearchForm;
 begin
-  EnsureRawTextForSearch;
   if (FKind <> vfkText) or not Assigned(FViewer) then
   begin
     StatusLabel.Text := UiText(FLanguage, 'viewer.search.text_only',
@@ -811,10 +955,36 @@ end;
 function TViewerForm.FindText(AForward, AOpenDialogIfEmpty: Boolean): Boolean;
 var
   MatchIndex, MatchLength, StartIndex: Integer;
-  CurrentOffset, LastOffset: Int64;
-  PageCount, Step: Integer;
+  Page, Shared: TViewerPage;
+  SearchOffset: Int64;
+  MatchesPage: TFunc<string, Boolean>;
+  MatchesWindow: TFunc<TViewerPage, Boolean>;
+  Overlap: Integer;
+
+  SearchVisible: TFunc<string, Int64, Int64, Boolean>;
 begin
   Result := False;
+  SearchVisible :=
+    function(AText: string; AFirst, ALast: Int64): Boolean
+    begin
+      if not (FSearchOptions.WholeWords or FSearchOptions.UseRegex) then
+        Exit(FindTextMatch(AText, FSearchText, FSearchOptions, FSearchMatchCase,
+          StartIndex, not AForward, MatchIndex, MatchLength));
+      Result := FViewer.MatchWithContext(AText, AFirst, ALast,
+        function(AGuarded: string; APrefix, ALength: Integer): Boolean
+        begin
+          Result := FindTextMatch(AGuarded, FSearchText, FSearchOptions, FSearchMatchCase,
+            StartIndex + APrefix, not AForward, MatchIndex, MatchLength);
+          Dec(MatchIndex, APrefix);
+          Result := Result and (MatchIndex >= 0) and (MatchIndex + MatchLength <= ALength);
+        end);
+    end;
+  if IsFormattedDocument and (FSearchText = '') then
+  begin
+    if AOpenDialogIfEmpty then
+      OpenSearchDialog;
+    Exit;
+  end;
   EnsureRawTextForSearch;
   if (FKind <> vfkText) or not Assigned(FViewer) or (FViewer.Mode <> vmText) then
   begin
@@ -829,69 +999,82 @@ begin
       OpenSearchDialog;
     Exit;
   end;
-  PageCount := (FViewer.TotalSize + FViewer.PageSize - 1) div FViewer.PageSize;
-  if PageCount < 1 then
-    PageCount := 1;
-  if FViewer.TotalSize <= 0 then
-    LastOffset := 0
-  else
-    LastOffset := ((FViewer.TotalSize - 1) div FViewer.PageSize) * FViewer.PageSize;
+  StartIndex := ContentMemo.SelStart;
   if AForward then
-  begin
-    StartIndex := ContentMemo.SelStart + ContentMemo.SelLength;
-    CurrentOffset := FOffset;
-    for Step := 0 to PageCount do
+    Inc(StartIndex, ContentMemo.SelLength)
+  else if ContentMemo.SelLength = 0 then
+    StartIndex := Length(ContentMemo.Text);
+  try
+    Result := SearchVisible(ContentMemo.Text, FOffset, FNextOffset);
+    if Result then
     begin
-      if FindTextMatch(ContentMemo.Text, FSearchText, FSearchOptions,
-        FSearchMatchCase, StartIndex, False, MatchIndex, MatchLength) then
-      begin
-        HighlightSearchMatch(MatchIndex, MatchLength);
-        Result := True;
-        Exit;
-      end;
-      if Step = PageCount then
-        Break;
-      if CurrentOffset >= LastOffset then
-        CurrentOffset := 0
-      else
-        Inc(CurrentOffset, FViewer.PageSize);
-      LoadPage(CurrentOffset);
-      StartIndex := 0;
+      HighlightSearchMatch(MatchIndex, MatchLength);
+      Exit;
     end;
-  end
-  else
-  begin
-    if ContentMemo.SelLength > 0 then
-      StartIndex := ContentMemo.SelStart
-    else
-      StartIndex := Length(ContentMemo.Text);
-    CurrentOffset := FOffset;
-    for Step := 0 to PageCount do
-    begin
-      if FindTextMatch(ContentMemo.Text, FSearchText, FSearchOptions,
-        FSearchMatchCase, StartIndex, True, MatchIndex, MatchLength) then
+    MatchesPage :=
+      function(AContent: string): Boolean
       begin
-        HighlightSearchMatch(MatchIndex, MatchLength);
-        Result := True;
-        Exit;
+        if AForward then
+          StartIndex := 0
+        else
+          StartIndex := Length(AContent);
+        Result := FindTextMatch(AContent, FSearchText, FSearchOptions, FSearchMatchCase,
+          StartIndex, not AForward, MatchIndex, MatchLength);
       end;
-      if Step = PageCount then
-        Break;
-      if CurrentOffset <= 0 then
-        CurrentOffset := LastOffset
-      else
-        Dec(CurrentOffset, FViewer.PageSize);
-      LoadPage(CurrentOffset);
-      StartIndex := Length(ContentMemo.Text);
+    Overlap := 0;
+    SearchOffset := FOffset;
+    if AForward then
+      SearchOffset := FViewer.LastPageStart(FOffset, FNextOffset);
+    MatchesWindow := nil;
+    if FSearchOptions.WholeWords or FSearchOptions.Hex or FSearchOptions.UseRegex then
+      MatchesWindow :=
+        function(Candidate: TViewerPage): Boolean
+        begin
+          if AForward then
+            StartIndex := 0
+          else
+            StartIndex := Length(Candidate.Content);
+          Result := SearchVisible(Candidate.Content, Candidate.Offset, Candidate.NextOffset);
+        end
+    else
+      Overlap := Length(FSearchText) - 1;
+    // Search the join with the last visible page before later, independent matches.
+    if Assigned(MatchesWindow) and AForward and (FNextOffset < FViewer.TotalSize) and
+      FViewer.ReadScrollWindow(FOffset, FNextOffset, True, Page, Shared) then
+    begin
+      StartIndex := Max(0, StartIndex - (Length(ContentMemo.Text) - Length(Shared.Content)));
+      Result := SearchVisible(Page.Content, Page.Offset, Page.NextOffset);
+    end;
+    if not Result then
+      Result := FViewer.FindPage(SearchOffset, AForward, MatchesPage, Page, Overlap, MatchesWindow);
+    if Result then
+    begin
+      if (Page.Offset <> FOffset) or (Page.NextOffset <> FNextOffset) or
+        (Page.Content <> ContentMemo.Text) then
+        DisplayPage(Page);
+      // Use the memo's normalized line endings to compute selection offsets.
+      if not AForward then
+        StartIndex := Length(ContentMemo.Text);
+      Result := SearchVisible(ContentMemo.Text, FOffset, FNextOffset);
+    end;
+  except
+    on Error: Exception do
+    begin
+      StatusLabel.Text := Error.Message;
+      Exit(False);
     end;
   end;
-  StatusLabel.Text := UiText(FLanguage, 'viewer.search.not_found',
-    'Text not found');
+  if Result then
+    HighlightSearchMatch(MatchIndex, MatchLength)
+  else
+    StatusLabel.Text := UiText(FLanguage, 'viewer.search.not_found', 'Text not found');
 end;
 
 procedure TViewerForm.SearchInitial(const AText: string;
   const AOptions: TContentSearchOptions; AMatchCase: Boolean);
 begin
+  if AText = '' then
+    Exit;
   EnsureRawTextForSearch;
   FSearchText := AText;
   FSearchOptions := AOptions;
@@ -913,6 +1096,77 @@ begin
     Result := 0;
 end;
 
+procedure TViewerForm.ExtendText(const AStep: TTextScrollStep);
+var
+  Window, Shared: TViewerPage;
+  SharedHeight: Single;
+begin
+  FChangingText := True;
+  try
+    try
+      if not FViewer.ReadScrollWindow(FOffset, FNextOffset, AStep.Forward, Window, Shared) then
+      begin
+        StatusLabel.Text := UiText(FLanguage, 'viewer.cannot_open', 'Cannot open file');
+        Exit;
+      end;
+      // Measure only the retained text, using the memo's actual font and wrapping.
+      if (Shared.Offset <> FOffset) or (Shared.NextOffset <> FNextOffset) then
+        ContentMemo.Text := Shared.Content;
+      SharedHeight := ContentMemo.ContentBounds.Height;
+      DisplayPage(Window);
+      ContentMemo.ViewportPosition := PointF(0, AStep.AnchoredTop(SharedHeight,
+        ContentMemo.ContentBounds.Height, ContentMemo.ViewportSize.Height));
+    except
+      on Error: Exception do
+        StatusLabel.Text := Error.Message;
+    end;
+  finally
+    FChangingText := False;
+  end;
+end;
+
+function TViewerForm.ScrollText(ADelta: Single): Boolean;
+var
+  Pos: TPointF;
+  Step: TTextScrollStep;
+begin
+  Result := Assigned(FViewer) and (FViewer.Mode = vmText) and not IsFormattedDocument and
+    ((FOffset > 0) or (FNextOffset < FViewer.TotalSize));
+  if not Result then
+    Exit;
+  Pos := ContentMemo.ViewportPosition;
+  Step := TTextScrollStep.Plan(Pos.Y, ContentMemo.ContentBounds.Height,
+    ContentMemo.ViewportSize.Height, ADelta, FOffset > 0, FNextOffset < FViewer.TotalSize);
+  if Step.Extend then
+    ExtendText(Step)
+  else
+    ContentMemo.ViewportPosition := PointF(Pos.X, Step.Position);
+end;
+
+procedure TViewerForm.DisplayPage(const APage: TViewerPage);
+var
+  WasChanging: Boolean;
+begin
+  WasChanging := FChangingText;
+  FChangingText := True;
+  FOffset := APage.Offset;
+  FNextOffset := APage.NextOffset;
+  ContentMemo.BeginUpdate;
+  try
+    ContentMemo.WordWrap := FViewer.Mode = vmText;
+    ContentMemo.Text := APage.Content;
+    ContentMemo.SelStart := 0;
+    ContentMemo.SelLength := 0;
+  finally
+    ContentMemo.EndUpdate;
+    FChangingText := WasChanging;
+  end;
+  PreviousButton.Enabled := not APage.AtStart;
+  NextButton.Enabled := not APage.AtEnd;
+  StatusLabel.Text := Format(UiText(FLanguage, 'viewer.status',
+    'Offset %d of %d'), [FOffset, APage.TotalSize]);
+end;
+
 procedure TViewerForm.LoadPage(AOffset: Int64);
 var
   Page: TViewerPage;
@@ -932,13 +1186,7 @@ begin
       StatusLabel.Text := FErrorText;
       Exit;
     end;
-    FOffset := Page.Offset;
-    FNextOffset := Page.NextOffset;
-    ContentMemo.Text := Page.Content;
-    PreviousButton.Enabled := not Page.AtStart;
-    NextButton.Enabled := not Page.AtEnd;
-    StatusLabel.Text := Format(UiText(FLanguage, 'viewer.status',
-      'Offset %d of %d'), [FOffset, Page.TotalSize]);
+    DisplayPage(Page);
   except
     on Error: Exception do
     begin
@@ -1003,47 +1251,46 @@ begin
   if (FKind <> vfkText) or not Assigned(FViewer) or (EncodingCombo.ItemIndex < 0) then
     Exit;
   FViewer.Encoding := ViewerEncodingFromIndex(EncodingCombo.ItemIndex);
-  LoadPage(0);
+  if IsFormattedDocument then
+    RefreshDocument
+  else
+    LoadPage(0);
 end;
 
 procedure TViewerForm.PreviousClick(Sender: TObject);
 begin
   if IsFormattedDocument then
     Exit;
-  if FKind = vfkDjVu then
+  if DocumentPaint.Visible then
   begin
-    if Assigned(FDjvu) and (FDjvuPage > 0) then
-      RenderDjvuPage(FDjvuPage - 1);
-    Exit;
-  end;
-  if FKind = vfkPdf then
-  begin
-    if Assigned(FPdf) and (FPdfPage > 0) then
-      RenderPdfPage(FPdfPage - 1);
+    JumpPage(-1);
     Exit;
   end;
   if Assigned(FViewer) and (FOffset > 0) then
-    LoadPage(Max(0, FOffset - FViewer.PageSize));
+  begin
+    if FViewer.Mode = vmText then
+      ExtendText(TTextScrollStep.Adjacent(False))
+    else
+      LoadPage(Max(0, FOffset - FViewer.PageSize));
+  end;
 end;
 
 procedure TViewerForm.NextClick(Sender: TObject);
 begin
   if IsFormattedDocument then
     Exit;
-  if FKind = vfkDjVu then
+  if DocumentPaint.Visible then
   begin
-    if Assigned(FDjvu) and (FDjvuPage + 1 < FDjvu.PageCount) then
-      RenderDjvuPage(FDjvuPage + 1);
+    JumpPage(1);
     Exit;
   end;
-  if FKind = vfkPdf then
+  if Assigned(FViewer) and (FNextOffset < FViewer.TotalSize) then
   begin
-    if Assigned(FPdf) and (FPdfPage + 1 < FPdf.PageCount) then
-      RenderPdfPage(FPdfPage + 1);
-    Exit;
+    if FViewer.Mode = vmText then
+      ExtendText(TTextScrollStep.Adjacent(True))
+    else
+      LoadPage(FNextOffset);
   end;
-  if Assigned(FViewer) and (FNextOffset > FOffset) then
-    LoadPage(FNextOffset);
 end;
 
 procedure TViewerForm.CloseClick(Sender: TObject);
@@ -1061,19 +1308,28 @@ begin
   Action := TCloseAction.caFree;
 end;
 
+function TViewerForm.ScrollNavigation(AKey: Word): Boolean;
+var
+  Delta: Single;
+begin
+  Delta := TextFontSizeForZoom(FTextZoom) * 1.4;
+  if AKey in [vkPrior, vkNext] then
+    Delta := ClientHeight * 0.8;
+  if AKey in [vkPrior, vkUp] then
+    Delta := -Delta;
+  if IsFormattedDocument then
+  begin
+    MarkdownScroll.ViewportPosition := PointF(0, MarkdownScroll.ViewportPosition.Y + Delta);
+    Exit(True);
+  end;
+  Result := ScrollDocument(Delta) or ScrollText(Delta);
+end;
+
 procedure TViewerForm.ViewerKeyDown(Sender: TObject; var Key: Word;
   var KeyChar: WideChar; Shift: TShiftState);
-var
-  ScrollY: Single;
 begin
-  if IsFormattedDocument and ((Key = vkPrior) or (Key = vkNext)) then
+  if (Shift = []) and (Key in [vkUp, vkDown, vkPrior, vkNext]) and ScrollNavigation(Key) then
   begin
-    ScrollY := MarkdownScroll.ViewportPosition.Y;
-    if Key = vkPrior then
-      ScrollY := Max(Single(0), ScrollY - MarkdownScroll.Height * 0.85)
-    else
-      ScrollY := ScrollY + MarkdownScroll.Height * 0.85;
-    MarkdownScroll.ViewportPosition := PointF(0, ScrollY);
     Key := 0;
     Exit;
   end;

@@ -20,6 +20,8 @@ type
     Port: Integer;
     UserName: string;
     Password: string;
+    HostKey: string;
+    SkipHostKeyCheck: Boolean;
     RemotePath: string;
   end;
 
@@ -83,6 +85,7 @@ type
     function OpenPath(ARow: Integer): string;
   end;
 
+function ValidSftpTrust(const ARecord: TConnectionRecord): Boolean;
 function ConnectionTypeText(const ARecord: TConnectionRecord): string;
 function ConnectionTitle(const ARecord: TConnectionRecord): string;
 function ConnectionAddressText(const ARecord: TConnectionRecord): string;
@@ -90,6 +93,19 @@ function ConnectionStateText(const ARecord: TConnectionRecord; AConnected: Boole
   const ALanguage: IUiLanguage): string;
 
 implementation
+
+function ValidSftpTrust(const ARecord: TConnectionRecord): Boolean;
+var
+  Fingerprint: string;
+begin
+  if not SameText(ARecord.Protocol.Trim, 'SFTP') or ARecord.SkipHostKeyCheck then
+    Exit(True);
+  Fingerprint := ARecord.HostKey.Trim;
+  Result := (Fingerprint <> '') and not Fingerprint.Contains('*') and
+    not Fingerprint.Contains(';') and not Fingerprint.Contains('"') and
+    not Fingerprint.Contains(#10) and not Fingerprint.Contains(#13) and
+    not SameText(Fingerprint, 'acceptnew');
+end;
 
 function ConnectionTypeText(const ARecord: TConnectionRecord): string;
 begin
@@ -369,6 +385,12 @@ begin
     Exit;
   end;
   ARec.Protocol := Protocol;
+  ARec.HostKey := ARec.HostKey.Trim;
+  if Protocol <> 'SFTP' then
+  begin
+    ARec.HostKey := '';
+    ARec.SkipHostKeyCheck := False;
+  end;
   if ARec.RemoteName = '' then
   begin
     AError := UiText(FLanguage, 'network.host_required', 'Host name is required');
@@ -480,6 +502,12 @@ begin
     Outcome := FDrives.Connect(Rec)
   else
   begin
+    if not ValidSftpTrust(Rec) then
+    begin
+      AMessage := UiText(FLanguage, 'network.sftp_key_required',
+        'Enter the SFTP host key fingerprint or explicitly disable verification.');
+      Exit;
+    end;
     PluginName := '';
     Outcome := FRemote.Connect(Rec, PluginName);
   end;

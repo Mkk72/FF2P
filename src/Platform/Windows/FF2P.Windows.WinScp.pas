@@ -12,6 +12,8 @@ type
   private
     FProtocol, FHostName, FUserName, FPassword: string;
     FPort: Integer;
+    FHostKey: string;
+    FSkipHostKeyCheck: Boolean;
     function Executable: string;
     function SessionUrl: string;
     function OpenCommand: string;
@@ -21,7 +23,8 @@ type
     function RunSimple(const ACommand: string): Integer;
   public
     constructor Create(const AName, AProtocol, AHostName: string;
-      APort: Integer; const AUserName, APassword: string);
+      APort: Integer; const AUserName, APassword, AHostKey: string;
+      ASkipHostKeyCheck: Boolean);
     function Load: Boolean; override;
     function Test(out AMessage: string): Boolean;
     function RootName: string; override;
@@ -51,6 +54,8 @@ uses
 
 function QuoteScript(const AValue: string): string;
 begin
+  if AValue.Contains(#13) or AValue.Contains(#10) or AValue.Contains(#0) then
+    raise EArgumentException.Create('Invalid character in WinSCP parameter');
   Result := '"' + AValue.Replace('"', '""') + '"';
 end;
 
@@ -81,14 +86,16 @@ begin
     Result := ExcludeTrailingPathDelimiter(ADirectory) + '\' + AName;
 end;
 
-function RunCapture(const AExecutable, AParameters: string; out AOutput: string;
+function RunCapture(const AExecutable, AParameters, AScript: string; out AOutput: string;
   out AExitCode: Cardinal): Boolean;
 var
   CommandLine: string;
   Startup: TStartupInfoW;
   Process: TProcessInformation;
   Security: TSecurityAttributes;
-  ReadPipe, WritePipe: THandle;
+  ReadPipe, WritePipe, InputRead, InputWrite: THandle;
+  ScriptBytes: TBytes;
+  Written: DWORD;
   Buffer: array[0..8191] of AnsiChar;
   Read: DWORD;
   Bytes: TBytes;
@@ -101,22 +108,40 @@ begin
   Security := Default(TSecurityAttributes);
   Security.nLength := SizeOf(Security);
   Security.bInheritHandle := True;
+  InputRead := 0;
+  InputWrite := 0;
   if not CreatePipe(ReadPipe, WritePipe, @Security, 0) then
     Exit;
   try
     SetHandleInformation(ReadPipe, HANDLE_FLAG_INHERIT, 0);
+    ScriptBytes := TEncoding.UTF8.GetBytes(AScript);
+    if not CreatePipe(InputRead, InputWrite, @Security, Length(ScriptBytes) + 4096) then
+      Exit;
+    if not SetHandleInformation(InputWrite, HANDLE_FLAG_INHERIT, 0) then
+      Exit;
     Startup := Default(TStartupInfoW);
     Startup.cb := SizeOf(Startup);
     Startup.dwFlags := STARTF_USESTDHANDLES;
     Startup.hStdOutput := WritePipe;
     Startup.hStdError := WritePipe;
-    Startup.hStdInput := GetStdHandle(STD_INPUT_HANDLE);
+    Startup.hStdInput := InputRead;
     if not CreateProcessW(PWideChar(AExecutable), PWideChar(CommandLine),
       nil, nil, True, CREATE_NO_WINDOW, nil, nil, Startup, Process) then
       Exit;
     try
       CloseHandle(WritePipe);
       WritePipe := 0;
+      CloseHandle(InputRead);
+      InputRead := 0;
+      if (Length(ScriptBytes) > 0) and
+        (not WriteFile(InputWrite, ScriptBytes[0], Length(ScriptBytes), Written, nil) or
+         (Written <> DWORD(Length(ScriptBytes)))) then
+      begin
+        TerminateProcess(Process.hProcess, ERROR_WRITE_FAULT);
+        Exit;
+      end;
+      CloseHandle(InputWrite);
+      InputWrite := 0;
       repeat
         if not ReadFile(ReadPipe, Buffer, SizeOf(Buffer), Read, nil) then
           Break;
@@ -135,6 +160,12 @@ begin
       CloseHandle(Process.hProcess);
     end;
   finally
+    if InputWrite <> 0 then
+      CloseHandle(InputWrite);
+    if InputRead <> 0 then
+      CloseHandle(InputRead);
+    if Length(ScriptBytes) > 0 then
+      FillChar(ScriptBytes[0], Length(ScriptBytes), 0);
     if WritePipe <> 0 then
       CloseHandle(WritePipe);
     if ReadPipe <> 0 then
@@ -143,14 +174,17 @@ begin
 end;
 
 constructor TWinScpPlugin.Create(const AName, AProtocol, AHostName: string;
-  APort: Integer; const AUserName, APassword: string);
+  APort: Integer; const AUserName, APassword, AHostKey: string;
+  ASkipHostKeyCheck: Boolean);
 begin
   inherited Create(AName, 'WinSCP');
-  FProtocol := UpperCase(AProtocol);
+  FProtocol := UpperCase(AProtocol.Trim);
   FHostName := AHostName;
   FPort := APort;
   FUserName := AUserName;
   FPassword := APassword;
+  FHostKey := AHostKey.Trim;
+  FSkipHostKeyCheck := ASkipHostKeyCheck;
 end;
 
 function TWinScpPlugin.Executable: string;
@@ -191,7 +225,7 @@ begin
     Scheme := 'ftp';
   Result := Scheme + '://';
   if FUserName <> '' then
-    Result := Result + FUserName + '@';
+    Result := Result + FUserName.Replace('%', '%25').Replace('@', '%40').Replace(':', '%3A') + '@';
   Result := Result + FHostName;
   if FPort > 0 then
     Result := Result + ':' + IntToStr(FPort);
@@ -204,7 +238,12 @@ begin
   if FPassword <> '' then
     Result := Result + ' -password=' + QuoteScript(FPassword);
   if FProtocol = 'SFTP' then
-    Result := Result + ' -hostkey="*"';
+  begin
+    if FSkipHostKeyCheck then
+      Result := Result + ' -hostkey="*"'
+    else
+      Result := Result + ' -hostkey=' + QuoteScript(FHostKey);
+  end;
 end;
 
 function TWinScpPlugin.RemotePath(const ARemotePath: string): string;
@@ -217,30 +256,28 @@ end;
 function TWinScpPlugin.RunScript(const AScript: string; const AWithXml: Boolean;
   out AOutput, AXml: string): Boolean;
 var
-  ScriptPath, XmlPath, Parameters: string;
+  XmlPath, Parameters: string;
   ExitCode: Cardinal;
 begin
   AOutput := '';
   AXml := '';
+  if (FProtocol = 'SFTP') and not FSkipHostKeyCheck and
+    ((FHostKey = '') or FHostKey.Contains('*') or SameText(FHostKey, 'acceptnew')) then
+    Exit(False);
   if Executable = '' then
     Exit(False);
-  ScriptPath := TPath.Combine(TPath.GetTempPath,
-    'ff2p-winscp-' + IntToHex(Random(MaxInt), 8) + '.txt');
   XmlPath := TPath.Combine(TPath.GetTempPath,
-    'ff2p-winscp-' + IntToHex(Random(MaxInt), 8) + '.xml');
-  TFile.WriteAllText(ScriptPath, AScript, TEncoding.UTF8);
+    'ff2p-winscp-' + TGUID.NewGuid.ToString + '.xml');
   try
-    Parameters := '/ini=nul /script=' + QuoteScript(ScriptPath);
+    Parameters := '/ini=nul';
     if AWithXml then
       Parameters := Parameters + ' /xmllog=' + QuoteScript(XmlPath);
-    Result := RunCapture(Executable, Parameters, AOutput, ExitCode);
+    Result := RunCapture(Executable, Parameters, AScript, AOutput, ExitCode);
     if Result and (ExitCode <> 0) then
       Result := False;
     if AWithXml and TFile.Exists(XmlPath) then
       AXml := TFile.ReadAllText(XmlPath, TEncoding.UTF8);
   finally
-    if TFile.Exists(ScriptPath) then
-      TFile.Delete(ScriptPath);
     if TFile.Exists(XmlPath) then
       TFile.Delete(XmlPath);
   end;
@@ -249,8 +286,6 @@ end;
 function TWinScpPlugin.RunSimple(const ACommand: string): Integer;
 var
   Script, Output, Xml: string;
-  ExitCode: Cardinal;
-  ScriptPath, Parameters: string;
 begin
   if Executable = '' then
     Exit(FS_FILE_NOTSUPPORTED);
@@ -293,8 +328,8 @@ begin
     if AMessage = '' then
       AMessage := 'WinSCP connection test failed';
   end;
-  if (FPassword <> '') and (Pos(FPassword, AMessage) > 0) then
-    AMessage := AMessage.Replace(FPassword, '***');
+  if FPassword <> '' then
+    AMessage := AMessage.Replace(FPassword.Replace('"', '""'), '***').Replace(FPassword, '***');
 end;
 
 function TWinScpPlugin.RootName: string;

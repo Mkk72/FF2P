@@ -608,7 +608,14 @@ begin
   Check((Outcome.Status = osPartial) and Outcome.MessageText.Contains('Skipped: 1') and
     (Progress.SkippedCount = 1) and not TDirectory.Exists(TPath.Combine(TargetRoot, 'Folder (3)')),
     'skip policy skips an existing folder without copying');
-  Writeln('Background Directory Copy Tests Found: 6; Passed: 6');
+  Request := Default(TCopyRequest);
+  Request.Sources := [LocalLocation(Folder)];
+  Request.Destination := LocalLocation(Nested);
+  Outcome := Copier.Copy(Request, Default(TOperationContext));
+  Check((Outcome.Status = osFailed) and
+    not TDirectory.Exists(TPath.Combine(Nested, 'Folder')),
+    'copy into a descendant fails before creating the target directory');
+  Writeln('Background Directory Copy Tests Found: 7; Passed: 7');
 end;
 
 procedure CheckBackgroundExcludedCopy(const ATempRoot: string);

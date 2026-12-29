@@ -24,12 +24,24 @@ end;
 
 procedure RunViewerZoomSmoke;
 var
+  Strip: TDocumentStrip;
   TextLimits, ImageLimits: TViewerZoomLimits;
   Zoom: Single;
   DisplayW, DisplayH: Single;
   MaxW, MaxH, Index: Integer;
 begin
   CheckCount := 0;
+  Strip.Count := 3;
+  Strip.Height := 600;
+  Check((Strip.TotalHeight = 1816) and (Strip.PageTop(1) = 608) and
+    (Strip.PageAt(590) = 0) and (Strip.PageAt(650) = 1),
+    'document viewport can span two pages with a gap');
+  Check((Strip.ScrollTo(0, 600, -48) = 0) and (Strip.ScrollTo(1200, 600, 48) = 1216) and
+    (Strip.ScrollTo(620, 600, -48) = 572), 'scroll reverses and clamps at both ends');
+  Check((Strip.ActivePage(0, 600) = 0) and (Strip.ActivePage(380, 600) = 1) and
+    (Strip.ActivePage(1216, 600) = 2), 'status follows the page at the viewport centre');
+  Check(Abs(Strip.RestoreTop(304, 456) - 912) < 0.01,
+    'document zoom preserves the relative page position');
   TextLimits := TextZoomLimits;
   ImageLimits := ImageZoomLimits;
 
@@ -71,6 +83,11 @@ begin
     (TextFontSizeForZoom(10) <= 40.0),
     'text zoom maps to a readable font size within the configured bounds');
 
+  Check(not NeedsImagePreview(2000, 2000) and NeedsImagePreview(4096, 3072),
+    'only images above the pixel limit start with a preview');
+  Check(not PreviewTooSmall(1600, 1200, 1600, 1200) and
+    PreviewTooSmall(1600, 1202, 1600, 1200) and PreviewTooSmall(1602, 1200, 1600, 1200),
+    'either axis can require the original pixels');
   ImageFitSize(800, 600, 400, 300, 1.0, DisplayW, DisplayH);
   Check((Abs(DisplayW - 800) < 0.001) and (Abs(DisplayH - 600) < 0.001),
     'an image fits the viewport at zoom 1 preserving its aspect');

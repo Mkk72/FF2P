@@ -31,6 +31,8 @@ type
     UserNameEdit: TEdit;
     PasswordEdit: TEdit;
     RemotePathEdit: TEdit;
+    HostKeyEdit: TEdit;
+    SkipKeyCheck: TCheckBox;
     StatusLabel: TLabel;
     TestButton: TButton;
     PuTTYButton: TButton;
@@ -88,6 +90,10 @@ begin
   PasswordEdit.TextPrompt := UiText(ALanguage, 'network.password', 'Password');
   RemotePathEdit.TextPrompt := UiText(ALanguage, 'network.remote_directory',
     'Remote directory');
+  HostKeyEdit.TextPrompt := UiText(ALanguage, 'network.sftp_fingerprint', 'SFTP host key fingerprint (SHA-256)');
+  SkipKeyCheck.Text := UiText(ALanguage, 'network.sftp_skip_key', 'Connect without checking the server key');
+  HostKeyEdit.Text := '';
+  SkipKeyCheck.IsChecked := False;
   TestButton.Text := UiText(ALanguage, 'network.test', 'Test');
   TestButton.Hint := UiText(ALanguage, 'network.test_hint', 'Check the connection');
   PuTTYButton.Text := 'PuTTY';
@@ -145,6 +151,8 @@ begin
   UserNameEdit.Text := AExisting.UserName;
   PasswordEdit.Text := AExisting.Password;
   RemotePathEdit.Text := AExisting.RemotePath;
+  HostKeyEdit.Text := AExisting.HostKey;
+  SkipKeyCheck.IsChecked := AExisting.SkipHostKeyCheck;
   StatusLabel.Text := '';
   UpdateProtocolState;
 end;
@@ -162,6 +170,8 @@ end;
 procedure TWinScpConnectionForm.UpdateProtocolState;
 begin
   PuTTYButton.Enabled := ProtocolCombo.ItemIndex = 0;
+  SkipKeyCheck.Enabled := PuTTYButton.Enabled;
+  HostKeyEdit.Enabled := SkipKeyCheck.Enabled and not SkipKeyCheck.IsChecked;
 end;
 
 procedure TWinScpConnectionForm.ProtocolChanged(Sender: TObject);
@@ -170,6 +180,11 @@ var
 begin
   if FLoading then
     Exit;
+  if Sender = SkipKeyCheck then
+  begin
+    UpdateProtocolState;
+    Exit;
+  end;
   Protocol := SelectedProtocol;
   if Protocol = 'SFTP' then
   begin
@@ -220,6 +235,17 @@ begin
   ARecord.UserName := UserNameEdit.Text;
   ARecord.Password := PasswordEdit.Text;
   ARecord.RemotePath := RemotePathEdit.Text.Trim;
+  if Protocol = 'SFTP' then
+  begin
+    ARecord.HostKey := HostKeyEdit.Text.Trim;
+    ARecord.SkipHostKeyCheck := SkipKeyCheck.IsChecked;
+    if not ValidSftpTrust(ARecord) then
+    begin
+      AError := UiText(FLanguage, 'network.sftp_key_required',
+        'Enter the SFTP host key fingerprint or explicitly disable verification.');
+      Exit;
+    end;
+  end;
   Result := True;
 end;
 

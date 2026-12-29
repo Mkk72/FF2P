@@ -60,7 +60,9 @@ implementation
 uses
   System.IOUtils,
   System.SysUtils,
+  Winapi.Windows,
 
+  FF2P.Presentation.TransferConflicts,
   FF2P.Windows.PluginApi,
   FF2P.Windows.Paths;
 
@@ -72,20 +74,23 @@ begin
     Result := ExcludeTrailingPathDelimiter(ADirectory) + '\' + AName;
 end;
 
-function EnsureRemoteDirectory(const APlugin: TWFXPlugin;
-  const ARemoteRoot, ARelativeDirectory: string): Boolean;
+function EnsureRemoteDirectory(const APlugin: TWFXPlugin; const APath: string): Boolean;
 var
-  Part, Current: string;
+  Entries: TArray<TFileEntry>;
+  Entry: TFileEntry;
+  Parent, Name: string;
 begin
-  Result := True;
-  Current := ARemoteRoot;
-  for Part in ARelativeDirectory.Split(['\']) do
-    if Part <> '' then
-    begin
-      Current := RemoteChild(Current, Part);
-      if not APlugin.MkDir(Current) then
-        Result := False;
-    end;
+  if APlugin.MkDir(APath) then
+    Exit(True);
+  // A failed mkdir can also mean an existing directory. Verify it at its parent.
+  Parent := ExtractFileDir(APath);
+  Name := ExtractFileName(APath);
+  Result := False;
+  if APlugin.List(Parent, Entries).Status <> osSucceeded then
+    Exit;
+  for Entry in Entries do
+    if Entry.IsDirectory and (Entry.Name = Name) then
+      Exit(True);
 end;
 
 function CopyRemoteEntry(const ASourcePlugin: TWFXPlugin;
@@ -99,7 +104,8 @@ begin
   Result := ASourcePlugin.List(ASourcePath, Entries).Status = osSucceeded;
   if Result then
   begin
-    ADestinationPlugin.MkDir(ADestinationPath);
+    if not EnsureRemoteDirectory(ADestinationPlugin, ADestinationPath) then
+      Exit(False);
     for Index := 0 to High(Entries) do
     begin
       ChildSource := RemoteChild(ASourcePath, Entries[Index].Name);
@@ -126,21 +132,24 @@ end;
 function PutTree(const APlugin: TWFXPlugin; const ALocalDirectory,
   ARemoteDirectory: string): Boolean;
 var
-  Entry, Relative, Remote: string;
-  Base: string;
+  Entry, Remote: string;
 begin
-  Result := True;
-  Base := ExcludeTrailingPathDelimiter(ALocalDirectory);
-  for Entry in TDirectory.GetFiles(ALocalDirectory, '*',
-    TSearchOption.soAllDirectories) do
+  if not EnsureRemoteDirectory(APlugin, ARemoteDirectory) then
+    Exit(False);
+  for Entry in TDirectory.GetFileSystemEntries(ALocalDirectory) do
   begin
-    Relative := Entry.Substring(Length(Base) + 1);
-    Remote := RemoteChild(ARemoteDirectory, Relative);
-    if ExtractFileDir(Relative) <> '' then
-      EnsureRemoteDirectory(APlugin, ARemoteDirectory, ExtractFileDir(Relative));
-    if APlugin.PutFile(Entry, Remote) <> 0 then
+    if (FileGetAttr(Entry) and FILE_ATTRIBUTE_REPARSE_POINT) <> 0 then
+      Exit(False);
+    Remote := RemoteChild(ARemoteDirectory, ExtractFileName(Entry));
+    if TDirectory.Exists(Entry) then
+    begin
+      if not PutTree(APlugin, Entry, Remote) then
+        Exit(False);
+    end
+    else if APlugin.PutFile(Entry, Remote) <> FS_FILE_OK then
       Exit(False);
   end;
+  Result := True;
 end;
 
 constructor TWFXFileOpener.Create(const AInner: IFileOpen;
@@ -210,6 +219,8 @@ begin
         ARequest.Sources[Index].Path));
       if (ARequest.Name <> '') and (Length(ARequest.Sources) = 1) then
         SourceName := ARequest.Name;
+      if EffectiveItemName(AContext, Index) <> '' then
+        SourceName := EffectiveItemName(AContext, Index);
       Remote := RemoteChild(DestinationRemote, SourceName);
       if IsWFXPath(ARequest.Sources[Index].Path) then
       begin
@@ -220,8 +231,6 @@ begin
         if not Assigned(SourcePlugin) then
           Exit(TOperationOutcome.Create(osFailed,
             'WFX plugin is not loaded: ' + SourceName));
-        SourceName := ExtractFileName(SourcePluginName);
-        Remote := RemoteChild(DestinationRemote, SourceName);
         if not CopyRemoteEntry(SourcePlugin, SourcePluginName,
           DestinationPlugin, Remote) then
           Exit(TOperationOutcome.Create(osFailed, 'WFX copy failed'));
@@ -229,7 +238,6 @@ begin
       end;
       if TDirectory.Exists(ARequest.Sources[Index].Path) then
       begin
-        DestinationPlugin.MkDir(Remote);
         if not PutTree(DestinationPlugin, ARequest.Sources[Index].Path, Remote) then
           Exit(TOperationOutcome.Create(osFailed, 'WFX PutFile failed'));
       end
@@ -258,6 +266,8 @@ begin
         ExtractFileName(DestinationRemote));
       if (ARequest.Name <> '') and (Length(ARequest.Sources) = 1) then
         LocalTarget := TPath.Combine(ARequest.Destination.Path, ARequest.Name);
+      if EffectiveItemName(AContext, Index) <> '' then
+        LocalTarget := TPath.Combine(ARequest.Destination.Path, EffectiveItemName(AContext, Index));
       TDirectory.CreateDirectory(ExtractFileDir(LocalTarget));
       Code := SourcePlugin.GetFile(DestinationRemote, LocalTarget);
       if Code <> FS_FILE_OK then
@@ -289,19 +299,95 @@ function TWFXFileMove.Move(const ASources: TArray<TFileLocation>;
 var
   Index: Integer;
   CopyRequest: TCopyRequest;
+  Context: TOperationContext;
+  Entries: TArray<TFileEntry>;
+  Names: TArray<string>;
+  Accepted: TArray<TFileLocation>;
+  Selected: TFileLocation;
+  PluginName, Directory, Target: string;
+  Plugin: TWFXPlugin;
+  RemoteTarget, HasRemoteSource: Boolean;
+
+  TargetExists: TPathExistsProbe;
 begin
-  if IsWFXPath(ADestination.Path) or
-    ((Length(ASources) > 0) and IsWFXPath(ASources[0].Path)) then
+  Accepted := nil;
+  TargetExists :=
+    function(const AName: string): Boolean
+    var
+      Entry: TFileEntry;
+      Path: string;
+    begin
+      if not RemoteTarget then
+      begin
+        Path := TPath.Combine(ADestination.Path, AName);
+        Exit(FileExists(Path) or DirectoryExists(Path));
+      end;
+      for Entry in Entries do
+        if SameText(Entry.Name, AName) then
+          Exit(True);
+      Result := False;
+    end;
+  RemoteTarget := IsWFXPath(ADestination.Path);
+  HasRemoteSource := False;
+  for Index := 0 to High(ASources) do
+    HasRemoteSource := HasRemoteSource or IsWFXPath(ASources[Index].Path);
+  if not RemoteTarget and not HasRemoteSource then
+    Exit(FInner.Move(ASources, ADestination, AContext));
+  if AContext.IsCancelled then
+    Exit(TOperationOutcome.Create(osCancelled));
+  if RemoteTarget then
   begin
-    CopyRequest := Default(TCopyRequest);
-    CopyRequest.Sources := ASources;
-    CopyRequest.Destination := ADestination;
-    Result := FCopy.Copy(CopyRequest, AContext);
+    if not Assigned(FHost) or not ParseWFXPath(ADestination.Path, PluginName, Directory) then
+      Exit(TOperationOutcome.Create(osFailed, 'Invalid WFX destination'));
+    Plugin := FHost.WFXForName(PluginName);
+    if not Assigned(Plugin) then
+      Exit(TOperationOutcome.Create(osFailed, 'WFX plugin is not loaded: ' + PluginName));
+    Result := Plugin.List(Directory, Entries);
     if Result.Status <> osSucceeded then
       Exit;
-    Exit(FDelete.Delete(ASources, ddPermanent, AContext));
   end;
-  Result := FInner.Move(ASources, ADestination, AContext);
+  Result := PlanMoveNames(ASources, AContext, TargetExists, Names);
+  if Result.Status <> osSucceeded then
+    Exit;
+  CopyRequest := Default(TCopyRequest);
+  CopyRequest.Destination := ADestination;
+  Context := AContext;
+  Context.ItemNames := nil;
+  Context.ItemPolicies := nil;
+  for Index := 0 to High(ASources) do
+  begin
+    if Names[Index] = '' then
+      Continue;
+    Target := IncludeTrailingPathDelimiter(ADestination.Path) + Names[Index];
+    for Selected in ASources do
+      if SameText(Target, ExcludeTrailingPathDelimiter(Selected.Path)) or
+        Target.StartsWith(IncludeTrailingPathDelimiter(Selected.Path), True) then
+        Exit(TOperationOutcome.Create(osFailed, 'Move onto a selected source: ' + Target));
+    // WFX can omit timestamps. Never turn a conditional replace into an overwrite.
+    if (EffectiveConflictPolicy(AContext, Index) = cpReplaceOlder) and TargetExists(Names[Index]) then
+      Exit(TOperationOutcome.Create(osFailed, 'Cannot compare WFX timestamps: ' + Target));
+    Accepted := Accepted + [ASources[Index]];
+  end;
+  if Length(Accepted) = 0 then
+    Exit(TOperationOutcome.Create(osPartial, 'Skipped sources were kept'));
+  for Index := 0 to High(ASources) do
+  begin
+    if AContext.IsCancelled then
+      Exit(TOperationOutcome.Create(osCancelled));
+    if Names[Index] = '' then
+      Continue;
+    CopyRequest.Sources := [ASources[Index]];
+    CopyRequest.Name := Names[Index];
+    Context.ConflictPolicy := EffectiveConflictPolicy(AContext, Index);
+    Result := FCopy.Copy(CopyRequest, Context);
+    if Result.Status <> osSucceeded then
+      Exit;
+  end;
+  if AContext.IsCancelled then
+    Exit(TOperationOutcome.Create(osCancelled));
+  Result := FDelete.Delete(Accepted, ddPermanent, Context);
+  if (Result.Status = osSucceeded) and (Length(Accepted) < Length(ASources)) then
+    Result := TOperationOutcome.Create(osPartial, 'Skipped sources were kept');
 end;
 
 constructor TWFXFileDelete.Create(const AInner: IFileDelete; const AHost: TPluginHost);

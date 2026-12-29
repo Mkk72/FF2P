@@ -43,6 +43,7 @@ uses
   FF2P.Windows.NtfsPermissions in 'src\Platform\Windows\FF2P.Windows.NtfsPermissions.pas',
   FF2P.Windows.Pdfium in 'src\Platform\Windows\FF2P.Windows.Pdfium.pas',
   FF2P.Windows.Djvu in 'src\Platform\Windows\FF2P.Windows.Djvu.pas',
+  FF2P.Windows.PageRenderer in 'src\Platform\Windows\FF2P.Windows.PageRenderer.pas',
   FF2P.Windows.DirectoryWatch in 'src\Platform\Windows\FF2P.Windows.DirectoryWatch.pas',
   FF2P.Windows.FileCopy in 'src\Platform\Windows\FF2P.Windows.FileCopy.pas',
   FF2P.Windows.ShellContextMenu in 'src\Platform\Windows\FF2P.Windows.ShellContextMenu.pas',

@@ -118,6 +118,13 @@ object ViewerForm: TViewerForm
     Size.Height = 588.000000000000000000
     Size.PlatformDefault = False
     Visible = False
+    object DocumentPaint: TPaintBox
+      Size.Width = 100.000000000000000000
+      Size.Height = 100.000000000000000000
+      Size.PlatformDefault = False
+      Visible = False
+      OnPaint = DocumentPaintPaint
+    end
     object ContentImage: TImage
       Position.X = 0.000000000000000000
       Position.Y = 0.000000000000000000

@@ -182,6 +182,8 @@ begin
           Host := Ini.ReadString(Section, 'Host', '').Trim;
           Rec.RemoteName := Host;
           Rec.Protocol := Ini.ReadString(Section, 'Protocol', 'SFTP');
+          Rec.HostKey := Ini.ReadString(Section, 'HostKey', '');
+          Rec.SkipHostKeyCheck := Ini.ReadBool(Section, 'SkipHostKeyCheck', False);
           Rec.Port := Ini.ReadInteger(Section, 'Port', 0);
           Rec.UserName := Ini.ReadString(Section, 'User', '');
           Rec.Password := UnprotectSecret(Ini.ReadString(Section, 'Password', ''));
@@ -260,6 +262,8 @@ begin
         Ini.WriteString(Section, 'Type', 'FTP');
         Ini.WriteString(Section, 'Name', ARecords[Index].Name);
         Ini.WriteString(Section, 'Protocol', ARecords[Index].Protocol);
+        Ini.WriteString(Section, 'HostKey', ARecords[Index].HostKey);
+        Ini.WriteBool(Section, 'SkipHostKeyCheck', ARecords[Index].SkipHostKeyCheck);
         Ini.WriteString(Section, 'Host', ARecords[Index].RemoteName);
         Ini.WriteInteger(Section, 'Port', ARecords[Index].Port);
         Ini.WriteString(Section, 'RemotePath', ARecords[Index].RemotePath);

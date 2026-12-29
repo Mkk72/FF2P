@@ -146,8 +146,11 @@ begin
     PluginName := BaseName + ' (' + IntToStr(Suffix) + ')';
     Inc(Suffix);
   end;
+  if not ValidSftpTrust(ARecord) then
+    Exit(TOperationOutcome.Create(osFailed, 'SFTP host key fingerprint required'));
   Plugin := TWinScpPlugin.Create(PluginName, ARecord.Protocol, ARecord.RemoteName,
-    ARecord.Port, ARecord.UserName, ARecord.Password);
+    ARecord.Port, ARecord.UserName, ARecord.Password, ARecord.HostKey,
+    ARecord.SkipHostKeyCheck);
   FHost.RegisterWFXPlugin(Plugin);
   APluginName := PluginName;
   Result := TOperationOutcome.Create(osSucceeded);
@@ -164,8 +167,14 @@ function TWinScpConnectionTester.Test(const ARecord: TConnectionRecord;
 var
   Plugin: TWinScpPlugin;
 begin
+  if not ValidSftpTrust(ARecord) then
+  begin
+    AMessage := 'SFTP host key fingerprint required';
+    Exit(False);
+  end;
   Plugin := TWinScpPlugin.Create(ARecord.Name, ARecord.Protocol,
-    ARecord.RemoteName, ARecord.Port, ARecord.UserName, ARecord.Password);
+    ARecord.RemoteName, ARecord.Port, ARecord.UserName, ARecord.Password, ARecord.HostKey,
+    ARecord.SkipHostKeyCheck);
   try
     Result := Plugin.Test(AMessage);
   finally
@@ -298,6 +307,9 @@ begin
   if Port <= 0 then
     Port := 22;
   Result := '-ssh -P ' + IntToStr(Port);
+  if SameText(ARecord.Protocol, 'SFTP') and not ARecord.SkipHostKeyCheck and
+    (ARecord.HostKey.Trim <> '') then
+    Result := Result + ' -hostkey ' + QuoteArgument(ARecord.HostKey.Trim);
   if ARecord.UserName.Trim <> '' then
     Result := Result + ' -l ' + QuoteArgument(ARecord.UserName.Trim);
   if ARecord.Password <> '' then
@@ -357,6 +369,11 @@ begin
   if ARecord.RemoteName.Trim = '' then
   begin
     AMessage := 'Host name is required';
+    Exit;
+  end;
+  if not ValidSftpTrust(ARecord) then
+  begin
+    AMessage := 'SFTP host key fingerprint required';
     Exit;
   end;
   Executable := FindPlinkExecutable;

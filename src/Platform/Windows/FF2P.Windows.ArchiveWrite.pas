@@ -15,13 +15,17 @@ type
     FCatalog: IArchiveCatalog;
     function ModifyArchive(const AArchivePath, AInternalDirectory: string;
       const ASources: TArray<TFileLocation>; const ARequestName: string;
-      AAdd: Boolean; const AContext: TOperationContext): TOperationOutcome;
+      AAdd: Boolean; const AContext: TOperationContext;
+      const AStored: TArray<Boolean> = nil): TOperationOutcome;
   public
     constructor Create(const AEngine: IArchiveEngine;
       const ACatalog: IArchiveCatalog);
     function AddFiles(const AArchivePath, AInternalDirectory: string;
       const ASources: TArray<TFileLocation>; const ARequestName: string;
       const AContext: TOperationContext): TOperationOutcome;
+    function StageMove(const AArchivePath, AInternalDirectory: string;
+      const ASources: TArray<TFileLocation>; const AContext: TOperationContext;
+      out AStored: TArray<Boolean>): TOperationOutcome;
     function DeleteItems(const AArchivePath: string;
       const AInternalPaths: TArray<string>;
       const AContext: TOperationContext): TOperationOutcome;
@@ -68,6 +72,7 @@ uses
   System.IOUtils,
   System.SysUtils,
   Winapi.Windows,
+  FF2P.Presentation.TransferConflicts,
   FF2P.Windows.Paths;
 
 function UniqueStagedPath(const APath: string): string;
@@ -89,7 +94,8 @@ end;
 function CopyTreeToStaging(const ASource: string; ATarget: string;
   APolicy: TConflictPolicy; out ASkipped: Boolean): Boolean;
 var
-  Entry, TargetEntry, ChildTarget: string;
+  Entry, ChildTarget: string;
+  ChildSkipped: Boolean;
 begin
   Result := True;
   ASkipped := False;
@@ -100,6 +106,8 @@ begin
       ASkipped := True;
       Exit;
     end;
+    if APolicy = cpKeepBoth then
+      ATarget := UniqueStagedPath(ATarget);
   end
   else if TFile.Exists(ATarget) then
   begin
@@ -119,20 +127,22 @@ begin
     ChildTarget := TPath.Combine(ATarget, ExtractFileName(Entry));
     if TDirectory.Exists(Entry) then
     begin
-      if not CopyTreeToStaging(Entry, ChildTarget, APolicy, ASkipped) then
+      if not CopyTreeToStaging(Entry, ChildTarget, APolicy, ChildSkipped) then
         Exit(False);
+      ASkipped := ASkipped or ChildSkipped;
     end
     else
     begin
       if TFile.Exists(ChildTarget) then
       begin
-        if APolicy = cpSkip then
+        if (APolicy = cpSkip) or ((APolicy = cpReplaceOlder) and
+          (TFile.GetLastWriteTimeUtc(Entry) <= TFile.GetLastWriteTimeUtc(ChildTarget))) then
+        begin
+          ASkipped := True;
           Continue;
+        end;
         if APolicy = cpKeepBoth then
           ChildTarget := UniqueStagedPath(ChildTarget)
-        else if (APolicy = cpReplaceOlder) and
-          (TFile.GetLastWriteTimeUtc(Entry) <= TFile.GetLastWriteTimeUtc(ChildTarget)) then
-          Continue
         else
           TFile.Delete(ChildTarget);
       end;
@@ -194,8 +204,8 @@ begin
   Result := TOperationOutcome.Create(osSucceeded);
   ASkipped := False;
   Format := ArchiveFormatFromExtension(AArchivePath);
-  TempArchive := TPath.Combine(TPath.GetTempPath,
-    'ff2p-archive-edit-' + IntToHex(Random(MaxInt), 8) + '.' + ArchiveFormatExtension(Format));
+  TempArchive := TPath.Combine(ExtractFileDir(ExpandFileName(AArchivePath)),
+    'ff2p-archive-edit-' + TGUID.NewGuid.ToString + '.' + ArchiveFormatExtension(Format));
   Items := nil;
   for Item in TDirectory.GetFileSystemEntries(AStaging) do
     Items := Items + [ExtractFileName(Item)];
@@ -214,6 +224,8 @@ begin
   if (Format = afTgz) and (ATgzTarMemberName <> '') then
     Request.TgzTarMemberName := ATgzTarMemberName;
   Result := AEngine.Pack(Request);
+  if Result.Status = osSucceeded then
+    Result := AEngine.Test(TempArchive, Request.Password);
   if Result.Status <> osSucceeded then
   begin
     if TFile.Exists(TempArchive) then
@@ -221,12 +233,15 @@ begin
     Exit;
   end;
   try
-    if TFile.Exists(AArchivePath) then
-      TFile.Delete(AArchivePath);
-    TFile.Move(TempArchive, AArchivePath);
+    if not MoveFileExW(PWideChar(TempArchive), PWideChar(AArchivePath),
+      MOVEFILE_REPLACE_EXISTING or MOVEFILE_WRITE_THROUGH) then
+      RaiseLastOSError;
   except
     on E: Exception do
+    begin
       Result := TOperationOutcome.Create(osFailed, E.Message);
+      Winapi.Windows.DeleteFileW(PWideChar(TempArchive));
+    end;
   end;
 end;
 
@@ -238,8 +253,8 @@ var
 begin
   Result := TOperationOutcome.Create(osSucceeded);
   ASkipped := False;
-  TempArchive := TPath.Combine(TPath.GetTempPath,
-    'ff2p-archive-edit-' + IntToHex(Random(MaxInt), 8) + '.tgz');
+  TempArchive := TPath.Combine(ExtractFileDir(ExpandFileName(AArchivePath)),
+    'ff2p-archive-edit-' + TGUID.NewGuid.ToString + '.tgz');
   Request := Default(TArchivePackRequest);
   Request.ArchivePath := TempArchive;
   Request.BaseDirectory := ExtractFileDir(ASourceTar);
@@ -250,6 +265,8 @@ begin
   Request.TgzSourceTar := ASourceTar;
   Request.TgzTarMemberName := ExtractFileName(ASourceTar);
   Result := AEngine.Pack(Request);
+  if Result.Status = osSucceeded then
+    Result := AEngine.Test(TempArchive, Request.Password);
   if Result.Status <> osSucceeded then
   begin
     if TFile.Exists(TempArchive) then
@@ -257,9 +274,9 @@ begin
     Exit;
   end;
   try
-    if TFile.Exists(AArchivePath) then
-      TFile.Delete(AArchivePath);
-    TFile.Move(TempArchive, AArchivePath);
+    if not MoveFileExW(PWideChar(TempArchive), PWideChar(AArchivePath),
+      MOVEFILE_REPLACE_EXISTING or MOVEFILE_WRITE_THROUGH) then
+      RaiseLastOSError;
   except
     on E: Exception do
     begin
@@ -359,11 +376,12 @@ end;
 
 function TArchiveWriter.ModifyArchive(const AArchivePath, AInternalDirectory: string;
   const ASources: TArray<TFileLocation>; const ARequestName: string;
-  AAdd: Boolean; const AContext: TOperationContext): TOperationOutcome;
+  AAdd: Boolean; const AContext: TOperationContext;
+  const AStored: TArray<Boolean>): TOperationOutcome;
 var
   Staging, TargetDirectory, TargetPath, SourceName, LocalPath: string;
   Location: TArchiveLocation;
-  Source: TFileLocation;
+  Source, Selected: TFileLocation;
   Index: Integer;
   Policy: TConflictPolicy;
   Format: TArchiveFormat;
@@ -371,7 +389,7 @@ var
   CopyOutcome: TOperationOutcome;
   CurrentArchive, Remaining, InternalPrefix: string;
   Internal, RestInternal, NestedPath, TgzTarName: string;
-  NestedPaths: TArray<string>;
+  NestedPaths, MoveNames: TArray<string>;
 begin
   Result := TOperationOutcome.Create(osSucceeded);
   if not TFile.Exists(AArchivePath) then
@@ -394,7 +412,7 @@ begin
     if FindNestedArchive(Staging, Internal, NestedPath, RestInternal) then
     begin
       Result := ModifyArchive(NestedPath, RestInternal, ASources,
-        ARequestName, AAdd, AContext);
+        ARequestName, AAdd, AContext, AStored);
       if Result.Status <> osSucceeded then
         Exit;
       if (Format = afTgz) and (TgzTarName <> '') and
@@ -411,6 +429,34 @@ begin
       TargetDirectory := TPath.Combine(Staging,
         NormalizeArchiveInternalPath(AInternalDirectory));
     TDirectory.CreateDirectory(TargetDirectory);
+    if AStored <> nil then
+    begin
+      Result := PlanMoveNames(ASources, AContext,
+        function(const AName: string): Boolean
+        var
+          Candidate: string;
+        begin
+          Candidate := TPath.Combine(TargetDirectory, AName);
+          Result := FileExists(Candidate) or DirectoryExists(Candidate);
+        end, MoveNames);
+      if Result.Status <> osSucceeded then
+        Exit;
+      // Cleanup of an archive member also removes its descendants.
+      for Index := 0 to High(MoveNames) do
+      begin
+        if MoveNames[Index] = '' then
+          Continue;
+        TargetPath := BuildArchiveLocationPath(AArchivePath,
+          IncludeTrailingPathDelimiter(NormalizeArchiveInternalPath(AInternalDirectory)) + MoveNames[Index]);
+        for Selected in ASources do
+        begin
+          Internal := ExcludeTrailingPathDelimiter(ExpandFileName(Selected.Path));
+          if SameText(TargetPath, Internal) or
+            TargetPath.StartsWith(IncludeTrailingPathDelimiter(Internal), True) then
+            Exit(TOperationOutcome.Create(osFailed, 'Move into selected source: ' + TargetPath));
+        end;
+      end;
+    end;
     AnyChanged := False;
     for Index := 0 to High(ASources) do
     begin
@@ -443,6 +489,8 @@ begin
         AnyChanged := True;
         Continue;
       end;
+      if (AStored <> nil) and (MoveNames[Index] = '') then
+        Continue;
       LocalPath := Source.Path;
       if ParseArchiveLocation(Source.Path, Location) and Location.IsArchive and
         (Location.InternalPath <> '') then
@@ -455,12 +503,15 @@ begin
       SourceName := ExtractFileName(ExcludeTrailingPathDelimiter(LocalPath));
       if (ARequestName <> '') and (Length(ASources) = 1) then
         SourceName := ARequestName;
+      if AStored <> nil then
+        SourceName := MoveNames[Index];
       TargetPath := TPath.Combine(TargetDirectory, SourceName);
       Policy := EffectiveConflictPolicy(AContext, Index);
       if not CopyOneToStaging(LocalPath, TargetPath, Policy, Skipped) then
         Exit(TOperationOutcome.Create(osFailed, 'Could not copy ' + LocalPath));
-      if not Skipped then
-        AnyChanged := True;
+      if AStored <> nil then
+        AStored[Index] := not Skipped;
+      AnyChanged := AnyChanged or not Skipped;
     end;
     if not AnyChanged then
       Exit(TOperationOutcome.Create(osSucceeded));
@@ -483,6 +534,15 @@ function TArchiveWriter.AddFiles(const AArchivePath, AInternalDirectory: string;
 begin
   Result := ModifyArchive(AArchivePath, AInternalDirectory, ASources,
     ARequestName, True, AContext);
+end;
+
+function TArchiveWriter.StageMove(const AArchivePath, AInternalDirectory: string;
+  const ASources: TArray<TFileLocation>; const AContext: TOperationContext;
+  out AStored: TArray<Boolean>): TOperationOutcome;
+begin
+  SetLength(AStored, Length(ASources));
+  Result := ModifyArchive(AArchivePath, AInternalDirectory, ASources, '', True,
+    AContext, AStored);
 end;
 
 function TArchiveWriter.DeleteItems(const AArchivePath: string;
@@ -545,19 +605,29 @@ var
   LocalSources: TArray<TFileLocation>;
   Pair: TPair<string, TArray<string>>;
   LocalPath, Path: string;
+  Stored: TArray<Boolean>;
+  HasSkipped: Boolean;
   Index: Integer;
 begin
   if ParseArchiveLocation(ADestination.Path, Destination) and
     Destination.IsArchive then
   begin
-    Result := FWriter.AddFiles(Destination.ArchivePath, Destination.InternalPath,
-      ASources, '', AContext);
+    Result := FWriter.StageMove(Destination.ArchivePath, Destination.InternalPath,
+      ASources, AContext, Stored);
     if Result.Status <> osSucceeded then
       Exit;
     Groups := TDictionary<string, TArray<string>>.Create;
     try
+      HasSkipped := False;
       for Index := 0 to High(ASources) do
       begin
+        if not Stored[Index] then
+        begin
+          HasSkipped := True;
+          Continue;
+        end;
+        if AContext.IsCancelled then
+          Exit(TOperationOutcome.Create(osPartial, 'Cancelled after archiving'));
         if ParseArchiveLocation(ASources[Index].Path, SourceLocation) and
           SourceLocation.IsArchive and (SourceLocation.InternalPath <> '') then
         begin
@@ -581,7 +651,10 @@ begin
         if Result.Status <> osSucceeded then
           Exit;
       end;
-      Result := TOperationOutcome.Create(osSucceeded);
+      if HasSkipped then
+        Result := TOperationOutcome.Create(osPartial, 'Skipped sources were kept')
+      else
+        Result := TOperationOutcome.Create(osSucceeded);
     finally
       Groups.Free;
     end;

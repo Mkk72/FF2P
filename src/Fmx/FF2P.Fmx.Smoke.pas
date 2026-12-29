@@ -957,6 +957,34 @@ begin
   Check(not Popup.IsOpen and (Key = 0), 'Escape closes the folder history list');
 end;
 
+procedure CheckGridFace(AFrame: TFilePanelFrame; ABackground: TAlphaColor);
+var
+  Bitmap: FMX.Graphics.TBitmap;
+  Data: TBitmapData;
+  X, Y: Integer;
+begin
+  AFrame.DetailGrid.Repaint;
+  Application.ProcessMessages;
+  Bitmap := AFrame.DetailGrid.MakeScreenshot;
+  try
+    if not Bitmap.Map(TMapAccess.Read, Data) then
+      raise Exception.Create('FAIL: cannot sample panel edges');
+    try
+      X := Bitmap.Width div 2;
+      Y := Bitmap.Height div 2;
+      Check((Data.GetPixel(0, Y) = ABackground) and
+        (Data.GetPixel(Bitmap.Width - 1, Y) = ABackground) and
+        (Data.GetPixel(X, 0) = ABackground) and
+        (Data.GetPixel(X, Bitmap.Height - 1) = ABackground),
+        'file panel outer edges match the panel background');
+    finally
+      Bitmap.Unmap(Data);
+    end;
+  finally
+    Bitmap.Free;
+  end;
+end;
+
 procedure CheckInactivePanelCursor(AForm: TWorkspaceForm; ALeftPanel, ARightPanel: TFilePanelPresenter);
 var
   Split: TSplitHorizontalFrame;
@@ -965,6 +993,7 @@ var
   Data: TBitmapData;
   Pixel: TAlphaColor;
   PixelR, PixelB, StrongBlue, X, Y: Integer;
+  PreviousView, Settings: TFileViewSettings;
 begin
   Split := TSplitHorizontalFrame(FindFrameOfType(AForm.WorkspaceArea, TSplitHorizontalFrame));
   LeftFrame := TFilePanelFrame(FindFrameOfType(Split.FirstSlot, TFilePanelFrame));
@@ -976,6 +1005,30 @@ begin
     not (TGridOption.AlwaysShowSelection in LeftFrame.DetailGrid.Options) and
     not (TGridOption.AlwaysShowSelection in RightFrame.DetailGrid.Options),
     'file grids do not force selection highlight in inactive panels');
+  CheckGridFace(LeftFrame, DefaultFilePanelAppearance.BackgroundColor);
+  CheckGridFace(RightFrame, DefaultFilePanelAppearance.BackgroundColor);
+  LeftFrame.ApplyAppearance(DarkFilePanelAppearance);
+  try
+    ALeftPanel.Activate;
+    CheckGridFace(LeftFrame, DarkFilePanelAppearance.BackgroundColor);
+    CheckGridFace(RightFrame, DefaultFilePanelAppearance.BackgroundColor);
+    Settings := ALeftPanel.ViewSettings;
+    PreviousView := Settings;
+    Settings.Detailed := False;
+    try
+      ALeftPanel.ChangeView(Settings);
+      CheckGridFace(LeftFrame, DarkFilePanelAppearance.BackgroundColor);
+      LeftFrame.ApplyAppearance(DefaultFilePanelAppearance);
+      CheckGridFace(LeftFrame, DefaultFilePanelAppearance.BackgroundColor);
+    finally
+      ALeftPanel.ChangeView(PreviousView);
+    end;
+  finally
+    LeftFrame.ApplyAppearance(DefaultFilePanelAppearance);
+    ARightPanel.Activate;
+    Application.ProcessMessages;
+  end;
+  WriteSmokeLine('File panel edge tests found: 6; Passed: 6');
   if Assigned(LeftFrame) and Assigned(RightFrame) then
   begin
     Bitmap := FMX.Graphics.TBitmap.Create(8, 8);
@@ -2906,7 +2959,7 @@ begin
     Check((Dialog.FindComponent('SavedCombo') = nil) and
       (Dialog.FindComponent('RememberCheck') = nil) and
       (Dialog.FindComponent('ConnectButton') = nil) and
-      (Dialog.ClientWidth = 560) and (Dialog.ClientHeight = 300) and
+      (Dialog.ClientWidth = 560) and (Dialog.ClientHeight = 368) and
       (Dialog.NameLabel.Text = 'Connection name:') and
       (Dialog.NameEdit.Position.Y = 32) and (Dialog.NameEdit.Width = 536) and
       (Dialog.HostEdit.Position.X = 140) and (Dialog.PortEdit.Position.X = 438) and
@@ -2934,6 +2987,17 @@ begin
     Dialog.UserNameEdit.Text := 'anna';
     Dialog.PasswordEdit.Text := 'pw';
     Dialog.RemotePathEdit.Text := '/pub';
+    Dialog.TestClick(nil);
+    Check((TestCalls = 0) and not Dialog.SkipKeyCheck.IsChecked and
+      (Dialog.StatusLabel.Text <> ''), 'SFTP requires a fingerprint by default');
+    Dialog.SkipKeyCheck.IsChecked := True;
+    Dialog.ProtocolChanged(Dialog.SkipKeyCheck);
+    Dialog.TestClick(nil);
+    Check((TestCalls = 1) and TestRecord.SkipHostKeyCheck and not Dialog.HostKeyEdit.Enabled,
+      'the explicit SFTP exception applies to this profile');
+    Dialog.SkipKeyCheck.IsChecked := False;
+    Dialog.HostKeyEdit.Text := 'ssh-ed25519 255 SHA256:test';
+    TestCalls := 0;
     Dialog.TestClick(nil);
     Check((TestCalls = 1) and (TestRecord.Name = 'Home') and
       (TestRecord.RemoteName = 'files.local') and (TestRecord.Protocol = 'SFTP') and
@@ -3023,7 +3087,7 @@ begin
   finally
     Dialog.Free;
   end;
-  WriteSmokeLine('FTP Connection Dialog Tests Found: 9; Passed: 9');
+  WriteSmokeLine('FTP Connection Dialog Tests Found: 11; Passed: 11');
 end;
 
 procedure CheckNetworkConnectionsDialog;
@@ -3057,6 +3121,7 @@ begin
   Rec := Default(TConnectionRecord);
   Rec.Kind := nckFtp;
   Rec.Name := 'Office SFTP';
+  Rec.HostKey := 'ssh-ed25519 255 SHA256:test';
   Rec.RemoteName := 'files.local';
   Rec.Protocol := 'SFTP';
   Rec.Port := 22;
@@ -6148,35 +6213,140 @@ var
   SearchDialog: TViewerSearchForm;
   Handled: Boolean;
   HeightBefore, WidthBefore: Single;
+  Watch: TStopwatch;
+  LargePath: string;
+  ZoomStep: Integer;
+  Pdf, XRef: string;
+  ViewerCheckCount: Integer;
+  OtherViewer: TViewerForm;
+
+  procedure CheckViewer(ACondition: Boolean; const AMessage: string);
+  begin
+    Check(ACondition, AMessage);
+    Inc(ViewerCheckCount);
+  end;
+
+  procedure AddPdfObject(AIndex: Integer; const ABody: string);
+  begin
+    XRef := XRef + Format('%.10d 00000 n '#10, [Length(Pdf)]);
+    Pdf := Pdf + IntToStr(AIndex) + ' 0 obj'#10 + ABody + #10'endobj'#10;
+  end;
+
+  procedure CheckDocuments;
+  var
+    Document: TViewerForm;
+    FileName: string;
+
+    Y: Single;
+
+    function WaitPage(AIndex: Integer): Boolean;
+    var
+      Started: TStopwatch;
+    begin
+      Started := TStopwatch.StartNew;
+      repeat
+        Application.ProcessMessages;
+        if Document.PageAvailable(AIndex) then
+          Exit(True);
+        Sleep(10);
+      until Started.ElapsedMilliseconds >= 10000;
+      Result := False;
+    end;
+
+  begin
+    if FileExists(ExtractFilePath(ParamStr(0)) +
+      'Modules\Viewer\QuickLook\QuickLook.Plugin\QuickLook.Plugin.PDFViewer\x64\pdfium.dll') then
+    begin
+      FileName := TPath.Combine(Root, 'strip.pdf');
+      Pdf := '%PDF-1.4'#10;
+      XRef := 'xref'#10'0 6'#10'0000000000 65535 f '#10;
+      AddPdfObject(1, '<< /Type /Catalog /Pages 2 0 R >>');
+      AddPdfObject(2, '<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 >>');
+      for var I := 3 to 5 do
+        AddPdfObject(I, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 600] /Resources << >> >>');
+      Pdf := Pdf + XRef + 'trailer'#10'<< /Size 6 /Root 1 0 R >>'#10'startxref'#10 +
+        IntToStr(Length(Pdf)) + #10'%%EOF'#10;
+      TFile.WriteAllText(FileName, Pdf, TEncoding.ASCII);
+      Document := TViewerForm.Create(Application);
+      try
+        CheckViewer(Document.Attach(nil, FileName, FileName) and Document.DocumentPaint.Visible and
+          Document.NextButton.Enabled, 'PDFium opens the three-page strip');
+        Document.Show;
+        CheckViewer(WaitPage(0), 'PDF first page arrives after the window opens');
+        Document.ViewerMouseWheel(Document, [], -120, Handled);
+        Y := Document.ImageScroll.ViewportPosition.Y;
+        CheckViewer(Handled and (Y > 0) and (Y < Document.ImageScroll.Height / 2),
+          'PDF wheel shows parts of two neighbouring pages');
+        SendMessage(WindowHandleToPlatform(Document.Handle).Wnd, WM_KEYDOWN, VK_NEXT, 1);
+        Application.ProcessMessages;
+        Document.DocumentPaint.Repaint;
+        CheckViewer(WaitPage(1) and Document.PreviousButton.Enabled and
+          Document.StatusLabel.Text.Contains('2'), 'PDF Page Down follows the viewport to page two');
+        Document.ViewerMouseWheel(Document, [ssCtrl], 120, Handled);
+        CheckViewer(Document.PreviousButton.Enabled and (Document.ImageScroll.ViewportPosition.Y > Y),
+          'PDF zoom preserves the current page');
+        Document.PreviousClick(nil);
+        CheckViewer(Document.ImageScroll.ViewportPosition.Y < 1, 'PDF previous returns to the start');
+      finally
+        Document.Free;
+      end;
+    end;
+    if FileExists(ExtractFilePath(ParamStr(0)) + 'Modules\DjVu\ddjvu.exe') then
+    begin
+      FileName := TPath.Combine(Root, 'strip.djvu');
+      TFile.WriteAllBytes(FileName, [$41, $54, $26, $54, $46, $4F, $52, $4D,
+        $00, $00, $00, $33, $44, $4A, $56, $55, $49, $4E, $46, $4F, $00, $00,
+        $00, $0A, $00, $64, $00, $64, $18, $00, $2C, $01, $16, $01, $53, $6A,
+        $62, $7A, $00, $00, $00, $15, $81, $6B, $E8, $58, $53, $7A, $12, $00,
+        $C7, $2F, $6F, $43, $69, $65, $DA, $7A, $1A, $0F, $8C, $28, $33]);
+      Document := TViewerForm.Create(Application);
+      try
+        CheckViewer(Document.Attach(nil, FileName, FileName) and Document.DocumentPaint.Visible and
+          not Document.NextButton.Enabled, 'DjVuLibre opens a single-page strip');
+        Document.Show;
+        CheckViewer(WaitPage(0), 'DjVu first page arrives in the viewer cache');
+        Document.ViewerMouseWheel(Document, [ssCtrl], 120, Handled);
+        Document.ViewerMouseWheel(Document, [], -120, Handled);
+        CheckViewer(Handled and (Document.ImageScroll.ViewportPosition.Y > 0) and WaitPage(0),
+          'zoomed DjVu scrolls down');
+        Document.ViewerMouseWheel(Document, [], 120, Handled);
+        CheckViewer(Document.ImageScroll.ViewportPosition.Y < 1, 'zoomed DjVu scrolls back');
+      finally
+        Document.Free;
+      end;
+    end;
+  end;
+
 begin
+  ViewerCheckCount := 0;
   Root := TPath.Combine(ASmokeRoot, 'viewer form');
   TDirectory.CreateDirectory(Root);
   Path := TPath.Combine(Root, 'sample.txt');
   TFile.WriteAllText(Path, 'hello', TEncoding.ASCII);
   Viewer := TViewerForm.Create(Application);
   try
-    Check(Viewer.Attach(nil, Path, Path), 'internal viewer form opens a file');
-    Check((Viewer.TopBar.Height <= 28) and (Viewer.CloseButton.Height <= 28) and
+    CheckViewer(Viewer.Attach(nil, Path, Path), 'internal viewer form opens a file');
+    CheckViewer((Viewer.TopBar.Height <= 28) and (Viewer.CloseButton.Height <= 28) and
       (Viewer.CloseButton.Width <= 70) and (Viewer.PreviousButton.Width <= 70),
       'internal viewer toolbar uses compact buttons');
-    Check(Viewer.ContentMemo.Text = 'hello', 'internal viewer form shows text');
-    Check(Viewer.SearchButton.Visible, 'internal viewer text mode offers a search button');
+    CheckViewer(Viewer.ContentMemo.Text = 'hello', 'internal viewer form shows text');
+    CheckViewer(Viewer.SearchButton.Visible, 'internal viewer text mode offers a search button');
     Viewer.ViewerMouseWheel(Viewer, [ssCtrl], 120, Handled);
-    Check(Handled and (Viewer.TextZoom > 1.0) and
+    CheckViewer(Handled and (Viewer.TextZoom > 1.0) and
       (Viewer.ContentMemo.TextSettings.Font.Size > 11),
       'Ctrl+wheel up increases the text font size in plain text mode');
     Viewer.ViewerMouseWheel(Viewer, [ssCtrl], -120, Handled);
-    Check(Handled and (Abs(Viewer.TextZoom - 1.0) < 0.001) and
+    CheckViewer(Handled and (Abs(Viewer.TextZoom - 1.0) < 0.001) and
       (Abs(Viewer.ContentMemo.TextSettings.Font.Size - 11) < 0.01),
       'Ctrl+wheel down restores the plain text font size');
     Viewer.ViewerMouseWheel(Viewer, [], 120, Handled);
-    Check(not Handled and (Abs(Viewer.TextZoom - 1.0) < 0.001),
+    CheckViewer(not Handled and (Abs(Viewer.TextZoom - 1.0) < 0.001),
       'a mouse wheel without Ctrl does not zoom the viewer');
     Viewer.SelectViewIndex(1);
-    Check(Pos('68 65 6C 6C 6F', Viewer.ContentMemo.Text) > 0,
+    CheckViewer(Pos('68 65 6C 6C 6F', Viewer.ContentMemo.Text) > 0,
       'internal viewer form switches to hexadecimal mode');
     Viewer.ViewerMouseWheel(Viewer, [ssCtrl], 120, Handled);
-    Check(Handled and (Viewer.ContentMemo.TextSettings.Font.Size > 11),
+    CheckViewer(Handled and (Viewer.ContentMemo.TextSettings.Font.Size > 11),
       'Ctrl+wheel changes the font size in hexadecimal mode');
     Viewer.ViewerMouseWheel(Viewer, [ssCtrl], -120, Handled);
   finally
@@ -6185,7 +6355,7 @@ begin
   TFile.WriteAllText(Path, #$041F#$0440#$0438#$0432#$0435#$0442, TEncoding.UTF8);
   Viewer := TViewerForm.Create(Application);
   try
-    Check(Viewer.Attach(nil, Path, Path) and
+    CheckViewer(Viewer.Attach(nil, Path, Path) and
       (Viewer.ContentMemo.Text = #$041F#$0440#$0438#$0432#$0435#$0442),
       'internal viewer form shows Unicode text');
   finally
@@ -6194,25 +6364,25 @@ begin
   TFile.WriteAllText(Path, 'alpha needle beta needle', TEncoding.ASCII);
   Viewer := TViewerForm.Create(Application);
   try
-    Check(Viewer.Attach(nil, Path, Path), 'internal viewer opens a searchable text');
+    CheckViewer(Viewer.Attach(nil, Path, Path), 'internal viewer opens a searchable text');
     SearchOptions := Default(TContentSearchOptions);
     Viewer.SearchInitial('needle', SearchOptions, False);
-    Check((Viewer.ContentMemo.SelStart = 6) and (Viewer.ContentMemo.SelLength = 6),
+    CheckViewer((Viewer.ContentMemo.SelStart = 6) and (Viewer.ContentMemo.SelLength = 6),
       'internal viewer highlights the first initial search match');
     Key := vkF3;
     KeyChar := #0;
     Viewer.ViewerKeyDown(Viewer, Key, KeyChar, []);
-    Check((Key = 0) and (Viewer.ContentMemo.SelStart = 18) and
+    CheckViewer((Key = 0) and (Viewer.ContentMemo.SelStart = 18) and
       (Viewer.ContentMemo.SelLength = 6), 'F3 finds the next viewer search match');
     Key := vkF3;
     KeyChar := #0;
     Viewer.ViewerKeyDown(Viewer, Key, KeyChar, []);
-    Check((Key = 0) and (Viewer.ContentMemo.SelStart = 6) and
+    CheckViewer((Key = 0) and (Viewer.ContentMemo.SelStart = 6) and
       (Viewer.ContentMemo.SelLength = 6), 'F3 wraps to the first viewer search match');
     Key := vkF5;
     KeyChar := #0;
     Viewer.ViewerKeyDown(Viewer, Key, KeyChar, []);
-    Check((Key = 0) and (Viewer.ContentMemo.SelStart = 18) and
+    CheckViewer((Key = 0) and (Viewer.ContentMemo.SelStart = 18) and
       (Viewer.ContentMemo.SelLength = 6), 'F5 wraps to the previous viewer search match');
   finally
     Viewer.Free;
@@ -6220,7 +6390,7 @@ begin
   SearchDialog := TViewerSearchForm.Create(nil);
   try
     SearchDialog.Attach(nil, 'needle', False, False, False, False, False);
-    Check(SearchDialog.SearchText = 'needle', 'viewer search dialog loads its query');
+    CheckViewer(SearchDialog.SearchText = 'needle', 'viewer search dialog loads its query');
   finally
     SearchDialog.Free;
   end;
@@ -6245,20 +6415,20 @@ begin
   end;
   Viewer := TViewerForm.Create(Application);
   try
-    Check(Viewer.Attach(nil, ImagePath, ImagePath) and
+    CheckViewer(Viewer.Attach(nil, ImagePath, ImagePath) and
       Viewer.ContentImage.Visible and not Viewer.ContentMemo.Visible and
       (Viewer.ContentImage.Bitmap.Width = 4),
       'internal viewer shows PNG images');
-    Check(not Viewer.SearchButton.Visible, 'image viewer hides the text search button');
+    CheckViewer(not Viewer.SearchButton.Visible, 'image viewer hides the text search button');
     Viewer.Show;
     Application.ProcessMessages;
     WidthBefore := Viewer.ContentImage.Width;
     Viewer.ViewerMouseWheel(Viewer, [ssCtrl], 120, Handled);
-    Check(Handled and (Viewer.ImageZoom > 1.0) and Viewer.ImageScroll.Visible and
+    CheckViewer(Handled and (Viewer.ImageZoom > 1.0) and Viewer.ImageScroll.Visible and
       (Viewer.ContentImage.Width > WidthBefore + 1),
       'Ctrl+wheel enlarges PNG images inside the scrollable image area');
     Viewer.ViewerMouseWheel(Viewer, [ssCtrl], -120, Handled);
-    Check(Handled and (Abs(Viewer.ImageZoom - 1.0) < 0.001) and
+    CheckViewer(Handled and (Abs(Viewer.ImageZoom - 1.0) < 0.001) and
       (Abs(Viewer.ContentImage.Width - WidthBefore) < 2),
       'Ctrl+wheel down restores the PNG image size');
   finally
@@ -6266,11 +6436,11 @@ begin
   end;
   TplvImagePath := TPath.Combine(Root, 'sample-picture.tplv');
   TFile.Copy(ImagePath, TplvImagePath);
-  Check(ViewerFileKind(TplvImagePath) = vfkImage,
+  CheckViewer(ViewerFileKind(TplvImagePath) = vfkImage,
     'viewer detects PNG content by signature when the extension is .tplv');
   Viewer := TViewerForm.Create(Application);
   try
-    Check(Viewer.Attach(nil, TplvImagePath, TplvImagePath) and
+    CheckViewer(Viewer.Attach(nil, TplvImagePath, TplvImagePath) and
       Viewer.ContentImage.Visible and not Viewer.ContentMemo.Visible and
       (Viewer.ContentImage.Bitmap.Width = 4),
       'internal viewer opens a PNG image renamed to .tplv');
@@ -6289,17 +6459,17 @@ begin
     'needle in paragraph', TEncoding.UTF8);
   Viewer := TViewerForm.Create(Application);
   try
-    Check(Viewer.Attach(nil, MarkdownPath, MarkdownPath),
+    CheckViewer(Viewer.Attach(nil, MarkdownPath, MarkdownPath),
       'internal viewer opens Markdown');
     Viewer.Show;
     Application.ProcessMessages;
     Viewer.MarkdownPaint.Repaint;
     Application.ProcessMessages;
-    Check(Viewer.ViewModeCombo.Visible and (Viewer.ViewModeCombo.Items.Count = 3) and
+    CheckViewer(Viewer.ViewModeCombo.Visible and (Viewer.ViewModeCombo.Items.Count = 3) and
       (Viewer.ViewModeCombo.Text = 'Formatted') and
       (Viewer.EncodingCombo.AbsoluteRect.Right <= Viewer.ViewModeCombo.AbsoluteRect.Left + 1),
       'Markdown exposes the Formatted/Text/Hex dropdown to the right of the encoding');
-    Check(Viewer.MarkdownScroll.Visible and not Viewer.ContentMemo.Visible and
+    CheckViewer(Viewer.MarkdownScroll.Visible and not Viewer.ContentMemo.Visible and
       (Viewer.MarkdownPaint.Height > 120) and
       (Viewer.ViewModeCombo.ItemIndex = 0) and
       (Viewer.MarkdownHighlightedBlocks >= 1) and
@@ -6308,30 +6478,30 @@ begin
     HeightBefore := Viewer.MarkdownPaint.Height;
     Viewer.ViewerMouseWheel(Viewer, [ssCtrl], 120, Handled);
     Application.ProcessMessages;
-    Check(Handled and (Viewer.TextZoom > 1.0) and
+    CheckViewer(Handled and (Viewer.TextZoom > 1.0) and
       (Viewer.MarkdownPaint.Height > HeightBefore + 1),
       'Ctrl+wheel increases the font size and height of a rendered Markdown page');
     Viewer.ViewerMouseWheel(Viewer, [ssCtrl], -120, Handled);
     Application.ProcessMessages;
-    Check(Handled and (Abs(Viewer.TextZoom - 1.0) < 0.001) and
+    CheckViewer(Handled and (Abs(Viewer.TextZoom - 1.0) < 0.001) and
       (Abs(Viewer.MarkdownPaint.Height - HeightBefore) < 2),
       'Ctrl+wheel down restores the Markdown page size');
     Viewer.SelectViewIndex(1);
-    Check(Viewer.ContentMemo.Visible and not Viewer.MarkdownScroll.Visible and
+    CheckViewer(Viewer.ContentMemo.Visible and not Viewer.MarkdownScroll.Visible and
       (Pos('# Heading', Viewer.ContentMemo.Text) > 0) and
       (Viewer.ViewModeCombo.Text = 'Text'),
       'Markdown mode switches to the raw UTF-8 source');
     Viewer.SelectViewIndex(2);
-    Check(Viewer.ContentMemo.Visible and (Pos('23 20 48 65', Viewer.ContentMemo.Text) > 0) and
+    CheckViewer(Viewer.ContentMemo.Visible and (Pos('23 20 48 65', Viewer.ContentMemo.Text) > 0) and
       (Viewer.ViewModeCombo.Text = 'Hex'),
       'Markdown source can be viewed as hexadecimal');
     Viewer.SelectViewIndex(0);
-    Check(Viewer.MarkdownScroll.Visible and not Viewer.ContentMemo.Visible and
+    CheckViewer(Viewer.MarkdownScroll.Visible and not Viewer.ContentMemo.Visible and
       (Viewer.ViewModeCombo.Text = 'Formatted'),
       'Markdown mode returns to the rendered view after hexadecimal');
     SearchOptions := Default(TContentSearchOptions);
     Viewer.SearchInitial('needle', SearchOptions, False);
-    Check(Viewer.ContentMemo.Visible and not Viewer.MarkdownScroll.Visible and
+    CheckViewer(Viewer.ContentMemo.Visible and not Viewer.MarkdownScroll.Visible and
       (Viewer.ContentMemo.SelLength = 6) and (Viewer.ContentMemo.SelStart > 0) and
       (Viewer.ViewModeCombo.Text = 'Text'),
       'searching Markdown switches to raw text and highlights the match');
@@ -6349,12 +6519,12 @@ begin
     '</body></html>', TEncoding.UTF8);
   Viewer := TViewerForm.Create(Application);
   try
-    Check(Viewer.Attach(nil, HtmlPath, HtmlPath), 'internal viewer opens HTML');
+    CheckViewer(Viewer.Attach(nil, HtmlPath, HtmlPath), 'internal viewer opens HTML');
     Viewer.Show;
     Application.ProcessMessages;
     Viewer.MarkdownPaint.Repaint;
     Application.ProcessMessages;
-    Check(Viewer.MarkdownScroll.Visible and not Viewer.ContentMemo.Visible and
+    CheckViewer(Viewer.MarkdownScroll.Visible and not Viewer.ContentMemo.Visible and
       (Viewer.MarkdownPaint.Height > 100) and
       (Viewer.ViewModeCombo.Items.Count = 3) and
       (Viewer.ViewModeCombo.Text = 'Formatted') and
@@ -6363,26 +6533,26 @@ begin
     HeightBefore := Viewer.MarkdownPaint.Height;
     Viewer.ViewerMouseWheel(Viewer, [ssCtrl], 120, Handled);
     Application.ProcessMessages;
-    Check(Handled and (Viewer.TextZoom > 1.0) and
+    CheckViewer(Handled and (Viewer.TextZoom > 1.0) and
       (Viewer.MarkdownPaint.Height > HeightBefore + 1),
       'Ctrl+wheel changes the font size of a rendered HTML page');
     Viewer.ViewerMouseWheel(Viewer, [ssCtrl], -120, Handled);
     Application.ProcessMessages;
     Viewer.SelectViewIndex(1);
-    Check(Viewer.ContentMemo.Visible and not Viewer.MarkdownScroll.Visible and
+    CheckViewer(Viewer.ContentMemo.Visible and not Viewer.MarkdownScroll.Visible and
       (Pos('<h1>HTML Page</h1>', Viewer.ContentMemo.Text) > 0) and
       (Viewer.ViewModeCombo.Text = 'Text'),
       'HTML switches to the raw source text like an editor');
     Viewer.SelectViewIndex(2);
-    Check(Viewer.ContentMemo.Visible and (Pos('3C 68 31 3E', Viewer.ContentMemo.Text) > 0),
+    CheckViewer(Viewer.ContentMemo.Visible and (Pos('3C 68 31 3E', Viewer.ContentMemo.Text) > 0),
       'HTML source can be viewed as hexadecimal');
     Viewer.SelectViewIndex(0);
-    Check(Viewer.MarkdownScroll.Visible and not Viewer.ContentMemo.Visible and
+    CheckViewer(Viewer.MarkdownScroll.Visible and not Viewer.ContentMemo.Visible and
       (Viewer.ViewModeCombo.Text = 'Formatted'),
       'HTML returns to the formatted page after text and hexadecimal views');
     SearchOptions := Default(TContentSearchOptions);
     Viewer.SearchInitial('bold', SearchOptions, False);
-    Check(Viewer.ContentMemo.Visible and not Viewer.MarkdownScroll.Visible and
+    CheckViewer(Viewer.ContentMemo.Visible and not Viewer.MarkdownScroll.Visible and
       (Viewer.ContentMemo.SelLength = 4) and (Viewer.ContentMemo.SelStart > 0) and
       (Viewer.ViewModeCombo.Text = 'Text'),
       'searching formatted HTML switches to the raw text and highlights the match');
@@ -6394,12 +6564,12 @@ begin
     '{"name":"FF2P","items":[1,2],"nested":{"ok":true}}', TEncoding.UTF8);
   Viewer := TViewerForm.Create(Application);
   try
-    Check(Viewer.Attach(nil, JsonPath, JsonPath), 'internal viewer opens JSON');
+    CheckViewer(Viewer.Attach(nil, JsonPath, JsonPath), 'internal viewer opens JSON');
     Viewer.Show;
     Application.ProcessMessages;
     Viewer.MarkdownPaint.Repaint;
     Application.ProcessMessages;
-    Check(Viewer.MarkdownScroll.Visible and not Viewer.ContentMemo.Visible and
+    CheckViewer(Viewer.MarkdownScroll.Visible and not Viewer.ContentMemo.Visible and
       (Viewer.MarkdownPaint.Height > 80) and
       (Viewer.ViewModeCombo.Items.Count = 3) and
       (Viewer.ViewModeCombo.Text = 'Formatted') and
@@ -6407,12 +6577,12 @@ begin
       (Viewer.MarkdownHighlightedBlocks >= 1),
       'JSON opens as a pretty-printed highlighted document');
     Viewer.SelectViewIndex(1);
-    Check(Viewer.ContentMemo.Visible and not Viewer.MarkdownScroll.Visible and
+    CheckViewer(Viewer.ContentMemo.Visible and not Viewer.MarkdownScroll.Visible and
       (Pos('{"name":"FF2P","items":[1,2]', Viewer.ContentMemo.Text) > 0) and
       (Viewer.ViewModeCombo.Text = 'Text'),
       'JSON text mode keeps the original compact source');
     Viewer.SelectViewIndex(0);
-    Check(Viewer.MarkdownScroll.Visible and not Viewer.ContentMemo.Visible and
+    CheckViewer(Viewer.MarkdownScroll.Visible and not Viewer.ContentMemo.Visible and
       Viewer.StatusLabel.Text.StartsWith('JSON:'),
       'JSON returns to the formatted view after raw text');
   finally
@@ -6424,12 +6594,12 @@ begin
     TEncoding.UTF8);
   Viewer := TViewerForm.Create(Application);
   try
-    Check(Viewer.Attach(nil, XmlPath, XmlPath), 'internal viewer opens XML');
+    CheckViewer(Viewer.Attach(nil, XmlPath, XmlPath), 'internal viewer opens XML');
     Viewer.Show;
     Application.ProcessMessages;
     Viewer.MarkdownPaint.Repaint;
     Application.ProcessMessages;
-    Check(Viewer.MarkdownScroll.Visible and not Viewer.ContentMemo.Visible and
+    CheckViewer(Viewer.MarkdownScroll.Visible and not Viewer.ContentMemo.Visible and
       (Viewer.MarkdownPaint.Height > 80) and
       (Viewer.ViewModeCombo.Items.Count = 3) and
       (Viewer.ViewModeCombo.Text = 'Formatted') and
@@ -6437,7 +6607,7 @@ begin
       (Viewer.MarkdownHighlightedBlocks >= 1),
       'XML opens as a pretty-printed highlighted document');
     Viewer.SelectViewIndex(1);
-    Check(Viewer.ContentMemo.Visible and not Viewer.MarkdownScroll.Visible and
+    CheckViewer(Viewer.ContentMemo.Visible and not Viewer.MarkdownScroll.Visible and
       (Pos('<root><item id="1">', Viewer.ContentMemo.Text) > 0) and
       (Viewer.ViewModeCombo.Text = 'Text'),
       'XML text mode keeps the original source');
@@ -6448,7 +6618,7 @@ begin
   TFile.WriteAllText(JsonPath, '{"broken": [1, 2}', TEncoding.UTF8);
   Viewer := TViewerForm.Create(Application);
   try
-    Check(Viewer.Attach(nil, JsonPath, JsonPath) and
+    CheckViewer(Viewer.Attach(nil, JsonPath, JsonPath) and
       Viewer.MarkdownScroll.Visible and
       Viewer.StatusLabel.Text.StartsWith('JSON:') and
       (Pos('format error', Viewer.StatusLabel.Text) > 0),
@@ -6456,7 +6626,180 @@ begin
   finally
     Viewer.Free;
   end;
-  WriteSmokeLine('Internal Viewer FMX Tests Found: 45; Passed: 45');
+  LargePath := TPath.Combine(Root, 'large.log');
+  TFile.WriteAllText(LargePath, StringOfChar('x', 1024 * 1024) + 'final-marker', TEncoding.ASCII);
+  Viewer := TViewerForm.Create(Application);
+  try
+    Watch := TStopwatch.StartNew;
+    CheckViewer(Viewer.Attach(nil, LargePath, LargePath) and Viewer.NextButton.Enabled,
+      'long single-line log opens in pages');
+    WriteSmokeLine(Format('Viewer benchmark: open log %d ms', [Watch.ElapsedMilliseconds]));
+    CheckViewer(Length(Viewer.ContentMemo.Text) <= 16384, 'long log uses a bounded memo page');
+    Watch := TStopwatch.StartNew;
+    Viewer.SearchInitial('final-marker', Default(TContentSearchOptions), True);
+    CheckViewer(Viewer.ContentMemo.SelLength = 12, 'viewer locates a match at the end of a large log');
+    WriteSmokeLine(Format('Viewer benchmark: search log %d ms', [Watch.ElapsedMilliseconds]));
+    Viewer.SearchInitial('absent-marker', Default(TContentSearchOptions), True);
+    CheckViewer(Viewer.ContentMemo.Text.Contains('final-marker'), 'unsuccessful search keeps the displayed page');
+    Viewer.PreviousClick(nil);
+    Viewer.SearchInitial('xxxxfinal-marker', Default(TContentSearchOptions), True);
+    CheckViewer(Viewer.ContentMemo.SelLength = 16, 'literal search spans the last page boundary');
+  finally
+    Viewer.Free;
+  end;
+  LargePath := TPath.Combine(Root, 'large.md');
+  TFile.WriteAllText(LargePath, '# Heading' + sLineBreak + sLineBreak +
+    StringOfChar('x', 270000), TEncoding.ASCII);
+  Viewer := TViewerForm.Create(Application);
+  try
+    CheckViewer(Viewer.Attach(nil, LargePath, LargePath) and Viewer.MarkdownScroll.Visible and
+      (Viewer.ViewModeCombo.ItemIndex = 0), 'large Markdown opens formatted');
+    Viewer.SelectViewIndex(1);
+    CheckViewer(Viewer.ContentMemo.Visible and Viewer.NextButton.Enabled, 'large Markdown source is scrollable');
+  finally
+    Viewer.Free;
+  end;
+  TFile.WriteAllText(LargePath, StringOfChar('a', 16380) + 'join-here' +
+    StringOfChar('b', 300000), TEncoding.ASCII);
+  Viewer := TViewerForm.Create(Application);
+  try
+    Viewer.Attach(nil, LargePath, LargePath);
+    Viewer.SelectViewIndex(1);
+    Viewer.Show;
+    Application.ProcessMessages;
+    OtherViewer := TViewerForm.Create(Application);
+    try
+      OtherViewer.Attach(nil, LargePath, LargePath);
+      OtherViewer.Show;
+      Application.ProcessMessages;
+      SendMessage(WindowHandleToPlatform(Viewer.Handle).Wnd, WM_KEYDOWN, VK_NEXT, 1);
+      CheckViewer((Viewer.ContentMemo.ViewportPosition.Y > 0) and
+        (OtherViewer.MarkdownScroll.ViewportPosition.Y = 0),
+        'Page Down reaches the addressed viewer while another viewer is open');
+    finally
+      OtherViewer.Free;
+    end;
+    Viewer.ContentMemo.ViewportPosition := PointF(0, 1000000);
+    Viewer.ViewerMouseWheel(Viewer, [], -120, Handled);
+    CheckViewer(Handled and Viewer.ContentMemo.Text.Contains('join-here') and
+      (Viewer.ContentMemo.ViewportPosition.Y > 0), 'wheel scrolls through a source boundary');
+    Key := vkPrior;
+    KeyChar := #0;
+    Viewer.ViewerKeyDown(Viewer, Key, KeyChar, []);
+    CheckViewer((Key = 0) and Viewer.ContentMemo.Text.StartsWith('aaa'), 'Page Up scrolls back through text');
+    Viewer.ContentMemo.ViewportPosition := PointF(0, 1000000);
+    Viewer.ViewerMouseWheel(Viewer, [], -120, Handled);
+    CheckViewer(Viewer.PreviousButton.Enabled and (Length(Viewer.ContentMemo.Text) <= 32768),
+      'scrolling forward drops the first chunk and keeps a bounded window');
+    Viewer.ContentMemo.ViewportPosition := PointF(0, 0);
+    SendMessage(WindowHandleToPlatform(Viewer.Handle).Wnd, WM_MOUSEWHEEL, WPARAM(120 shl 16), 0);
+    CheckViewer(Viewer.ContentMemo.Text.Contains('join-here') and not Viewer.PreviousButton.Enabled,
+      'scrolling back recovers the first text boundary');
+    Viewer.SearchInitial('join-here', Default(TContentSearchOptions), True);
+    CheckViewer(Viewer.ContentMemo.SelLength = 9, 'search selects text across the displayed join');
+  finally
+    Viewer.Free;
+  end;
+  LargePath := TPath.Combine(Root, 'word-edge.txt');
+  TFile.WriteAllText(LargePath, StringOfChar(' ', 16381) + 'catalog ' +
+    StringOfChar(' ', 300000), TEncoding.ASCII);
+  Viewer := TViewerForm.Create(Application);
+  try
+    CheckViewer(Viewer.Attach(nil, LargePath, LargePath), 'word boundary fixture opens');
+    SearchOptions := Default(TContentSearchOptions);
+    SearchOptions.WholeWords := True;
+    Viewer.SearchInitial('cat', SearchOptions, True);
+    CheckViewer(Viewer.ContentMemo.SelLength = 0, 'a page end is not a word boundary');
+    Viewer.SearchInitial('catalog', SearchOptions, True);
+    CheckViewer((Viewer.ContentMemo.SelLength = 7) and (Viewer.ContentMemo.SelStart = 16381),
+      'whole word crosses a page boundary forward');
+    Key := vkF5;
+    Viewer.ViewerKeyDown(Viewer, Key, KeyChar, []);
+    CheckViewer((Key = 0) and (Viewer.ContentMemo.SelLength = 7),
+      'whole word crosses a page boundary backward');
+  finally
+    Viewer.Free;
+  end;
+  LargePath := TPath.Combine(Root, 'pattern-edge.txt');
+  TFile.WriteAllText(LargePath, StringOfChar(' ', 16381) + 'catalog ' +
+    StringOfChar(' ', 2 * 16384 - 8) + 'catalog ' + StringOfChar(' ', 300000), TEncoding.ASCII);
+  for var UseHex in [False, True] do
+  begin
+    Viewer := TViewerForm.Create(Application);
+    try
+      CheckViewer(Viewer.Attach(nil, LargePath, LargePath), 'pattern boundary fixture opens');
+      SearchOptions := Default(TContentSearchOptions);
+      SearchOptions.UseRegex := not UseHex;
+      SearchOptions.Hex := UseHex;
+      if UseHex then
+        Viewer.SearchInitial('63 61 74 61 6C 6F 67', SearchOptions, True)
+      else
+        Viewer.SearchInitial('cat[a-z]{4}', SearchOptions, True);
+      CheckViewer((Viewer.ContentMemo.SelLength = 7) and (Viewer.ContentMemo.SelText = 'catalog'),
+        'regex/hex crosses an undisplayed boundary forward, hex=' + BoolToStr(UseHex, True));
+      CheckViewer(not Viewer.PreviousButton.Enabled, 'the nearest boundary wins before later matches');
+      Key := vkF3;
+      Viewer.ViewerKeyDown(Viewer, Key, KeyChar, []);
+      CheckViewer((Key = 0) and Viewer.PreviousButton.Enabled and (Viewer.ContentMemo.SelText = 'catalog'),
+        'F3 advances to the next crossing without repeating the selection');
+      Key := vkF5;
+      Viewer.ViewerKeyDown(Viewer, Key, KeyChar, []);
+      CheckViewer((Key = 0) and not Viewer.PreviousButton.Enabled and
+        (Viewer.ContentMemo.SelText = 'catalog'),
+        'regex/hex crosses an undisplayed boundary backward, hex=' + BoolToStr(UseHex, True));
+    finally
+      Viewer.Free;
+    end;
+  end;
+  LargePath := TPath.Combine(Root, 'large.json');
+  TFile.WriteAllText(LargePath, '{"value":"' + StringOfChar('z', 512 * 1024) + '"}', TEncoding.ASCII);
+  Viewer := TViewerForm.Create(Application);
+  try
+    CheckViewer(Viewer.Attach(nil, LargePath, LargePath) and (Viewer.ViewModeCombo.ItemIndex = 1) and
+      Viewer.ContentMemo.Visible and Viewer.NextButton.Enabled and
+      (Viewer.ContentMemo.Text.StartsWith('{"value":"')), 'large JSON starts in paged source mode');
+    Viewer.SelectViewIndex(2);
+    CheckViewer(Viewer.ContentMemo.Text.StartsWith('00000000'), 'large JSON supports hex mode');
+    Viewer.SelectViewIndex(1);
+    CheckViewer(Viewer.ContentMemo.Text.StartsWith('{"value":"'), 'large JSON returns to the first source page');
+  finally
+    Viewer.Free;
+  end;
+  ImagePath := TPath.Combine(Root, 'large.bmp');
+  Bitmap := FMX.Graphics.TBitmap.Create(4096, 3072);
+  try
+    Bitmap.Clear($FF346799);
+    Bitmap.SaveToFile(ImagePath);
+  finally
+    Bitmap.Free;
+  end;
+  Viewer := TViewerForm.Create(Application);
+  try
+    Watch := TStopwatch.StartNew;
+    CheckViewer(Viewer.Attach(nil, ImagePath, ImagePath), 'large raster image opens');
+    WriteSmokeLine(Format('Viewer benchmark: image %d ms, bitmap %dx%d',
+      [Watch.ElapsedMilliseconds, Viewer.ContentImage.Bitmap.Width, Viewer.ContentImage.Bitmap.Height]));
+    CheckViewer((Viewer.ContentImage.Bitmap.Width = 1600) and (Viewer.ContentImage.Bitmap.Height = 1200) and
+      Viewer.StatusLabel.Text.Contains('4096') and Viewer.StatusLabel.Text.Contains('3072'),
+      'a large bitmap is fitted from a reduced preview with the original size in the status bar');
+    TFile.Move(ImagePath, ImagePath + '.moved');
+    try
+      for ZoomStep := 1 to 16 do
+        Viewer.ViewerMouseWheel(Viewer, [ssCtrl], 120, Handled);
+      CheckViewer((Viewer.ContentImage.Bitmap.Width = 1600) and (Viewer.StatusLabel.Text <> ''),
+        'zoom keeps the preview visible when the source is moved');
+    finally
+      TFile.Move(ImagePath + '.moved', ImagePath);
+    end;
+    Viewer.ViewerMouseWheel(Viewer, [ssCtrl], -120, Handled);
+    CheckViewer((Viewer.ContentImage.Bitmap.Width = 4096) and (Viewer.ContentImage.Bitmap.Height = 3072),
+      'zoom beyond the preview restores the original raster pixels');
+  finally
+    Viewer.Free;
+  end;
+  CheckDocuments;
+  WriteSmokeLine(Format('Internal Viewer FMX Tests Found: %d; Passed: %d',
+    [ViewerCheckCount, ViewerCheckCount]));
 end;
 
 procedure TToolbarDialogProbe.Respond(Sender: TObject);

@@ -40,6 +40,7 @@ uses
   FF2P.Windows.ExternalPrograms,
   FF2P.Windows.PluginApi,
   FF2P.Windows.PluginHost,
+  FF2P.Windows.PluginFiles,
   FF2P.Windows.NtfsPermissions,
   FF2P.Core.FileCompare,
   FF2P.Windows.Djvu,
@@ -3155,6 +3156,8 @@ var
   Entries: TArray<TArchiveEntry>;
   Outcome: TOperationOutcome;
   Found: Boolean;
+  Context: TOperationContext;
+  Collision, Accepted: string;
   Index: Integer;
 begin
   if not FileExists(TPath.Combine(ExtractFilePath(ParamStr(0)),
@@ -3204,6 +3207,20 @@ begin
     TDirectory.CreateDirectory(OutDir);
     MovePort := TTestMovePort.Create;
     ArchiveMove := TArchiveWriteFileMove.Create(MovePort, Writer);
+    Context := Default(TOperationContext);
+    Context.ConflictPolicy := cpSkip;
+    Collision := TPath.Combine(Root, 'a.txt');
+    Accepted := TPath.Combine(Root, 'accepted.txt');
+    TFile.WriteAllText(Collision, 'different local version', TEncoding.ASCII);
+    TFile.WriteAllText(Accepted, 'accepted', TEncoding.ASCII);
+    Outcome := ArchiveMove.Move([LocalLocation(Collision), LocalLocation(Accepted)],
+      LocalLocation(ArchivePath), Context);
+    Check((Outcome.Status = osPartial) and TFile.Exists(Collision) and
+      not TFile.Exists(Accepted) and (TFile.ReadAllText(Collision, TEncoding.ASCII) =
+        'different local version'), 'moving mixed sources only deletes committed archive entries');
+    Check((Catalog.Materialize(ArchivePath, 'a.txt', False, LocalPath).Status = osSucceeded) and
+      (TFile.ReadAllText(LocalPath, TEncoding.ASCII) = 'alpha'),
+      'skipped archive collision retains its original contents');
     Outcome := ArchiveMove.Move([LocalLocation(ArchivePath + '\a.txt')],
       LocalLocation(OutDir), Default(TOperationContext));
     Check((Outcome.Status = osSucceeded) and
@@ -3222,7 +3239,7 @@ begin
   finally
     RemoveSmokeRoot(Root);
   end;
-  Writeln('Archive Write Tests Found: 7; Passed: 7');
+  Writeln('Archive Write Tests Found: 9; Passed: 9');
 end;
 
 procedure CheckNestedArchive;
@@ -3436,6 +3453,155 @@ begin
   Writeln('NTFS Permission Tests Found: 5; Passed: 5');
 end;
 
+type
+  TDirectoryPlugin = class(TWFXPlugin)
+  public
+    Created: TArray<string>;
+    Deny: string;
+    AllowListing: Boolean;
+    FailTarget: string;
+    Uploaded, Deleted: TArray<string>;
+    function PutFile(const ALocalPath, ARemotePath: string): Integer; override;
+    function GetFile(const ARemotePath, ALocalPath: string): Integer; override;
+    function DeleteFile(const ARemotePath: string): Boolean; override;
+    function MkDir(const ARemotePath: string): Boolean; override;
+    function List(const ARemotePath: string; out AEntries: TArray<TFileEntry>): TOperationOutcome; override;
+  end;
+
+function TDirectoryPlugin.MkDir(const ARemotePath: string): Boolean;
+begin
+  Result := not ARemotePath.EndsWith(Deny);
+  if Result then
+    Created := Created + [ARemotePath];
+end;
+
+function TDirectoryPlugin.List(const ARemotePath: string;
+  out AEntries: TArray<TFileEntry>): TOperationOutcome;
+begin
+  AEntries := nil;
+  if AllowListing and (ARemotePath = '\') then
+  begin
+    SetLength(AEntries, 1);
+    AEntries[0].Name := 'existing.txt';
+    Exit(TOperationOutcome.Create(osSucceeded));
+  end;
+  Result := TOperationOutcome.Create(osFailed, 'access denied');
+end;
+
+function TDirectoryPlugin.GetFile(const ARemotePath, ALocalPath: string): Integer;
+begin
+  TFile.WriteAllText(ALocalPath, ARemotePath, TEncoding.ASCII);
+  Result := FS_FILE_OK;
+end;
+
+function TDirectoryPlugin.PutFile(const ALocalPath, ARemotePath: string): Integer;
+begin
+  if ARemotePath = FailTarget then
+    Exit(FS_FILE_READERROR);
+  Uploaded := Uploaded + [ARemotePath + '=' + TFile.ReadAllText(ALocalPath, TEncoding.ASCII)];
+  Result := FS_FILE_OK;
+end;
+
+function TDirectoryPlugin.DeleteFile(const ARemotePath: string): Boolean;
+begin
+  Deleted := Deleted + [ARemotePath];
+  Result := True;
+end;
+
+procedure CheckRemoteMoves(const Host: TPluginHost; const Plugin: TDirectoryPlugin);
+var
+  Copier: TWFXFileCopy;
+  Deleter: TWFXFileDelete;
+  Mover: IFileMove;
+  Sources: TArray<TFileLocation>;
+  Destination: TFileLocation;
+  Context: TOperationContext;
+  Outcome: TOperationOutcome;
+begin
+  Copier := TWFXFileCopy.Create(nil, Host);
+  Deleter := TWFXFileDelete.Create(nil, Host);
+  try
+    Mover := TWFXFileMove.Create(nil, Host, Copier, Deleter);
+    Sources := [LocalLocation('wfx:test-upload\one\a.txt'), LocalLocation('wfx:test-upload\two\A.txt')];
+    Destination := LocalLocation('wfx:test-upload\');
+    Context := Default(TOperationContext);
+    Context.ConflictPolicy := cpReplace;
+    Outcome := Mover.Move(Sources, Destination, Context);
+    Check((Outcome.Status = osFailed) and (Length(Plugin.Uploaded) = 0) and
+      (Length(Plugin.Deleted) = 0), 'WFX cannot assume an unavailable destination is empty');
+    Plugin.AllowListing := True;
+    Outcome := Mover.Move(Sources, Destination, Context);
+    Check((Outcome.Status = osFailed) and (Length(Plugin.Uploaded) = 0) and
+      (Length(Plugin.Deleted) = 0), 'WFX F6 duplicate replace fails before upload and deletion');
+    Context.ConflictPolicy := cpKeepBoth;
+    Outcome := Mover.Move(Sources, Destination, Context);
+    Check((Outcome.Status = osSucceeded) and (Length(Plugin.Uploaded) = 2) and
+      (Plugin.Uploaded[0] = '\a.txt=\one\a.txt') and (Plugin.Uploaded[1] = '\A (2).txt=\two\A.txt') and
+      (Length(Plugin.Deleted) = 2), 'WFX F6 keep both reserves each output name');
+    Plugin.Deleted := nil;
+    Plugin.Uploaded := nil;
+    Plugin.FailTarget := '\A (2).txt';
+    Outcome := Mover.Move(Sources, Destination, Context);
+    Check((Outcome.Status = osFailed) and (Length(Plugin.Uploaded) = 1) and
+      (Length(Plugin.Deleted) = 0), 'WFX F6 keeps both sources if the second upload fails');
+    Plugin.FailTarget := '';
+    Plugin.Uploaded := nil;
+    Context.ItemNames := ['existing.txt', 'chosen.txt'];
+    Context.ItemPolicies := [cpSkip, cpReplace];
+    Outcome := Mover.Move(Sources, Destination, Context);
+    Check((Outcome.Status = osPartial) and (Length(Plugin.Uploaded) = 1) and
+      (Plugin.Uploaded[0] = '\chosen.txt=\two\A.txt') and (Length(Plugin.Deleted) = 1) and
+      (Plugin.Deleted[0] = '\two\A.txt'), 'WFX F6 keeps skipped source and uses per-item rename');
+  finally
+    Mover := nil;
+    Copier.Free;
+    Deleter.Free;
+  end;
+end;
+
+procedure CheckRemoteEmptyFolders;
+var
+  Host: TPluginHost;
+  Plugin: TDirectoryPlugin;
+  Copier: IFileCopy;
+  Root, Folder: string;
+  Request: TCopyRequest;
+  Outcome: TOperationOutcome;
+begin
+  Root := CreateSmokeRoot('RemoteDirectories');
+  Host := TPluginHost.Create(Root);
+  try
+    Plugin := TDirectoryPlugin.Create('test-upload', '');
+    Host.RegisterWFXPlugin(Plugin);
+    Copier := TWFXFileCopy.Create(nil, Host);
+    Folder := TPath.Combine(Root, 'folder');
+    TDirectory.CreateDirectory(TPath.Combine(Folder, 'empty'));
+    Request := Default(TCopyRequest);
+    Request.Sources := [LocalLocation(Folder)];
+    Request.Destination := LocalLocation('wfx:test-upload\');
+    Plugin.Deny := 'folder';
+    Outcome := Copier.Copy(Request, Default(TOperationContext));
+    Check((Outcome.Status = osFailed) and (Length(Plugin.Created) = 0),
+      'a failed WFX mkdir cannot authorize removal of the original empty tree');
+    Plugin.Deny := 'empty';
+    Outcome := Copier.Copy(Request, Default(TOperationContext));
+    Check((Outcome.Status = osFailed) and TDirectory.Exists(Folder),
+      'WFX propagates a nested mkdir failure');
+    Plugin.Deny := 'never';
+    Plugin.Created := nil;
+    Outcome := Copier.Copy(Request, Default(TOperationContext));
+    Check((Outcome.Status = osSucceeded) and (Length(Plugin.Created) = 2) and
+      Plugin.Created[1].EndsWith('\folder\empty'),
+      'WFX creates each empty subdirectory even if no files need uploading');
+    CheckRemoteMoves(Host, Plugin);
+  finally
+    Copier := nil;
+    Host.Free;
+    RemoveSmokeRoot(Root);
+  end;
+  Writeln('Remote Directory Tests Found: 8; Passed: 8');
+end;
+
 procedure CheckPluginHost;
 var
   Base, Root, SourceRoot, ArchivePath, LocalPath: string;
@@ -3558,9 +3724,18 @@ procedure CheckFileViewerCore;
 var
   Root, FileName: string;
   Viewer: TFileViewer;
-  Page: TViewerPage;
+  Step: TTextScrollStep;
+  Page, Shared, Window: TViewerPage;
   LargeText: string;
 begin
+  Step := TTextScrollStep.Plan(385, 1000, 600, 48, False, True);
+  Check(Step.Extend and Step.Forward and (Step.AnchoredTop(1000, 2200, 600) = 433),
+    'forward navigation preserves the overshoot past the previous bottom');
+  Step := TTextScrollStep.Plan(15, 2200, 600, -48, True, False);
+  Check(Step.Extend and not Step.Forward and (Step.AnchoredTop(1000, 2100, 600) = 1067),
+    'backward navigation anchors the retained text at its new position');
+  Step := TTextScrollStep.Plan(12, 320, 600, -48, False, False);
+  Check(not Step.Extend and (Step.Position = 0), 'a short file stays at the origin');
   Root := CreateSmokeRoot('Lister');
   try
     FileName := TPath.Combine(Root, 'sample.txt');
@@ -3626,10 +3801,50 @@ begin
     finally
       Viewer.Free;
     end;
+    LargeText := StringOfChar('a', 16380) + #$0416 + 'tail' + StringOfChar('b', 300000);
+    TFile.WriteAllText(FileName, LargeText, TEncoding.UTF8);
+    Viewer := TFileViewer.Create(FileName);
+    try
+      Check(Viewer.PreferPagedText and Viewer.ReadPage(0, Page) and
+        (Viewer.PageSize = 16384) and (Page.NextOffset = 16384) and Page.Content.EndsWith(#$0416),
+        'large text reads only the first display page');
+      Check(Viewer.ReadPage(Page.NextOffset, Page) and Page.Content.StartsWith('tail'),
+        'large text preserves Unicode near an offset');
+      Check(Viewer.FindPage(0, False,
+        function(AText: string): Boolean
+        begin
+          Result := AText.Contains('tail');
+        end, Page) and (Page.Offset = 16384),
+        'reverse search wraps to the correct page without using a memo');
+    finally
+      Viewer.Free;
+    end;
+    LargeText := StringOfChar('a', 8190) + #$D83D#$DE00 + 'tail' + StringOfChar('b', 150000);
+    TFile.WriteAllText(FileName, LargeText, TEncoding.Unicode);
+    Viewer := TFileViewer.Create(FileName);
+    try
+      Check(Viewer.ReadPage(0, Page) and Page.Content.EndsWith(#$D83D#$DE00) and
+        Viewer.ReadPage(Page.NextOffset, Page) and Page.Content.StartsWith('tail'),
+        'UTF-16 surrogate pairs are displayed exactly once across a page boundary');
+      Check(Viewer.ReadScrollWindow(0, 16384, True, Window, Shared) and
+        Window.Content.Contains(#$D83D#$DE00'tail') and (Window.NextOffset = 32768),
+        'forward scroll stitches UTF-16 across a boundary');
+      Check(Viewer.ReadScrollWindow(0, 32768, True, Window, Shared) and (Window.Offset = 16384) and
+        Window.Content.StartsWith('tail') and (Window.NextOffset = 49152),
+        'scroll keeps only two pages in memory');
+      Check(Viewer.ReadScrollWindow(16384, 49152, False, Window, Shared) and Window.AtStart and
+        Window.Content.Contains(#$D83D#$DE00'tail') and (Shared.Offset = 16384),
+        'scrolling backwards recovers the previous window');
+      Check((Viewer.LastPageStart(16384, 33000) = 32768) and
+        not Viewer.ReadScrollWindow(0, 16384, False, Window, Shared),
+        'scroll respects a partial last page and the start of the file');
+    finally
+      Viewer.Free;
+    end;
   finally
     RemoveSmokeRoot(Root);
   end;
-  Writeln('File Viewer Tests Found: 9; Passed: 9');
+  Writeln('File Viewer Tests Found: 20; Passed: 20');
 end;
 
 procedure CheckDjVuViewer;
@@ -3895,6 +4110,7 @@ begin
   CheckArchiveSearch;
   CheckArchiveWrite;
   CheckNestedArchive;
+  CheckRemoteEmptyFolders;
   CheckPluginHost;
   CheckNtfsPermissions;
   CheckFileViewerCore;

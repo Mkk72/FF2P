@@ -90,6 +90,15 @@ var
   Writer: TArchiveWriter;
   Entries, InnerEntries: TArray<TArchiveEntry>;
   Outcome: TOperationOutcome;
+  SafePath, Preserved, MoveSource, RarFile, UnpackDir, ExistingOutput, SkippedPath, AddedFile: string;
+  RarRoot, Snapshot, Original: string;
+  VerifiedFile, VerifiedFolder: TVerifiedArchiveSource;
+  Retained: Boolean;
+  RarEngine: IArchiveEngine;
+  ArchiveMove: IFileMove;
+  Context: TOperationContext;
+  InvalidEngine: IArchiveEngine;
+  DisabledTools: TArchiveSettings;
 begin
   CheckCount := 0;
   Tool := FindSevenZip;
@@ -124,6 +133,83 @@ begin
   Catalog := TWindowsArchiveCatalog.Create(BaseDir, Settings);
   Writer := TArchiveWriter.Create(Engine, Catalog);
   try
+    SafePath := TPath.Combine(Root, 'existing.zip');
+    Preserved := 'keep earlier archive';
+    TFile.WriteAllText(SafePath, Preserved, TEncoding.UTF8);
+    DisabledTools := Settings;
+    DisabledTools.SevenZipPath := TPath.Combine(Root, 'unavailable.exe');
+    InvalidEngine := TWindowsArchiveEngine.Create(BaseDir, DisabledTools);
+    Outcome := InvalidEngine.Pack(BuildPackRequest(SourceDir, SafePath,
+      ['a.txt'], afZip, 5, True, True));
+    Check((Outcome.Status = osFailed) and TFile.Exists(TPath.Combine(SourceDir, 'a.txt')) and
+      (TFile.ReadAllText(SafePath, TEncoding.UTF8) = Preserved),
+      'missing tool preserves the previous archive and the original file');
+    Outcome := Engine.Pack(BuildPackRequest(SourceDir, SafePath,
+      ['a.txt', 'not-present.txt'], afZip, 5, True, True));
+    Check((Outcome.Status = osFailed) and TFile.Exists(TPath.Combine(SourceDir, 'a.txt')) and
+      (TFile.ReadAllText(SafePath, TEncoding.UTF8) = Preserved),
+      '7-Zip warning for a missing item preserves both the old archive and originals');
+    MoveSource := TPath.Combine(SourceDir, 'verified');
+    TDirectory.CreateDirectory(TPath.Combine(MoveSource, 'empty'));
+    TFile.WriteAllText(TPath.Combine(MoveSource, 'test.txt'), 'byte check', TEncoding.UTF8);
+    Outcome := Engine.Pack(BuildPackRequest(SourceDir, SafePath, ['verified'], afZip, 5, True, True));
+    Check((Outcome.Status = osSucceeded) and not TDirectory.Exists(MoveSource) and
+      (Engine.Test(SafePath, '').Status = osSucceeded),
+      'packing with source deletion verifies the saved tree before removal');
+
+    Original := TPath.Combine(Root, 'edited\user.txt');
+    Snapshot := TPath.Combine(Root, 'snapshot\user.txt');
+    TDirectory.CreateDirectory(ExtractFileDir(Original));
+    TDirectory.CreateDirectory(ExtractFileDir(Snapshot));
+    TFile.WriteAllText(Original, 'before', TEncoding.ASCII);
+    TFile.Copy(Original, Snapshot);
+    VerifiedFile := TVerifiedArchiveSource.Verify(Original, Snapshot);
+    VerifiedFolder := TVerifiedArchiveSource.Verify(ExtractFileDir(Original), ExtractFileDir(Snapshot));
+    TFile.WriteAllText(Original, 'edited', TEncoding.ASCII);
+    Retained := False;
+    try
+      VerifiedFile.RemoveIfUnchanged;
+    except
+      on E: EInOutError do
+        Retained := True;
+    end;
+    Check(Retained and (TFile.ReadAllText(Original, TEncoding.ASCII) = 'edited') and
+      (TFile.ReadAllText(Snapshot, TEncoding.ASCII) = 'before'),
+      'same-size edit after verification survives archive cleanup');
+    TFile.WriteAllText(Original, 'before', TEncoding.ASCII);
+    VerifiedFile.RemoveIfUnchanged;
+    TFile.WriteAllText(Original, 'new arrival', TEncoding.ASCII);
+    Retained := False;
+    try
+      VerifiedFolder.RemoveIfUnchanged;
+    except
+      on E: EOSError do
+        Retained := True;
+    end;
+    Check(Retained and (TFile.ReadAllText(Original, TEncoding.ASCII) = 'new arrival'),
+      'nonrecursive cleanup preserves a new file under the verified folder');
+
+    RarRoot := ExtractFileDir(ParamStr(0));
+    for var Level := 1 to 2 do
+      if not FileExists(TPath.Combine(RarRoot, 'Modules\arc\Rar64.exe')) then
+        RarRoot := ExtractFileDir(RarRoot);
+    if FileExists(TPath.Combine(RarRoot, 'Modules\arc\Rar64.exe')) then
+    begin
+      RarEngine := TWindowsArchiveEngine.Create(RarRoot, Settings);
+      RarFile := TPath.Combine(Root, 'conflict.rar');
+      Outcome := RarEngine.Pack(BuildPackRequest(SourceDir, RarFile, ['a.txt'], afRar, 5, True, False));
+      Check(Outcome.Status = osSucceeded, 'RAR collision fixture is packed: ' + Outcome.MessageText);
+      UnpackDir := TPath.Combine(Root, 'rename');
+      TDirectory.CreateDirectory(UnpackDir);
+      ExistingOutput := TPath.Combine(UnpackDir, 'a.txt');
+      TFile.WriteAllText(ExistingOutput, 'old data', TEncoding.ASCII);
+      Outcome := RarEngine.Extract(BuildExtractRequest(RarFile, UnpackDir, aoRename, False));
+      Check((Outcome.Status = osSucceeded) and
+        (TFile.ReadAllText(ExistingOutput, TEncoding.ASCII) = 'old data') and
+        (Length(TDirectory.GetFiles(UnpackDir)) = 2),
+        'RAR auto rename keeps both versions: ' + Outcome.MessageText);
+    end;
+
     // Standalone TAR: pack, list Unicode names, read a UTF-8 name, add a file.
     TarPath := TPath.Combine(Root, 'sample.tar');
     Outcome := Engine.Pack(BuildPackRequest(SourceDir, TarPath,
@@ -175,6 +261,50 @@ begin
     Outcome := Engine.Pack(BuildPackRequest(SourceDir, ZipPath,
       ['a.txt', 'sub', 'Папка'], afZip, 5, True, False));
     Check(Outcome.Status = osSucceeded, 'ZIP archive is packed');
+    ArchiveMove := TArchiveWriteFileMove.Create(nil, Writer);
+    SkippedPath := TPath.Combine(Root, 'a.txt');
+    AddedFile := TPath.Combine(Root, 'moved.txt');
+    TFile.WriteAllText(SkippedPath, 'source kept', TEncoding.ASCII);
+    TFile.WriteAllText(AddedFile, 'stored', TEncoding.ASCII);
+    Context := Default(TOperationContext);
+    Context.ConflictPolicy := cpSkip;
+    Outcome := ArchiveMove.Move([LocalLocation(SkippedPath), LocalLocation(AddedFile)],
+      LocalLocation(ZipPath), Context);
+    Check((Outcome.Status = osPartial) and TFile.Exists(SkippedPath) and
+      not TFile.Exists(AddedFile) and (TFile.ReadAllText(SkippedPath, TEncoding.ASCII) = 'source kept') and
+      (Catalog.ListEntries(ZipPath, Entries).Status = osSucceeded) and FindEntry(Entries, 'moved.txt'),
+      'mixed F6 archives the accepted source and retains the skipped source');
+    Check((Catalog.Materialize(ZipPath, 'a.txt', False, LocalPath).Status = osSucceeded) and
+      (TFile.ReadAllText(LocalPath, TEncoding.UTF8) = 'alpha'),
+      'F6 skip preserves the previous archive member');
+    AddedFile := TPath.Combine(Root, 'second\a.txt');
+    TDirectory.CreateDirectory(ExtractFileDir(AddedFile));
+    TFile.WriteAllText(AddedFile, 'second', TEncoding.ASCII);
+    Context.ConflictPolicy := cpReplace;
+    Outcome := ArchiveMove.Move([LocalLocation(SkippedPath), LocalLocation(AddedFile)],
+      LocalLocation(ZipPath), Context);
+    Check((Outcome.Status = osFailed) and TFile.Exists(SkippedPath) and TFile.Exists(AddedFile) and
+      (Catalog.Materialize(ZipPath, 'a.txt', False, LocalPath).Status = osSucceeded) and
+      (TFile.ReadAllText(LocalPath, TEncoding.UTF8) = 'alpha'),
+      'F6 rejects duplicate replace targets before changing ZIP or deleting either source');
+    Context.ConflictPolicy := cpKeepBoth;
+    Outcome := ArchiveMove.Move([LocalLocation(SkippedPath), LocalLocation(AddedFile)],
+      LocalLocation(ZipPath), Context);
+    Check((Outcome.Status = osSucceeded) and not TFile.Exists(SkippedPath) and
+      not TFile.Exists(AddedFile) and
+      (Catalog.Materialize(ZipPath, 'a (2).txt', False, LocalPath).Status = osSucceeded) and
+      (TFile.ReadAllText(LocalPath, TEncoding.ASCII) = 'source kept') and
+      (Catalog.Materialize(ZipPath, 'a (3).txt', False, LocalPath).Status = osSucceeded) and
+      (TFile.ReadAllText(LocalPath, TEncoding.ASCII) = 'second'),
+      'F6 keep both reserves distinct ZIP names including existing members');
+    Context.ConflictPolicy := cpReplace;
+    Outcome := ArchiveMove.Move([LocalLocation(BuildArchiveLocationPath(ZipPath, 'a.txt'))],
+      LocalLocation(ZipPath), Context);
+    Check((Outcome.Status = osFailed) and
+      (Catalog.Materialize(ZipPath, 'a.txt', False, LocalPath).Status = osSucceeded) and
+      (TFile.ReadAllText(LocalPath, TEncoding.UTF8) = 'alpha'),
+      'F6 moving an archive member onto itself cannot delete the member');
+    ArchiveMove := nil;
     Outcome := Writer.AddFiles(ZipPath, '',
       [LocalLocation(AddedPath)], '', Default(TOperationContext));
     Check(Outcome.Status = osSucceeded, 'a file is added to a ZIP archive');
@@ -316,6 +446,7 @@ begin
       (MaterializeArchiveLocation(Catalog, BuildArchiveLocationPath(HostZip, 'inner\nested.zip\added.txt'), False, LocalPath).Status = osSucceeded),
       'a Cyrillic-named ZIP entry is stored without breaking the nested archive');
   finally
+    ArchiveMove := nil;
     if TDirectory.Exists(Root) then
       TDirectory.Delete(Root, True);
   end;
