@@ -14,6 +14,8 @@ uses
   FMX.StdCtrls,
   FMX.Edit,
   FF2P.Fmx.AppFonts,
+  FF2P.Fmx.NameFocus,
+  FF2P.Presentation.NameEdit,
   FF2P.Core.Archives,
   FF2P.Presentation.Language;
 
@@ -80,6 +82,7 @@ begin
   PasswordEdit.Text := '';
   SeparateCheck.IsChecked := AEachToOwnFolder;
   ApplyDialogFont(Self);
+  FocusNameOnOpen(Self, DestinationEdit, nekWhole);
 end;
 
 function TArchiveUnpackForm.GetDestination: string;

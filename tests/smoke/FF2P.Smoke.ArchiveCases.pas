@@ -110,8 +110,8 @@ var
 begin
   CheckCount := 0;
   Names := ArchiveFormatNames;
-  Check((Length(Names) = 5) and (Names[0] = 'ZIP') and (Names[1] = 'RAR') and
-    (Names[2] = '7ZIP') and (Names[3] = 'TAR') and (Names[4] = 'TGZ'),
+  Check((Length(Names) = 6) and (Names[0] = 'ZIP') and (Names[1] = 'RAR') and
+    (Names[2] = '7ZIP') and (Names[3] = 'TAR') and (Names[4] = 'TGZ') and (Names[5] = 'ISO'),
     'archive format names map to TArchiveFormat in enum order');
   Check((ArchiveFormatExtension(afZip) = 'zip') and
     (ArchiveFormatExtension(afRar) = 'rar') and

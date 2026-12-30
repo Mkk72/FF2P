@@ -76,6 +76,8 @@ uses
   System.SysUtils,
   Winapi.Windows,
   FF2P.Presentation.TransferConflicts,
+  FF2P.Windows.IsoImage,
+  FF2P.Core.Signatures,
   FF2P.Windows.Paths;
 
 function UniqueStagedPath(const APath: string): string;
@@ -195,7 +197,8 @@ end;
 
 function Repack(const AEngine: IArchiveEngine; const AStaging,
   AArchivePath: string; AAdd, ADelete: Boolean;
-  out ASkipped: Boolean; const ATgzTarMemberName: string = ''): TOperationOutcome;
+  out ASkipped: Boolean; const ATgzTarMemberName, AVolumeLabel: string;
+  const AContext: TOperationContext): TOperationOutcome;
 var
   Format: TArchiveFormat;
   TempArchive: string;
@@ -214,6 +217,8 @@ begin
     Items := Items + [ExtractFileName(Item)];
   if Length(Items) = 0 then
   begin
+    if Format = afIso then
+      Exit(TOperationOutcome.Create(osFailed, 'Cannot remove the last item from an ISO image'));
     try
       if TFile.Exists(AArchivePath) then
         TFile.Delete(AArchivePath);
@@ -224,11 +229,17 @@ begin
     end;
   end;
   Request := BuildPackRequest(AStaging, TempArchive, Items, Format, 9, True, False);
+  if Format = afIso then
+    Request.VolumeLabel := AVolumeLabel;
   if (Format = afTgz) and (ATgzTarMemberName <> '') then
     Request.TgzTarMemberName := ATgzTarMemberName;
+  if AContext.IsCancelled then
+    Exit(TOperationOutcome.Create(osCancelled));
   Result := AEngine.Pack(Request);
   if Result.Status = osSucceeded then
     Result := AEngine.Test(TempArchive, Request.Password);
+  if (Result.Status = osSucceeded) and AContext.IsCancelled then
+    Result := TOperationOutcome.Create(osCancelled);
   if Result.Status <> osSucceeded then
   begin
     if TFile.Exists(TempArchive) then
@@ -392,13 +403,24 @@ var
   Skipped, AnyChanged: Boolean;
   CopyOutcome: TOperationOutcome;
   CurrentArchive, Remaining, InternalPrefix: string;
-  Internal, RestInternal, NestedPath, TgzTarName: string;
+  Internal, RestInternal, NestedPath, TgzTarName, VolumeLabel: string;
   NestedPaths, MoveNames: TArray<string>;
 begin
   Result := TOperationOutcome.Create(osSucceeded);
   if not TFile.Exists(AArchivePath) then
     Exit(TOperationOutcome.Create(osFailed, 'Archive not found: ' + AArchivePath));
   Format := ArchiveFormatFromExtension(AArchivePath);
+  VolumeLabel := '';
+  if (Format = afIso) or (DetectFileSignature(AArchivePath).ArchiveFormat = dafIso) then
+  begin
+    if Format <> afIso then
+      Exit(TOperationOutcome.Create(osFailed, 'Rename this ISO image to .iso before editing'));
+    Result := CheckEditableIso(AArchivePath, VolumeLabel);
+    if Result.Status <> osSucceeded then
+      Exit;
+  end;
+  if AContext.IsCancelled then
+    Exit(TOperationOutcome.Create(osCancelled));
   Staging := TPath.Combine(TPath.GetTempPath,
     'ff2p-archive-edit-' + TGUID.NewGuid.ToString);
   TDirectory.CreateDirectory(Staging);
@@ -409,6 +431,14 @@ begin
       aoOverwrite, False));
     if Result.Status <> osSucceeded then
       Exit;
+    if AContext.IsCancelled then
+      Exit(TOperationOutcome.Create(osCancelled));
+    if Format = afIso then
+    begin
+      Result := CheckIsoStaging(FCatalog, AArchivePath, Staging);
+      if Result.Status <> osSucceeded then
+        Exit;
+    end;
     Internal := NormalizeArchiveInternalPath(AInternalDirectory);
     TgzTarName := '';
     if Format = afTgz then
@@ -427,7 +457,7 @@ begin
           TPath.Combine(Staging, TgzTarName), AArchivePath, Skipped)
       else
         Result := Repack(FEngine, Staging, AArchivePath, AAdd, not AAdd,
-          Skipped, TgzTarName);
+          Skipped, TgzTarName, VolumeLabel, AContext);
       Exit;
     end;
     TargetDirectory := Staging;
@@ -533,7 +563,7 @@ begin
         AArchivePath, Skipped)
     else
       Result := Repack(FEngine, Staging, AArchivePath, AAdd, not AAdd,
-        Skipped, TgzTarName);
+        Skipped, TgzTarName, VolumeLabel, AContext);
   finally
     if not Assigned(AWorkDirs) and TDirectory.Exists(Staging) then
       TDirectory.Delete(Staging, True);

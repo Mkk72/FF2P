@@ -4,25 +4,32 @@ interface
 
 uses
   System.SysUtils,
+  Winapi.Windows,
   FF2P.Core.FilePorts,
   FF2P.Core.Operations,
   FF2P.Windows.ShellSession;
 
 type
+  TShellMenuTracker = reference to function(AMenu: HMENU; AX, AY: Integer; AOwner: HWND): UINT;
   TWindowsShellContextMenu = class(TInterfacedObject, ISystemContextMenu)
   private
     FSettings: TShellSettings;
+    FTrack: TShellMenuTracker;
+    function ShowNative(const ATargets: TArray<TFileLocation>; ABackground: Boolean;
+      AScreenX, AScreenY: Integer): TOperationOutcome;
   public
-    constructor Create(const ASettings: TShellSettings);
+    constructor Create(const ASettings: TShellSettings; const ATrack: TShellMenuTracker = nil);
     function Show(const ATargets: TArray<TFileLocation>; ABackground: Boolean;
       AScreenX, AScreenY: Integer): TOperationOutcome;
   end;
+
+{ A command chosen in the menu either ran, was cancelled or failed. }
+function ShellCommandOutcome(AResult: HRESULT): TOperationOutcome;
 
 implementation
 
 uses
   System.Win.ComObj,
-  Winapi.Windows,
   Winapi.ActiveX,
   Winapi.CommCtrl,
   Winapi.Messages;
@@ -112,29 +119,69 @@ begin
   if (AMsg <> WM_INITMENUPOPUP) and (AMsg <> WM_DRAWITEM) and
     (AMsg <> WM_MEASUREITEM) and (AMsg <> WM_MENUSELECT) then
     Exit(DefSubclassProc(AWindow, AMsg, AWParam, ALParam));
-  Forwarder := TContextMenuForwarder(Pointer(ARefData));
-  if Assigned(Forwarder) then
-  begin
-    if Assigned(Forwarder.Menu3) then
+  // A shell extension can raise a native exception while populating a submenu.
+  try
+    Forwarder := TContextMenuForwarder(Pointer(ARefData));
+    if Assigned(Forwarder) then
     begin
-      HandledResult := 0;
-      if Succeeded(Forwarder.Menu3.HandleMenuMessage(AMsg, AWParam, ALParam, HandledResult)) then
-        Exit(HandledResult);
-    end
-    else if Assigned(Forwarder.Menu2) then
-      if Succeeded(Forwarder.Menu2.HandleMenuMsg(AMsg, AWParam, ALParam)) then
-        Exit(0);
+      if Assigned(Forwarder.Menu3) then
+      begin
+        HandledResult := 0;
+        if S_OK = (Forwarder.Menu3.HandleMenuMessage(AMsg, AWParam, ALParam, HandledResult)) then
+          Exit(HandledResult);
+      end
+      else if Assigned(Forwarder.Menu2) then
+        if S_OK = (Forwarder.Menu2.HandleMenuMsg(AMsg, AWParam, ALParam)) then
+          Exit(0);
+    end;
+  except
+    // Let the owner draw its normal menu when an extension declines the message.
   end;
   Result := DefSubclassProc(AWindow, AMsg, AWParam, ALParam);
 end;
 
-constructor TWindowsShellContextMenu.Create(const ASettings: TShellSettings);
+constructor TWindowsShellContextMenu.Create(const ASettings: TShellSettings;
+  const ATrack: TShellMenuTracker);
 begin
   inherited Create;
   FSettings := ASettings;
+  FTrack := ATrack;
+  if not Assigned(FTrack) then
+    FTrack :=
+      function(AMenu: HMENU; AX, AY: Integer; AOwner: HWND): UINT
+      begin
+        Result := UINT(TrackPopupMenuEx(AMenu, TPM_RETURNCMD or TPM_RIGHTBUTTON,
+          AX, AY, AOwner, nil));
+      end;
+end;
+
+function ShellCommandOutcome(AResult: HRESULT): TOperationOutcome;
+const
+  CancelledByUser = HRESULT($800704C7);
+begin
+  if Succeeded(AResult) then
+    Result := TOperationOutcome.Create(osSucceeded)
+  else if AResult = CancelledByUser then
+    Result := TOperationOutcome.Create(osCancelled)
+  else
+    Result := TOperationOutcome.Create(osFailed,
+      Format('The system context menu command failed (0x%.8x).', [Cardinal(AResult)]));
 end;
 
 function TWindowsShellContextMenu.Show(const ATargets: TArray<TFileLocation>;
+  ABackground: Boolean; AScreenX, AScreenY: Integer): TOperationOutcome;
+begin
+  try
+    Result := ShowNative(ATargets, ABackground, AScreenX, AScreenY);
+  except
+    on E: Exception do
+      Result := TOperationOutcome.Create(osUnavailable, E.Message);
+    else
+      Result := TOperationOutcome.Create(osUnavailable, 'Windows menu extension failed');
+  end;
+end;
+
+function TWindowsShellContextMenu.ShowNative(const ATargets: TArray<TFileLocation>;
   ABackground: Boolean; AScreenX, AScreenY: Integer): TOperationOutcome;
 var
   InitResult, Hr: HRESULT;
@@ -165,9 +212,10 @@ var
       end;
   end;
 
+  // The menu never appeared, so the caller may offer its own one.
   function FailMessage(const AMessage: string): TOperationOutcome;
   begin
-    Result := TOperationOutcome.Create(osFailed, AMessage);
+    Result := TOperationOutcome.Create(osUnavailable, AMessage);
   end;
 
 begin
@@ -178,7 +226,7 @@ begin
   if Length(ATargets) = 0 then
     Exit(FailMessage('No targets for the system context menu.'));
 
-  InitResult := CoInitializeEx(nil, COINIT_APARTMENTTHREADED);
+  InitResult := OleInitialize(nil);
   if Failed(InitResult) then
     Exit(FailMessage('Cannot initialize the shell context menu.'));
   Owner := FSettings.OwnerWindow;
@@ -274,23 +322,24 @@ begin
       if Failed(Hr) then
         Exit(FailMessage('Cannot build the system context menu.'));
       if GetMenuItemCount(Menu) <= 0 then
-        Exit(TOperationOutcome.Create(osCancelled));
+        Exit(FailMessage('The system menu has no commands.'));
 
       Forwarder := TContextMenuForwarder.Create;
       if Failed(ContextMenu.QueryInterface(IID_IContextMenu3, Forwarder.Menu3)) then
         Forwarder.Menu3 := nil;
       if Failed(ContextMenu.QueryInterface(IID_IContextMenu2, Forwarder.Menu2)) then
         Forwarder.Menu2 := nil;
-      if not SetWindowSubclass(Owner, ContextMenuSubclassProc, ContextMenuSubclassId,
-        DWORD_PTR(Forwarder)) then
-        Exit(FailMessage('Cannot hook the system context menu messages.'));
-      Subclassed := True;
+      // A window that cannot be subclassed can still display the standard shell verbs.
+      Subclassed := SetWindowSubclass(Owner, ContextMenuSubclassProc,
+        ContextMenuSubclassId, DWORD_PTR(Forwarder));
       try
-        Command := UINT(TrackPopupMenuEx(Menu, TPM_RETURNCMD or TPM_RIGHTBUTTON,
-          AScreenX, AScreenY, Owner, nil));
+        Command := FTrack(Menu, AScreenX, AScreenY, Owner);
       finally
-        RemoveWindowSubclass(Owner, ContextMenuSubclassProc, ContextMenuSubclassId);
-        Subclassed := False;
+        if Subclassed then
+        begin
+          RemoveWindowSubclass(Owner, ContextMenuSubclassProc, ContextMenuSubclassId);
+          Subclassed := False;
+        end;
       end;
 
       if Command = 0 then
@@ -303,20 +352,28 @@ begin
       Info.hwnd := Owner;
       Info.lpVerb := PAnsiChar(Pointer(NativeUInt(Word(Offset))));
       Info.nShow := SW_SHOWNORMAL;
-      Hr := ContextMenu.InvokeCommand(@Info);
-      if Failed(Hr) then
-        Exit(FailMessage(Format('The system context menu command failed (0x%.8x).', [Cardinal(Hr)])));
-      Result := TOperationOutcome.Create(osSucceeded);
+      try
+        Hr := ContextMenu.InvokeCommand(@Info);
+      except
+        on E: Exception do
+          Exit(TOperationOutcome.Create(osFailed, E.Message));
+      end;
+      Result := ShellCommandOutcome(Hr);
     finally
       if Subclassed then
         RemoveWindowSubclass(Owner, ContextMenuSubclassProc, ContextMenuSubclassId);
-      FreeAndNil(Forwarder);
       if Menu <> 0 then
         DestroyMenu(Menu);
+      FreeAndNil(Forwarder);
+      ContextMenu := nil;
+      FolderFolder := nil;
+      ParentFolder := nil;
+      BoundIntf := nil;
+      ParentIntf := nil;
       ReleasePidls;
     end;
   finally
-    CoUninitialize;
+    OleUninitialize;
   end;
 end;
 

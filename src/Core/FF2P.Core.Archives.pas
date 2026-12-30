@@ -9,7 +9,7 @@ uses
   FF2P.Core.Signatures;
 
 type
-  TArchiveFormat = (afZip, afRar, af7z, afTar, afTgz);
+  TArchiveFormat = (afZip, afRar, af7z, afTar, afTgz, afIso);
   TArchiveOverwrite = (aoOverwrite, aoSkip, aoRename);
   TArchiveProgressHandler = reference to procedure(const APercent: Integer);
 
@@ -36,6 +36,7 @@ type
     Sfx: Boolean;
     TgzSourceTar: string;
     TgzTarMemberName: string;
+    VolumeLabel: string;
   end;
 
   TArchiveExtractRequest = record
@@ -74,8 +75,8 @@ function DefaultArchiveSettings: TArchiveSettings;
 implementation
 
 const
-  FormatNames: array[TArchiveFormat] of string = ('ZIP', 'RAR', '7ZIP', 'TAR', 'TGZ');
-  FormatExtensions: array[TArchiveFormat] of string = ('zip', 'rar', '7z', 'tar', 'tgz');
+  FormatNames: array[TArchiveFormat] of string = ('ZIP', 'RAR', '7ZIP', 'TAR', 'TGZ', 'ISO');
+  FormatExtensions: array[TArchiveFormat] of string = ('zip', 'rar', '7z', 'tar', 'tgz', 'iso');
 var
   ExtraArchiveExtensions: TArray<string>;
 
@@ -207,6 +208,7 @@ begin
   Result := Default(TArchivePackRequest);
   Result.ArchivePath := AArchivePath;
   Result.BaseDirectory := ABaseDirectory;
+  Result.VolumeLabel := 'FF2P';
   Result.Items := AItems;
   Result.Format := AFormat;
   Result.Compression := ACompression;

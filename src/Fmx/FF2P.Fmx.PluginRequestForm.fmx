@@ -28,6 +28,7 @@ object PluginRequestForm: TPluginRequestForm
     Size.Height = 30.000000000000000000
     Size.PlatformDefault = False
     Text = 'OK'
+    Default = True
     ModalResult = 1
   end
   object CancelButton: TButton
@@ -37,6 +38,7 @@ object PluginRequestForm: TPluginRequestForm
     Size.Height = 30.000000000000000000
     Size.PlatformDefault = False
     Text = 'Cancel'
+    Cancel = True
     ModalResult = 2
   end
 end

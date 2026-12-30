@@ -1150,6 +1150,9 @@ begin
     Panels.Left.SelectedEntries := [Panels.Left.CursorEntry];
     Prompt.RejectWarnings := True;
     Prompt.WarningCalls := 0;
+    Presenter.DropFiles(Request, 'files.left', Request.Destination);
+    Check((Prompt.WarningCalls = 0) and (Jobs.Submissions = 3),
+      'return to the source panel does not ask for confirmation or create a job');
     Presenter.DropFiles(Request, 'files.right', Request.Destination);
     Check((Prompt.WarningCalls = 1) and
       (Prompt.LastWarningKey = 'confirmation.drag_drop') and (Jobs.Submissions = 3),
@@ -1164,7 +1167,7 @@ begin
   finally
     Presenter.Free;
   end;
-  Writeln('Confirmation Prompt Tests Found: 7; Passed: 7');
+  Writeln('Confirmation Prompt Tests Found: 8; Passed: 8');
 end;
 
 procedure RunCopySmoke;

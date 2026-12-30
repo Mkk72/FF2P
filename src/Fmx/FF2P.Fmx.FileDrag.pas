@@ -22,23 +22,35 @@ type
     Sources: TArray<TFileLocation>;
     Kind: TFileDragKind;
     SourcePanelId: string;
+    Folder: string;
     RightButton: Boolean;
   end;
 
+  TFileDragStarter = reference to procedure(const ASources: TArray<TFileLocation>; AKind: TFileDragKind;
+    ASource: TControl; const ASourcePanelId: string; ARightButton: Boolean);
+
   TFileTransferDrag = class
   private
+    FOnStart: TFileDragStarter;
     FArmed: Boolean;
+    FWindow: NativeUInt;
+    FOrigin: TPointF;
+    FScale: Single;
     FStart: TPointF;
     FSource: TControl;
-    FSourcePanelId: string;
+    FSourcePanelId, FFolder: string;
     FRightButton: Boolean;
     FSources: TArray<TFileLocation>;
     FKind: TFileDragKind;
+    procedure EndTracking;
+    procedure TrackSource;
     procedure BeginPending;
   public
+    destructor Destroy; override;
+    property OnStart: TFileDragStarter read FOnStart write FOnStart;
     procedure Arm(const ASources: TArray<TFileLocation>; AKind: TFileDragKind;
       const ASourcePanelId: string; const ASource: TControl; X, Y: Single;
-      ARightButton: Boolean = False);
+      ARightButton: Boolean = False; const AFolder: string = '');
     function IsArmed: Boolean;
     procedure Move(X, Y: Single);
     procedure Cancel;
@@ -46,10 +58,12 @@ type
 
 procedure StartFileDrag(const ASources: TArray<TFileLocation>; AKind: TFileDragKind;
   ASource: TControl; const ASourcePanelId: string = '';
-  ARightButton: Boolean = False);
+  ARightButton: Boolean = False; const AFolder: string = '');
 procedure PrepareFileDrag(const ASources: TArray<TFileLocation>; AKind: TFileDragKind;
   ASource: TControl; const ASourcePanelId: string = '';
-  ARightButton: Boolean = False);
+  ARightButton: Boolean = False; const AFolder: string = '');
+{ True when Windows lets a drop target answer with this operation. }
+function FileDragAllows(AKind: TFileDragKind; AOperation: TDragOperation): Boolean;
 function FileDragData(const ASources: TArray<TFileLocation>; AKind: TFileDragKind;
   ASource: TObject; const ASourcePanelId: string = '';
   ARightButton: Boolean = False): TDragObject;
@@ -59,19 +73,30 @@ procedure FinishFileDrag;
 implementation
 
 uses
+  FMX.Platform.Win,
+  Winapi.Windows,
+  Winapi.Messages,
+  Winapi.CommCtrl,
   FF2P.Windows.FileDrag;
 
 const
   FileDragMarker = 'FF2P file transfer';
-  DragThreshold = 4;
   PreferredDragEffects: array[TFileDragKind] of TWindowsFileDragEffect =
     (wdeCopy, wdeMove, wdeLink);
   AllowedDragEffects: array[TFileDragKind] of TWindowsFileDragEffects =
-    ([wdeCopy, wdeLink], [wdeMove, wdeCopy], [wdeLink, wdeCopy]);
+    ([wdeCopy], [wdeMove, wdeCopy], [wdeLink, wdeCopy]);
 
 var
   ActivePayload: TFileDragPayload;
   ActiveDragSource: TControl;
+
+function FileDragAllows(AKind: TFileDragKind; AOperation: TDragOperation): Boolean;
+const
+  Effects: array[TDragOperation] of TWindowsFileDragEffect =
+    (wdeNone, wdeMove, wdeCopy, wdeLink);
+begin
+  Result := Effects[AOperation] in AllowedDragEffects[AKind];
+end;
 
 procedure FinishFileDrag;
 begin
@@ -80,8 +105,10 @@ begin
 end;
 
 procedure PrepareFileDrag(const ASources: TArray<TFileLocation>; AKind: TFileDragKind;
-  ASource: TControl; const ASourcePanelId: string; ARightButton: Boolean);
+  ASource: TControl; const ASourcePanelId: string; ARightButton: Boolean;
+  const AFolder: string);
 begin
+  ActivePayload.Folder := AFolder;
   ActivePayload.Sources := ASources;
   ActivePayload.Kind := AKind;
   ActivePayload.SourcePanelId := ASourcePanelId;
@@ -96,6 +123,7 @@ var
   Payload: TFileDragPayload;
   Index: Integer;
 begin
+  Payload := Default(TFileDragPayload);
   Payload.Sources := ASources;
   Payload.Kind := AKind;
   Payload.SourcePanelId := ASourcePanelId;
@@ -134,7 +162,7 @@ begin
     (AData.Data.AsString = FileDragMarker) then
     Payload := ActivePayload;
   if (Length(Payload.Sources) = 0) and Assigned(ActiveDragSource) and
-    (AData.Source = ActiveDragSource) and (Length(ActivePayload.Sources) > 0) then
+    ((AData.Source = ActiveDragSource) or ((AData.Source = nil) and (Length(AData.Files) = 0))) then
     Payload := ActivePayload;
   // A drag started by ExecuteWindowsFileDrag arrives at our own panels through
   // their external CF_HDROP path: the platform layer fills Files and loses the
@@ -150,6 +178,7 @@ begin
     ADrag.Kind := Payload.Kind;
     ADrag.SourcePanelId := Payload.SourcePanelId;
     ADrag.RightButton := Payload.RightButton;
+    ADrag.Folder := Payload.Folder;
   end
   else if Length(AData.Files) > 0 then
   begin
@@ -161,7 +190,8 @@ begin
 end;
 
 procedure StartFileDrag(const ASources: TArray<TFileLocation>; AKind: TFileDragKind;
-  ASource: TControl; const ASourcePanelId: string; ARightButton: Boolean);
+  ASource: TControl; const ASourcePanelId: string; ARightButton: Boolean;
+  const AFolder: string);
 var
   SourceForm: TCommonCustomForm;
   Paths: TArray<string>;
@@ -175,19 +205,83 @@ begin
   SetLength(Paths, Length(ASources));
   for Index := 0 to High(ASources) do
     Paths[Index] := ASources[Index].Path;
-  PrepareFileDrag(ASources, AKind, ASource, ASourcePanelId, ARightButton);
+  PrepareFileDrag(ASources, AKind, ASource, ASourcePanelId, ARightButton, AFolder);
   try
     SourceForm.ReleaseCapture;
-    ExecuteWindowsFileDrag(Paths, AllowedDragEffects[AKind],
+    ExecuteWindowsFileDrag(WindowHandleToPlatform(SourceForm.Handle).Wnd,
+      Paths, AllowedDragEffects[AKind],
       PreferredDragEffects[AKind], Effect);
   finally
     FinishFileDrag;
   end;
 end;
 
+function TrackPanelMouse(Wnd: HWND; Msg: UINT; Key: WPARAM; Data: LPARAM;
+  Id: UINT_PTR; Ref: DWORD_PTR): LRESULT; stdcall;
+var
+  Drag: TFileTransferDrag;
+begin
+  Drag := TFileTransferDrag(Ref);
+  try
+    case Msg of
+      WM_MOUSEMOVE:
+        if (Key and MK_LBUTTON) <> 0 then
+        begin
+          if ReachedDragThreshold(SmallInt(LoWord(Data)) / Drag.FScale - Drag.FOrigin.X,
+            SmallInt(HiWord(Data)) / Drag.FScale - Drag.FOrigin.Y) then
+          begin
+            // BeginPending unregisters this callback before entering the nested OLE loop.
+            Drag.BeginPending;
+            Exit(0);
+          end;
+        end;
+      WM_LBUTTONUP:
+        Drag.EndTracking; // GridMouseUp still needs IsArmed for single-click opening.
+      WM_CANCELMODE, WM_KILLFOCUS, WM_NCDESTROY:
+        Drag.Cancel;
+    end;
+  except
+    Application.HandleException(nil);
+    Exit(0);
+  end;
+  Result := DefSubclassProc(Wnd, Msg, Key, Data);
+end;
+
+procedure TFileTransferDrag.TrackSource;
+var
+  Form: TCommonCustomForm;
+begin
+  // The grid can consume subsequent moves after the first small selection movement.
+  // The grid also releases capture while selecting, so WM_CAPTURECHANGED alone
+  // cannot end a gesture. Follow the source window until release or cancellation.
+  if FRightButton or not Assigned(FSource.Root) or
+    not (FSource.Root.GetObject is TCommonCustomForm) then
+    Exit;
+  Form := TCommonCustomForm(FSource.Root.GetObject);
+  FOrigin := FSource.LocalToAbsolute(FStart);
+  FWindow := WindowHandleToPlatform(Form.Handle).Wnd;
+  FScale := Max(1, GetDpiForWindow(FWindow) / 96);
+  if not SetWindowSubclass(FWindow, TrackPanelMouse, UINT_PTR(Self), DWORD_PTR(Self)) then
+    FWindow := 0;
+end;
+
+procedure TFileTransferDrag.EndTracking;
+begin
+  if FWindow = 0 then
+    Exit;
+  RemoveWindowSubclass(FWindow, TrackPanelMouse, UINT_PTR(Self));
+  FWindow := 0;
+end;
+
+destructor TFileTransferDrag.Destroy;
+begin
+  EndTracking;
+  inherited;
+end;
+
 procedure TFileTransferDrag.Arm(const ASources: TArray<TFileLocation>; AKind: TFileDragKind;
   const ASourcePanelId: string; const ASource: TControl; X, Y: Single;
-  ARightButton: Boolean);
+  ARightButton: Boolean; const AFolder: string);
 begin
   Cancel;
   if (Length(ASources) = 0) or not Assigned(ASource) then
@@ -196,9 +290,11 @@ begin
   FKind := AKind;
   FSourcePanelId := ASourcePanelId;
   FRightButton := ARightButton;
+  FFolder := AFolder;
   FSource := ASource;
   FStart := PointF(X, Y);
   FArmed := True;
+  TrackSource;
 end;
 
 function TFileTransferDrag.IsArmed: Boolean;
@@ -211,7 +307,7 @@ var
   Sources: TArray<TFileLocation>;
   Source: TControl;
   Kind: TFileDragKind;
-  PanelId: string;
+  PanelId, Folder: string;
   RightButton: Boolean;
 begin
   if not FArmed then
@@ -221,23 +317,29 @@ begin
   Kind := FKind;
   PanelId := FSourcePanelId;
   RightButton := FRightButton;
+  Folder := FFolder;
   Cancel;
-  StartFileDrag(Sources, Kind, Source, PanelId, RightButton);
+  if Assigned(FOnStart) then
+    FOnStart(Sources, Kind, Source, PanelId, RightButton)
+  else
+    StartFileDrag(Sources, Kind, Source, PanelId, RightButton, Folder);
 end;
 
 procedure TFileTransferDrag.Move(X, Y: Single);
 begin
   if not FArmed then
     Exit;
-  if Sqrt(Sqr(X - FStart.X) + Sqr(Y - FStart.Y)) >= DragThreshold then
+  if ReachedDragThreshold(X - FStart.X, Y - FStart.Y) then
     BeginPending;
 end;
 
 procedure TFileTransferDrag.Cancel;
 begin
+  EndTracking;
   FArmed := False;
   FSource := nil;
   FSourcePanelId := '';
+  FFolder := '';
   FRightButton := False;
   FSources := nil;
 end;

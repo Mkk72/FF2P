@@ -36,7 +36,10 @@ implementation
 
 uses
   System.Diagnostics,
+  Winapi.CommCtrl,
+  Winapi.Messages,
   Winapi.ShellAPI,
+  FF2P.Windows.ShellContextMenu,
   FF2P.Windows.FileDrag;
 
 const
@@ -1617,6 +1620,103 @@ begin
   Writeln('External Launch Tests Found: 5; Passed: 5');
 end;
 
+type
+  TMenuWindow = class
+    procedure Handle(var AMessage: TMessage);
+  end;
+
+procedure TMenuWindow.Handle(var AMessage: TMessage);
+begin
+  AMessage.Result := 0;
+end;
+
+procedure CheckShellMenu(const ARoot: string);
+var
+  Menu: ISystemContextMenu;
+  Settings: TShellSettings;
+  FilePath: string;
+  Calls: Integer;
+begin
+  FilePath := TPath.Combine(ARoot, 'menu item.txt');
+  TFile.WriteAllText(FilePath, 'menu');
+  Settings := Default(TShellSettings);
+  Settings.UiMode := suInteractive;
+  InitCommonControls;
+  var Owner := TMenuWindow.Create;
+  Settings.OwnerWindow := AllocateHWnd(Owner.Handle);
+  try
+    Calls := 0;
+    Menu := TWindowsShellContextMenu.Create(Settings,
+      function(AMenu: HMENU; AX, AY: Integer; AOwner: HWND): UINT
+      begin
+        Inc(Calls);
+        if Calls = 1 then
+          raise EExternalException.Create('External exception E06D7363');
+        Result := 0;
+      end);
+    var Outcome := Menu.Show([LocalLocation(FilePath)], False, 0, 0);
+    Check((Outcome.Status = osUnavailable) and (Calls = 1),
+      'a shell popup exception returns control for the FF2P fallback menu');
+    Outcome := Menu.Show([LocalLocation(FilePath)], False, 0, 0);
+    Check((Outcome.Status = osCancelled) and (Calls = 2),
+      'the next Windows item menu opens and cancels normally');
+    Outcome := Menu.Show([LocalLocation(ARoot)], True, 0, 0);
+    Check((Outcome.Status = osCancelled) and (Calls = 3),
+      'the native folder background menu builds and cancels');
+  finally
+    Menu := nil;
+    DeallocateHWnd(Settings.OwnerWindow);
+    Owner.Free;
+  end;
+end;
+
+procedure CheckExplorerDrop(const ARoot: string);
+const
+  ShellUiObject: TGUID = '{3981E225-F559-11D3-8E3A-00C04F6837D5}';
+  DropId: TGUID = '{00000122-0000-0000-C000-000000000046}';
+var
+  FilePath, Folder, Target: string;
+  Data: IDataObject;
+  Receiver: IDropTarget;
+  Item: IShellItem;
+  Format: TFormatEtc;
+  Effect: Longint;
+  Point: TPoint;
+begin
+  FilePath := TPath.Combine(ARoot, 'drag ' + #$042F + '.txt');
+  Folder := TPath.Combine(ARoot, 'drop receiver');
+  Target := TPath.Combine(Folder, ExtractFileName(FilePath));
+  TFile.WriteAllText(FilePath, 'OLE copy');
+  TDirectory.CreateDirectory(Folder);
+  Check(Succeeded(OleInitialize(nil)), 'the file drag thread initializes OLE');
+  try
+    Data := CreateWindowsFileDragData([FilePath], wdeCopy);
+    Format := Default(TFormatEtc);
+    Format.dwAspect := DVASPECT_CONTENT;
+    Format.tymed := TYMED_HGLOBAL;
+    Format.lindex := -1;
+    Format.cfFormat := CF_HDROP;
+    Check(Data.QueryGetData(Format) = S_OK, 'real paths support the Windows file drop format');
+    Format.cfFormat := RegisterClipboardFormat('Shell IDList Array');
+    Check(Data.QueryGetData(Format) = S_OK, 'Explorer can request native Shell item identifiers');
+    Item := ShellItem(LocalLocation(Folder));
+    Check(Succeeded(Item.BindToHandler(nil, ShellUiObject, DropId, Receiver)) and Assigned(Receiver),
+      'a real Windows folder provides a drop target');
+    Point := Default(TPoint);
+    Effect := DROPEFFECT_COPY;
+    Check((Receiver.DragEnter(Data, MK_LBUTTON, Point, Effect) = S_OK) and
+      (Effect = DROPEFFECT_COPY), 'Explorer accepts the first drag as a copy');
+    Check((Receiver.Drop(Data, 0, Point, Effect) = S_OK) and TFile.Exists(FilePath) and
+      TFile.Exists(Target) and (TFile.ReadAllText(Target) = 'OLE copy'),
+      'Explorer copies a Unicode file without removing the source');
+  finally
+    Receiver := nil;
+    Item := nil;
+    Data := nil;
+    OleUninitialize;
+  end;
+end;
+
 procedure CheckFileDragData;
 var
   Paths: TArray<string>;
@@ -1726,7 +1826,10 @@ begin
     CheckShellResultMapping;
     Writeln('A2 Tests Found: 55; Passed: 55');
     CheckFileDragData;
-    Writeln('Windows File Drag Tests Found: 9; Passed: 9');
+    CheckExplorerDrop(Root);
+    CheckShellMenu(Root);
+    Writeln('Windows Context Menu Tests Found: 3; Passed: 3');
+    Writeln('Windows File Drag Tests Found: 15; Passed: 15');
     CheckExternalProgramLaunch(Root);
     CheckSearchCancellation;
     CheckThreadedSearchDelivery;

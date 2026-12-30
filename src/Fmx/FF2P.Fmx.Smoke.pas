@@ -1,4 +1,4 @@
-unit FF2P.Fmx.Smoke;
+﻿unit FF2P.Fmx.Smoke;
 
 interface
 
@@ -10,6 +10,12 @@ uses
   FMX.Platform.Win,
   FMX.Controls,
   FMX.ComboEdit,
+  FMX.Edit,
+  FF2P.Fmx.ArchivePackDialog,
+  FF2P.Fmx.ArchiveUnpackDialog,
+  FF2P.Fmx.SelectionMaskDialog,
+  FF2P.Fmx.PluginRequestForm,
+  FF2P.Presentation.SelectionMask,
   FMX.Menus,
   FMX.Graphics,
   FMX.Surfaces,
@@ -67,6 +73,9 @@ uses
   System.UITypes,
   Winapi.Windows,
   Winapi.Messages,
+  Winapi.ActiveX,
+  System.Win.ComObj,
+  FF2P.Windows.ShellSession,
   FF2P.Storage.SkinJson,
   FF2P.Storage.LanguageIni,
   FF2P.Presentation.Skin,
@@ -114,6 +123,7 @@ uses
   FF2P.Fmx.ViewerForm,
   FF2P.Fmx.ViewerSearchForm,
   FF2P.Fmx.FileDrag,
+  FF2P.Fmx.FileStatus,
   FF2P.Presentation.FileDrag,
   FF2P.Fmx.SplitHorizontal,
   FF2P.Fmx.FrameHost,
@@ -226,6 +236,7 @@ type
     Targets: TArray<TFileLocation>;
     Background: Boolean;
     ShowX, ShowY: Integer;
+    Failure: string;
     function Show(const ATargets: TArray<TFileLocation>; ABackground: Boolean;
       AScreenX, AScreenY: Integer): TOperationOutcome;
   end;
@@ -314,6 +325,8 @@ begin
   Background := ABackground;
   ShowX := AScreenX;
   ShowY := AScreenY;
+  if Failure <> '' then
+    Exit(TOperationOutcome.Create(osFailed, Failure));
   Result := TOperationOutcome.Create(osCancelled);
 end;
 
@@ -1953,17 +1966,18 @@ begin
   SourcePanel.Select(1);
   ADriver.Next(fmEnter);
   PressFileOperationKey(AForm, vkF6);
-  Check(ADriver.NameFocused and (ADriver.SelectedName = ADriver.InitialValue) and
+  Check(ADriver.NameFocused and (ADriver.SelectedName = 'keyboard-check') and
     WaitForFileOperationEntry(AForm, TargetPanel, 'Move complete', TargetFile) and
     not TFile.Exists(SourceFile) and (TFile.ReadAllText(TargetFile, TEncoding.ASCII) = ExpectedText),
-    'F6 moves the exact file from the right panel to the left: ' + AForm.StatusLabel.Text);
+    'F6 moves the exact file from the right panel to the left: ' + AForm.StatusLabel.Text +
+    ' [' + ADriver.SelectedName + ']');
   Check(WaitForEmptyFilePanel(SourcePanel), 'F6 refreshes the source panel after the move');
 
   TargetPanel.Activate;
   TargetPanel.Select(1);
   ADriver.Next(fmCancel);
   PressFileOperationKey(AForm, vkF5);
-  Check(ADriver.NameFocused and (ADriver.SelectedName = ADriver.InitialValue) and
+  Check(ADriver.NameFocused and (ADriver.SelectedName = 'keyboard-check') and
     SameText(ADriver.InitialValue, SourceFile) and TFile.Exists(TargetFile) and
     not TFile.Exists(SourceFile), 'Cancel in F5 leaves the source and destination untouched');
 
@@ -4140,46 +4154,390 @@ begin
   end;
   WriteSmokeLine('Queue Panel FMX Tests Found: 25; Passed: 25');
 end;
-procedure CheckFileDragGesture;
+
+function FileRowPacket(AGrid: TStringGrid; ARow: Integer; out AWindow: HWND): LPARAM;
 var
-  Frame: TFilePanelFrame;
-  Drag: TFileBookmarkDrag;
-  Starts: Integer;
-  Path, Caption: string;
-  Group: Boolean;
-  Sender: TControl;
+  Form: TCommonCustomForm;
+  Hit: TPointF;
+  Scale: Single;
 begin
-  Frame := TFilePanelFrame.Create(nil);
-  Drag := TFileBookmarkDrag.Create(Frame.DetailGrid,
-    procedure(const APath: string; ASource: TControl; const ACaption: string; AGroup: Boolean)
+  Form := TCommonCustomForm(AGrid.Root.GetObject);
+  AWindow := WindowHandleToPlatform(Form.Handle).Wnd;
+  Scale := GetDpiForWindow(AWindow) / 96;
+  Hit := AGrid.LocalToAbsolute(PointF(42, AGrid.CellRect(0, ARow + 1).Top + AGrid.RowHeight / 2));
+  Result := MakeLParam(Round(Hit.X * Scale), Round(Hit.Y * Scale));
+end;
+
+procedure CheckShellFileDrop(AFrame: TFilePanelFrame; const AExpected: string);
+const
+  ShellUiObject: TGUID = '{3981E225-F559-11D3-8E3A-00C04F6837D5}';
+  DropId: TGUID = '{00000122-0000-0000-C000-000000000046}';
+var
+  TargetWindow: HWND;
+  Folder: string;
+  Target: IDropTarget;
+  Cursor: TPoint;
+  States, Saved: TKeyboardState;
+begin
+  Folder := TPath.Combine(ExtractFileDir(AExpected), 'ole-out');
+  TDirectory.CreateDirectory(Folder);
+  OleCheck(OleInitialize(nil));
+  try
+    // Use only the smoke thread's message queue. Never move the desktop pointer.
+    if not GetCursorPos(Cursor) then
+    begin
+      WriteSmokeLine('SKIP: no desktop for the Explorer receiver');
+      Exit;
+    end;
+    TargetWindow := CreateWindowEx(WS_EX_TOPMOST or WS_EX_TOOLWINDOW or WS_EX_NOACTIVATE,
+      'BUTTON', 'FF2P Smoke target', WS_POPUP or BS_PUSHBUTTON, Cursor.X - 15, Cursor.Y - 15, 32, 32,
+      0, 0, HInstance, nil);
+    try
+      var Item := ShellItem(LocalLocation(Folder));
+      OleCheck(Item.BindToHandler(nil, ShellUiObject, DropId, Target));
+      OleCheck(RegisterDragDrop(TargetWindow, Target));
+      try
+        SetWindowPos(TargetWindow, HWND_TOPMOST, 0, 0, 0, 0, SWP_SHOWWINDOW or SWP_NOMOVE or SWP_NOACTIVATE or SWP_NOSIZE);
+        UpdateWindow(TargetWindow);
+        if WindowFromPoint(Cursor) <> TargetWindow then
+        begin
+          WriteSmokeLine('SKIP: Explorer test window is not under the pointer');
+          Exit;
+        end;
+        var SourceWindow: HWND;
+        var SourcePoint := FileRowPacket(AFrame.DetailGrid, 2, SourceWindow);
+        var TargetFile := TPath.Combine(Folder, ExtractFileName(AExpected));
+        GetKeyboardState(Saved);
+        try
+          States := Saved;
+          States[VK_LBUTTON] := $80;
+          SetKeyboardState(States);
+          var ThreadId := GetCurrentThreadId;
+          var Releaser := TThread.CreateAnonymousThread(
+            procedure
+            begin
+              for var I := 1 to 5 do
+              begin
+                Sleep(32);
+                PostThreadMessage(ThreadId, WM_MOUSEMOVE, MK_LBUTTON, MakeLParam(Cursor.X, Cursor.Y));
+              end;
+              PostThreadMessage(ThreadId, WM_LBUTTONUP, 0, MakeLParam(Cursor.X, Cursor.Y));
+            end);
+          Releaser.FreeOnTerminate := False;
+          Releaser.Start;
+          try
+            SendMessage(SourceWindow, WM_MOUSEMOVE, 0, SourcePoint);
+            SendMessage(SourceWindow, WM_LBUTTONDOWN, MK_LBUTTON, SourcePoint);
+            SendMessage(SourceWindow, WM_MOUSEMOVE, MK_LBUTTON, SourcePoint + 1);
+            SendMessage(SourceWindow, WM_MOUSEMOVE, MK_LBUTTON, SourcePoint + 20);
+          finally
+            Releaser.WaitFor;
+            Releaser.Free;
+            SendMessage(SourceWindow, WM_LBUTTONUP, 0, SourcePoint + 20);
+          end;
+          var StartedAt := GetTickCount64;
+          while (GetTickCount64 - StartedAt < 2500) and
+            not TFile.Exists(TargetFile) do
+          begin
+            Application.ProcessMessages;
+            Sleep(12);
+          end;
+          Check(TFile.Exists(TargetFile) and TFile.Exists(AExpected) and
+            (TFile.ReadAllText(TargetFile) = TFile.ReadAllText(AExpected)),
+            'a real OLE drag from the grid copies the file to an Explorer drop window and retains the original');
+          WriteSmokeLine('Windows Shell Drop Tests Found: 1; Passed: 1');
+        finally
+          SetKeyboardState(Saved);
+        end;
+      finally
+        RevokeDragDrop(TargetWindow);
+      end;
+    finally
+      DestroyWindow(TargetWindow);
+    end;
+  finally
+    Target := nil;
+    OleUninitialize;
+  end;
+end;
+
+procedure CheckWindowFileDrag(AFrame: TFilePanelFrame; const AExpected: string);
+var
+  Window: HWND;
+  Packet: LPARAM;
+  Seen: Integer;
+begin
+  Packet := FileRowPacket(AFrame.DetailGrid, 2, Window);
+  Seen := 0;
+  AFrame.TransferDrag.OnStart :=
+    procedure(const APaths: TArray<TFileLocation>; AKind: TFileDragKind;
+      ASource: TControl; const APanel: string; ARight: Boolean)
+    begin
+      Inc(Seen);
+      Check((Length(APaths) = 1) and SameText(APaths[0].Path, AExpected),
+        'Windows drag uses the actual file under the pointer');
+    end;
+  try
+    SendMessage(Window, WM_MOUSEMOVE, 0, Packet);
+    SendMessage(Window, WM_LBUTTONDOWN, MK_LBUTTON, Packet);
+    SendMessage(Window, WM_MOUSEMOVE, MK_LBUTTON, Packet + 1);
+    Check(AFrame.TransferDrag.IsArmed and (Seen = 0), 'one-pixel motion keeps the click armed');
+    SendMessage(Window, WM_MOUSEMOVE, MK_LBUTTON, Packet + 16);
+    SendMessage(Window, WM_MOUSEMOVE, MK_LBUTTON, Packet + 31);
+    Check(Seen = 1, 'a native slow drag survives grid selection and starts exactly once');
+    SendMessage(Window, WM_LBUTTONUP, 0, Packet + 31);
+    SendMessage(Window, WM_LBUTTONDOWN, MK_LBUTTON, Packet);
+    SendMessage(Window, WM_CANCELMODE, 0, 0);
+    Check(not AFrame.TransferDrag.IsArmed, 'cancelling the Windows gesture releases the pending drag');
+  finally
+    SendMessage(Window, WM_LBUTTONUP, 0, Packet + 31);
+    AFrame.TransferDrag.OnStart := nil;
+    AFrame.TransferDrag.Cancel;
+  end;
+end;
+
+procedure CheckFileDragGesture(AFrame: TFilePanelFrame; const AExpected: string);
+var
+  Starts: Integer;
+  ValidSource: Boolean;
+  Grid: TStringGrid;
+  Cell: TRectF;
+begin
+  Grid := AFrame.DetailGrid;
+  Cell := Grid.CellRect(0, 3);
+  Cell.Bottom := Cell.Top + Grid.RowHeight;
+  Check(Grid.RowByPoint(Cell.Left + 2, Cell.CenterPoint.Y) = 2, 'the gesture is on the second file row');
+  Starts := 0;
+  ValidSource := False;
+  AFrame.TransferDrag.OnStart :=
+    procedure(const ASources: TArray<TFileLocation>; AKind: TFileDragKind;
+      ASource: TControl; const APanelId: string; ARightButton: Boolean)
     begin
       Inc(Starts);
-      Path := APath;
-      Caption := ACaption;
-      Group := AGroup;
-      Sender := ASource;
-    end);
+      ValidSource := (Length(ASources) = 1) and SameText(ASources[0].Path, AExpected) and
+        (ASource = Grid) and (APanelId = 'files.left') and (AKind = fdkCopy) and not ARightButton;
+    end;
   try
-    Starts := 0;
-    Drag.Arm('D:\work\', 'item.txt', False, 10, 10);
-    Drag.Move(11, 10);
-    CheckSynchronize;
-    Check(Starts = 0, 'a small mouse movement leaves the file drag armed');
-    Drag.Move(35, 10);
-    Drag.Move(40, 10);
-    Check(Starts = 0, 'file drag waits until the grid mouse handler returns');
-    CheckSynchronize;
-    Check((Starts = 1) and SameText(Path, 'D:\work\') and (Caption = 'item.txt') and
-      not Group and (Sender = Frame.DetailGrid), 'file drag starts once with the grid as source');
-    Drag.Arm('D:\work\', 'item.txt', False, 10, 10);
-    Drag.Move(35, 10);
-    Drag.Cancel;
-    CheckSynchronize;
-    Check(Starts = 1, 'mouse release cancels a file drag that has not started');
+    Grid.OnMouseDown(Grid, TMouseButton.mbLeft, [ssLeft], Cell.Left + 2, Cell.CenterPoint.Y);
+    Grid.OnMouseMove(Grid, [ssLeft], Cell.Left + 3, Cell.CenterPoint.Y);
+    Check(AFrame.TransferDrag.IsArmed and (Starts = 0), 'a small movement keeps a normal click');
+    Grid.OnMouseMove(Grid, [ssLeft], Cell.Left + 19, Cell.CenterPoint.Y);
+    Grid.OnMouseMove(Grid, [ssLeft], Cell.Left + 25, Cell.CenterPoint.Y);
+    Check((Starts = 1) and ValidSource, 'the first left drag starts a file transfer with the full path');
+    Grid.OnMouseUp(Grid, TMouseButton.mbLeft, [], Cell.Left + 25, Cell.CenterPoint.Y);
+    Check(not AFrame.TransferDrag.IsArmed, 'release leaves no pending second drag');
   finally
-    Drag.Free;
-    Frame.Free;
+    AFrame.TransferDrag.OnStart := nil;
+    AFrame.TransferDrag.Cancel;
   end;
+end;
+
+type
+  { Drives a modal window with queued Windows key messages, the way a keyboard
+    does, so the focused edit and the default buttons are all exercised. }
+  TDialogKeyProbe = class
+  private
+    FForm: TCommonCustomForm;
+    FEdit: TCustomEdit;
+    FLastKey: Word;
+    FTicks: Integer;
+    procedure Press(AKey: Word);
+    procedure Tick(Sender: TObject);
+  public
+    Focused: Boolean;
+    Selected, Typed: string;
+    function Run(AForm: TCommonCustomForm; AEdit: TCustomEdit; ALastKey: Word): TModalResult;
+  end;
+
+procedure TDialogKeyProbe.Press(AKey: Word);
+begin
+  PostMessage(FormToHWND(FForm), WM_KEYDOWN, AKey, 1);
+  PostMessage(FormToHWND(FForm), WM_KEYUP, AKey, LPARAM($C0000001));
+end;
+
+procedure TDialogKeyProbe.Tick(Sender: TObject);
+begin
+  Inc(FTicks);
+  case FTicks of
+    1:
+      begin
+        Focused := (FForm.Focused <> nil) and (FForm.Focused.GetObject = FEdit);
+        Selected := FEdit.SelText;
+        Press(Ord('7'));
+      end;
+    3:
+      begin
+        Typed := FEdit.Text;
+        Press(FLastKey);
+      end;
+    30: FForm.ModalResult := mrAbort;
+  end;
+end;
+
+function TDialogKeyProbe.Run(AForm: TCommonCustomForm; AEdit: TCustomEdit;
+  ALastKey: Word): TModalResult;
+var
+  Timer: TTimer;
+begin
+  FForm := AForm;
+  FEdit := AEdit;
+  FLastKey := ALastKey;
+  FTicks := 0;
+  Timer := TTimer.Create(nil);
+  try
+    Timer.Interval := 40;
+    Timer.OnTimer := Tick;
+    Timer.Enabled := True;
+    Result := AForm.ShowModal;
+  finally
+    Timer.Free;
+  end;
+end;
+
+procedure CheckDialogKeys(const AName: string; AForm: TCommonCustomForm; AEdit: TCustomEdit;
+  const ASelected, ATyped: string);
+var
+  Probe: TDialogKeyProbe;
+  Answer: TModalResult;
+begin
+  Probe := TDialogKeyProbe.Create;
+  try
+    Answer := Probe.Run(AForm, AEdit, vkReturn);
+    Check(Probe.Focused and (Probe.Selected = ASelected), AName +
+      ' opens with the name selected in the focused edit: ' + Probe.Selected);
+    Check(Probe.Typed = ATyped, AName + ' lets typing replace the name: ' + Probe.Typed);
+    Check(Answer = mrOk, AName + ' runs OK on Enter from the edit: ' + IntToStr(Answer));
+    Answer := Probe.Run(AForm, AEdit, vkEscape);
+    Check(Answer = mrCancel, AName + ' is cancelled by Escape: ' + IntToStr(Answer));
+  finally
+    Probe.Free;
+  end;
+end;
+
+procedure CheckOperationKeys(const AName: string; const ARequest: TFileConfirmation;
+  const ASelected, ATyped: string);
+var
+  Prompt: IFileCommandPrompt;
+begin
+  Prompt := TFileCommandPrompt.Create(nil, nil,
+    function(ADialog: TFileOperationForm): TModalResult
+    begin
+      CheckDialogKeys(AName, ADialog, ADialog.NameEdit, ASelected, ATyped);
+      Result := mrCancel;
+    end);
+  Prompt.Confirm(ARequest);
+end;
+
+procedure CheckNameDialogs;
+var
+  Request: TFileConfirmation;
+  Pack: TArchivePackForm;
+  Unpack: TArchiveUnpackForm;
+  Mask: TSelectionMaskForm;
+  Plugin: TPluginRequestForm;
+  Rename: TMultiRenameForm;
+  Entries: TArray<TFileEntry>;
+begin
+  Request := Default(TFileConfirmation);
+  Request.Kind := fpTransfer;
+  Request.CommandId := CopyFilesCommandId;
+  Request.InitialValue := 'C:\target';
+  Request.ItemName := 'report.txt';
+  Request.Files := 1;
+  CheckOperationKeys('F5', Request, 'report', 'C:\target\7.txt');
+  Request.CommandId := MoveFilesCommandId;
+  Request.ItemName := 'my.folder';
+  Request.Files := 0;
+  Request.Folders := 1;
+  CheckOperationKeys('F6', Request, 'my.folder', 'C:\target\7');
+  Request := Default(TFileConfirmation);
+  Request.Kind := fpName;
+  Request.CommandId := CreateDirectoryCommandId;
+  CheckOperationKeys('F7', Request, '', '7');
+  Request.CommandId := CreateTextFileCommandId;
+  CheckOperationKeys('Shift+F4', Request, '', '7');
+  Request.CommandId := CopySameCommandId;
+  Request.InitialValue := 'report.txt';
+  Request.ItemName := 'report.txt';
+  Request.Files := 1;
+  CheckOperationKeys('Shift+F5', Request, 'report', '7.txt');
+
+  Pack := TArchivePackForm.Create(nil);
+  try
+    Pack.Attach(1, 'C:\target\pack.zip', afZip, 5);
+    CheckDialogKeys('Pack', Pack, Pack.ArchiveEdit, 'pack', 'C:\target\7.zip');
+  finally
+    Pack.Free;
+  end;
+  Unpack := TArchiveUnpackForm.Create(nil);
+  try
+    Unpack.Attach('pack.zip', 'C:\target', False, nil);
+    CheckDialogKeys('Unpack', Unpack, Unpack.DestinationEdit, 'C:\target', '7');
+  finally
+    Unpack.Free;
+  end;
+  Mask := TSelectionMaskForm.Create(nil);
+  try
+    Mask.Attach(nil, smmMark, nil, '*.txt', ssFiles);
+    CheckDialogKeys('Selection mask', Mask, Mask.MaskEdit, '*.txt', '7');
+  finally
+    Mask.Free;
+  end;
+  Plugin := TPluginRequestForm.Create(nil);
+  try
+    Plugin.Attach('Plugin', 'Name', False);
+    CheckDialogKeys('Plugin request', Plugin, Plugin.RequestEdit, '', '7');
+  finally
+    Plugin.Free;
+  end;
+  Rename := TMultiRenameForm.Create(nil);
+  try
+    SetLength(Entries, 1);
+    Entries[0].Name := 'a.txt';
+    Entries[0].Location := LocalLocation('C:\target\a.txt');
+    Rename.Attach(Entries, ['a.txt'], nil, nil, nil);
+    var Probe := TDialogKeyProbe.Create;
+    try
+      // Enter would run the rename itself, so only the focus and Escape are checked.
+      Check((Probe.Run(Rename, Rename.NameMaskEdit, vkEscape) = mrCancel) and Probe.Focused and
+        (Probe.Typed = '7'), 'Multi-rename focuses the name mask and Escape cancels it');
+    finally
+      Probe.Free;
+    end;
+  finally
+    Rename.Free;
+  end;
+  WriteSmokeLine('Name Dialog Keys FMX Tests Found: 37; Passed: 37');
+end;
+
+procedure CheckBookmarkDropOperations;
+var
+  Panel: TFilePanelFrame;
+  Data: TDragObject;
+  Drop: TBookmarkDrop;
+  Kind: TFileDragKind;
+begin
+  Panel := TFilePanelFrame.Create(nil);
+  try
+    for Kind := Low(TFileDragKind) to High(TFileDragKind) do
+    begin
+      PrepareFileDrag([LocalLocation('C:\work\a.zip\sub')], Kind, Panel.DetailGrid,
+        'files.left', False, 'C:\work\a.zip\sub');
+      Data := Default(TDragObject);
+      Data.Files := ['C:\work\a.zip\sub'];
+      Check(TryBookmarkDrag(Data, Drop) and (Drop.Path = 'C:\work\a.zip\sub\') and
+        FileDragAllows(Kind, BookmarkDropOperation(Drop)),
+        'a folder inside an archive drops on bookmarks with an operation Windows accepts');
+      FinishFileDrag;
+    end;
+    Drop := Default(TBookmarkDrop);
+    Drop.LinkId := 'link';
+    Check(BookmarkDropOperation(Drop) = TDragOperation.Move, 'a bookmark itself is moved');
+  finally
+    FinishFileDrag;
+    Panel.Free;
+  end;
+  WriteSmokeLine('Bookmark Drop FMX Tests Found: 4; Passed: 4');
 end;
 
 procedure CheckFileDragPayload;
@@ -5067,9 +5425,8 @@ procedure CheckSelectionSkin(AForm: TWorkspaceForm; AHost: TFrameHost; AActivity
   const ASkinDirectory, ARoot: string);
 var
   Source, Destination: TFilePanelPresenter;
-  SourcePath, DestinationPath, DragPath, DragCaption: string;
+  SourcePath, DestinationPath: string;
   Cursor: TFileEntry;
-  DragGroup: Boolean;
   Settings: TFileViewSettings;
   TestKey: Word;
   EmptyChar: WideChar;
@@ -5105,10 +5462,9 @@ begin
   Check(Frame.DetailGrid.AutoCapture and Assigned(Frame.DetailGrid.OnMouseDown) and
     Assigned(Frame.DetailGrid.OnMouseMove) and Assigned(Frame.DetailGrid.OnMouseUp),
     'file grid captures and tracks the mouse throughout the drag gesture');
-  Check(not Source.BookmarkDragSource(0, DragPath, DragCaption, DragGroup) and
-    Source.BookmarkDragSource(2, DragPath, DragCaption, DragGroup) and
-    SameText(DragPath, IncludeTrailingPathDelimiter(SourcePath)) and (DragCaption = 'a.txt'),
-    'file row starts a bookmark drag to its parent and the parent row is excluded');
+  Check((Length(Source.DragLocations(0)) = 0) and
+    SameText(Source.DragLocations(2)[0].Path, TPath.Combine(SourcePath, 'a.txt')),
+    'the file row starts a transfer of its file and the parent row is excluded');
   TestKey := vkReturn;
   EmptyChar := #0;
   Frame.ListKeyDown(Frame.DetailGrid, TestKey, EmptyChar, []);
@@ -5993,6 +6349,46 @@ begin
   Check(Assigned(Frame.ContextOpenArchiveItem) and
     Assigned(Frame.ContextOpenArchiveItem.OnClick),
     'the FF2P file context menu offers Open as archive');
+  Check(AHost.FocusFilePanel('files.right'), 'the other panel accepts focus');
+  var Other := AHost.ActiveFileFrame;
+  AHost.FocusFilePanel('files.left');
+  var SavedDrop := Frame.OnDropFiles;
+  var SavedOther := Other.OnDropFiles;
+  var DropCount := 0;
+  Frame.OnDropFiles :=
+    procedure(const ARequest: TFileDragRequest; const ATargetPanelId: string;
+      const ADestination: TFileLocation)
+    begin
+      Inc(DropCount);
+    end;
+  Other.OnDropFiles := Frame.OnDropFiles;
+  try
+    Panel.Select(1);
+    Check((Length(Panel.DragLocations(0)) = 0) and
+      (Panel.DragLocations(2)[0].Path = BetaPath), 'drag starts on the pressed row and ignores parent');
+    Check((Panel.DragFolder(2) = Root) and (Panel.DragFolder(0) = ''),
+      'a dragged file offers its own folder to bookmarks');
+    CheckWindowFileDrag(Frame, BetaPath);
+    CheckShellFileDrop(Frame, BetaPath);
+    CheckFileDragGesture(Frame, BetaPath);
+    PrepareFileDrag(Panel.DragLocations(2), fdkCopy, Frame.DetailGrid, 'files.left');
+    var DragData := Default(TDragObject);
+    var Operation := TDragOperation.None;
+    Other.DetailGrid.OnDragOver(Other.DetailGrid, DragData, PointF(10, 10), Operation);
+    Check(Operation = TDragOperation.Copy, 'first hover offers copy before FMX supplies file names');
+    DragData.Files := [BetaPath];
+    Frame.DetailGrid.OnDragOver(Frame.DetailGrid, DragData, PointF(10, 10), Operation);
+    Frame.DetailGrid.OnDragDrop(Frame.DetailGrid, DragData, PointF(10, 10));
+    Check((Operation = TDragOperation.None) and (DropCount = 0),
+      'return to the original grid cancels without a transfer dialog');
+    Other.DetailGrid.OnDragDrop(Other.DetailGrid, DragData, PointF(10, 10));
+    Check(DropCount = 1, 'the other grid accepts the first file drop exactly once');
+  finally
+    FinishFileDrag;
+    Frame.OnDropFiles := SavedDrop;
+    Other.OnDropFiles := SavedOther;
+  end;
+  WriteSmokeLine('Panel Drag FMX Tests Found: 14; Passed: 14');
   ProbeObject := TContextMenuProbe.Create;
   Probe := ProbeObject;
   Frame.ConfigureSystemContextMenu(Probe);
@@ -6067,10 +6463,15 @@ begin
       (Length(ProbeObject.Targets) = 1) and (ProbeObject.Targets[0].Path = Root) and
       (Frame.DetailGrid.PopupMenu = nil),
       'releasing a long right hold opens the folder system menu');
+    ProbeObject.Failure := 'menu command failed';
+    Frame.ShowSystemMenuFromKeyboard;
+    var Status := TFileStatusFrame(Frame.StatusSlot.Children[0]);
+    Check(Status.MessageText.Visible and (Status.MessageText.Text = 'menu command failed'),
+      'a failed system menu command is reported in the status line');
   finally
     Frame.ConfigureSystemContextMenu(nil);
   end;
-  WriteSmokeLine('Context Menu FMX Tests Found: 12; Passed: 12');
+  WriteSmokeLine('Context Menu FMX Tests Found: 13; Passed: 13');
 end;
 
 procedure RunArchiveBrowseSmoke(AForm: TWorkspaceForm; AHost: TFrameHost;
@@ -6183,6 +6584,35 @@ begin
     'an archive folder opens like a normal directory');
   Check(FindEntry(ArchivePath + '\sub\b.txt') >= 0,
     'the archive child folder lists its file');
+
+  var IsoPath := TPath.Combine(Root, 'data.iso');
+  Outcome := Engine.Pack(BuildPackRequest(SourceDirectory, IsoPath,
+    ['a.txt', 'sub'], afIso, 0, True, False));
+  Check(Outcome.Status = osSucceeded, 'ISO fixture created: ' + Outcome.MessageText);
+  Panel.Navigate(Root);
+  Check(WaitForDirectory(Panel, Root) and (FindEntry(IsoPath) >= 0), 'ISO appears as a panel item');
+  Panel.Select(FindEntry(IsoPath));
+  Panel.OpenSelected;
+  Check(WaitForDirectory(Panel, IsoPath) and (FindEntry(IsoPath + '\sub') >= 0),
+    'Enter opens ISO as a folder');
+  Panel.Select(FindEntry(IsoPath + '\sub'));
+  Panel.OpenSelected;
+  Check(WaitForDirectory(Panel, IsoPath + '\sub') and (FindEntry(IsoPath + '\sub\b.txt') >= 0),
+    'ISO folder exposes a viewable text file');
+  Panel.Select(FindEntry(IsoPath + '\sub\b.txt'));
+  Panel.Activate;
+  var IsoKey: Word := vkF3;
+  var IsoChar: WideChar := #0;
+  AForm.WorkspaceKeyDown(AForm, IsoKey, IsoChar, []);
+  Application.ProcessMessages;
+  Viewer := nil;
+  for I := 0 to Screen.FormCount - 1 do
+    if Screen.Forms[I] is TViewerForm then
+      Viewer := TViewerForm(Screen.Forms[I]);
+  Check(Assigned(Viewer) and Viewer.ContentMemo.Text.Contains('beta'),
+    'F3 displays text directly from a nested ISO directory');
+  Viewer.Free;
+  WriteSmokeLine('ISO Panel FMX Tests Found: 5; Passed: 5');
 
   TplvPath := TPath.Combine(Root, 'sample.tplv');
   TFile.Copy(ArchivePath, TplvPath);
@@ -7699,9 +8129,10 @@ begin
     CheckWarningIcon;
     CheckFileRowIcons;
     CheckGenericFileIcon;
-    CheckFileDragGesture;
     CheckFileDragPayload;
     WriteSmokeLine('File Drag Payload FMX Tests Found: 3; Passed: 3');
+    CheckBookmarkDropOperations;
+    CheckNameDialogs;
     CheckFileConfirmationDialog;
   CheckConfiguredFileConfirmation;
   CheckCreateFolderDialogLayout;

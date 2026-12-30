@@ -14,6 +14,8 @@ uses
   FMX.StdCtrls,
   FMX.Edit,
   FF2P.Fmx.AppFonts,
+  FF2P.Fmx.NameFocus,
+  FF2P.Presentation.NameEdit,
   FF2P.Core.FileSelection,
   FF2P.Presentation.Language,
   FF2P.Presentation.Search,
@@ -86,6 +88,7 @@ begin
     TemplateList.Items.EndUpdate;
   end;
   ApplyDialogFont(Self);
+  FocusNameOnOpen(Self, MaskEdit, nekWhole);
 end;
 
 function TSelectionMaskForm.GetSelectedMask: string;

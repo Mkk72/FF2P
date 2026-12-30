@@ -23,7 +23,7 @@ function CreateWindowsFileDragData(const APaths: TArray<string>;
 { Runs the system OLE drag loop with CF_HDROP so other Windows programs can
   accept dropped files. APreferred is reported through CFSTR_PREFERREDDROPEFFECT;
   AAllowed limits the effects a drop target may report. }
-function ExecuteWindowsFileDrag(const APaths: TArray<string>;
+function ExecuteWindowsFileDrag(AOwner: HWND; const APaths: TArray<string>;
   const AAllowed: TWindowsFileDragEffects; APreferred: TWindowsFileDragEffect;
   out AEffect: TWindowsFileDragEffect): Boolean;
 
@@ -57,7 +57,7 @@ type
     function Clone(out Enum: IEnumFormatEtc): HResult; stdcall;
   end;
 
-  TFileDragDataSource = class(TInterfacedObject, IDataObject, IDropSource)
+  TFileDragDataSource = class(TInterfacedObject, IDataObject)
   private
     FPaths: TArray<string>;
     FPreferredEffect: DWORD;
@@ -66,10 +66,7 @@ type
     FPerformedFormat: UINT;
     FFormats: TArray<TFormatEtc>;
     function MediumFor(const AFormatEtc: TFormatEtc; out AMedium: TStgMedium): HRESULT;
-    { IDropSource }
-    function QueryContinueDrag(fEscapePressed: BOOL; grfKeyState: Longint): HRESULT; stdcall;
-    function GiveFeedback(dwEffect: Longint): HRESULT; stdcall;
-    { IDataObject }
+
     function GetData(const FormatEtcIn: TFormatEtc; out Medium: TStgMedium): HRESULT; stdcall;
     function GetDataHere(const FormatEtc: TFormatEtc; out Medium: TStgMedium): HRESULT; stdcall;
     function QueryGetData(const FormatEtc: TFormatEtc): HRESULT; stdcall;
@@ -294,22 +291,6 @@ begin
   end;
 end;
 
-function TFileDragDataSource.QueryContinueDrag(fEscapePressed: BOOL;
-  grfKeyState: Longint): HRESULT;
-begin
-  if fEscapePressed then
-    Result := DRAGDROP_S_CANCEL
-  else if (grfKeyState and (MK_LBUTTON or MK_RBUTTON)) = 0 then
-    Result := DRAGDROP_S_DROP
-  else
-    Result := S_OK;
-end;
-
-function TFileDragDataSource.GiveFeedback(dwEffect: Longint): HRESULT;
-begin
-  Result := DRAGDROP_S_USEDEFAULTCURSORS;
-end;
-
 function TFileDragDataSource.GetData(const FormatEtcIn: TFormatEtc;
   out Medium: TStgMedium): HRESULT;
 begin
@@ -360,6 +341,7 @@ begin
   Release := fRelease;
   try
     if (FormatEtc.cfFormat = Word(FPerformedFormat)) and
+      (GlobalSize(Medium.HGlobal) >= SizeOf(DWORD)) and
       (Medium.Tymed = TYMED_HGLOBAL) then
     begin
       P := GlobalLock(Medium.HGLOBAL);
@@ -372,7 +354,7 @@ begin
       Result := S_OK;
     end;
   finally
-    if Release then
+    if Release and (Result = S_OK) then
       ReleaseStgMedium(Medium);
   end;
 end;
@@ -405,20 +387,83 @@ begin
   Result := OLE_E_ADVISENOTSUPPORTED;
 end;
 
+function ShellFileDrag(AOwner: HWND; const AData: IDataObject;
+  const ADropSource: IDropSource; AAllowed: DWORD; out AEffect: Longint): HRESULT; stdcall;
+  external 'shell32.dll' name 'SHDoDragDrop';
+
+function ParseDragItem(AName: PWideChar; AContext: Pointer; out APidl: Pointer;
+  AAttributes: DWORD; AResult: Pointer): HRESULT; stdcall;
+  external 'shell32.dll' name 'SHParseDisplayName';
+type
+  IShellDragItems = interface(IUnknown)
+    ['{B63EA76D-1F85-456F-A19C-48159EFA858B}']
+    function BindToHandler(const AContext: IBindCtx; const AHandler, AIID: TGUID;
+      out AData: IDataObject): HRESULT; stdcall;
+  end;
+
+function CreateShellItems(ACount: UINT; AItems: Pointer;
+  out AArray: IShellDragItems): HRESULT; stdcall;
+  external 'shell32.dll' name 'SHCreateShellItemArrayFromIDLists';
+
+function ShellDragData(const APaths: TArray<string>; APreferred: DWORD): IDataObject;
+const
+  DataObjectId: TGUID = '{0000010E-0000-0000-C000-000000000046}';
+  DataHandler: TGUID = '{B8C0BD9F-ED24-455C-83E6-D5390C4FE8C4}';
+var
+  ShellItems: IShellDragItems;
+  Items: TArray<Pointer>;
+  Index: Integer;
+  Format: TFormatEtc;
+  Medium: TStgMedium;
+begin
+  Result := nil;
+  if Length(APaths) = 0 then
+    Exit;
+  SetLength(Items, Length(APaths));
+  try
+    for Index := 0 to High(APaths) do
+      if (not FileExists(APaths[Index]) and not DirectoryExists(APaths[Index])) or
+        Failed(ParseDragItem(PWideChar(APaths[Index]), nil, Items[Index], 0, nil)) then
+        Exit;
+    if Failed(CreateShellItems(Length(Items), @Items[0], ShellItems)) or
+      Failed(ShellItems.BindToHandler(nil, DataHandler, DataObjectId, Result)) then
+      Exit(nil);
+    Format := MakeFormatEtc(CF_HDROP, TYMED_HGLOBAL);
+    if Result.QueryGetData(Format) <> S_OK then
+      Exit(nil);
+    Format := MakeFormatEtc(RegisterClipboardFormat(PreferredDropEffectFormat), TYMED_HGLOBAL);
+    Medium := Default(TStgMedium);
+    Medium.tymed := TYMED_HGLOBAL;
+    Medium.hGlobal := AllocGlobalDword(APreferred);
+    if Medium.hGlobal = 0 then
+      Exit(nil);
+    if Failed(Result.SetData(Format, Medium, True)) then
+    begin
+      ReleaseStgMedium(Medium);
+      Result := nil;
+    end;
+  finally
+    for var Item in Items do
+      CoTaskMemFree(Item);
+  end;
+end;
+
 function CreateWindowsFileDragData(const APaths: TArray<string>;
   APreferred: TWindowsFileDragEffect): IDataObject;
 begin
+  Result := ShellDragData(APaths, EffectToDword(APreferred));
+  if Assigned(Result) then
+    Exit;
   Result := TFileDragDataSource.Create(APaths, EffectToDword(APreferred));
 end;
 
-function ExecuteWindowsFileDrag(const APaths: TArray<string>;
+function ExecuteWindowsFileDrag(AOwner: HWND; const APaths: TArray<string>;
   const AAllowed: TWindowsFileDragEffects; APreferred: TWindowsFileDragEffect;
   out AEffect: TWindowsFileDragEffect): Boolean;
 var
-  Source: TFileDragDataSource;
   DataObject: IDataObject;
-  DropSource: IDropSource;
   Allowed, Effect: Longint;
+  Status: HRESULT;
 begin
   AEffect := wdeNone;
   if Length(APaths) = 0 then
@@ -432,17 +477,19 @@ begin
   if wdeLink in AAllowed then
     Allowed := Allowed or DROPEFFECT_LINK;
 
-  Source := TFileDragDataSource.Create(APaths, EffectToDword(APreferred));
-  DataObject := Source;
-  DropSource := Source;
-  Effect := DROPEFFECT_NONE;
+  if Failed(OleInitialize(nil)) then
+    Exit(False);
   try
-    Result := Succeeded(DoDragDrop(DataObject, DropSource, Allowed, Effect));
+    DataObject := CreateWindowsFileDragData(APaths, APreferred);
+    Effect := DROPEFFECT_NONE;
+    // Let the Shell own IDropSource and the OLE mouse loop for this window.
+    Status := ShellFileDrag(AOwner, DataObject, nil, Allowed, Effect);
+    Result := ((Status = DRAGDROP_S_DROP) or (Status = S_OK)) and (Effect <> DROPEFFECT_NONE);
     if Result then
       AEffect := DwordToEffect(Effect);
   finally
-    DropSource := nil;
     DataObject := nil;
+    OleUninitialize;
   end;
 end;
 

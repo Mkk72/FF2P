@@ -32,6 +32,8 @@ type
 implementation
 
 uses
+  FF2P.Fmx.NameFocus,
+  FF2P.Presentation.NameEdit,
   FF2P.Presentation.Language;
 
 {$R *.fmx}
@@ -43,6 +45,7 @@ begin
   RequestEdit.Password := APassword;
   RequestEdit.Text := '';
   FValue := '';
+  FocusNameOnOpen(Self, RequestEdit, nekWhole);
 end;
 
 function TPluginRequestUI.Request(APluginNr, ARequestType: Integer;

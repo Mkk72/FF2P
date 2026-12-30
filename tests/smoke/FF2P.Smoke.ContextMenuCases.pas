@@ -132,14 +132,20 @@ begin
   try
     Selected := [Entry('alpha.txt', 'C:\work\alpha.txt')];
     Outcome := Menu.Show(nil, False, 0, 0);
-    Check(Outcome.Status = osFailed, 'system context menu requires targets');
+    Check(Outcome.Status = osUnavailable, 'system context menu requires targets');
     Outcome := Menu.Show([Selected[0].Location], False, 0, 0);
-    Check(Outcome.Status = osFailed, 'system context menu requires an owner window');
+    Check(Outcome.Status = osUnavailable, 'system context menu requires an owner window');
+    Check(ShellCommandOutcome(0).Status = osSucceeded, 'an executed menu command succeeds');
+    Outcome := ShellCommandOutcome(HRESULT($80070005));
+    Check((Outcome.Status = osFailed) and Outcome.MessageText.Contains('0x80070005'),
+      'a failed menu command reports its code instead of asking for another menu');
+    Check(ShellCommandOutcome(HRESULT($800704C7)).Status = osCancelled,
+      'a command cancelled by the user is not an error');
   finally
     Menu := nil;
   end;
 
-  Writeln('Context Menu Tests Found: 22; Passed: 22');
+  Writeln('Context Menu Tests Found: 25; Passed: 25');
 end;
 
 end.

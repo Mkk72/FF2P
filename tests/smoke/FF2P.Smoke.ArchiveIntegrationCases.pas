@@ -18,9 +18,18 @@ uses
   FF2P.Windows.VerifiedSources,
   FF2P.Windows.ArchiveFileSystem,
   FF2P.Windows.ArchiveWrite,
+  FF2P.Windows.IsoImage,
+  FF2P.Windows.PluginHost,
+  FF2P.Windows.ShellSession,
+  FF2P.Windows.FileCopy,
   FF2P.Windows.Paths;
 
 type
+  TLaunchProbe = class(TInterfacedObject, IFileOpen)
+    Path: string;
+    function Open(const ALocation: TFileLocation; const AContext: TOperationContext): TOperationOutcome;
+  end;
+
   TEditDuringPack = class(TInterfacedObject, IArchiveEngine)
   private
     FEngine: IArchiveEngine;
@@ -32,6 +41,13 @@ type
     function Test(const AArchivePath, APassword: string): TOperationOutcome;
     procedure SetProgressHandler(const AHandler: TArchiveProgressHandler);
   end;
+
+function TLaunchProbe.Open(const ALocation: TFileLocation;
+  const AContext: TOperationContext): TOperationOutcome;
+begin
+  Path := ALocation.Path;
+  Result := TOperationOutcome.Create(osSucceeded);
+end;
 
 constructor TEditDuringPack.Create(const AEngine: IArchiveEngine; const ASource: string);
 begin
@@ -253,6 +269,120 @@ begin
         'RAR auto rename keeps both versions: ' + Outcome.MessageText);
     end;
 
+    var IsoMember := TPath.Combine(SourceDir, 'inside.zip');
+    Outcome := Engine.Pack(BuildPackRequest(SourceDir, IsoMember, ['a.txt'], afZip, 1, True, False));
+    Check(Outcome.Status = osSucceeded, 'a nested ISO fixture is ready');
+    TFile.WriteAllText(TPath.Combine(SourceDir, 'sub\demo.exe'), 'fixture', TEncoding.ASCII);
+    var IsoPath := TPath.Combine(Root, 'sample.iso');
+    Outcome := Engine.Pack(BuildPackRequest(SourceDir, IsoPath,
+      ['a.txt', 'sub', 'Папка', 'inside.zip'], afIso, 0, True, False));
+    Check((Outcome.Status = osSucceeded) and not Has7zMagic(IsoPath),
+      'ISO data image is created: ' + Outcome.MessageText);
+    Outcome := Catalog.ListEntries(IsoPath, Entries);
+    Check((Outcome.Status = osSucceeded) and FindEntry(Entries, 'Папка\файл.txt') and
+      FindEntry(Entries, 'sub\b.txt'), 'ISO lists Unicode names and nested files');
+    var Host := TPluginHost.Create(ExtractFilePath(ParamStr(0)));
+    try
+      Host.Discover;
+      var AppCatalog: IArchiveCatalog := TPluginArchiveCatalog.Create(Host, Catalog);
+      var LaunchProbe := TLaunchProbe.Create;
+      var Opener: IFileOpen := TArchiveAwareFileOpener.Create(LaunchProbe, AppCatalog);
+      Outcome := Opener.Open(LocalLocation(IsoPath + '\sub\demo.exe'), Default(TOperationContext));
+      Check((Outcome.Status = osSucceeded) and TFile.Exists(LaunchProbe.Path) and
+        (TFile.ReadAllText(LaunchProbe.Path) = 'fixture') and
+        TFile.Exists(TPath.Combine(ExtractFileDir(LaunchProbe.Path), 'b.txt')),
+        'Enter passes a real ISO program path and its neighbours to the launch adapter');
+      Check(not Assigned(Host.WCXForFile(IsoPath)) and not Assigned(Host.WCXForFile('IMAGE.ISO')),
+        'a WCX mapping cannot override the ISO data engine');
+      Opener := nil;
+      AppCatalog := nil;
+    finally
+      Host.Free;
+    end;
+    var FileCopy: IFileCopy := TArchiveWriteFileCopy.Create(TArchiveAwareFileCopy.Create(
+      TCopyFileEx.Create(Default(TShellSettings)), Catalog), Writer);
+    var CopyRequest := Default(TCopyRequest);
+    CopyRequest.Sources := [LocalLocation(AddedPath)];
+    CopyRequest.Destination := LocalLocation(IsoPath + '\sub');
+    Outcome := FileCopy.Copy(CopyRequest, Default(TOperationContext));
+    Check(Outcome.Status = osSucceeded, 'ISO accepts a nested copy: ' + Outcome.MessageText);
+    Outcome := Catalog.Materialize(IsoPath, 'sub\added.txt', False, LocalPath);
+    Check((Outcome.Status = osSucceeded) and (TFile.ReadAllText(LocalPath, TEncoding.UTF8) =
+      TFile.ReadAllText(AddedPath, TEncoding.UTF8)) and TFile.Exists(AddedPath),
+      'ISO reads the new file back and keeps its source');
+    Outcome := Catalog.Materialize(IsoPath, 'Папка\файл.txt', False, LocalPath);
+    Check((Outcome.Status = osSucceeded) and (TFile.ReadAllText(LocalPath, TEncoding.UTF8) = 'gamma'),
+      'editing ISO preserves original Unicode file and data');
+    var IsoOutput := TPath.Combine(Root, 'iso-out');
+    TDirectory.CreateDirectory(IsoOutput);
+    CopyRequest.Sources := [LocalLocation(IsoPath + '\sub\added.txt')];
+    CopyRequest.Destination := LocalLocation(IsoOutput);
+    Outcome := FileCopy.Copy(CopyRequest, Default(TOperationContext));
+    Check((Outcome.Status = osSucceeded) and
+      (TFile.ReadAllText(TPath.Combine(IsoOutput, 'added.txt')) = TFile.ReadAllText(AddedPath)),
+      'F5 archive adapter copies from ISO to a local folder: ' + Outcome.MessageText);
+    Check(not TFile.Exists(TPath.Combine(ExtractFileDir(ExtractFileDir(LocalPath)), 'a.txt')),
+      'copying one ISO file does not expand unrelated root files');
+    // A cached member that no longer matches the image must not be copied.
+    Outcome := Catalog.Materialize(IsoPath, 'sub\added.txt', False, LocalPath);
+    TFile.WriteAllText(LocalPath, 'cut');
+    TFile.Delete(TPath.Combine(IsoOutput, 'added.txt'));
+    Outcome := FileCopy.Copy(CopyRequest, Default(TOperationContext));
+    Check((Outcome.Status = osSucceeded) and
+      (TFile.ReadAllText(TPath.Combine(IsoOutput, 'added.txt')) = TFile.ReadAllText(AddedPath)),
+      'F5 never copies a truncated or edited cache file: ' + Outcome.MessageText);
+    Check(TFile.ReadAllText(LocalPath) = 'cut', 'a changed cache file is left for its owner');
+    CopyRequest.Sources := [LocalLocation(IsoPath + '\sub')];
+    Outcome := FileCopy.Copy(CopyRequest, Default(TOperationContext));
+    Check((Outcome.Status = osSucceeded) and TFile.Exists(TPath.Combine(IsoOutput, 'sub\b.txt')) and
+      TFile.Exists(TPath.Combine(IsoOutput, 'sub\added.txt')),
+      'F5 copies a full ISO directory after a single member was cached: ' + Outcome.MessageText);
+    CopyRequest.Sources := [LocalLocation(IsoPath + '\inside.zip')];
+    Outcome := FileCopy.Copy(CopyRequest, Default(TOperationContext));
+    Check((Outcome.Status = osSucceeded) and
+      (Engine.Test(TPath.Combine(IsoOutput, 'inside.zip'), '').Status = osSucceeded),
+      'an archive selected inside an ISO is copied as a file');
+    var LabelPath := TPath.Combine(Root, 'label.iso');
+    var LabelRequest := BuildPackRequest(SourceDir, LabelPath, ['a.txt'], afIso, 0, True, False);
+    LabelRequest.VolumeLabel := 'Фото';
+    var IsoLabel: string;
+    Outcome := WriteDataIso(LabelRequest);
+    Check(Outcome.Status = osSucceeded, 'an ISO with a Unicode label is written: ' + Outcome.MessageText);
+    Outcome := CheckEditableIso(LabelPath, IsoLabel);
+    Check((Outcome.Status = osSucceeded) and (IsoLabel = 'Фото'),
+      'the Joliet volume label is read back: ' + IsoLabel + ' ' + Outcome.MessageText);
+    Check(Writer.AddFiles(LabelPath, '', [LocalLocation(AddedPath)], '',
+      Default(TOperationContext)).Status = osSucceeded, 'the labelled ISO accepts a file');
+    Check((CheckEditableIso(LabelPath, IsoLabel).Status = osSucceeded) and (IsoLabel = 'Фото'),
+      'the rebuilt ISO keeps its label');
+    // A SUSP marker in the first root record is how Rock Ridge images start.
+    var RockBytes := TFile.ReadAllBytes(LabelPath);
+    var RootRecord := Integer(PCardinal(@RockBytes[16 * 2048 + 158])^) * 2048;
+    RockBytes[RootRecord] := 42;
+    RockBytes[RootRecord + 34] := Ord('S');
+    RockBytes[RootRecord + 35] := Ord('P');
+    RockBytes[RootRecord + 36] := 7;
+    TFile.WriteAllBytes(LabelPath, RockBytes);
+    Check(CheckEditableIso(LabelPath, IsoLabel).Status = osFailed,
+      'a Rock Ridge ISO is read only');
+    var ProtectedPath := TPath.Combine(Root, 'hybrid.iso');
+    TFile.Copy(IsoPath, ProtectedPath);
+    var ImageBytes := TFile.ReadAllBytes(ProtectedPath);
+    ImageBytes[510] := $55;
+    ImageBytes[511] := $AA;
+    TFile.WriteAllBytes(ProtectedPath, ImageBytes);
+    Outcome := Writer.AddFiles(ProtectedPath, '', [LocalLocation(SecondAddedPath)], '',
+      Default(TOperationContext));
+    var AfterEdit := TFile.ReadAllBytes(ProtectedPath);
+    Check((Outcome.Status = osFailed) and (Length(ImageBytes) = Length(AfterEdit)) and
+      CompareMem(@ImageBytes[0], @AfterEdit[0], Length(ImageBytes)),
+      'a hybrid ISO is read only and a rejected edit keeps every original byte');
+    ArchiveMove := TArchiveWriteFileMove.Create(nil, Writer);
+    Outcome := ArchiveMove.Move([LocalLocation(SecondAddedPath)], LocalLocation(ProtectedPath),
+      Default(TOperationContext));
+    Check((Outcome.Status = osFailed) and TFile.Exists(SecondAddedPath),
+      'F6 to protected ISO preserves the source');
+    FileCopy := nil;
     // Standalone TAR: pack, list Unicode names, read a UTF-8 name, add a file.
     TarPath := TPath.Combine(Root, 'sample.tar');
     Outcome := Engine.Pack(BuildPackRequest(SourceDir, TarPath,

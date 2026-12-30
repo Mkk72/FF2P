@@ -714,10 +714,7 @@ begin
   if TryBookmarkDrag(Data, Drop) then
   begin
     CancelAutoClose;
-    if Drop.LinkId <> '' then
-      Operation := TDragOperation.Move
-    else
-      Operation := TDragOperation.Link;
+    Operation := BookmarkDropOperation(Drop);
   end;
 end;
 

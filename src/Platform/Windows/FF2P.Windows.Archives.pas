@@ -40,6 +40,7 @@ uses
   System.Classes,
   System.IOUtils,
   System.Math,
+  FF2P.Windows.IsoImage,
   Winapi.Windows;
 
 constructor TWindowsArchiveEngine.Create(const ABaseDirectory: string);
@@ -245,6 +246,11 @@ begin
       Exit(TOperationOutcome.Create(osFailed, 'Directory not found: ' + ARequest.BaseDirectory));
     if ARequest.ArchivePath.Trim = '' then
       Exit(TOperationOutcome.Create(osFailed, 'Archive path is empty'));
+    if (ARequest.Format = afIso) and ((ARequest.VolumeSize <> 0) or
+      (ARequest.Password <> '') or ARequest.Sfx) then
+      Exit(TOperationOutcome.Create(osFailed, 'ISO does not support encryption, split volumes or SFX'));
+    if SameText(ExtractFileExt(ARequest.ArchivePath), '.iso') and (ARequest.Format <> afIso) then
+      Exit(TOperationOutcome.Create(osFailed, 'Select ISO format for an ISO image'));
     Destination := ExpandFileName(ARequest.ArchivePath);
     Work := TPath.Combine(ExtractFileDir(Destination), 'ff2p-pack-' + TGUID.NewGuid.ToString);
     for Item in ARequest.Items do
@@ -278,7 +284,7 @@ begin
       Result := Test(FirstVolume, ARequest.Password);
       if Result.Status <> osSucceeded then
         Exit;
-      if ARequest.DeleteSources then
+      if ARequest.DeleteSources or (ARequest.Format = afIso) then
       begin
         VerifiedDir := TPath.Combine(Work, 'verify');
         Result := Extract(BuildExtractRequest(FirstVolume, VerifiedDir, aoOverwrite, False,
@@ -302,13 +308,18 @@ begin
         MOVEFILE_REPLACE_EXISTING or MOVEFILE_WRITE_THROUGH) then
         RaiseLastOSError;
       // The archive is published. Stop on the first changed, busy or non-empty source.
-      for Index := 0 to Verified.Count - 1 do
-      try
-        Verified[Index].RemoveIfUnchanged;
-      except
-        on E: Exception do
-          Exit(TOperationOutcome.Create(osPartial,
-            'Archive saved. Source retained: ' + Verified[Index].Path + ' (' + E.Message + ')'));
+      if ARequest.DeleteSources then
+      begin
+        for Index := 0 to Verified.Count - 1 do
+        begin
+          try
+            Verified[Index].RemoveIfUnchanged;
+          except
+            on E: Exception do
+              Exit(TOperationOutcome.Create(osPartial,
+                'Archive saved. Source retained: ' + Verified[Index].Path + ' (' + E.Message + ')'));
+          end;
+        end;
       end;
       Result := TOperationOutcome.Create(osSucceeded);
     finally
@@ -328,6 +339,8 @@ var
   ExitCode: Cardinal;
 begin
   try
+    if ARequest.Format = afIso then
+      Exit(WriteDataIso(ARequest));
     if ARequest.Format = afRar then
     begin
       Tool := RarPath;

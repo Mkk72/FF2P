@@ -39,7 +39,6 @@ uses
   FF2P.Windows.DirectoryWatch,
   FF2P.Fmx.FileStatus,
   FF2P.Fmx.StripScroll,
-  FF2P.Fmx.BookmarkDrag,
   FF2P.Fmx.FileDrag,
   FF2P.Presentation.FileDrag,
   FF2P.Presentation.Bookmarks,
@@ -182,7 +181,6 @@ type
     FCursor: Integer;
     FDetailedNameWidth: Single;
     FIconCache: TDictionary<string, TBitmap>;
-    FFolderDrag: TFileBookmarkDrag;
     FTransferDrag: TFileTransferDrag;
     FOnDropFiles: TFileDropEvent;
     FOnDirectoryChanged: TDirectoryChangedEvent;
@@ -267,6 +265,7 @@ type
     procedure ShowMarks(const AMarks: TArray<Boolean>; ACursor: Integer);
     procedure ShowMaskPrompt(AVisible: Boolean);
     procedure ShowSelectionError(const AMessage: string);
+    property TransferDrag: TFileTransferDrag read FTransferDrag;
     property OnDropFiles: TFileDropEvent read FOnDropFiles write FOnDropFiles;
     property OnDirectoryChanged: TDirectoryChangedEvent read FOnDirectoryChanged write FOnDirectoryChanged;
     property OnOpenPlace: TPlaceChosenEvent read FOnOpenPlace write FOnOpenPlace;
@@ -386,7 +385,6 @@ begin
   FreeAndNil(FColumnsScroll);
   FreeAndNil(FColumnWidths);
   FreeAndNil(FRightHold);
-  FFolderDrag.Free;
   FTransferDrag.Free;
   FPresenter.Free;
   FPresenter := nil;
@@ -406,7 +404,6 @@ begin
   FStatus.Parent := StatusSlot;
   FStatus.SetTextColor(TAlphaColor(FAppearance.StatusTextColor));
   FPresenter.ConfigureSummary(FStatus);
-  FFolderDrag := TFileBookmarkDrag.Create(DetailGrid, StartBookmarkDrag);
   DetailGrid.AutoCapture := True;
   DetailGrid.OnMouseDown := GridMouseDown;
   DetailGrid.OnMouseUp := GridMouseUp;
@@ -1682,6 +1679,8 @@ begin
     Round(ScreenPoint.X), Round(ScreenPoint.Y));
   if Outcome.Status = osSucceeded then
     FPresenter.Refresh
+  else if Outcome.Status = osUnavailable then
+    ShowFileContextMenu(AX, AY)
   else if Outcome.MessageText <> '' then
     ShowStatus(Outcome.MessageText);
 end;
@@ -1811,31 +1810,19 @@ end;
 procedure TFilePanelFrame.GridMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Single);
 var
   RowIndex: Integer;
-  Path, Caption: string;
-  Group, BookmarkDrag: Boolean;
 begin
   if not Assigned(FPresenter) then
     Exit;
   FPresenter.Activate;
   RowIndex := DetailGrid.RowByPoint(X, Y);
-  FFolderDrag.Cancel;
   FTransferDrag.Cancel;
-  BookmarkDrag := (Button = TMouseButton.mbLeft) and
-    FPresenter.BookmarkDragSource(RowIndex, Path, Caption, Group);
-  if BookmarkDrag then
-  begin
-    FFolderDrag.Arm(Path, Caption, Group, X, Y);
-    PrepareFileDrag(FPresenter.SelectedLocations,
-      DragKindFromModifiers(ssCtrl in Shift, ssShift in Shift, fdkCopy),
-      DetailGrid, FPanelId, False);
-  end;
   if RowIndex >= 0 then
     FPresenter.SelectionPresenter.HandleMouse(MouseGesture(Button, Shift), RowIndex);
-  if (Button = TMouseButton.mbLeft) and (RowIndex >= 0) and not BookmarkDrag then
-    FTransferDrag.Arm(FPresenter.SelectedLocations,
-      DragKindFromModifiers(ssCtrl in Shift, ssShift in Shift, fdkCopy), FPanelId, DetailGrid, X, Y)
-  else if (Button = TMouseButton.mbRight) and (RowIndex >= 0) then
-    FTransferDrag.Arm(FPresenter.SelectedLocations, fdkCopy, FPanelId, DetailGrid, X, Y, True);
+  if ((Button = TMouseButton.mbLeft) or (Button = TMouseButton.mbRight)) and (RowIndex >= 0) then
+    FTransferDrag.Arm(FPresenter.DragLocations(RowIndex),
+      DragKindFromModifiers(ssCtrl in Shift, ssShift in Shift, fdkCopy),
+      FPanelId, DetailGrid, X, Y, Button = TMouseButton.mbRight,
+      FPresenter.DragFolder(RowIndex));
   if Button = TMouseButton.mbRight then
   begin
     FContextUseAppMenu := ssCtrl in Shift;
@@ -2003,7 +1990,6 @@ procedure TFilePanelFrame.FolderDragMove(Sender: TObject; Shift: TShiftState; X,
 begin
   if ssLeft in Shift then
   begin
-    FFolderDrag.Move(X, Y);
     FTransferDrag.Move(X, Y);
   end
   else if ssRight in Shift then
@@ -2022,7 +2008,6 @@ begin
   end
   else
   begin
-    FFolderDrag.Cancel;
     FTransferDrag.Cancel;
     if FHoldTracking and not FHoldPopupDetached then
     begin
@@ -2042,7 +2027,6 @@ begin
     if SingleClickOpen and FTransferDrag.IsArmed and
       (DetailGrid.RowByPoint(X, Y) >= 0) then
       FPresenter.OpenSelected;
-    FFolderDrag.Cancel;
     FTransferDrag.Cancel;
   end
   else if Button = TMouseButton.mbRight then
@@ -2099,7 +2083,7 @@ begin
   Operation := TDragOperation.None;
   if not Assigned(FOnDropFiles) or not Assigned(FPresenter) or not TryFileDrag(Data, Request) then
     Exit;
-  if not CanDropInto(Request.Sources, FPresenter.CurrentLocation) then
+  if not CanDropInPanel(Request, FPanelId, FPresenter.CurrentLocation) then
     Exit;
   if Request.Kind = fdkMove then
     Operation := TDragOperation.Move
@@ -2117,9 +2101,8 @@ begin
     Exit;
   if not TryFileDrag(Data, Request) then
     Exit;
-  FinishFileDrag;
   Destination := FPresenter.CurrentLocation;
-  if not CanDropInto(Request.Sources, Destination) then
+  if not CanDropInPanel(Request, FPanelId, Destination) then
     Exit;
   if Request.RightButton then
   begin

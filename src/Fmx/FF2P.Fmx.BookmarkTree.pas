@@ -286,10 +286,7 @@ begin
   Operation := TDragOperation.None;
   if TryBookmarkDrag(Data, Drop) then
   begin
-    if Drop.LinkId <> '' then
-      Operation := TDragOperation.Move
-    else
-      Operation := TDragOperation.Link;
+    Operation := BookmarkDropOperation(Drop);
   end;
 end;
 

@@ -1766,6 +1766,8 @@ var
   SourceDirectory: TFileLocation;
   SourcePath, PanelId: string;
 begin
+  if not ARequest.FromClipboard and not CanDropInPanel(ARequest, ATargetPanelId, ADestination) then
+    Exit;
   if Length(ARequest.Sources) = 0 then
     Exit;
   Job := Default(TFileJob);

@@ -45,6 +45,7 @@
     <DCCReference Include="src\Core\FF2P.Core.StructuredFormat.pas"/>
     <DCCReference Include="src\Core\FF2P.Core.ViewerZoom.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.VerifiedSources.pas"/>
+    <DCCReference Include="src\Platform\Windows\FF2P.Windows.IsoImage.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.Archives.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.ArchiveFileSystem.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.ArchiveSearch.pas"/>
@@ -359,6 +360,8 @@
     <DCCReference Include="src\Presentation\FF2P.Presentation.Copy.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.TransferConflicts.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.FileDrag.pas"/>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.NameEdit.pas"/>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.NameFocus.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.SelectionMask.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.FileClipboard.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.PanelCommands.pas"/>

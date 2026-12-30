@@ -15,6 +15,8 @@ uses
   FMX.Platform,
   FMX.Graphics,
   FF2P.Presentation.Bookmarks,
+  System.SysUtils,
+  FF2P.Presentation.FileDrag,
   FF2P.Fmx.FileDrag;
 
 type
@@ -23,26 +25,7 @@ type
     LinkId: string;
     Alias, Caption: string;
     Group: Boolean;
-  end;
-
-  TBookmarkDragStarter = reference to procedure(const APath: string; ASource: TControl;
-    const ACaption: string; AGroup: Boolean);
-
-  TFileBookmarkDrag = class
-  private
-    FSource: TControl;
-    FStart: TBookmarkDragStarter;
-    FGesture: TBookmarkDragGesture;
-    FPending: TBookmarkDrop;
-    FCaption: string;
-    FGroup: Boolean;
-    procedure BeginPending;
-  public
-    constructor Create(ASource: TControl; const AStart: TBookmarkDragStarter);
-    destructor Destroy; override;
-    procedure Arm(const APath, ACaption: string; AGroup: Boolean; X, Y: Single);
-    procedure Move(X, Y: Single);
-    procedure Cancel;
+    FromFiles: Boolean;
   end;
 
   TBookmarkLinkDrag = class
@@ -61,12 +44,11 @@ type
     property OnContext: TMouseEvent read FOnContext write FOnContext;
   end;
 
-procedure StartBookmarkDrag(const APath: string; ASource: TControl;
-  const ACaption: string = ''; AGroup: Boolean = False);
 procedure StartLinkDrag(const ALinkId: string; ASource: TControl);
 function TryBookmarkDrag(const AData: TDragObject; out ADrop: TBookmarkDrop): Boolean;
 function BookmarkDragData(const APath: string; ASource: TObject;
   const ALinkId: string = ''): TDragObject;
+function BookmarkDropOperation(const ADrop: TBookmarkDrop): TDragOperation;
 
 implementation
 
@@ -75,59 +57,6 @@ const
 
 var
   ActiveDrop: TBookmarkDrop;
-
-constructor TFileBookmarkDrag.Create(ASource: TControl; const AStart: TBookmarkDragStarter);
-begin
-  inherited Create;
-  FSource := ASource;
-  FStart := AStart;
-end;
-
-destructor TFileBookmarkDrag.Destroy;
-begin
-  Cancel;
-  inherited;
-end;
-
-procedure TFileBookmarkDrag.Arm(const APath, ACaption: string; AGroup: Boolean; X, Y: Single);
-begin
-  Cancel;
-  FGesture.Arm(APath, X, Y);
-  FCaption := ACaption;
-  FGroup := AGroup;
-end;
-
-procedure TFileBookmarkDrag.Move(X, Y: Single);
-var
-  Path: string;
-begin
-  Path := FGesture.Take(X, Y);
-  if Path = '' then
-    Exit;
-  FPending.Path := Path;
-  FPending.Caption := FCaption;
-  FPending.Group := FGroup;
-  TThread.ForceQueue(nil, BeginPending);
-end;
-
-procedure TFileBookmarkDrag.Cancel;
-begin
-  FGesture.Arm('', 0, 0);
-  if FPending.Path <> '' then
-  begin
-    TThread.RemoveQueuedEvents(nil, BeginPending);
-    FPending := Default(TBookmarkDrop);
-  end;
-end;
-
-procedure TFileBookmarkDrag.BeginPending;
-var
-  Drop: TBookmarkDrop;
-begin
-  Drop := FPending;
-  FPending := Default(TBookmarkDrop);
-  FStart(Drop.Path, FSource, Drop.Caption, Drop.Group);
-end;
 
 constructor TBookmarkLinkDrag.Create(ASource: TControl);
 begin
@@ -245,22 +174,8 @@ begin
     Service.BeginDragDrop(SourceForm, Data, Preview);
   finally
     ActiveDrop := Default(TBookmarkDrop);
-    FinishFileDrag;
     Preview.Free;
   end;
-end;
-
-procedure StartBookmarkDrag(const APath: string; ASource: TControl;
-  const ACaption: string; AGroup: Boolean);
-var
-  Drop: TBookmarkDrop;
-begin
-  Drop := Default(TBookmarkDrop);
-  Drop.Path := APath;
-  Drop.Alias := BookmarkDragAlias(APath);
-  Drop.Caption := ACaption;
-  Drop.Group := AGroup;
-  StartDrag(Drop, ASource);
 end;
 
 procedure StartLinkDrag(const ALinkId: string; ASource: TControl);
@@ -285,7 +200,20 @@ begin
   Result.Data := TValue.From<TBookmarkDrop>(Payload);
 end;
 
+function BookmarkDropOperation(const ADrop: TBookmarkDrop): TDragOperation;
+begin
+  if ADrop.LinkId <> '' then
+    Result := TDragOperation.Move
+  else if ADrop.FromFiles then
+    // OLE discards an answer the file drag does not offer; copy is always offered.
+    Result := TDragOperation.Copy
+  else
+    Result := TDragOperation.Link;
+end;
+
 function TryBookmarkDrag(const AData: TDragObject; out ADrop: TBookmarkDrop): Boolean;
+var
+  Request: TFileDragRequest;
 begin
   ADrop := Default(TBookmarkDrop);
   if AData.Data.TypeInfo = TypeInfo(TBookmarkDrop) then
@@ -293,6 +221,18 @@ begin
   else if AData.Data.IsEmpty or
     ((AData.Data.Kind = tkUString) and (AData.Data.AsString = DragMarker)) then
     ADrop := ActiveDrop;
+  if (ADrop.Path = '') and (ADrop.LinkId = '') and TryFileDrag(AData, Request) and
+    (Request.SourcePanelId <> '') and not Request.RightButton then
+  begin
+    ADrop.FromFiles := True;
+    ADrop.Group := Length(Request.Sources) > 1;
+    ADrop.Path := Request.Folder;
+    if ADrop.Path <> '' then
+    begin
+      ADrop.Path := IncludeTrailingPathDelimiter(ADrop.Path);
+      ADrop.Alias := BookmarkDragAlias(ADrop.Path);
+    end;
+  end;
   Result := (ADrop.Path <> '') or (ADrop.LinkId <> '');
 end;
 

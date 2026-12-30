@@ -30,6 +30,7 @@
     <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.ArchiveFileSystem.pas"/>
     <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.VerifiedSources.pas"/>
     <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.FileDrag.pas"/>
+    <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.IsoImage.pas"/>
     <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.Archives.pas"/>
     <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.Everything.pas"/>
     <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.PluginApi.pas"/>
@@ -111,6 +112,7 @@
     <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.Conflicts.pas"/>
     <DCCReference Include="..\..\src\Platform\Windows\FF2P.Windows.FileCopy.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.FileDrag.pas"/>
+    <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.NameEdit.pas"/>
     <DCCReference Include="FF2P.Smoke.DriveCases.pas"/>
     <DCCReference Include="FF2P.Smoke.ConflictCases.pas"/>
     <DCCReference Include="FF2P.Smoke.JobManagerCases.pas"/>

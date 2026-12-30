@@ -178,8 +178,8 @@ type
     procedure OpenTabAt(const APath: string; AInBackground: Boolean);
     function TabSourcePath: string;
     function FolderPathAt(AIndex: Integer): string;
-    function BookmarkDragSource(AIndex: Integer; out APath, ACaption: string;
-      out AGroup: Boolean): Boolean;
+    function DragLocations(AIndex: Integer): TArray<TFileLocation>;
+    function DragFolder(AIndex: Integer): string;
     procedure SwitchTab(AIndex: Integer);
     procedure CloseTab;
     procedure CycleTabLock;
@@ -315,30 +315,33 @@ begin
     Result := FVisible[AIndex].Location.Path;
 end;
 
-function TFilePanelPresenter.BookmarkDragSource(AIndex: Integer; out APath, ACaption: string;
-  out AGroup: Boolean): Boolean;
+function TFilePanelPresenter.DragLocations(AIndex: Integer): TArray<TFileLocation>;
 var
-  Entry: TFileEntry;
   Marks: TArray<Boolean>;
 begin
-  APath := '';
-  ACaption := '';
-  AGroup := False;
-  Result := (AIndex >= 0) and (AIndex < Length(FVisible)) and (FVisible[AIndex].Name <> '..');
-  if not Result then
+  Result := nil;
+  if (AIndex < 0) or (AIndex >= Length(FVisible)) or (FVisible[AIndex].Name = '..') then
     Exit;
-  Entry := FVisible[AIndex];
   Marks := FSelection.Marks;
-  AGroup := (AIndex < Length(Marks)) and Marks[AIndex] and
-    (Length(FSelection.Locations) > 1);
-  ACaption := Entry.Name;
-  if AGroup then
-    ACaption := Format('%d selected items', [Length(FSelection.Locations)]);
-  APath := ExtractFilePath(Entry.Location.Path);
-  if Entry.IsDirectory then
-    APath := Entry.Location.Path;
-  APath := IncludeTrailingPathDelimiter(APath);
-  Result := APath <> '';
+  if (AIndex < Length(Marks)) and Marks[AIndex] then
+    Result := FSelection.Locations
+  else
+    Result := [FVisible[AIndex].Location];
+end;
+
+{ The listing knows which rows are folders, including those inside archives. }
+function TFilePanelPresenter.DragFolder(AIndex: Integer): string;
+var
+  Dragged: TArray<TFileLocation>;
+begin
+  Result := '';
+  Dragged := DragLocations(AIndex);
+  if Length(Dragged) = 0 then
+    Exit;
+  for var Entry in FVisible do
+    if Entry.IsDirectory and SameText(Entry.Location.Path, Dragged[0].Path) then
+      Exit(Entry.Location.Path);
+  Result := CurrentLocation.Path;
 end;
 
 procedure TFilePanelPresenter.OpenTabAt(const APath: string; AInBackground: Boolean);

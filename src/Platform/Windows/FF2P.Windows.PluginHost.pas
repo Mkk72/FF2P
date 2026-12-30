@@ -1276,6 +1276,10 @@ begin
       Name := Names[Index];
       if SameText(Name, 'exts') or Name.StartsWith('$') then
         Continue;
+      // ISO.wcx64 faults during extraction. Keep listing, viewing, launching and
+      // rebuilding on the same native archive backend, even with a TC map installed.
+      if SameText(Name, ArchiveFormatExtension(afIso)) then
+        Continue;
       Value := Ini.ReadString(Section, Name, '');
       if Value = '' then
         Continue;

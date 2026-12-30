@@ -14,6 +14,8 @@ uses
   FMX.StdCtrls,
   FMX.Edit,
   FF2P.Fmx.AppFonts,
+  FF2P.Fmx.NameFocus,
+  FF2P.Presentation.NameEdit,
   FF2P.Core.Archives,
   FF2P.Presentation.Language;
 
@@ -119,6 +121,7 @@ begin
   VolumeEdit.Text := '0';
   SfxCheck.IsChecked := False;
   ApplyDialogFont(Self);
+  FocusNameOnOpen(Self, ArchiveEdit, nekFile);
 end;
 
 function TArchivePackForm.GetArchiveFormat: TArchiveFormat;
@@ -175,6 +178,21 @@ procedure TArchivePackForm.FormatComboChange(Sender: TObject);
 var
   Extension: string;
 begin
+  var OptionsEnabled := GetArchiveFormat <> afIso;
+  LevelCombo.Enabled := OptionsEnabled;
+  RecursiveCheck.Enabled := OptionsEnabled;
+  PathsCheck.Enabled := OptionsEnabled;
+  PasswordEdit.Enabled := OptionsEnabled;
+  VolumeEdit.Enabled := OptionsEnabled;
+  SfxCheck.Enabled := OptionsEnabled;
+  if not OptionsEnabled then
+  begin
+    RecursiveCheck.IsChecked := True;
+    PathsCheck.IsChecked := True;
+    PasswordEdit.Text := '';
+    VolumeEdit.Text := '0';
+    SfxCheck.IsChecked := False;
+  end;
   if LevelCombo.Items.Count > 0 then
     case GetArchiveFormat of
       afZip: LevelCombo.ItemIndex := FZipDefault;
@@ -184,7 +202,7 @@ begin
     Exit;
   Extension := LowerCase(ExtractFileExt(ArchiveEdit.Text));
   if (Extension = '.zip') or (Extension = '.rar') or (Extension = '.7z') or
-    (Extension = '.tar') or (Extension = '.tgz') or (Extension = '') or
+    (Extension = '.tar') or (Extension = '.tgz') or (Extension = '.iso') or (Extension = '') or
     (Extension = '.exe') then
     ArchiveEdit.Text := ChangeFileExt(ArchiveEdit.Text, '.' +
       ArchiveFormatExtension(GetArchiveFormat));

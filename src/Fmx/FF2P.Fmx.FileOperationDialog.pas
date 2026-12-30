@@ -20,6 +20,8 @@ uses
   FMX.Objects,
   FMX.Dialogs,
   FF2P.Fmx.AppFonts,
+  FF2P.Fmx.NameFocus,
+  FF2P.Presentation.NameEdit,
   FF2P.Fmx.ToolbarIcons,
   FF2P.Core.FilePorts,
   FF2P.Core.FileCommands,
@@ -69,8 +71,9 @@ type
     LoadSourceButton: TButton;
     LoadTargetButton: TButton;
     NameTemplateMenu: TPopupMenu;
-    procedure FocusNameOnActivate(Sender: TObject);
+    procedure FocusNameOnShow(Sender: TObject);
     procedure DialogKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar; Shift: TShiftState);
+    procedure ComboEditKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar; Shift: TShiftState);
     procedure AttributeCheckClick(Sender: TObject);
     procedure DateChangeClick(Sender: TObject);
     procedure NowButtonClick(Sender: TObject);
@@ -84,6 +87,7 @@ type
     procedure TreeButtonClick(Sender: TObject);
   private
     FInitialFocusSet: Boolean;
+    FNameKind: TNameEditKind;
     FCursorEntry: TAttributeEntrySource;
     FLoading: Boolean;
     FTransferLayout, FOptionsExpanded: Boolean;
@@ -283,17 +287,13 @@ begin
   Buttons[NextIndex].SetFocus;
 end;
 
-procedure TFileOperationForm.FocusNameOnActivate(Sender: TObject);
+procedure TFileOperationForm.FocusNameOnShow(Sender: TObject);
 begin
   if FInitialFocusSet then
     Exit;
   FInitialFocusSet := True;
   if NameEdit.Visible then
-  begin
-    ActiveControl := NameEdit;
-    NameEdit.SetFocus;
-    NameEdit.SelectAll;
-  end
+    FocusName(Self, NameEdit, FNameKind)
   else if Assigned(ActiveControl) and TControl(ActiveControl).Visible then
   begin
     TControl(ActiveControl).SetFocus;
@@ -351,6 +351,15 @@ begin
     Key := 0;
     KeyChar := #0;
   end;
+end;
+
+{ A combo edit consumes Enter before the form sees it. With the list open the key
+  still belongs to the list. }
+procedure TFileOperationForm.ComboEditKeyDown(Sender: TObject; var Key: Word;
+  var KeyChar: WideChar; Shift: TShiftState);
+begin
+  if ((Key = vkReturn) or (Key = vkEscape)) and not TComboEdit(Sender).DroppedDown then
+    DialogKeyDown(Sender, Key, KeyChar, Shift);
 end;
 
 function TFileOperationForm.AttributeCheckFor(const AAttribute: TFileAttribute): TCheckBox;
@@ -625,7 +634,7 @@ begin
     NameEdit.Text := IncludeTrailingPathDelimiter(
       ExcludeTrailingPathDelimiter(ADirectory));
   NameEdit.SetFocus;
-  NameEdit.SelectAll;
+  SelectName(NameEdit, FNameKind);
 end;
 
 procedure TFileOperationForm.ChooseDestinationFolder;
@@ -915,6 +924,7 @@ begin
         Dialog.Description.Text := Format(UiText(FLanguage, 'operation.copy_many_to',
           'Copy %d files, %d folders to:'), [ARequest.Files, ARequest.Folders]);
       Dialog.FDestinationItemName := ARequest.ItemName;
+      Dialog.FNameKind := OperationNameKind(ARequest.ItemName, ARequest.Folders);
       Dialog.NtfsRightsCheck.Visible := True;
       Dialog.NtfsRightsCheck.IsChecked := False;
       Dialog.VerifyCrcCheck.Visible := True;
@@ -1034,6 +1044,7 @@ begin
       Dialog.NameEdit.SelectAll;
       if ARequest.Kind = fpName then
       begin
+        Dialog.FNameKind := OperationNameKind(ARequest.ItemName, ARequest.Folders);
         if ARequest.CommandId = CopySameCommandId then
           Dialog.Description.Text := Format(UiText(FLanguage, 'operation.copy_here',
             'Copy %s here'), [ARequest.ItemName])

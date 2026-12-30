@@ -36,6 +36,12 @@ type
       out AExitCode: Cardinal; out AStarted: Boolean);
     function LoadEntries(const AArchivePath: string;
       out AEntries: TArray<TArchiveEntry>): TOperationOutcome;
+    function TryFileEntry(const AArchivePath, AInternalPath: string;
+      out AEntry: TArchiveEntry): Boolean;
+    function ExtractMember(const AArchivePath, AInternalPath,
+      ADirectory: string): TOperationOutcome;
+    function MaterializeFile(const AArchivePath, AInternalPath, ACache: string;
+      const AEntry: TArchiveEntry; out ALocalPath: string): TOperationOutcome;
   public
     constructor Create(const ABaseDirectory: string;
       const ASettings: TArchiveSettings);
@@ -300,6 +306,103 @@ begin
   Result := LoadEntries(AArchivePath, AEntries);
 end;
 
+function TWindowsArchiveCatalog.TryFileEntry(const AArchivePath,
+  AInternalPath: string; out AEntry: TArchiveEntry): Boolean;
+var
+  Entries: TArray<TArchiveEntry>;
+begin
+  Result := False;
+  AEntry := Default(TArchiveEntry);
+  if LoadEntries(AArchivePath, Entries).Status <> osSucceeded then
+    Exit;
+  for var Entry in Entries do
+    if not Entry.IsDirectory and
+      SameText(NormalizeArchiveInternalPath(Entry.Path), AInternalPath) then
+    begin
+      AEntry := Entry;
+      Exit(True);
+    end;
+end;
+
+function TWindowsArchiveCatalog.ExtractMember(const AArchivePath,
+  AInternalPath, ADirectory: string): TOperationOutcome;
+var
+  Output: string;
+  ExitCode: Cardinal;
+  Started: Boolean;
+begin
+  Run7z('x -y -spd -o"' + ADirectory + '" "' + AArchivePath + '" "' +
+    AInternalPath + '"', Output, ExitCode, Started);
+  if not Started then
+    Exit(TOperationOutcome.Create(osFailed,
+      'Could not start archive tool: ' + SevenZipPath));
+  if ExitCode <> 0 then
+    Exit(TOperationOutcome.Create(osFailed,
+      'Could not unpack archive entry: ' + AInternalPath));
+  Result := TOperationOutcome.Create(osSucceeded);
+end;
+
+function CachedFileMatches(const APath: string; const AEntry: TArchiveEntry): Boolean;
+const
+  // FAT and ZIP store times with a two second step.
+  TimeTolerance = 2.5 / SecsPerDay;
+begin
+  try
+    Result := TFile.Exists(APath) and (TFile.GetSize(APath) = AEntry.SizeBytes) and
+      // Some archives keep no time: the size still tells a partial file.
+      ((AEntry.ModifiedAt <= 0) or
+        (Abs(TFile.GetLastWriteTime(APath) - AEntry.ModifiedAt) <= TimeTolerance));
+  except
+    Result := False;
+  end;
+end;
+
+{ Only a file that still matches the archive listing is reused. Anything else
+  (a partial extraction, a copy edited by a viewer) is unpacked again beside the
+  cache, and the existing file is left alone because it may hold user edits. }
+function TWindowsArchiveCatalog.MaterializeFile(const AArchivePath, AInternalPath,
+  ACache: string; const AEntry: TArchiveEntry; out ALocalPath: string): TOperationOutcome;
+var
+  Target, Stage, Extracted: string;
+begin
+  ALocalPath := '';
+  Target := TPath.Combine(ACache, AInternalPath);
+  if CachedFileMatches(Target, AEntry) then
+  begin
+    ALocalPath := Target;
+    Exit(TOperationOutcome.Create(osSucceeded));
+  end;
+  Stage := TPath.Combine(ACache + '.stage', TGUID.NewGuid.ToString);
+  Extracted := TPath.Combine(Stage, AInternalPath);
+  try
+    TDirectory.CreateDirectory(Stage);
+    Result := ExtractMember(AArchivePath, AInternalPath, Stage);
+    if (Result.Status = osSucceeded) and not TFile.Exists(Extracted) then
+      Result := TOperationOutcome.Create(osFailed,
+        'The archive entry was not extracted: ' + AInternalPath);
+    if Result.Status = osSucceeded then
+    begin
+      ALocalPath := Extracted;
+      if not TFile.Exists(Target) then
+      begin
+        TDirectory.CreateDirectory(ExtractFileDir(Target));
+        if RenameFile(Extracted, Target) then
+          ALocalPath := Target;
+      end;
+    end;
+  except
+    on Error: Exception do
+      Result := TOperationOutcome.Create(osFailed, Error.Message);
+  end;
+  if (ALocalPath <> Extracted) or (Result.Status <> osSucceeded) then
+    try
+      if TDirectory.Exists(Stage) then
+        TDirectory.Delete(Stage, True);
+    except
+      // A leftover in TEMP is never reused: every stage has its own name.
+    end;
+end;
+
 function TWindowsArchiveCatalog.Materialize(const AArchivePath,
   AInternalPath: string; AWholeArchive: Boolean;
   out ALocalPath: string): TOperationOutcome;
@@ -308,6 +411,7 @@ var
   Internal: string;
   ExitCode: Cardinal;
   Started: Boolean;
+  Member: TArchiveEntry;
 begin
   ALocalPath := '';
   if not TFile.Exists(AArchivePath) then
@@ -343,19 +447,13 @@ begin
   begin
     if Internal = '' then
       Exit(TOperationOutcome.Create(osFailed, 'Archive entry is missing'));
+    if TryFileEntry(AArchivePath, Internal, Member) then
+      Exit(MaterializeFile(AArchivePath, Internal, Cache, Member, ALocalPath));
+    // A directory is unpacked every time, so a failed attempt cannot be reused.
     Target := TPath.Combine(Cache, Internal);
-    if not TFile.Exists(Target) then
-    begin
-      Params := 'x -y -o"' + Cache + '" "' + AArchivePath + '" "' +
-        Internal + '"';
-      Run7z(Params, Output, ExitCode, Started);
-      if not Started then
-        Exit(TOperationOutcome.Create(osFailed,
-          'Could not start archive tool: ' + SevenZipPath));
-      if ExitCode <> 0 then
-        Exit(TOperationOutcome.Create(osFailed,
-          'Could not unpack archive entry: ' + Internal));
-    end;
+    Result := ExtractMember(AArchivePath, Internal, Cache);
+    if Result.Status <> osSucceeded then
+      Exit;
   end;
   if not TFile.Exists(Target) and not TDirectory.Exists(Target) then
     Exit(TOperationOutcome.Create(osFailed,
@@ -448,7 +546,7 @@ var
   Request: TCopyRequest;
   Source: TFileLocation;
   Location: TArchiveLocation;
-  LocalPath: string;
+  LocalPath, Container, Internal, Prefix: string;
   Sources: TArray<TFileLocation>;
   Index: Integer;
   AnyArchive: Boolean;
@@ -461,9 +559,18 @@ begin
     if ParseArchiveLocation(Source.Path, Location) and Location.IsArchive and
       (Location.InternalPath <> '') then
     begin
-      Result := MaterializeArchiveLocation(FCatalog, Source.Path, True, LocalPath);
-      if Result.Status <> osSucceeded then
-        Exit;
+      if not ResolveArchiveLocation(FCatalog, Source.Path, Container, Internal, Prefix) then
+        Exit(TOperationOutcome.Create(osFailed, 'Invalid archive path: ' + Source.Path));
+      // A nested archive selected as a file has already been extracted by the resolver.
+      if Internal = '' then
+        LocalPath := Container
+      else
+      begin
+        Result := FCatalog.Materialize(Container, Internal,
+          not SameText(ExtractFileExt(Container), '.iso'), LocalPath);
+        if Result.Status <> osSucceeded then
+          Exit;
+      end;
       Sources[Index] := LocalLocation(LocalPath);
       AnyArchive := True;
     end;

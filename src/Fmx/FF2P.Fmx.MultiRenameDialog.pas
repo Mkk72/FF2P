@@ -19,6 +19,8 @@ uses
   FMX.StdCtrls,
   FMX.Types,
   FF2P.Fmx.AppFonts,
+  FF2P.Fmx.NameFocus,
+  FF2P.Presentation.NameEdit,
   FF2P.Core.FilePorts,
   FF2P.Presentation.FileView,
   FF2P.Presentation.Language,
@@ -298,6 +300,7 @@ begin
   FPresenter := TMultiRenamePresenter.Create(Self, AEntries, AExistingNames,
     AExecutor, DefaultRegexEngine);
   ApplyDialogFont(Self);
+  FocusNameOnOpen(Self, NameMaskEdit, nekWhole);
 end;
 
 destructor TMultiRenameForm.Destroy;
