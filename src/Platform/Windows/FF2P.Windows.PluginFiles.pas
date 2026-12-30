@@ -24,6 +24,10 @@ type
   private
     FInner: IFileCopy;
     FHost: TPluginHost;
+    function CopyPlanned(const ARequest: TCopyRequest;
+      const AContext: TOperationContext): TOperationOutcome;
+    function Transfer(const ASources: TArray<TFileLocation>; const ADestination: TFileLocation;
+      const AContext: TOperationContext; const ADelete: TWFXFileDelete): TOperationOutcome;
   public
     constructor Create(const AInner: IFileCopy; const AHost: TPluginHost);
     function Copy(const ARequest: TCopyRequest;
@@ -195,6 +199,25 @@ end;
 function TWFXFileCopy.Copy(const ARequest: TCopyRequest;
   const AContext: TOperationContext): TOperationOutcome;
 var
+  Source: TFileLocation;
+  Context: TOperationContext;
+  Remote: Boolean;
+begin
+  Remote := IsWFXPath(ARequest.Destination.Path);
+  for Source in ARequest.Sources do
+    Remote := Remote or IsWFXPath(Source.Path);
+  if not Remote then
+    Exit(FInner.Copy(ARequest, AContext));
+  Context := AContext;
+  if (Length(ARequest.Sources) = 1) and (ARequest.Name <> '') and
+    (EffectiveItemName(AContext, 0) = '') then
+    Context.ItemNames := [ARequest.Name];
+  Result := Transfer(ARequest.Sources, ARequest.Destination, Context, nil);
+end;
+
+function TWFXFileCopy.CopyPlanned(const ARequest: TCopyRequest;
+  const AContext: TOperationContext): TOperationOutcome;
+var
   DestinationName, DestinationRemote, SourceName, SourcePluginName, Remote,
   LocalTarget: string;
   DestinationPlugin: TWFXPlugin;
@@ -296,6 +319,20 @@ end;
 function TWFXFileMove.Move(const ASources: TArray<TFileLocation>;
   const ADestination: TFileLocation;
   const AContext: TOperationContext): TOperationOutcome;
+begin
+  if not IsWFXPath(ADestination.Path) then
+  begin
+    for var Source in ASources do
+      if IsWFXPath(Source.Path) then
+        Exit(FCopy.Transfer(ASources, ADestination, AContext, FDelete));
+    Exit(FInner.Move(ASources, ADestination, AContext));
+  end;
+  Result := FCopy.Transfer(ASources, ADestination, AContext, FDelete);
+end;
+
+function TWFXFileCopy.Transfer(const ASources: TArray<TFileLocation>;
+  const ADestination: TFileLocation; const AContext: TOperationContext;
+  const ADelete: TWFXFileDelete): TOperationOutcome;
 var
   Index: Integer;
   CopyRequest: TCopyRequest;
@@ -306,10 +343,12 @@ var
   Selected: TFileLocation;
   PluginName, Directory, Target: string;
   Plugin: TWFXPlugin;
-  RemoteTarget, HasRemoteSource: Boolean;
+  RemoteTarget: Boolean;
 
   TargetExists: TPathExistsProbe;
 begin
+  if AContext.Transfer.Enabled then
+    Exit(TOperationOutcome.Create(osFailed, 'WFX cannot apply local file masks, CRC or NTFS permissions'));
   Accepted := nil;
   TargetExists :=
     function(const AName: string): Boolean
@@ -328,11 +367,6 @@ begin
       Result := False;
     end;
   RemoteTarget := IsWFXPath(ADestination.Path);
-  HasRemoteSource := False;
-  for Index := 0 to High(ASources) do
-    HasRemoteSource := HasRemoteSource or IsWFXPath(ASources[Index].Path);
-  if not RemoteTarget and not HasRemoteSource then
-    Exit(FInner.Move(ASources, ADestination, AContext));
   if AContext.IsCancelled then
     Exit(TOperationOutcome.Create(osCancelled));
   if RemoteTarget then
@@ -379,13 +413,14 @@ begin
     CopyRequest.Sources := [ASources[Index]];
     CopyRequest.Name := Names[Index];
     Context.ConflictPolicy := EffectiveConflictPolicy(AContext, Index);
-    Result := FCopy.Copy(CopyRequest, Context);
+    Result := CopyPlanned(CopyRequest, Context);
     if Result.Status <> osSucceeded then
       Exit;
   end;
   if AContext.IsCancelled then
     Exit(TOperationOutcome.Create(osCancelled));
-  Result := FDelete.Delete(Accepted, ddPermanent, Context);
+  if Assigned(ADelete) then
+    Result := ADelete.Delete(Accepted, ddPermanent, Context);
   if (Result.Status = osSucceeded) and (Length(Accepted) < Length(ASources)) then
     Result := TOperationOutcome.Create(osPartial, 'Skipped sources were kept');
 end;

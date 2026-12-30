@@ -3,6 +3,8 @@ unit FF2P.Windows.ArchiveWrite;
 interface
 
 uses
+  System.Generics.Collections,
+  FF2P.Windows.VerifiedSources,
   FF2P.Core.ArchiveFileSystem,
   FF2P.Core.Archives,
   FF2P.Core.FilePorts,
@@ -16,7 +18,9 @@ type
     function ModifyArchive(const AArchivePath, AInternalDirectory: string;
       const ASources: TArray<TFileLocation>; const ARequestName: string;
       AAdd: Boolean; const AContext: TOperationContext;
-      const AStored: TArray<Boolean> = nil): TOperationOutcome;
+      const AStored: TArray<Boolean> = nil;
+      const AVerified: TList<TVerifiedSource> = nil;
+      const AWorkDirs: TList<string> = nil): TOperationOutcome;
   public
     constructor Create(const AEngine: IArchiveEngine;
       const ACatalog: IArchiveCatalog);
@@ -68,7 +72,6 @@ type
 implementation
 
 uses
-  System.Generics.Collections,
   System.IOUtils,
   System.SysUtils,
   Winapi.Windows,
@@ -377,7 +380,8 @@ end;
 function TArchiveWriter.ModifyArchive(const AArchivePath, AInternalDirectory: string;
   const ASources: TArray<TFileLocation>; const ARequestName: string;
   AAdd: Boolean; const AContext: TOperationContext;
-  const AStored: TArray<Boolean>): TOperationOutcome;
+  const AStored: TArray<Boolean>; const AVerified: TList<TVerifiedSource>;
+  const AWorkDirs: TList<string>): TOperationOutcome;
 var
   Staging, TargetDirectory, TargetPath, SourceName, LocalPath: string;
   Location: TArchiveLocation;
@@ -396,9 +400,11 @@ begin
     Exit(TOperationOutcome.Create(osFailed, 'Archive not found: ' + AArchivePath));
   Format := ArchiveFormatFromExtension(AArchivePath);
   Staging := TPath.Combine(TPath.GetTempPath,
-    'ff2p-archive-edit-' + IntToHex(Random(MaxInt), 8));
+    'ff2p-archive-edit-' + TGUID.NewGuid.ToString);
   TDirectory.CreateDirectory(Staging);
   try
+    if Assigned(AWorkDirs) then
+      AWorkDirs.Add(Staging);
     Result := FEngine.Extract(BuildExtractRequest(AArchivePath, Staging,
       aoOverwrite, False));
     if Result.Status <> osSucceeded then
@@ -412,7 +418,7 @@ begin
     if FindNestedArchive(Staging, Internal, NestedPath, RestInternal) then
     begin
       Result := ModifyArchive(NestedPath, RestInternal, ASources,
-        ARequestName, AAdd, AContext, AStored);
+        ARequestName, AAdd, AContext, AStored, AVerified, AWorkDirs);
       if Result.Status <> osSucceeded then
         Exit;
       if (Format = afTgz) and (TgzTarName <> '') and
@@ -503,6 +509,8 @@ begin
       SourceName := ExtractFileName(ExcludeTrailingPathDelimiter(LocalPath));
       if (ARequestName <> '') and (Length(ASources) = 1) then
         SourceName := ARequestName;
+      if EffectiveItemName(AContext, Index) <> '' then
+        SourceName := EffectiveItemName(AContext, Index);
       if AStored <> nil then
         SourceName := MoveNames[Index];
       TargetPath := TPath.Combine(TargetDirectory, SourceName);
@@ -510,7 +518,11 @@ begin
       if not CopyOneToStaging(LocalPath, TargetPath, Policy, Skipped) then
         Exit(TOperationOutcome.Create(osFailed, 'Could not copy ' + LocalPath));
       if AStored <> nil then
+      begin
         AStored[Index] := not Skipped;
+        if not Skipped and SameText(LocalPath, Source.Path) then
+          VerifySource(LocalPath, TargetPath, AVerified);
+      end;
       AnyChanged := AnyChanged or not Skipped;
     end;
     if not AnyChanged then
@@ -523,7 +535,7 @@ begin
       Result := Repack(FEngine, Staging, AArchivePath, AAdd, not AAdd,
         Skipped, TgzTarName);
   finally
-    if TDirectory.Exists(Staging) then
+    if not Assigned(AWorkDirs) and TDirectory.Exists(Staging) then
       TDirectory.Delete(Staging, True);
   end;
 end;
@@ -539,10 +551,51 @@ end;
 function TArchiveWriter.StageMove(const AArchivePath, AInternalDirectory: string;
   const ASources: TArray<TFileLocation>; const AContext: TOperationContext;
   out AStored: TArray<Boolean>): TOperationOutcome;
+var
+  Verified: TList<TVerifiedSource>;
+  WorkDirs: TList<string>;
+  Index: Integer;
 begin
   SetLength(AStored, Length(ASources));
-  Result := ModifyArchive(AArchivePath, AInternalDirectory, ASources, '', True,
-    AContext, AStored);
+  Verified := TList<TVerifiedSource>.Create;
+  WorkDirs := TList<string>.Create;
+  try
+    try
+      Result := ModifyArchive(AArchivePath, AInternalDirectory, ASources, '', True,
+        AContext, AStored, Verified, WorkDirs);
+    except
+      on E: Exception do
+        Exit(TOperationOutcome.Create(osFailed, E.Message));
+    end;
+    if Result.Status <> osSucceeded then
+      Exit;
+    for Index := 0 to Verified.Count - 1 do
+    begin
+      if AContext.IsCancelled then
+        Exit(TOperationOutcome.Create(osPartial, 'Cancelled after archiving'));
+      try
+        Verified[Index].RemoveIfUnchanged;
+      except
+        on E: Exception do
+          Exit(TOperationOutcome.Create(osPartial, 'Archive saved. Source retained: ' + E.Message));
+      end;
+    end;
+  finally
+    Verified.Free;
+    try
+      for Index := WorkDirs.Count - 1 downto 0 do
+        try
+          if TDirectory.Exists(WorkDirs[Index]) then
+            TDirectory.Delete(WorkDirs[Index], True);
+        except
+          on E: Exception do
+            if Result.Status = osSucceeded then
+              Result := TOperationOutcome.Create(osPartial, E.Message);
+        end;
+    finally
+      WorkDirs.Free;
+    end;
+  end;
 end;
 
 function TArchiveWriter.DeleteItems(const AArchivePath: string;
@@ -581,8 +634,12 @@ var
 begin
   if ParseArchiveLocation(ARequest.Destination.Path, Destination) and
     Destination.IsArchive then
+  begin
+    if AContext.Transfer.Enabled then
+      Exit(TOperationOutcome.Create(osFailed, 'File masks, CRC and NTFS permissions require a local destination'));
     Exit(FWriter.AddFiles(Destination.ArchivePath, Destination.InternalPath,
       ARequest.Sources, ARequest.Name, AContext));
+  end;
   Result := FInner.Copy(ARequest, AContext);
 end;
 
@@ -604,7 +661,7 @@ var
   InternalPaths: TArray<string>;
   LocalSources: TArray<TFileLocation>;
   Pair: TPair<string, TArray<string>>;
-  LocalPath, Path: string;
+  LocalPath: string;
   Stored: TArray<Boolean>;
   HasSkipped: Boolean;
   Index: Integer;
@@ -612,6 +669,8 @@ begin
   if ParseArchiveLocation(ADestination.Path, Destination) and
     Destination.IsArchive then
   begin
+    if AContext.Transfer.Enabled then
+      Exit(TOperationOutcome.Create(osFailed, 'File masks, CRC and NTFS permissions require a local destination'));
     Result := FWriter.StageMove(Destination.ArchivePath, Destination.InternalPath,
       ASources, AContext, Stored);
     if Result.Status <> osSucceeded then
@@ -635,14 +694,6 @@ begin
             InternalPaths := nil;
           InternalPaths := InternalPaths + [SourceLocation.InternalPath];
           Groups.AddOrSetValue(SourceLocation.ArchivePath, InternalPaths);
-        end
-        else
-        begin
-          Path := ASources[Index].Path;
-          if TDirectory.Exists(Path) then
-            TDirectory.Delete(Path, True)
-          else if TFile.Exists(Path) then
-            TFile.Delete(Path);
         end;
       end;
       for Pair in Groups do
@@ -668,6 +719,8 @@ begin
       if ParseArchiveLocation(ASources[Index].Path, SourceLocation) and
         SourceLocation.IsArchive and (SourceLocation.InternalPath <> '') then
       begin
+        if AContext.Transfer.Enabled then
+          Exit(TOperationOutcome.Create(osFailed, 'Filtered or verified move requires local sources'));
         Result := FWriter.Materialize(ASources[Index].Path, True, LocalPath);
         if Result.Status <> osSucceeded then
           Exit;

@@ -11,6 +11,17 @@ uses
   FF2P.Core.FilePorts;
 
 type
+  TTransferMask = class
+  private
+    FPatterns: TObjectList<TMask>;
+  public
+    constructor Create(const APattern: string);
+    destructor Destroy; override;
+    function Accepts(const AName: string): Boolean;
+    function SelectSources(const ASources: TArray<TFileLocation>;
+      const AEntries: TArray<TFileEntry>): TArray<TFileLocation>;
+  end;
+
   TSelectionScope = (ssAllItems, ssFiles, ssFolders);
   TEntryCriterion = (ecBaseName, ecExtension, ecFullName, ecFolder);
 
@@ -253,31 +264,71 @@ begin
   EndRange;
 end;
 
+constructor TTransferMask.Create(const APattern: string);
+begin
+  inherited Create;
+  FPatterns := TObjectList<TMask>.Create;
+  for var Pattern in MaskPatterns(APattern) do
+    FPatterns.Add(TMask.Create(Pattern));
+  if (APattern.Trim <> '') and (FPatterns.Count = 0) then
+    raise EArgumentException.Create('Enter a file mask');
+end;
+
+destructor TTransferMask.Destroy;
+begin
+  FPatterns.Free;
+  inherited;
+end;
+
+function TTransferMask.Accepts(const AName: string): Boolean;
+begin
+  for var Pattern in FPatterns do
+    if Pattern.Matches(AName) then
+      Exit(True);
+  Result := FPatterns.Count = 0;
+end;
+
+function TTransferMask.SelectSources(const ASources: TArray<TFileLocation>;
+  const AEntries: TArray<TFileEntry>): TArray<TFileLocation>;
+var
+  Directories: TDictionary<string, Boolean>;
+  Source: TFileLocation;
+  Entry: TFileEntry;
+  Count: Integer;
+begin
+  Directories := TDictionary<string, Boolean>.Create;
+  try
+    for Entry in AEntries do
+      if Entry.IsDirectory then
+        Directories.AddOrSetValue(LocationKey(Entry.Location), True);
+    SetLength(Result, Length(ASources));
+    Count := 0;
+    for Source in ASources do
+      if Directories.ContainsKey(LocationKey(Source)) or Accepts(ExtractFileName(Source.Path)) then
+      begin
+        Result[Count] := Source;
+        Inc(Count);
+      end;
+    SetLength(Result, Count);
+  finally
+    Directories.Free;
+  end;
+end;
+
 procedure TFileSelection.MarkMask(const APattern: string; AValue: Boolean; AScope: TSelectionScope);
 var
-  Masks: TObjectList<TMask>;
-  Mask: TMask;
-  Pattern: string;
+  Filter: TTransferMask;
   Index: Integer;
 begin
   if APattern.Trim = '' then
     raise EArgumentException.Create('Enter a file mask');
-  Masks := TObjectList<TMask>.Create;
+  Filter := TTransferMask.Create(APattern);
   try
-    for Pattern in MaskPatterns(APattern) do
-      Masks.Add(TMask.Create(Pattern));
-    if Masks.Count = 0 then
-      raise EArgumentException.Create('Enter a file mask');
     for Index := 0 to High(FEntries) do
-      if InScope(FEntries[Index], AScope) then
-        for Mask in Masks do
-          if Mask.Matches(FEntries[Index].Name) then
-          begin
-            FMarks[Index] := AValue;
-            Break;
-          end;
+      if InScope(FEntries[Index], AScope) and Filter.Accepts(FEntries[Index].Name) then
+        FMarks[Index] := AValue;
   finally
-    Masks.Free;
+    Filter.Free;
   end;
   EndRange;
 end;

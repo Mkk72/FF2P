@@ -83,7 +83,7 @@ type
     procedure FilterMenuButtonClick(Sender: TObject);
     procedure TreeButtonClick(Sender: TObject);
   private
-    FInitialFocusSet, FFocusRunOnActivate: Boolean;
+    FInitialFocusSet: Boolean;
     FCursorEntry: TAttributeEntrySource;
     FLoading: Boolean;
     FTransferLayout, FOptionsExpanded: Boolean;
@@ -288,12 +288,7 @@ begin
   if FInitialFocusSet then
     Exit;
   FInitialFocusSet := True;
-  if FFocusRunOnActivate and RunButton.Visible then
-  begin
-    ActiveControl := RunButton;
-    RunButton.SetFocus;
-  end
-  else if NameEdit.Visible then
+  if NameEdit.Visible then
   begin
     ActiveControl := NameEdit;
     NameEdit.SetFocus;
@@ -317,7 +312,7 @@ begin
     KeyChar := #0;
     Exit;
   end;
-  if (Shift = []) and (Key = vkReturn) then
+  if (Shift = []) and ((Key = vkReturn) or (KeyChar = #13)) then
   begin
     if (ActiveControl is TButton) and TButton(ActiveControl).Visible and
       TButton(ActiveControl).Enabled then
@@ -328,7 +323,8 @@ begin
     KeyChar := #0;
     Exit;
   end;
-  if (Shift = []) and ((Key = vkLeft) or (Key = vkRight)) then
+  if (Shift = []) and ((Key = vkLeft) or (Key = vkRight)) and
+    not (ActiveControl is TComboEdit) and not (ActiveControl is TEdit) then
   begin
     MoveDialogFocus(Self, Key = vkRight);
     Key := 0;
@@ -807,6 +803,7 @@ begin
     Dialog.RunButton.Text := UiText(FLanguage, 'common.ok', 'OK');
     Dialog.QueueButton.Visible := False;
     Dialog.ApplyNameLayout(False, False);
+    Dialog.ActiveControl := Dialog.NameEdit;
     if FShowDialog(Dialog) <> mrOk then
       Exit(False);
     AText := Dialog.NameEdit.Text;
@@ -863,6 +860,13 @@ var
   Dialog: TFileOperationForm;
   IsTransfer, IsDelete, IsMove: Boolean;
   Items, Edited, DestDirectory, DestName: string;
+  function DestinationFolder(const APath: string): string;
+  begin
+    if (Length(APath) = 3) and (APath[2] = ':') and IsPathDelimiter(APath, 3) then
+      Exit(APath);
+    Result := ExcludeTrailingPathDelimiter(APath);
+  end;
+
 begin
   Result := Default(TFileDecision);
   IsTransfer := ARequest.Kind = fpTransfer;
@@ -1027,11 +1031,7 @@ begin
     else
     begin
       Dialog.ActiveControl := Dialog.NameEdit;
-      if IsTransfer then
-      begin
-        Dialog.FFocusRunOnActivate := True;
-        Dialog.ActiveControl := Dialog.RunButton;
-      end;
+      Dialog.NameEdit.SelectAll;
       if ARequest.Kind = fpName then
       begin
         if ARequest.CommandId = CopySameCommandId then
@@ -1061,7 +1061,7 @@ begin
         (Edited[Length(Edited)] = '"') then
         Edited := Copy(Edited, 2, Length(Edited) - 2);
       if (Length(Edited) > 1) and (Edited[Length(Edited)] in ['\', '/']) then
-        Result.Value := ExcludeTrailingPathDelimiter(Edited)
+        Result.Value := DestinationFolder(Edited)
       else if ARequest.ItemName <> '' then
       begin
         DestDirectory := ExtractFileDir(Edited);
@@ -1069,15 +1069,15 @@ begin
         if (DestDirectory <> '') and (DestName <> '') and
           not TDirectory.Exists(Edited) then
         begin
-          Result.Value := ExcludeTrailingPathDelimiter(DestDirectory);
+          Result.Value := DestinationFolder(DestDirectory);
           if not SameText(DestName, ARequest.ItemName) then
             Result.TargetName := DestName;
         end
         else
-          Result.Value := ExcludeTrailingPathDelimiter(Edited);
+          Result.Value := DestinationFolder(Edited);
       end
       else
-        Result.Value := ExcludeTrailingPathDelimiter(Edited);
+        Result.Value := DestinationFolder(Edited);
       Result.CopyNtfsPermissions := Dialog.NtfsRightsCheck.IsChecked;
       Result.VerifyCrc := Dialog.VerifyCrcCheck.IsChecked;
       Result.FileMask := Dialog.FilterEdit.Text;

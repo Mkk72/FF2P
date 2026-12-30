@@ -3530,6 +3530,20 @@ begin
     Check((Outcome.Status = osFailed) and (Length(Plugin.Uploaded) = 0) and
       (Length(Plugin.Deleted) = 0), 'WFX cannot assume an unavailable destination is empty');
     Plugin.AllowListing := True;
+    var Transfer := Default(TCopyRequest);
+    Transfer.Sources := [Sources[0]];
+    Transfer.Destination := Destination;
+    Transfer.Name := 'existing.txt';
+    Context.ConflictPolicy := cpSkip;
+    Outcome := Copier.Copy(Transfer, Context);
+    Check((Outcome.Status = osPartial) and (Length(Plugin.Uploaded) = 0),
+      'WFX F5 skip leaves the existing target alone');
+    Context.ConflictPolicy := cpKeepBoth;
+    Outcome := Copier.Copy(Transfer, Context);
+    Check((Outcome.Status = osSucceeded) and (Length(Plugin.Uploaded) = 1) and
+      Plugin.Uploaded[0].StartsWith('\existing (2).txt='), 'WFX F5 keep both reserves a free name');
+    Plugin.Uploaded := nil;
+    Context.ConflictPolicy := cpReplace;
     Outcome := Mover.Move(Sources, Destination, Context);
     Check((Outcome.Status = osFailed) and (Length(Plugin.Uploaded) = 0) and
       (Length(Plugin.Deleted) = 0), 'WFX F6 duplicate replace fails before upload and deletion');
@@ -3579,6 +3593,7 @@ begin
     Request := Default(TCopyRequest);
     Request.Sources := [LocalLocation(Folder)];
     Request.Destination := LocalLocation('wfx:test-upload\');
+    Plugin.AllowListing := True;
     Plugin.Deny := 'folder';
     Outcome := Copier.Copy(Request, Default(TOperationContext));
     Check((Outcome.Status = osFailed) and (Length(Plugin.Created) = 0),
@@ -3593,13 +3608,14 @@ begin
     Check((Outcome.Status = osSucceeded) and (Length(Plugin.Created) = 2) and
       Plugin.Created[1].EndsWith('\folder\empty'),
       'WFX creates each empty subdirectory even if no files need uploading');
+    Plugin.AllowListing := False;
     CheckRemoteMoves(Host, Plugin);
   finally
     Copier := nil;
     Host.Free;
     RemoveSmokeRoot(Root);
   end;
-  Writeln('Remote Directory Tests Found: 8; Passed: 8');
+  Writeln('Remote Directory Tests Found: 10; Passed: 10');
 end;
 
 procedure CheckPluginHost;
@@ -3810,6 +3826,13 @@ begin
         'large text reads only the first display page');
       Check(Viewer.ReadPage(Page.NextOffset, Page) and Page.Content.StartsWith('tail'),
         'large text preserves Unicode near an offset');
+      Check(Viewer.FindPage(0, True,
+        function(AText: string): Boolean
+        begin
+          Result := AText.Contains(#$0416 + 'tail');
+        end, Page, 4) and Page.AtStart and (Page.Offset = 0) and
+        (Page.NextOffset = 32768) and (Length(Page.Content) > 32000),
+        'literal edge match keeps the decoded first page and the next byte offset');
       Check(Viewer.FindPage(0, False,
         function(AText: string): Boolean
         begin
@@ -3844,7 +3867,7 @@ begin
   finally
     RemoveSmokeRoot(Root);
   end;
-  Writeln('File Viewer Tests Found: 20; Passed: 20');
+  Writeln('File Viewer Tests Found: 21; Passed: 21');
 end;
 
 procedure CheckDjVuViewer;

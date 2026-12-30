@@ -35,7 +35,9 @@ procedure RunExternalLaunchProbe;
 implementation
 
 uses
-  System.Diagnostics;
+  System.Diagnostics,
+  Winapi.ShellAPI,
+  FF2P.Windows.FileDrag;
 
 const
   LaunchProbeName = 'launch probe ' + #$042F + '.txt';
@@ -503,6 +505,49 @@ begin
   Outcome := Opener.Open(LocalLocation(TPath.Combine(ATempRoot, 'missing.no-association')), Context);
   Check((Outcome.Status = osFailed) and (Outcome.MessageText <> ''),
     'shell open returns failure for missing file');
+end;
+
+procedure CheckTransferOptions(const ARoot: string);
+var
+  Source, Target, Leaf, Other, Copied: string;
+  Settings: TShellSettings;
+  Context: TOperationContext;
+  Request: TCopyRequest;
+  Engine: TCopyFileEx;
+  Copier: IFileCopy;
+  Mover: IFileMove;
+begin
+  Source := TPath.Combine(ARoot, 'filter-source');
+  Target := TPath.Combine(ARoot, 'filter-target');
+  Leaf := TPath.Combine(Source, 'sub\test.txt');
+  Other := TPath.Combine(Source, 'sub\keep.bin');
+  Copied := TPath.Combine(Target, 'filter-source\sub\test.txt');
+  TDirectory.CreateDirectory(ExtractFileDir(Leaf));
+  TDirectory.CreateDirectory(Target);
+  TFile.WriteAllText(Leaf, '123456789', TEncoding.ASCII);
+  TFile.WriteAllText(Other, 'keep', TEncoding.ASCII);
+  Settings := Default(TShellSettings);
+  Settings.MutationRoot := ARoot;
+  Engine := TCopyFileEx.Create(Settings);
+  Copier := TFileCopyRouter.Create(nil, Engine);
+  Mover := Engine;
+  Request := Default(TCopyRequest);
+  Request.Sources := [LocalLocation(Source)];
+  Request.Destination := LocalLocation(Target);
+  Context := Default(TOperationContext);
+  Context.Transfer.FileMask := '*.txt; *.md';
+  Context.Transfer.VerifyCrc := True;
+  Context.Transfer.CopyNtfsPermissions := True;
+  CheckStatus(Copier.Copy(Request, Context), osSucceeded, 'F5 masks CRC and NTFS');
+  Check((StreamCrc32(Copied, Context) = $CBF43926) and TFile.Exists(Leaf) and
+    not TFile.Exists(TPath.Combine(Target, 'filter-source\sub\keep.bin')),
+    'CRC32 reference vector and nested transfer mask');
+  TDirectory.Delete(TPath.Combine(Target, 'filter-source'), True);
+  CheckStatus(Mover.Move(Request.Sources, Request.Destination, Context), osSucceeded,
+    'F6 masked transfer');
+  Check(TFile.Exists(Other) and not TFile.Exists(Leaf) and
+    (TFile.ReadAllText(Copied, TEncoding.ASCII) = '123456789'),
+    'F6 retains the excluded sibling');
 end;
 
 procedure CheckBackgroundDirectoryCopy(const ATempRoot: string);
@@ -1572,6 +1617,91 @@ begin
   Writeln('External Launch Tests Found: 5; Passed: 5');
 end;
 
+procedure CheckFileDragData;
+var
+  Paths: TArray<string>;
+  Data: IDataObject;
+  FormatEnum: IEnumFormatEtc;
+  Formats: array[0..3] of TFormatEtc;
+  Fetched: Longint;
+  FormatEtc: TFormatEtc;
+  Medium: TStgMedium;
+  PreferredFormat: UINT;
+  Drop: HDROP;
+  Locked: Pointer;
+  Count, Index, PathLength: Integer;
+  Path: string;
+  Effect: DWORD;
+begin
+  Paths := ['C:\work\first file.txt',
+    'C:\work\' + #$0424 + #$0430 + #$0439 + #$043B + '.txt'];
+
+  Data := CreateWindowsFileDragData(Paths, wdeCopy);
+  Check(Assigned(Data), 'file drag source creates an OLE data object');
+
+  FormatEtc.cfFormat := CF_HDROP;
+  FormatEtc.ptd := nil;
+  FormatEtc.dwAspect := DVASPECT_CONTENT;
+  FormatEtc.lindex := -1;
+  FormatEtc.Tymed := TYMED_HGLOBAL;
+  Check(Data.QueryGetData(FormatEtc) = S_OK,
+    'file drag data object advertises CF_HDROP as TYMED_HGLOBAL');
+
+  FormatEtc.cfFormat := CF_UNICODETEXT;
+  Check(Data.QueryGetData(FormatEtc) <> S_OK,
+    'file drag data object does not advertise text instead of files');
+
+  FormatEtc.cfFormat := CF_HDROP;
+  FillChar(Medium, SizeOf(Medium), 0);
+  Check((Data.GetData(FormatEtc, Medium) = S_OK) and
+    (Medium.Tymed = TYMED_HGLOBAL), 'file drag data object returns an HGLOBAL drop list');
+  Count := 0;
+  Locked := GlobalLock(Medium.HGLOBAL);
+  try
+    if Locked <> nil then
+    begin
+      Drop := HDROP(Locked);
+      Count := DragQueryFileW(Drop, $FFFFFFFF, nil, 0);
+      for Index := 0 to Count - 1 do
+      begin
+        PathLength := DragQueryFileW(Drop, Index, nil, 0);
+        SetLength(Path, PathLength);
+        if PathLength > 0 then
+          DragQueryFileW(Drop, Index, PWideChar(Path), PathLength + 1);
+        Check(SameText(Path, Paths[Index]),
+          'file drag drop list keeps path ' + IntToStr(Index) + ' intact');
+      end;
+    end;
+  finally
+    GlobalUnlock(Medium.HGLOBAL);
+  end;
+  Check(Count = Length(Paths), 'file drag drop list contains all dragged paths');
+  ReleaseStgMedium(Medium);
+
+  PreferredFormat := RegisterClipboardFormat('Preferred DropEffect');
+  FormatEtc.cfFormat := Word(PreferredFormat);
+  FillChar(Medium, SizeOf(Medium), 0);
+  Effect := 0;
+  if Data.GetData(FormatEtc, Medium) = S_OK then
+  begin
+    Locked := GlobalLock(Medium.HGLOBAL);
+    if Locked <> nil then
+    begin
+      Effect := PDWORD(Locked)^;
+      GlobalUnlock(Medium.HGLOBAL);
+    end;
+    ReleaseStgMedium(Medium);
+  end;
+  Check(Effect = DROPEFFECT_COPY,
+    'file drag data object reports the preferred copy effect');
+
+  Check((Data.EnumFormatEtc(DATADIR_GET, FormatEnum) = S_OK) and
+    (FormatEnum.Next(2, Formats, @Fetched) = S_OK) and (Fetched = 2) and
+    (Formats[0].cfFormat = CF_HDROP) and
+    (Formats[1].cfFormat = Word(PreferredFormat)),
+    'file drag data object enumerates CF_HDROP and the preferred drop effect');
+end;
+
 procedure RunWindowsSmoke;
 var
   Root: string;
@@ -1582,6 +1712,7 @@ begin
     CheckExtendedPathsAndLargeDirectory(Root);
     CheckShellOperations(Root);
     CheckCopyRouter;
+    CheckTransferOptions(Root);
     CheckBackgroundDirectoryCopy(Root);
     CheckBackgroundExcludedCopy(Root);
     CheckBackgroundCollisions(Root);
@@ -1593,7 +1724,9 @@ begin
     CheckFileSearch(Root);
     CheckSearchTemplates(Root);
     CheckShellResultMapping;
-    Writeln('A2 Tests Found: 51; Passed: 51');
+    Writeln('A2 Tests Found: 55; Passed: 55');
+    CheckFileDragData;
+    Writeln('Windows File Drag Tests Found: 9; Passed: 9');
     CheckExternalProgramLaunch(Root);
     CheckSearchCancellation;
     CheckThreadedSearchDelivery;

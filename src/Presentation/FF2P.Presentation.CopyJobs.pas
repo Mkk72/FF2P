@@ -55,6 +55,7 @@ begin
   Context.ConflictPolicy := ARequest.ConflictPolicy;
   Context.ItemPolicies := ARequest.ItemPolicies;
   Context.ItemNames := ARequest.ItemNames;
+  Context.Transfer := ARequest.Transfer;
   if Assigned(AProgress) then
   begin
     Context.Progress := AProgress.WorkSink;

@@ -4,19 +4,14 @@ interface
 
 uses
   System.SysUtils,
+  System.Generics.Collections,
+  FF2P.Windows.VerifiedSources,
   FF2P.Core.Archives,
   FF2P.Core.Operations;
 
-type
-  TVerifiedArchiveSource = record
-  private
-    FPath, FExtracted: string;
-    FDirectory: Boolean;
-  public
-    class function Verify(const ASource, ACopy: string): TVerifiedArchiveSource; static;
-    procedure RemoveIfUnchanged;
-  end;
+function PublishVolumes(const AOutputs: TArray<string>; const ADestination: string): TOperationOutcome;
 
+type
   TWindowsArchiveEngine = class(TInterfacedObject, IArchiveEngine)
   private
     FBaseDirectory: string;
@@ -44,7 +39,6 @@ implementation
 uses
   System.Classes,
   System.IOUtils,
-  System.Generics.Collections,
   System.Math,
   Winapi.Windows;
 
@@ -202,117 +196,46 @@ begin
   TFile.WriteAllBytes(APath, TEncoding.UTF8.GetBytes(Text));
 end;
 
-function MatchesExtracted(const ASource: TStream; const ACopy: string): Boolean;
+function PublishVolumes(const AOutputs: TArray<string>; const ADestination: string): TOperationOutcome;
 var
-  Saved: TFileStream;
-  Buffer1, Buffer2: TBytes;
-  Count: Integer;
+  Staged, Output: string;
+  Index: Integer;
 begin
-  Result := False;
-  Saved := TFileStream.Create(ACopy, fmOpenRead or fmShareDenyWrite);
+  // Never mix a new set of volumes with an existing set.
+  for Staged in AOutputs do
+    if FileExists(TPath.Combine(ExtractFileDir(ADestination), ExtractFileName(Staged))) then
+      Exit(TOperationOutcome.Create(osFailed, 'Volume already exists: ' + ExtractFileName(Staged)));
+  Index := 0;
   try
-    if ASource.Size <> Saved.Size then
-      Exit;
-    SetLength(Buffer1, 65536);
-    SetLength(Buffer2, Length(Buffer1));
-    repeat
-      Count := ASource.Read(Buffer1[0], Length(Buffer1));
-      if (Saved.Read(Buffer2[0], Count) <> Count) or
-        not CompareMem(@Buffer1[0], @Buffer2[0], Count) then
-        Exit;
-    until Count = 0;
-    Result := True;
-  finally
-    Saved.Free;
-  end;
-end;
-
-class function TVerifiedArchiveSource.Verify(const ASource, ACopy: string): TVerifiedArchiveSource;
-var
-  Source: TFileStream;
-begin
-  if (FileGetAttr(ASource) and FILE_ATTRIBUTE_REPARSE_POINT) <> 0 then
-    raise EInOutError.Create('Cannot verify link or missing source: ' + ASource);
-  Result.FPath := ASource;
-  Result.FExtracted := ACopy;
-  Result.FDirectory := TDirectory.Exists(ASource);
-  if Result.FDirectory then
-  begin
-    if not TDirectory.Exists(ACopy) then
-      raise EInOutError.Create('Directory missing from archive: ' + ASource);
-    Exit;
-  end;
-  Source := TFileStream.Create(ASource, fmOpenRead or fmShareDenyWrite);
-  try
-    if not MatchesExtracted(Source, ACopy) then
-      raise EInOutError.Create('File missing or changed during packing: ' + ASource);
-  finally
-    Source.Free;
-  end;
-end;
-
-function SetDeletionInfo(AFile: THandle; AClass: Integer; AData: Pointer;
-  ASize: DWORD): BOOL; stdcall; external 'kernel32.dll' name 'SetFileInformationByHandle';
-
-procedure TVerifiedArchiveSource.RemoveIfUnchanged;
-const
-  FileDispositionInfo = 4;
-  DeleteAccess = $00010000;
-var
-  Handle: THandle;
-  Source: THandleStream;
-  MarkDelete: BOOL;
-  Info: TByHandleFileInformation;
-begin
-  if FDirectory then
-  begin
-    if not RemoveDirectoryW(PWideChar(FPath)) then
-      RaiseLastOSError;
-    Exit;
-  end;
-  // Compare and mark the very same file for deletion. Deny concurrent writes and renames.
-  Handle := CreateFileW(PWideChar(FPath), GENERIC_READ or DeleteAccess, FILE_SHARE_READ,
-    nil, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT or FILE_FLAG_SEQUENTIAL_SCAN, 0);
-  if Handle = INVALID_HANDLE_VALUE then
-    RaiseLastOSError;
-  try
-    if not GetFileInformationByHandle(Handle, Info) then
-      RaiseLastOSError;
-    if (Info.dwFileAttributes and FILE_ATTRIBUTE_REPARSE_POINT) <> 0 then
-      raise EInOutError.Create('Source became a link: ' + FPath);
-    Source := THandleStream.Create(Handle);
-    try
-      if not MatchesExtracted(Source, FExtracted) then
-        raise EInOutError.Create('Source changed after verification: ' + FPath);
-      MarkDelete := True;
-      if not SetDeletionInfo(Handle, FileDispositionInfo, @MarkDelete, SizeOf(MarkDelete)) then
-        RaiseLastOSError;
-    finally
-      Source.Free;
+    for Staged in AOutputs do
+    begin
+      Output := TPath.Combine(ExtractFileDir(ADestination), ExtractFileName(Staged));
+      TFile.Move(Staged, Output);
+      Inc(Index);
     end;
-  finally
-    CloseHandle(Handle);
+  except
+    on E: Exception do
+    begin
+      Result := TOperationOutcome.Create(osFailed, E.Message);
+      while Index > 0 do
+      begin
+        Dec(Index);
+        Output := TPath.Combine(ExtractFileDir(ADestination), ExtractFileName(AOutputs[Index]));
+        if not MoveFileW(PWideChar(Output), PWideChar(AOutputs[Index])) then
+          Result := TOperationOutcome.Create(osPartial, Result.MessageText + ' Retained: ' + Output);
+      end;
+      Exit;
+    end;
   end;
-end;
-
-procedure VerifySource(const ASource, ACopy: string; const AVerified: TList<TVerifiedArchiveSource>);
-var
-  Entry: string;
-  Verified: TVerifiedArchiveSource;
-begin
-  Verified := TVerifiedArchiveSource.Verify(ASource, ACopy);
-  if Verified.FDirectory then
-    for Entry in TDirectory.GetFileSystemEntries(ASource) do
-      VerifySource(Entry, TPath.Combine(ACopy, ExtractFileName(Entry)), AVerified);
-  AVerified.Add(Verified);
+  Result := TOperationOutcome.Create(osSucceeded);
 end;
 
 function TWindowsArchiveEngine.Pack(const ARequest: TArchivePackRequest): TOperationOutcome;
 var
   Pending: TArchivePackRequest;
-  Destination, Work, Staged, FirstVolume, Output, VerifiedDir, Item, Source: string;
+  Destination, Work, FirstVolume, VerifiedDir, Item, Source: string;
   Outputs: TArray<string>;
-  Verified: TList<TVerifiedArchiveSource>;
+  Verified: TList<TVerifiedSource>;
   Index: Integer;
 begin
   try
@@ -336,7 +259,7 @@ begin
     end;
     if not CreateDir(Work) then
       RaiseLastOSError;
-    Verified := TList<TVerifiedArchiveSource>.Create;
+    Verified := TList<TVerifiedSource>.Create;
     try
       Pending := ARequest;
       Pending.ArchivePath := TPath.Combine(Work, ExtractFileName(Destination));
@@ -371,15 +294,9 @@ begin
       end;
       if ARequest.VolumeSize > 0 then
       begin
-        // Never mix a new set of volumes with an existing set.
-        for Staged in Outputs do
-          if FileExists(TPath.Combine(ExtractFileDir(Destination), ExtractFileName(Staged))) then
-            Exit(TOperationOutcome.Create(osFailed, 'Volume already exists: ' + ExtractFileName(Staged)));
-        for Staged in Outputs do
-        begin
-          Output := TPath.Combine(ExtractFileDir(Destination), ExtractFileName(Staged));
-          TFile.Move(Staged, Output);
-        end;
+        Result := PublishVolumes(Outputs, Destination);
+        if Result.Status <> osSucceeded then
+          Exit;
       end
       else if not MoveFileExW(PWideChar(FirstVolume), PWideChar(Destination),
         MOVEFILE_REPLACE_EXISTING or MOVEFILE_WRITE_THROUGH) then
@@ -391,7 +308,7 @@ begin
       except
         on E: Exception do
           Exit(TOperationOutcome.Create(osPartial,
-            'Archive saved. Source retained: ' + Verified[Index].FPath + ' (' + E.Message + ')'));
+            'Archive saved. Source retained: ' + Verified[Index].Path + ' (' + E.Message + ')'));
       end;
       Result := TOperationOutcome.Create(osSucceeded);
     finally

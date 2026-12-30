@@ -957,9 +957,7 @@ var
   MatchIndex, MatchLength, StartIndex: Integer;
   Page, Shared: TViewerPage;
   SearchOffset: Int64;
-  MatchesPage: TFunc<string, Boolean>;
   MatchesWindow: TFunc<TViewerPage, Boolean>;
-  Overlap: Integer;
 
   SearchVisible: TFunc<string, Int64, Int64, Boolean>;
 begin
@@ -1011,42 +1009,28 @@ begin
       HighlightSearchMatch(MatchIndex, MatchLength);
       Exit;
     end;
-    MatchesPage :=
-      function(AContent: string): Boolean
+
+    SearchOffset := FOffset;
+    if AForward then
+      SearchOffset := FViewer.LastPageStart(FOffset, FNextOffset);
+    MatchesWindow :=
+      function(Candidate: TViewerPage): Boolean
       begin
         if AForward then
           StartIndex := 0
         else
-          StartIndex := Length(AContent);
-        Result := FindTextMatch(AContent, FSearchText, FSearchOptions, FSearchMatchCase,
-          StartIndex, not AForward, MatchIndex, MatchLength);
+          StartIndex := Length(Candidate.Content);
+        Result := SearchVisible(Candidate.Content, Candidate.Offset, Candidate.NextOffset);
       end;
-    Overlap := 0;
-    SearchOffset := FOffset;
-    if AForward then
-      SearchOffset := FViewer.LastPageStart(FOffset, FNextOffset);
-    MatchesWindow := nil;
-    if FSearchOptions.WholeWords or FSearchOptions.Hex or FSearchOptions.UseRegex then
-      MatchesWindow :=
-        function(Candidate: TViewerPage): Boolean
-        begin
-          if AForward then
-            StartIndex := 0
-          else
-            StartIndex := Length(Candidate.Content);
-          Result := SearchVisible(Candidate.Content, Candidate.Offset, Candidate.NextOffset);
-        end
-    else
-      Overlap := Length(FSearchText) - 1;
     // Search the join with the last visible page before later, independent matches.
-    if Assigned(MatchesWindow) and AForward and (FNextOffset < FViewer.TotalSize) and
+    if AForward and (FNextOffset < FViewer.TotalSize) and
       FViewer.ReadScrollWindow(FOffset, FNextOffset, True, Page, Shared) then
     begin
       StartIndex := Max(0, StartIndex - (Length(ContentMemo.Text) - Length(Shared.Content)));
       Result := SearchVisible(Page.Content, Page.Offset, Page.NextOffset);
     end;
     if not Result then
-      Result := FViewer.FindPage(SearchOffset, AForward, MatchesPage, Page, Overlap, MatchesWindow);
+      Result := FViewer.FindPage(SearchOffset, AForward, nil, Page, 0, MatchesWindow);
     if Result then
     begin
       if (Page.Offset <> FOffset) or (Page.NextOffset <> FNextOffset) or

@@ -31,6 +31,8 @@ uses
   FF2P.Windows.ArchiveSearch in '..\..\src\Platform\Windows\FF2P.Windows.ArchiveSearch.pas',
   FF2P.Windows.ArchiveWrite in '..\..\src\Platform\Windows\FF2P.Windows.ArchiveWrite.pas',
   FF2P.Windows.ArchiveFileSystem in '..\..\src\Platform\Windows\FF2P.Windows.ArchiveFileSystem.pas',
+  FF2P.Windows.VerifiedSources in '..\..\src\Platform\Windows\FF2P.Windows.VerifiedSources.pas',
+  FF2P.Windows.FileDrag in '..\..\src\Platform\Windows\FF2P.Windows.FileDrag.pas',
   FF2P.Windows.Archives in '..\..\src\Platform\Windows\FF2P.Windows.Archives.pas',
   FF2P.Windows.Everything in '..\..\src\Platform\Windows\FF2P.Windows.Everything.pas',
   FF2P.Windows.PluginApi in '..\..\src\Platform\Windows\FF2P.Windows.PluginApi.pas',

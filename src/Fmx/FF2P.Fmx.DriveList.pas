@@ -158,6 +158,8 @@ end;
 
 procedure TDriveListFrame.DriveListKeyDown(Sender: TObject; var Key: Word;
   var KeyChar: WideChar; Shift: TShiftState);
+var
+  Index: Integer;
 begin
   if Key = vkEscape then
   begin
@@ -171,6 +173,17 @@ begin
     PickSelected;
     Key := 0;
     KeyChar := #0;
+  end
+  else if (Shift * [ssCtrl, ssAlt, ssCommand] = []) then
+  begin
+    Index := DriveLetterIndex(FEntries, Key, KeyChar);
+    if Index >= 0 then
+    begin
+      Key := 0;
+      KeyChar := #0;
+      SelectIndex(Index);
+      PickSelected;
+    end;
   end;
 end;
 

@@ -13,12 +13,16 @@ uses
   FF2P.Windows.ShellSession;
 
 type
-  TCopyFileEx = class(TInterfacedObject, IFileCopy)
+  TCopyFileEx = class(TInterfacedObject, IFileCopy, IFileMove)
   private
     FSettings: TShellSettings;
     FMetadata: IConflictMetadata;
+    function Transfer(const ARequest: TCopyRequest; const AContext: TOperationContext;
+      AMove: Boolean): TOperationOutcome;
   public
     constructor Create(const ASettings: TShellSettings);
+    function Move(const ASources: TArray<TFileLocation>; const ADestination: TFileLocation;
+      const AContext: TOperationContext): TOperationOutcome;
     function Copy(const ARequest: TCopyRequest;
       const AContext: TOperationContext): TOperationOutcome;
   end;
@@ -32,9 +36,14 @@ type
       const AContext: TOperationContext): TOperationOutcome;
   end;
 
+function StreamCrc32(const APath: string; const AContext: TOperationContext): Cardinal;
+
 implementation
 
 uses
+  System.Classes,
+  FF2P.Core.FileSelection,
+  FF2P.Windows.VerifiedSources,
   System.IOUtils;
 
 function CanonicalDirectory(const APath: string): string;
@@ -181,6 +190,87 @@ end;
 
 function TCopyFileEx.Copy(const ARequest: TCopyRequest;
   const AContext: TOperationContext): TOperationOutcome;
+begin
+  Result := Transfer(ARequest, AContext, False);
+end;
+
+function TCopyFileEx.Move(const ASources: TArray<TFileLocation>; const ADestination: TFileLocation;
+  const AContext: TOperationContext): TOperationOutcome;
+var
+  Request: TCopyRequest;
+begin
+  Request := Default(TCopyRequest);
+  Request.Sources := ASources;
+  Request.Destination := ADestination;
+  Result := Transfer(Request, AContext, True);
+end;
+
+function StreamCrc32(const APath: string; const AContext: TOperationContext): Cardinal;
+var
+  Input: TFileStream;
+  Bytes: TBytes;
+  Count, Index, Bit: Integer;
+  Table: array[0..255] of Cardinal;
+  Value: Cardinal;
+begin
+  for Index := 0 to High(Table) do
+  begin
+    Value := Index;
+    for Bit := 1 to 8 do
+      if Odd(Value) then
+        Value := (Value shr 1) xor $EDB88320
+      else
+        Value := Value shr 1;
+    Table[Index] := Value;
+  end;
+  Result := $FFFFFFFF;
+  Input := TFileStream.Create(APath, fmOpenRead or fmShareDenyWrite);
+  try
+    SetLength(Bytes, 262144);
+    repeat
+      if AContext.IsCancelled or not WaitWhilePaused(AContext) then
+        raise EAbort.Create('CRC cancelled');
+      Count := Input.Read(Bytes[0], Length(Bytes));
+      for Index := 0 to Count - 1 do
+        Result := (Result shr 8) xor Table[(Result xor Bytes[Index]) and $FF];
+    until Count = 0;
+    Result := not Result;
+  finally
+    Input.Free;
+  end;
+end;
+
+procedure CopyAccessList(const ASource, ADestination: string);
+const
+  ProtectedDacl = DWORD($80000000);
+  UnprotectedDacl = DWORD($20000000);
+var
+  Descriptor: TBytes;
+  Needed: DWORD;
+  Security: DWORD;
+  Control: Word;
+  Revision: DWORD;
+begin
+  Security := DACL_SECURITY_INFORMATION;
+  Needed := 0;
+  GetFileSecurityW(PWideChar(ASource), Security, nil, 0, Needed);
+  if Needed = 0 then
+    RaiseLastOSError;
+  SetLength(Descriptor, Needed);
+  if not GetFileSecurityW(PWideChar(ASource), Security, @Descriptor[0], Length(Descriptor), Needed) then
+    RaiseLastOSError;
+  if not GetSecurityDescriptorControl(@Descriptor[0], Control, Revision) then
+    RaiseLastOSError;
+  if (Control and SE_DACL_PROTECTED) <> 0 then
+    Security := Security or ProtectedDacl
+  else
+    Security := Security or UnprotectedDacl;
+  if not SetFileSecurityW(PWideChar(ADestination), Security, @Descriptor[0]) then
+    RaiseLastOSError;
+end;
+
+function TCopyFileEx.Transfer(const ARequest: TCopyRequest;
+  const AContext: TOperationContext; AMove: Boolean): TOperationOutcome;
 var
   Source: TFileLocation;
   SourcePath, DestinationDirectory, DestinationPath, DesiredName, FirstError: string;
@@ -194,6 +284,7 @@ var
   Index, Succeeded, Skipped, Failed, Processed, OutcomeSucceeded, OutcomeSkipped,
     OutcomeFailed: Integer;
   CancelledNow, ItemFailedNow: Boolean;
+  Filter: TTransferMask;
 
   procedure ReportItems;
   begin
@@ -258,25 +349,64 @@ var
   procedure CopyOneFile(const ASourcePath, ADestinationPath: string);
   var
     ErrorCode: Integer;
+    OutputPath: string;
+    UseTemporary: Boolean;
   begin
-    Progress.SourcePath := ASourcePath;
-    Cancel := False;
-    if not CopyFileExW(PWideChar(ASourcePath), PWideChar(ADestinationPath),
-      @ProgressRoutine, @Progress, @Cancel, 0) then
+    UseTemporary := AContext.Transfer.Enabled;
+    OutputPath := ADestinationPath;
+    if UseTemporary then
     begin
-      ErrorCode := GetLastError;
-      if (ErrorCode = ERROR_REQUEST_ABORTED) or AContext.IsCancelled then
+      if (FileGetAttr(ASourcePath) and FILE_ATTRIBUTE_REPARSE_POINT) <> 0 then
+        raise EInOutError.Create('Cannot verify a link: ' + ASourcePath);
+      if SameText(ExpandFileName(ASourcePath), ExpandFileName(ADestinationPath)) then
+        raise EInOutError.Create('Source and destination are identical: ' + ASourcePath);
+      OutputPath := TPath.Combine(ExtractFileDir(ADestinationPath),
+        'ff2p-transfer-' + TGUID.NewGuid.ToString + '.tmp');
+    end;
+    try
+      Progress.SourcePath := ASourcePath;
+      Cancel := False;
+      if not CopyFileExW(PWideChar(ASourcePath), PWideChar(OutputPath),
+        @ProgressRoutine, @Progress, @Cancel, 0) then
       begin
-        CancelledNow := True;
-        Exit;
+        ErrorCode := GetLastError;
+        if (ErrorCode = ERROR_REQUEST_ABORTED) or AContext.IsCancelled then
+        begin
+          CancelledNow := True;
+          Exit;
+        end;
+        Inc(OutcomeFailed);
+        ItemFailedNow := True;
+        if FirstError = '' then
+          FirstError := Format('Cannot copy %s (%d)', [ASourcePath, ErrorCode]);
+      end
+      else
+      begin
+        if AContext.Transfer.VerifyCrc and
+          (StreamCrc32(ASourcePath, AContext) <> StreamCrc32(OutputPath, AContext)) then
+          raise EInOutError.Create('CRC mismatch: ' + ADestinationPath);
+        if AContext.Transfer.CopyNtfsPermissions then
+          CopyAccessList(ASourcePath, OutputPath);
+        if AContext.IsCancelled then
+        begin
+          CancelledNow := True;
+          Exit;
+        end;
+        if UseTemporary then
+        begin
+          if not MoveFileExW(PWideChar(OutputPath), PWideChar(ADestinationPath),
+            MOVEFILE_REPLACE_EXISTING or MOVEFILE_WRITE_THROUGH) then
+            RaiseLastOSError;
+          OutputPath := '';
+        end;
+        if AMove then
+          TVerifiedSource.RemoveMatchingFile(ASourcePath, ADestinationPath);
+        Inc(OutcomeSucceeded);
       end;
-      Inc(OutcomeFailed);
-      ItemFailedNow := True;
-      if FirstError = '' then
-        FirstError := Format('Cannot copy %s (%d)', [ASourcePath, ErrorCode]);
-    end
-    else
-      Inc(OutcomeSucceeded);
+    finally
+      if UseTemporary and (OutputPath <> '') and TFile.Exists(OutputPath) then
+        TFile.Delete(OutputPath);
+    end;
   end;
 
   procedure CopyTree(const ASourceDirectory, ADestinationDirectory: string;
@@ -287,6 +417,7 @@ var
     ErrorCode: DWORD;
     ChildIsDirectory: Boolean;
   begin
+    var CreatedHere := not DirectoryExists(ADestinationDirectory);
     if not EnsureDirectory(ADestinationDirectory, ErrorCode) then
     begin
       Inc(OutcomeFailed);
@@ -295,6 +426,8 @@ var
         FirstError := Format('Cannot create %s (%d)', [ADestinationDirectory, ErrorCode]);
       Exit;
     end;
+    if AContext.Transfer.CopyNtfsPermissions and CreatedHere then
+      CopyAccessList(ASourceDirectory, ADestinationDirectory);
     Inc(OutcomeSucceeded);
     if System.SysUtils.FindFirst(IncludeTrailingPathDelimiter(ASourceDirectory) + '*', faAnyFile, Search) <> 0 then
     begin
@@ -317,6 +450,8 @@ var
         SourceChild := IncludeTrailingPathDelimiter(ASourceDirectory) + Search.Name;
         DestinationChild := IncludeTrailingPathDelimiter(ADestinationDirectory) + Search.Name;
         if ExcludedPath(SourceChild) then
+          Continue;
+        if ((Search.Attr and faDirectory) = 0) and not Filter.Accepts(Search.Name) then
           Continue;
         if not ResolveNestedConflict(SourceChild, DestinationChild, APolicy, TargetPath) then
         begin
@@ -345,100 +480,118 @@ var
     finally
       System.SysUtils.FindClose(Search);
     end;
+    if AMove and (AContext.Transfer.FileMask = '') and not AContext.IsCancelled and
+      TDirectory.IsEmpty(ASourceDirectory) then
+      TDirectory.Delete(ASourceDirectory, False);
   end;
 
 begin
-  if Length(ARequest.Sources) = 0 then
-    Exit(TOperationOutcome.Create(osFailed, 'No files were selected'));
-  DestinationDirectory := RequireLocalPath(ARequest.Destination);
-  Progress.Context := AContext;
-  Succeeded := 0;
-  Skipped := 0;
-  Failed := 0;
-  OutcomeSucceeded := 0;
-  OutcomeSkipped := 0;
-  OutcomeFailed := 0;
-  Processed := 0;
-  FirstError := '';
-  CancelledNow := False;
-  ReportItems;
-  for Index := 0 to High(ARequest.Sources) do
-  begin
-    if not WaitWhilePaused(AContext) or AContext.IsCancelled then
+  Filter := TTransferMask.Create(AContext.Transfer.FileMask);
+  try
+    if Length(ARequest.Sources) = 0 then
+      Exit(TOperationOutcome.Create(osFailed, 'No files were selected'));
+    DestinationDirectory := RequireLocalPath(ARequest.Destination);
+    Progress.Context := AContext;
+    Succeeded := 0;
+    Skipped := 0;
+    Failed := 0;
+    OutcomeSucceeded := 0;
+    OutcomeSkipped := 0;
+    OutcomeFailed := 0;
+    Processed := 0;
+    FirstError := '';
+    CancelledNow := False;
+    ReportItems;
+    for Index := 0 to High(ARequest.Sources) do
     begin
-      CancelledNow := True;
-      Break;
-    end;
-    Source := ARequest.Sources[Index];
-    SourcePath := RequireLocalPath(Source);
-    if ExcludedPath(SourcePath) then
-    begin
-      Inc(Processed);
-      ReportItems;
-      Continue;
-    end;
-    SourceAttributes := GetFileAttributesW(PWideChar(ExcludeTrailingPathDelimiter(SourcePath)));
-    IsDirectory := (SourceAttributes <> INVALID_FILE_ATTRIBUTES) and
-      ((SourceAttributes and FILE_ATTRIBUTE_DIRECTORY) <> 0);
-    DesiredName := EffectiveItemName(AContext, Index);
-    if DesiredName = '' then
-    begin
-      DesiredName := ExtractFileName(ExcludeTrailingPathDelimiter(SourcePath));
-      if ARequest.Name <> '' then
-        DesiredName := ApplyNameMask(DesiredName, ARequest.Name);
-    end;
-    DestinationPath := IncludeTrailingPathDelimiter(DestinationDirectory) + DesiredName;
-    DestinationLocation := Source;
-    DestinationLocation.Path := DestinationPath;
-    if FMetadata.TryDescribe(Source, DestinationLocation, Conflict) then
-    begin
-      Action := TConflictResolver.ApplyPolicy(Conflict,
-        EffectiveConflictPolicy(AContext, Index));
-      if Action = caSkip then
+      if not WaitWhilePaused(AContext) or AContext.IsCancelled then
       begin
-        Inc(Skipped);
-        Inc(OutcomeSkipped);
+        CancelledNow := True;
+        Break;
+      end;
+      Source := ARequest.Sources[Index];
+      SourcePath := RequireLocalPath(Source);
+      if AMove and (FSettings.MutationRoot <> '') then
+        RequireContainedPath(FSettings.MutationRoot, SourcePath);
+      if ExcludedPath(SourcePath) then
+      begin
         Inc(Processed);
         ReportItems;
         Continue;
       end;
-      if Action = caRename then
+      SourceAttributes := GetFileAttributesW(PWideChar(ExcludeTrailingPathDelimiter(SourcePath)));
+      IsDirectory := (SourceAttributes <> INVALID_FILE_ATTRIBUTES) and
+        ((SourceAttributes and FILE_ATTRIBUTE_DIRECTORY) <> 0);
+      if not IsDirectory and not Filter.Accepts(ExtractFileName(SourcePath)) then
       begin
-        DestinationPath := UniqueConflictPath(DestinationPath, Conflict.SourceIsDirectory,
-          LocalPathExists);
-        DestinationLocation.Path := DestinationPath;
+        Inc(Processed);
+        ReportItems;
+        Continue;
       end;
+      if AContext.Transfer.Enabled and ((SourceAttributes and FILE_ATTRIBUTE_REPARSE_POINT) <> 0) then
+        Exit(TOperationOutcome.Create(osFailed, 'Cannot transfer a link: ' + SourcePath));
+      DesiredName := EffectiveItemName(AContext, Index);
+      if DesiredName = '' then
+      begin
+        DesiredName := ExtractFileName(ExcludeTrailingPathDelimiter(SourcePath));
+        if ARequest.Name <> '' then
+          DesiredName := ApplyNameMask(DesiredName, ARequest.Name);
+      end;
+      DestinationPath := IncludeTrailingPathDelimiter(DestinationDirectory) + DesiredName;
+      DestinationLocation := Source;
+      DestinationLocation.Path := DestinationPath;
+      if FMetadata.TryDescribe(Source, DestinationLocation, Conflict) then
+      begin
+        Action := TConflictResolver.ApplyPolicy(Conflict,
+          EffectiveConflictPolicy(AContext, Index));
+        if Action = caSkip then
+        begin
+          Inc(Skipped);
+          Inc(OutcomeSkipped);
+          Inc(Processed);
+          ReportItems;
+          Continue;
+        end;
+        if Action = caRename then
+        begin
+          DestinationPath := UniqueConflictPath(DestinationPath, Conflict.SourceIsDirectory,
+            LocalPathExists);
+          DestinationLocation.Path := DestinationPath;
+        end;
+      end;
+      if IsDirectory and SameOrDescendant(SourcePath, DestinationPath) then
+        Exit(CopyOutcome(OutcomeSucceeded, OutcomeSkipped, OutcomeFailed + 1,
+          'Cannot copy a folder into itself: ' + SourcePath, False));
+      if FSettings.MutationRoot <> '' then
+        RequireContainedPath(FSettings.MutationRoot, DestinationPath);
+      ItemFailedNow := False;
+      if IsDirectory then
+      begin
+        CopyTree(ExcludeTrailingPathDelimiter(SourcePath),
+          ExcludeTrailingPathDelimiter(DestinationPath),
+          EffectiveConflictPolicy(AContext, Index));
+        if CancelledNow then
+          Break;
+      end
+      else
+      begin
+        CopyOneFile(SourcePath, DestinationPath);
+        if CancelledNow then
+          Break;
+      end;
+      if ItemFailedNow then
+        Inc(Failed)
+      else
+        Inc(Succeeded);
+      Inc(Processed);
+      ReportItems;
     end;
-    if IsDirectory and SameOrDescendant(SourcePath, DestinationPath) then
-      Exit(CopyOutcome(OutcomeSucceeded, OutcomeSkipped, OutcomeFailed + 1,
-        'Cannot copy a folder into itself: ' + SourcePath, False));
-    if FSettings.MutationRoot <> '' then
-      RequireContainedPath(FSettings.MutationRoot, DestinationPath);
-    ItemFailedNow := False;
-    if IsDirectory then
-    begin
-      CopyTree(ExcludeTrailingPathDelimiter(SourcePath),
-        ExcludeTrailingPathDelimiter(DestinationPath),
-        EffectiveConflictPolicy(AContext, Index));
-      if CancelledNow then
-        Break;
-    end
-    else
-    begin
-      CopyOneFile(SourcePath, DestinationPath);
-      if CancelledNow then
-        Break;
-    end;
-    if ItemFailedNow then
-      Inc(Failed)
-    else
-      Inc(Succeeded);
-    Inc(Processed);
     ReportItems;
+    Result := CopyOutcome(OutcomeSucceeded, OutcomeSkipped, OutcomeFailed, FirstError,
+      CancelledNow);
+  finally
+    Filter.Free;
   end;
-  ReportItems;
-  Result := CopyOutcome(OutcomeSucceeded, OutcomeSkipped, OutcomeFailed, FirstError,
-    CancelledNow);
 end;
 
 constructor TFileCopyRouter.Create(const AForeground, ABackground: IFileCopy);
@@ -451,7 +604,7 @@ end;
 function TFileCopyRouter.Copy(const ARequest: TCopyRequest;
   const AContext: TOperationContext): TOperationOutcome;
 begin
-  if AContext.SuppressProgressUi or AContext.Unattended then
+  if AContext.Transfer.Enabled or AContext.SuppressProgressUi or AContext.Unattended then
     Result := FBackground.Copy(ARequest, AContext)
   else
     Result := FForeground.Copy(ARequest, AContext);

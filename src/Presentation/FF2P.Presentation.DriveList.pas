@@ -36,7 +36,33 @@ function DriveListTargetPath(const AEntry: TDriveListEntry;
 function DriveListInitialIndex(const AEntries: TDriveListEntries;
   const ATargetPath, AOppositePath: string): Integer;
 
+function DriveLetterIndex(const AEntries: TDriveListEntries; AKey: Word; AChar: Char): Integer;
+
 implementation
+
+function DriveLetterIndex(const AEntries: TDriveListEntries; AKey: Word; AChar: Char): Integer;
+const
+  RussianKeys: string = #$424#$418#$421#$412#$423#$410#$41f#$420#$428#$41e#$41b#$414#$42c +
+    #$422#$429#$417#$419#$41a#$42b#$415#$413#$41c#$426#$427#$41d#$42f;
+var
+  Letter: string;
+  Index: Integer;
+begin
+  if (AKey >= Ord('A')) and (AKey <= Ord('Z')) then
+    Letter := Char(AKey)
+  else
+  begin
+    Letter := string(AChar).ToUpper;
+    Index := Pos(Letter, RussianKeys);
+    if Index > 0 then
+      Letter := Char(Ord('A') + Index - 1);
+  end;
+  Result := -1;
+  for Index := 0 to High(AEntries) do
+    if (AEntries[Index].Kind = dlkDrive) and (Length(AEntries[Index].Path) >= 2) and
+      (AEntries[Index].Path[2] = ':') and SameText(AEntries[Index].Key, Letter) then
+      Exit(Index);
+end;
 
 function EntryForDrive(const AItem: TDriveItem): TDriveListEntry;
 begin

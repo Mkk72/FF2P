@@ -76,7 +76,8 @@ type
     AskOnConflict: Boolean;
     Last: TFileConfirmation;
     Destination: string;
-    NameResult: string;
+    NameResult, TargetName: string;
+    Options: TTransferOptions;
     function Confirm(const ARequest: TFileConfirmation): TFileDecision;
     function ConfirmWarning(const ACaptionKey, ACaptionDefault, AMessageKey,
       AMessageDefault: string): Boolean;
@@ -91,6 +92,7 @@ type
 
   TConflictMetadataFixture = class(TInterfacedObject, IConflictMetadata)
   public
+    LastTarget: string;
     HasConflict: Boolean;
     SourceAttributes: TFileAttributes;
     DestinationAttributes: TFileAttributes;
@@ -108,6 +110,7 @@ function TConflictMetadataFixture.TryDescribe(const ASource, ADestination: TFile
   out AConflict: TTransferConflict): Boolean;
 begin
   AConflict := Default(TTransferConflict);
+  LastTarget := ADestination.Path;
   Result := HasConflict;
   if Result then
   begin
@@ -126,6 +129,10 @@ begin
   Result.Mode := Mode;
   Result.ConflictPolicy := Policy;
   Result.AskOnConflict := AskOnConflict;
+  Result.TargetName := TargetName;
+  Result.FileMask := Options.FileMask;
+  Result.VerifyCrc := Options.VerifyCrc;
+  Result.CopyNtfsPermissions := Options.CopyNtfsPermissions;
   Result.Value := ARequest.InitialValue;
   if (ARequest.Kind = fpTransfer) and (Destination <> '') then
     Result.Value := Destination;
@@ -491,6 +498,10 @@ begin
     Prompt.AskOnConflict := False;
     Presenter.Invoke(Binding);
     Prompt.AskOnConflict := True;
+    Prompt.TargetName := 'queued-name.txt';
+    Prompt.Options.FileMask := '*.txt';
+    Prompt.Options.CopyNtfsPermissions := True;
+    Prompt.Options.VerifyCrc := True;
     ConflictPrompt.Decision.Action := caReplace;
     ConflictPrompt.Decision.NewName := '';
     ConflictPrompt.Decision.ApplyToAll := True;
@@ -498,7 +509,11 @@ begin
     Check((Jobs.Submissions = 7) and (ConflictPrompt.Calls = 4),
       'a queued ask-on-conflict job does not prompt until it becomes active');
     Jobs.Completion(TOperationOutcome.Create(osSucceeded));
-    Check((Jobs.Submissions = 8) and (ConflictPrompt.Calls = 5),
+    Check((Jobs.Submissions = 8) and (ConflictPrompt.Calls = 5) and
+      (Length(Jobs.Request.ItemNames) = 1) and (Jobs.Request.ItemNames[0] = 'queued-name.txt') and
+      (ExtractFileName(Metadata.LastTarget) = 'queued-name.txt') and
+      (Jobs.Request.Transfer.FileMask = '*.txt') and Jobs.Request.Transfer.VerifyCrc and
+      Jobs.Request.Transfer.CopyNtfsPermissions,
       'a queued ask-on-conflict job prompts when it starts');
     Jobs.Completion(TOperationOutcome.Create(osSucceeded));
   finally

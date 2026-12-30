@@ -32,6 +32,7 @@
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.ExternalPrograms.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.ShellFiles.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.FileClipboard.pas"/>
+    <DCCReference Include="src\Platform\Windows\FF2P.Windows.FileDrag.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.NetworkPaths.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.Volumes.pas"/>
     <DCCReference Include="src\Core\FF2P.Core.Archives.pas"/>
@@ -43,6 +44,7 @@
     <DCCReference Include="src\Core\FF2P.Core.Html.pas"/>
     <DCCReference Include="src\Core\FF2P.Core.StructuredFormat.pas"/>
     <DCCReference Include="src\Core\FF2P.Core.ViewerZoom.pas"/>
+    <DCCReference Include="src\Platform\Windows\FF2P.Windows.VerifiedSources.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.Archives.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.ArchiveFileSystem.pas"/>
     <DCCReference Include="src\Platform\Windows\FF2P.Windows.ArchiveSearch.pas"/>

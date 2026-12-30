@@ -39,7 +39,14 @@ type
     function IsPaused: Boolean;
   end;
 
+  TTransferOptions = record
+    FileMask: string;
+    VerifyCrc, CopyNtfsPermissions: Boolean;
+    function Enabled: Boolean;
+  end;
+
   TOperationContext = record
+    Transfer: TTransferOptions;
     Cancellation: IOperationCancellation;
     Progress: IOperationProgress;
     ItemProgress: IOperationItemProgress;
@@ -64,6 +71,11 @@ function EffectiveConflictPolicy(const AContext: TOperationContext; AIndex: Inte
 function EffectiveItemName(const AContext: TOperationContext; AIndex: Integer): string;
 
 implementation
+
+function TTransferOptions.Enabled: Boolean;
+begin
+  Result := (FileMask <> '') or VerifyCrc or CopyNtfsPermissions;
+end;
 
 function TOperationContext.IsCancelled: Boolean;
 begin

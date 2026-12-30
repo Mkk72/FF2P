@@ -126,7 +126,7 @@ type
     function Read: TClipboardData;
   end;
 
-  TFileModalResponse = (fmRun, fmCancel, fmDecline, fmQueueKey, fmBackground);
+  TFileModalResponse = (fmRun, fmEnter, fmCancel, fmDecline, fmQueueKey, fmBackground);
 
   TQueuePanelControlFixture = class(TInterfacedObject, IQueuePanelControl)
   public
@@ -337,12 +337,24 @@ var
   KeyChar: WideChar;
 begin
   TTimer(Sender).Enabled := False;
-  NameFocused := FDialog.ActiveControl = FDialog.NameEdit;
+  NameFocused := (FDialog.ActiveControl = FDialog.NameEdit) and FDialog.NameEdit.IsFocused;
   SelectedName := FDialog.NameEdit.SelText;
   if FDestination <> '' then
     FDialog.NameEdit.Text := FDestination;
+  if (FResponse = fmEnter) and FDialog.FilterEdit.Visible then
+  begin
+    FDialog.FilterEdit.Text := '*.txt';
+    FDialog.VerifyCrcCheck.IsChecked := True;
+    FDialog.NtfsRightsCheck.IsChecked := True;
+  end;
   case FResponse of
     fmRun: TClickableButton(FDialog.RunButton).Click;
+    fmEnter:
+      begin
+        Key := vkReturn;
+        KeyChar := #13;
+        FDialog.OnKeyDown(FDialog, Key, KeyChar, []);
+      end;
     fmCancel: TClickableButton(FDialog.CancelButton).Click;
     fmDecline: TClickableButton(FDialog.DeclineButton).Click;
     fmBackground: TClickableButton(FDialog.QueueButton).Click;
@@ -1939,8 +1951,10 @@ begin
 
   SourcePanel.Activate;
   SourcePanel.Select(1);
+  ADriver.Next(fmEnter);
   PressFileOperationKey(AForm, vkF6);
-  Check(WaitForFileOperationEntry(AForm, TargetPanel, 'Move complete', TargetFile) and
+  Check(ADriver.NameFocused and (ADriver.SelectedName = ADriver.InitialValue) and
+    WaitForFileOperationEntry(AForm, TargetPanel, 'Move complete', TargetFile) and
     not TFile.Exists(SourceFile) and (TFile.ReadAllText(TargetFile, TEncoding.ASCII) = ExpectedText),
     'F6 moves the exact file from the right panel to the left: ' + AForm.StatusLabel.Text);
   Check(WaitForEmptyFilePanel(SourcePanel), 'F6 refreshes the source panel after the move');
@@ -1949,7 +1963,8 @@ begin
   TargetPanel.Select(1);
   ADriver.Next(fmCancel);
   PressFileOperationKey(AForm, vkF5);
-  Check(SameText(ADriver.InitialValue, SourceFile) and TFile.Exists(TargetFile) and
+  Check(ADriver.NameFocused and (ADriver.SelectedName = ADriver.InitialValue) and
+    SameText(ADriver.InitialValue, SourceFile) and TFile.Exists(TargetFile) and
     not TFile.Exists(SourceFile), 'Cancel in F5 leaves the source and destination untouched');
 
   AForm.CommandBar.CopyButton.OnClick(AForm.CommandBar.CopyButton);
@@ -2017,7 +2032,7 @@ begin
     'renamed copy fixtures open in their assigned panels');
   SourcePanel.Activate;
   SourcePanel.Select(1);
-  ADriver.Next(fmRun, RenamedFile);
+  ADriver.Next(fmEnter, RenamedFile);
   PressFileOperationKey(AForm, vkF5);
   Check(WaitForOperationStatus(AForm, 'Copy complete') and
     not TFile.Exists(TPath.Combine(Target, FileName)) and TFile.Exists(RenamedFile) and
@@ -2086,7 +2101,7 @@ begin
   Check(ADriver.NameFocused and (ADriver.InitialValue = '') and not TDirectory.Exists(Folder),
     'F7 focuses an empty name edit and Cancel creates no directory');
 
-  ADriver.Next(fmRun, FolderName);
+  ADriver.Next(fmEnter, FolderName);
   PressFileOperationKey(AForm, vkF7);
   Check(WaitForOperationStatus(AForm, 'Create folder complete') and TDirectory.Exists(Folder) and
     WaitForNamedRow(Panel, 1, Folder, True), 'F7 creates the requested folder and refreshes the active panel');
@@ -2134,13 +2149,13 @@ begin
   Check((Length(MarkedEntries) = 1) and SameText(MarkedEntries[0].Location.Path, Marked),
     'F2 leaves the separately marked file selected');
   ADriver.OpenedEditorPath := '';
-  ADriver.Next(fmRun, CreatedName);
+  ADriver.Next(fmEnter, CreatedName);
   Key := vkF4;
   KeyChar := #0;
   AForm.KeyDown(Key, KeyChar, [ssShift]);
   if Key <> 0 then
     raise Exception.Create('FAIL: Shift+F4 was not consumed by the skin binding');
-  Check(WaitForOperationStatus(AForm, 'Create text file complete') and
+  Check(ADriver.NameFocused and WaitForOperationStatus(AForm, 'Create text file complete') and
     TFile.Exists(Created) and (TFile.ReadAllText(Created, TEncoding.ASCII) = '') and
     (ADriver.OpenedEditorPath = Created) and
     WaitForNamedRow(Panel, 4, Created, False),
@@ -3274,7 +3289,7 @@ begin
       Transfer := Dialog.NameEdit.Visible and
         (Dialog.NameEdit.Text = 'D:\original\fixture.txt') and
         (Dialog.Description.Text = 'Copy "fixture.txt" to:') and
-        (Dialog.ActiveControl = Dialog.RunButton) and Dialog.RunButton.Default and
+        (Dialog.ActiveControl = Dialog.NameEdit) and Dialog.RunButton.Default and
         not Dialog.DeclineButton.Default and
         Dialog.QueueButton.Visible and (Dialog.QueueButton.Text = 'F2 Queue') and
         Dialog.TreeButton.Visible and Dialog.OptionsButton.Visible and
@@ -3307,6 +3322,12 @@ begin
         'Are you sure you want to delete the file "fixture.txt"?';
       PermanentQuestion := Dialog.Description.Text =
         'Are you sure you want to delete the file "fixture.txt" permanently?';
+      if Transfer then
+      begin
+        Dialog.FilterEdit.Text := '*.txt;*.md';
+        Dialog.VerifyCrcCheck.IsChecked := True;
+        Dialog.NtfsRightsCheck.IsChecked := True;
+      end;
       if Dialog.NameEdit.Visible then
         Dialog.NameEdit.Text := 'D:\edited path\renamed.txt';
       if Response = mrYes then
@@ -3318,20 +3339,46 @@ begin
         Dialog.DialogKeyDown(Dialog, Key, KeyChar, []);
         Exit(Dialog.ModalResult);
       end;
+      if (Response = mrOk) and Dialog.NameEdit.Visible then
+      begin
+        Key := vkReturn;
+        KeyChar := #13;
+        Dialog.DialogKeyDown(Dialog, Key, KeyChar, []);
+        Exit(Dialog.ModalResult);
+      end;
       Result := Response;
     end);
 
   Decision := Prompt.Confirm(Request);
   Check(Transfer and OptionsExpanded and (Decision.Mode = tmForeground) and
     (Decision.Value = 'D:\edited path') and (Decision.TargetName = 'renamed.txt') and
+    (Decision.FileMask = '*.txt;*.md') and Decision.VerifyCrc and Decision.CopyNtfsPermissions and
     (Decision.ConflictPolicy = cpKeepBoth) and Decision.AskOnConflict,
     'copy confirmation starts with the target path and returns the edited destination');
   Response := mrRetry;
   Decision := Prompt.Confirm(Request);
   Check((Decision.Mode = tmQueue) and (Decision.Value = 'D:\edited path') and
     (Decision.TargetName = 'renamed.txt') and
+    (Decision.FileMask = '*.txt;*.md') and Decision.VerifyCrc and Decision.CopyNtfsPermissions and
     (Decision.ConflictPolicy = cpKeepBoth) and Decision.AskOnConflict,
     'the queue button and F2 queue the transfer with the edited destination');
+  var SavedPrompt := Prompt;
+  Prompt := TFileCommandPrompt.Create(nil, nil,
+    function(Dialog: TFileOperationForm): TModalResult
+    var
+      Key: Word;
+      KeyChar: WideChar;
+    begin
+      Dialog.NameEdit.Text := 'D:\root-name.txt';
+      Key := vkReturn;
+      KeyChar := #13;
+      Dialog.DialogKeyDown(Dialog.NameEdit, Key, KeyChar, []);
+      Result := Dialog.ModalResult;
+    end);
+  Decision := Prompt.Confirm(Request);
+  Check((Decision.Mode = tmForeground) and (Decision.Value = 'D:\') and
+    (Decision.TargetName = 'root-name.txt'), 'Enter retains the drive root when editing the name');
+  Prompt := SavedPrompt;
   Response := mrCancel;
   Decision := Prompt.Confirm(Request);
   Check(Decision.Mode = tmCancel, 'the cancel result leaves the transfer cancelled');
@@ -3429,7 +3476,7 @@ begin
   Check((not Prompt.ConfirmWarning('files.delete', 'Delete', 'confirmation.readonly.items',
     'The selection contains read-only items. Continue?')) and WarnLongLayout,
     'a long warning grows only as needed and keeps its buttons right below the wrapped text');
-  Writeln('Configured File Confirmation Tests Found: 9; Passed: 9');
+  Writeln('Configured File Confirmation Tests Found: 10; Passed: 10');
 end;
 
 procedure CheckCreateFolderDialogLayout;
@@ -4131,6 +4178,45 @@ begin
     Check(Starts = 1, 'mouse release cancels a file drag that has not started');
   finally
     Drag.Free;
+    Frame.Free;
+  end;
+end;
+
+procedure CheckFileDragPayload;
+var
+  Frame: TFilePanelFrame;
+  Data: TDragObject;
+  Request: TFileDragRequest;
+  Paths: TArray<TFileLocation>;
+begin
+  Frame := TFilePanelFrame.Create(nil);
+  try
+    FinishFileDrag;
+    Data := Default(TDragObject);
+    Data.Files := ['C:\work\a.txt'];
+    Check(TryFileDrag(Data, Request) and (Length(Request.Sources) = 1) and
+      (Request.Kind = fdkCopy) and (Request.SourcePanelId = '') and
+      not Request.RightButton,
+      'files arriving from another program keep the external copy request');
+
+    Paths := [LocalLocation('C:\work\a.txt'), LocalLocation('C:\work\b.txt')];
+    PrepareFileDrag(Paths, fdkMove, Frame.DetailGrid, 'files.left', True);
+    Data := Default(TDragObject);
+    Data.Files := ['c:\WORK\a.txt', 'C:\work\b.txt'];
+    Check(TryFileDrag(Data, Request) and (Length(Request.Sources) = 2) and
+      (Request.Kind = fdkMove) and (Request.SourcePanelId = 'files.left') and
+      Request.RightButton,
+      'an own drag arriving through CF_HDROP restores kind, panel and right button');
+
+    PrepareFileDrag([LocalLocation('C:\work\other.txt')], fdkMove,
+      Frame.DetailGrid, 'files.left', False);
+    Data := Default(TDragObject);
+    Data.Files := ['C:\work\a.txt'];
+    Check(TryFileDrag(Data, Request) and (Request.Kind = fdkCopy) and
+      (Request.SourcePanelId = ''),
+      'an external drop of other files is not taken for the active internal drag');
+  finally
+    FinishFileDrag;
     Frame.Free;
   end;
 end;
@@ -6723,21 +6809,24 @@ begin
   LargePath := TPath.Combine(Root, 'pattern-edge.txt');
   TFile.WriteAllText(LargePath, StringOfChar(' ', 16381) + 'catalog ' +
     StringOfChar(' ', 2 * 16384 - 8) + 'catalog ' + StringOfChar(' ', 300000), TEncoding.ASCII);
-  for var UseHex in [False, True] do
+  for var SearchKind := 0 to 2 do
   begin
     Viewer := TViewerForm.Create(Application);
     try
       CheckViewer(Viewer.Attach(nil, LargePath, LargePath), 'pattern boundary fixture opens');
       SearchOptions := Default(TContentSearchOptions);
-      SearchOptions.UseRegex := not UseHex;
-      SearchOptions.Hex := UseHex;
-      if UseHex then
+      SearchOptions.UseRegex := SearchKind = 1;
+      SearchOptions.Hex := SearchKind = 2;
+      if SearchOptions.Hex then
         Viewer.SearchInitial('63 61 74 61 6C 6F 67', SearchOptions, True)
+      else if SearchOptions.UseRegex then
+        Viewer.SearchInitial('cat[a-z]{4}', SearchOptions, True)
       else
-        Viewer.SearchInitial('cat[a-z]{4}', SearchOptions, True);
+        Viewer.SearchInitial('catalog', SearchOptions, True);
       CheckViewer((Viewer.ContentMemo.SelLength = 7) and (Viewer.ContentMemo.SelText = 'catalog'),
-        'regex/hex crosses an undisplayed boundary forward, hex=' + BoolToStr(UseHex, True));
-      CheckViewer(not Viewer.PreviousButton.Enabled, 'the nearest boundary wins before later matches');
+        'text/regex/hex crosses an undisplayed boundary forward, mode=' + IntToStr(SearchKind));
+      CheckViewer(not Viewer.PreviousButton.Enabled and (Viewer.ContentMemo.SelStart = 16381) and
+        (Length(Viewer.ContentMemo.Text) = 32768), 'the nearest match has a full two-page window');
       Key := vkF3;
       Viewer.ViewerKeyDown(Viewer, Key, KeyChar, []);
       CheckViewer((Key = 0) and Viewer.PreviousButton.Enabled and (Viewer.ContentMemo.SelText = 'catalog'),
@@ -6746,7 +6835,7 @@ begin
       Viewer.ViewerKeyDown(Viewer, Key, KeyChar, []);
       CheckViewer((Key = 0) and not Viewer.PreviousButton.Enabled and
         (Viewer.ContentMemo.SelText = 'catalog'),
-        'regex/hex crosses an undisplayed boundary backward, hex=' + BoolToStr(UseHex, True));
+        'text/regex/hex crosses an undisplayed boundary backward, mode=' + IntToStr(SearchKind));
     finally
       Viewer.Free;
     end;
@@ -7611,6 +7700,8 @@ begin
     CheckFileRowIcons;
     CheckGenericFileIcon;
     CheckFileDragGesture;
+    CheckFileDragPayload;
+    WriteSmokeLine('File Drag Payload FMX Tests Found: 3; Passed: 3');
     CheckFileConfirmationDialog;
   CheckConfiguredFileConfirmation;
   CheckCreateFolderDialogLayout;
@@ -7666,6 +7757,14 @@ begin
     WaitForDirectory(RightPanel, RightDir),
     'both panels open the drive list test folders');
 
+  Entries := [Default(TDriveListEntry)];
+  Entries[0].Kind := dlkDrive;
+  Entries[0].Path := 'D:\';
+  Entries[0].Key := 'd';
+  Check((DriveLetterIndex(Entries, 0, #$0412) = 0) and
+    (DriveLetterIndex(Entries, 0, #$0432) = 0) and
+    (DriveLetterIndex(Entries, Ord('D'), #0) = 0) and
+    (DriveLetterIndex(Entries, Ord('Z'), #0) = -1), 'Russian Ve and D pick only an available drive');
   Entries := BuildDriveList(LeftBar.DriveItems, nil);
   LeftRoot := IncludeTrailingPathDelimiter(ExcludeTrailingPathDelimiter(
     ExtractFileDrive(LeftPanel.CurrentLocation.Path)));
@@ -7728,8 +7827,9 @@ begin
   Application.ProcessMessages;
   Check(List.DriveList.IsFocused,
     'the compact drive list receives keyboard focus');
-  List.SelectIndex(RightIndex);
-  List.ActivateSelected;
+  Key := Ord(UpCase(Entries[RightIndex].Key[1]));
+  KeyChar := #0;
+  List.DriveListKeyDown(List.DriveList, Key, KeyChar, []);
   Check(WaitForDirectory(LeftPanel, RightDir) and
     not AForm.DriveListPopup.IsOpen,
     'choosing the opposite panel drive opens its current folder in the left panel');
@@ -7743,8 +7843,9 @@ begin
     AForm.DriveListPopup.IsOpen and (List.SelectedIndex = LeftIndex) and
     (AForm.DriveListPopup.PlacementTarget = RightBar.DriveListAnchor),
     'Alt+F2 opens the right drive list under its first drive button with the left drive cursor');
-  List.SelectIndex(LeftIndex);
-  List.ActivateSelected;
+  Key := 0;
+  KeyChar := UpCase(Entries[LeftIndex].Key[1]);
+  List.DriveListKeyDown(List.DriveList, Key, KeyChar, []);
   Check(WaitForDirectory(RightPanel, LeftDir) and
     not AForm.DriveListPopup.IsOpen,
     'choosing the left panel drive opens its current folder in the right panel');
@@ -7757,12 +7858,18 @@ begin
     AForm.DriveListPopup.IsOpen and (List.SelectedIndex = LeftIndex) and
     (AForm.DriveListPopup.PlacementTarget = RightBar.DriveListAnchor),
     'switching from the left to the right drive list keeps the right panel anchor and cursor');
+
+  Key := Ord('Q');
+  KeyChar := 'q';
+  List.DriveListKeyDown(List.DriveList, Key, KeyChar, [ssCtrl]);
+  Check(AForm.DriveListPopup.IsOpen and (Key = Ord('Q')),
+    'Ctrl shortcuts do not accept a drive');
   Key := vkEscape;
   KeyChar := #0;
   List.DriveListKeyDown(List.DriveList, Key, KeyChar, []);
   Check(not AForm.DriveListPopup.IsOpen and (Key = 0),
     'Escape closes the compact drive list');
-  WriteSmokeLine('Drive List FMX Tests Found: 17; Passed: 17');
+  WriteSmokeLine('Drive List FMX Tests Found: 19; Passed: 19');
 end;
 
 end.

@@ -473,9 +473,17 @@ var
     if not AMatch(Edge) then
       Exit;
     if AForward then
-      APage.Content := Adjacent.Content.Substring(Max(0, Length(Adjacent.Content) - AOverlap)) + APage.Content
+    begin
+      APage.Content := Adjacent.Content + APage.Content;
+      APage.Offset := Adjacent.Offset;
+      APage.AtStart := Adjacent.AtStart;
+    end
     else
-      APage.Content := APage.Content + Copy(Adjacent.Content, 1, AOverlap);
+    begin
+      APage.Content := APage.Content + Adjacent.Content;
+      APage.NextOffset := Adjacent.NextOffset;
+      APage.AtEnd := Adjacent.AtEnd;
+    end;
     Result := True;
   end;
 begin

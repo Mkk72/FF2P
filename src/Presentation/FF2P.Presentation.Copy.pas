@@ -8,6 +8,7 @@ uses
   System.Diagnostics,
   System.Math,
   System.Generics.Collections,
+  FF2P.Core.FileSelection,
   FF2P.Core.FilePorts,
   FF2P.Core.FileCommands,
   FF2P.Core.FileCommandContext,
@@ -659,6 +660,37 @@ begin
     Exit;
   end;
 
+  if Job.Spec.PromptKind = fpTransfer then
+  begin
+    Decision.FileMask := Decision.FileMask.Trim;
+    if (Decision.FileMask = '*.*') or (Decision.FileMask = '*') then
+      Decision.FileMask := '';
+    if Decision.FileMask <> '' then
+    begin
+      var Filter: TTransferMask;
+      try
+        Filter := TTransferMask.Create(Decision.FileMask);
+      except
+        on E: Exception do
+        begin
+          FView.ShowCopyStatus(E.Message);
+          Exit;
+        end;
+      end;
+      try
+        Kept := Filter.SelectSources(Source.Selected, Source.SelectedEntries);
+        if Length(Kept) = 0 then
+        begin
+          FView.ShowCopyStatus(UiText(FLanguage, 'copy.no_match', 'No files match the mask'));
+          Exit;
+        end;
+        Source.Selected := Kept;
+      finally
+        Filter.Free;
+      end;
+    end;
+  end;
+
   if Job.Spec.NeedsTarget and (Decision.Value <> Target.Directory.Path) then
   begin
     if (Decision.Value.Trim = '') or
@@ -746,7 +778,7 @@ begin
         ConflictAction := ConflictDecision.Action;
         if ConflictAction = caRename then
           ItemName := ConflictDecision.NewName;
-        if ConflictDecision.ApplyToAll and (ItemName = '') then
+        if ConflictDecision.ApplyToAll and (ConflictDecision.NewName = '') then
         begin
           ApplyAll := True;
           SavedAction := ConflictAction;
@@ -792,6 +824,14 @@ begin
   Job.Request.ConfigureConflicts(Decision.ConflictPolicy, ItemPolicies);
   Job.AskOnConflict := (Decision.Mode = tmQueue) and Decision.AskOnConflict;
   Job.Request.ConfigureItemNames(KeptNames);
+  if Job.Spec.PromptKind = fpTransfer then
+  begin
+    var Options := Default(TTransferOptions);
+    Options.FileMask := Decision.FileMask;
+    Options.VerifyCrc := Decision.VerifyCrc;
+    Options.CopyNtfsPermissions := Decision.CopyNtfsPermissions;
+    Job.Request.Transfer := Options;
+  end;
   if Job.Spec.Id = SetAttributesCommandId then
     Job.Request.ConfigureAttributes(Decision.AttributeChanges, Decision.Recursive,
       Decision.SetModified, Decision.ModifiedAt);
@@ -930,12 +970,17 @@ begin
   for Index := 0 to High(Sources) do
   begin
     SourceLocation := Sources[Index];
+    ItemName := '';
+    if Index < Length(AJob.Request.ItemNames) then
+      ItemName := AJob.Request.ItemNames[Index];
     Destination := SourceLocation;
-    Destination.Path := TPath.Combine(AJob.Request.DestinationDirectory.Path,
-      ExtractFileName(ExcludeTrailingPathDelimiter(SourceLocation.Path)));
+    var TargetName := ItemName;
+    if TargetName = '' then
+      TargetName := ExtractFileName(ExcludeTrailingPathDelimiter(SourceLocation.Path));
+    Destination.Path := TPath.Combine(AJob.Request.DestinationDirectory.Path, TargetName);
     if not FMetadata.TryDescribe(SourceLocation, Destination, Conflict) then
     begin
-      KeepSource(SourceLocation, AJob.Request.ConflictPolicy, '');
+      KeepSource(SourceLocation, AJob.Request.ConflictPolicy, ItemName);
       Continue;
     end;
     if FConfirmations.ConfirmReadOnly and
@@ -950,7 +995,6 @@ begin
         'confirmation.hidden_system.overwrite',
         'The destination file is hidden or system. Overwrite it?') then
         Continue;
-    ItemName := '';
     if not FConfirmations.ConfirmOverwrite then
       ConflictAction := caReplace
     else if ApplyAll then
@@ -959,9 +1003,9 @@ begin
     begin
       ConflictDecision := FConflictPrompt.Resolve(Conflict);
       ConflictAction := ConflictDecision.Action;
-      if ConflictAction = caRename then
+      if (ConflictAction = caRename) and (ConflictDecision.NewName <> '') then
         ItemName := ConflictDecision.NewName;
-      if ConflictDecision.ApplyToAll and (ItemName = '') then
+      if ConflictDecision.ApplyToAll and (ConflictDecision.NewName = '') then
       begin
         ApplyAll := True;
         SavedAction := ConflictAction;
@@ -1575,6 +1619,8 @@ var
   Sources: TArray<TFileLocation>;
   Rows: TArray<TQueueFileSnapshot>;
   KeepLocations: TArray<TFileLocation>;
+  KeepNames: TArray<string>;
+  KeepPolicies: TArray<TConflictPolicy>;
   KeepSizes: TArray<Int64>;
   KeepDirectories: TArray<Boolean>;
   KeepRowIds: TArray<Integer>;
@@ -1634,6 +1680,8 @@ begin
     Job := FQueue[JobIndex];
     Sources := Job.Request.CopyRequest.Sources;
     KeepLocations := nil;
+    KeepNames := nil;
+    KeepPolicies := nil;
     KeepSizes := nil;
     KeepDirectories := nil;
     KeepRowIds := nil;
@@ -1673,6 +1721,10 @@ begin
         end;
       end;
       KeepLocations := KeepLocations + [Sources[Index]];
+      if Index < Length(Job.Request.ItemNames) then
+        KeepNames := KeepNames + [Job.Request.ItemNames[Index]];
+      if Index < Length(Job.Request.ItemPolicies) then
+        KeepPolicies := KeepPolicies + [Job.Request.ItemPolicies[Index]];
       if Index < Length(Job.SourceSizes) then
         KeepSizes := KeepSizes + [Job.SourceSizes[Index]];
       if Index < Length(Job.SourceIsDirectories) then
@@ -1691,6 +1743,8 @@ begin
     else
     begin
       Job.Request.ConfigureSources(KeepLocations);
+      Job.Request.ConfigureItemNames(KeepNames);
+      Job.Request.ConfigureConflicts(Job.Request.ConflictPolicy, KeepPolicies);
       Job.Request.ConfigureExcludedPaths(KeepExcluded);
       Job.SourceSizes := KeepSizes;
       Job.SourceIsDirectories := KeepDirectories;

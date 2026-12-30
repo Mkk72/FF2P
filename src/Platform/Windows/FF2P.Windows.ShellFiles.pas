@@ -71,6 +71,7 @@ implementation
 uses
   System.IOUtils,
   FF2P.Presentation.TransferConflicts,
+  FF2P.Windows.FileCopy,
   FF2P.Windows.Conflicts;
 
 const
@@ -423,6 +424,11 @@ begin
   if Length(ASources) = 0 then
     Exit(TOperationOutcome.Create(osFailed, 'No files were selected'));
 
+  if AContext.Transfer.Enabled then
+  begin
+    var Mover: IFileMove := TCopyFileEx.Create(FSettings);
+    Exit(Mover.Move(ASources, ADestination, AContext));
+  end;
   Target := ADestination;
   Planned := PlanShellTransfer(ASources, Target, '', AContext, Skipped);
   Result := RunPlannedTransfer(FSettings, AContext, Planned, Skipped,

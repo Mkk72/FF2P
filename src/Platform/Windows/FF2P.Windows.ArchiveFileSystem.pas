@@ -229,7 +229,7 @@ begin
   Key := AArchivePath + '|' + IntToStr(SizeBytes) + '|' +
     FloatToStr(ModifiedAt);
   Name := ExtractFileName(AArchivePath);
-  Result := TPath.Combine(TPath.GetTempPath, 'FF2P\Archives',
+  Result := TPath.Combine(TPath.GetTempPath, 'FF2P\Archives-v2',
     Name + '-' + IntToHex(HashText(Key), 8));
 end;
 
@@ -273,7 +273,7 @@ begin
   if not Started then
     Exit(TOperationOutcome.Create(osFailed,
       'Could not start archive tool: ' + SevenZipPath));
-  if ExitCode > 1 then
+  if ExitCode <> 0 then
     Exit(TOperationOutcome.Create(osFailed,
       'Could not list archive: ' + AArchivePath));
   if not Parse7zListing(Output, AEntries) then
@@ -322,7 +322,7 @@ begin
   end;
   if AWholeArchive then
   begin
-    Marker := TPath.Combine(Cache, '.ff2p-complete');
+    Marker := Cache + '.complete';
     if not TFile.Exists(Marker) then
     begin
       Params := 'x -y -o"' + Cache + '" "' + AArchivePath + '"';
@@ -330,7 +330,7 @@ begin
       if not Started then
         Exit(TOperationOutcome.Create(osFailed,
           'Could not start archive tool: ' + SevenZipPath));
-      if ExitCode > 1 then
+      if ExitCode <> 0 then
         Exit(TOperationOutcome.Create(osFailed,
           'Could not unpack archive: ' + AArchivePath));
       TFile.WriteAllText(Marker, '');
@@ -352,7 +352,7 @@ begin
       if not Started then
         Exit(TOperationOutcome.Create(osFailed,
           'Could not start archive tool: ' + SevenZipPath));
-      if ExitCode > 1 then
+      if ExitCode <> 0 then
         Exit(TOperationOutcome.Create(osFailed,
           'Could not unpack archive entry: ' + Internal));
     end;

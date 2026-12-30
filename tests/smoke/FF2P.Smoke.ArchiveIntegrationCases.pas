@@ -15,9 +15,52 @@ uses
   FF2P.Core.Archives,
   FF2P.Core.ArchiveFileSystem,
   FF2P.Windows.Archives,
+  FF2P.Windows.VerifiedSources,
   FF2P.Windows.ArchiveFileSystem,
   FF2P.Windows.ArchiveWrite,
   FF2P.Windows.Paths;
+
+type
+  TEditDuringPack = class(TInterfacedObject, IArchiveEngine)
+  private
+    FEngine: IArchiveEngine;
+    FSource: string;
+  public
+    constructor Create(const AEngine: IArchiveEngine; const ASource: string);
+    function Pack(const ARequest: TArchivePackRequest): TOperationOutcome;
+    function Extract(const ARequest: TArchiveExtractRequest): TOperationOutcome;
+    function Test(const AArchivePath, APassword: string): TOperationOutcome;
+    procedure SetProgressHandler(const AHandler: TArchiveProgressHandler);
+  end;
+
+constructor TEditDuringPack.Create(const AEngine: IArchiveEngine; const ASource: string);
+begin
+  inherited Create;
+  FEngine := AEngine;
+  FSource := ASource;
+end;
+
+function TEditDuringPack.Pack(const ARequest: TArchivePackRequest): TOperationOutcome;
+begin
+  TFile.WriteAllText(FSource, 'edited', TEncoding.ASCII);
+  TFile.WriteAllText(TPath.Combine(ExtractFileDir(FSource), 'late.txt'), 'late');
+  Result := FEngine.Pack(ARequest);
+end;
+
+function TEditDuringPack.Extract(const ARequest: TArchiveExtractRequest): TOperationOutcome;
+begin
+  Result := FEngine.Extract(ARequest);
+end;
+
+function TEditDuringPack.Test(const AArchivePath, APassword: string): TOperationOutcome;
+begin
+  Result := FEngine.Test(AArchivePath, APassword);
+end;
+
+procedure TEditDuringPack.SetProgressHandler(const AHandler: TArchiveProgressHandler);
+begin
+  FEngine.SetProgressHandler(AHandler);
+end;
 
 var
   CheckCount: Integer = 0;
@@ -92,7 +135,7 @@ var
   Outcome: TOperationOutcome;
   SafePath, Preserved, MoveSource, RarFile, UnpackDir, ExistingOutput, SkippedPath, AddedFile: string;
   RarRoot, Snapshot, Original: string;
-  VerifiedFile, VerifiedFolder: TVerifiedArchiveSource;
+  VerifiedFile, VerifiedFolder: TVerifiedSource;
   Retained: Boolean;
   RarEngine: IArchiveEngine;
   ArchiveMove: IFileMove;
@@ -163,8 +206,8 @@ begin
     TDirectory.CreateDirectory(ExtractFileDir(Snapshot));
     TFile.WriteAllText(Original, 'before', TEncoding.ASCII);
     TFile.Copy(Original, Snapshot);
-    VerifiedFile := TVerifiedArchiveSource.Verify(Original, Snapshot);
-    VerifiedFolder := TVerifiedArchiveSource.Verify(ExtractFileDir(Original), ExtractFileDir(Snapshot));
+    VerifiedFile := TVerifiedSource.Verify(Original, Snapshot);
+    VerifiedFolder := TVerifiedSource.Verify(ExtractFileDir(Original), ExtractFileDir(Snapshot));
     TFile.WriteAllText(Original, 'edited', TEncoding.ASCII);
     Retained := False;
     try
@@ -261,6 +304,44 @@ begin
     Outcome := Engine.Pack(BuildPackRequest(SourceDir, ZipPath,
       ['a.txt', 'sub', 'Папка'], afZip, 5, True, False));
     Check(Outcome.Status = osSucceeded, 'ZIP archive is packed');
+    var MarkerFile := TPath.Combine(Root, '.ff2p-complete');
+    TFile.WriteAllText(MarkerFile, 'user data', TEncoding.ASCII);
+    Outcome := Writer.AddFiles(ZipPath, '', [LocalLocation(MarkerFile)], '', Default(TOperationContext));
+    Check((Outcome.Status = osSucceeded) and
+      (Catalog.Materialize(ZipPath, '.ff2p-complete', True, LocalPath).Status = osSucceeded) and
+      (TFile.ReadAllText(LocalPath, TEncoding.ASCII) = 'user data'),
+      'archive marker cannot overwrite a user member');
+    var FirstPart := TPath.Combine(SourceDir, 'split.001');
+    var SecondPart := TPath.Combine(SourceDir, 'split.002');
+    TFile.WriteAllText(FirstPart, 'first');
+    TDirectory.CreateDirectory(TPath.Combine(Root, 'split.002'));
+    Outcome := PublishVolumes([FirstPart, SecondPart], ZipPath);
+    Check((Outcome.Status = osFailed) and TFile.Exists(FirstPart) and
+      not TFile.Exists(TPath.Combine(Root, 'split.001')) and
+      TDirectory.Exists(TPath.Combine(Root, 'split.002')), 'failed second volume rolls back the first');
+    TFile.WriteAllText(SecondPart, 'second');
+    TDirectory.Delete(TPath.Combine(Root, 'split.002'), False);
+    Check(PublishVolumes([FirstPart, SecondPart], ZipPath).Status = osSucceeded,
+      'volume publication retries after rollback');
+    var LiveDir := TPath.Combine(Root, 'live');
+    TDirectory.CreateDirectory(LiveDir);
+    Original := TPath.Combine(LiveDir, 'live.txt');
+    TFile.WriteAllText(Original, 'before', TEncoding.ASCII);
+    var EditingWriter := TArchiveWriter.Create(TEditDuringPack.Create(Engine, Original), Catalog);
+    try
+      ArchiveMove := TArchiveWriteFileMove.Create(nil, EditingWriter);
+      Outcome := ArchiveMove.Move([LocalLocation(LiveDir)], LocalLocation(ZipPath),
+        Default(TOperationContext));
+      Check((Outcome.Status = osPartial) and
+        (TFile.ReadAllText(Original, TEncoding.ASCII) = 'edited') and
+        TFile.Exists(TPath.Combine(LiveDir, 'late.txt')) and
+        (Catalog.Materialize(ZipPath, 'live\live.txt', False, LocalPath).Status = osSucceeded) and
+        (TFile.ReadAllText(LocalPath, TEncoding.ASCII) = 'before'),
+        'F6 keeps changes and arrivals during repack of an open ZIP');
+    finally
+      ArchiveMove := nil;
+      EditingWriter.Free;
+    end;
     ArchiveMove := TArchiveWriteFileMove.Create(nil, Writer);
     SkippedPath := TPath.Combine(Root, 'a.txt');
     AddedFile := TPath.Combine(Root, 'moved.txt');

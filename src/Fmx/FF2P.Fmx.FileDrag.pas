@@ -4,6 +4,7 @@ interface
 
 uses
   System.Classes,
+  System.SysUtils,
   System.Types,
   System.Rtti,
   System.TypInfo,
@@ -12,8 +13,6 @@ uses
   FMX.Types,
   FMX.Controls,
   FMX.Forms,
-  FMX.Platform,
-  FMX.Graphics,
   FF2P.Core.FilePorts,
   FF2P.Windows.Paths,
   FF2P.Presentation.FileDrag;
@@ -59,9 +58,16 @@ procedure FinishFileDrag;
 
 implementation
 
+uses
+  FF2P.Windows.FileDrag;
+
 const
   FileDragMarker = 'FF2P file transfer';
   DragThreshold = 4;
+  PreferredDragEffects: array[TFileDragKind] of TWindowsFileDragEffect =
+    (wdeCopy, wdeMove, wdeLink);
+  AllowedDragEffects: array[TFileDragKind] of TWindowsFileDragEffects =
+    ([wdeCopy, wdeLink], [wdeMove, wdeCopy], [wdeLink, wdeCopy]);
 
 var
   ActivePayload: TFileDragPayload;
@@ -102,6 +108,19 @@ begin
   Result.Data := TValue.From<TFileDragPayload>(Payload);
 end;
 
+function SameFileList(const AFiles: TArray<string>;
+  const ASources: TArray<TFileLocation>): Boolean;
+var
+  Index: Integer;
+begin
+  Result := Length(AFiles) = Length(ASources);
+  if not Result then
+    Exit;
+  for Index := 0 to High(AFiles) do
+    if not SameText(AFiles[Index], ASources[Index].Path) then
+      Exit(False);
+end;
+
 function TryFileDrag(const AData: TDragObject; out ADrag: TFileDragRequest): Boolean;
 var
   Payload: TFileDragPayload;
@@ -116,6 +135,14 @@ begin
     Payload := ActivePayload;
   if (Length(Payload.Sources) = 0) and Assigned(ActiveDragSource) and
     (AData.Source = ActiveDragSource) and (Length(ActivePayload.Sources) > 0) then
+    Payload := ActivePayload;
+  // A drag started by ExecuteWindowsFileDrag arrives at our own panels through
+  // their external CF_HDROP path: the platform layer fills Files and loses the
+  // source panel, drag kind and right-button flag. While the drag is still on
+  // the stack, the active payload restores them.
+  if (Length(Payload.Sources) = 0) and Assigned(ActiveDragSource) and
+    (Length(ActivePayload.Sources) > 0) and (Length(AData.Files) > 0) and
+    SameFileList(AData.Files, ActivePayload.Sources) then
     Payload := ActivePayload;
   if Length(Payload.Sources) > 0 then
   begin
@@ -136,26 +163,25 @@ end;
 procedure StartFileDrag(const ASources: TArray<TFileLocation>; AKind: TFileDragKind;
   ASource: TControl; const ASourcePanelId: string; ARightButton: Boolean);
 var
-  Service: IFMXDragDropService;
   SourceForm: TCommonCustomForm;
-  Data: TDragObject;
-  Preview: TBitmap;
+  Paths: TArray<string>;
+  Index: Integer;
+  Effect: TWindowsFileDragEffect;
 begin
   if (Length(ASources) = 0) or not Assigned(ASource) or not Assigned(ASource.Root) or
-    not (ASource.Root.GetObject is TCommonCustomForm) or
-    not TPlatformServices.Current.SupportsPlatformService(IFMXDragDropService, Service) then
+    not (ASource.Root.GetObject is TCommonCustomForm) then
     Exit;
   SourceForm := TCommonCustomForm(ASource.Root.GetObject);
-  Data := FileDragData(ASources, AKind, ASource, ASourcePanelId, ARightButton);
-  Data.Data := FileDragMarker;
-  Preview := TBitmap.Create(1, 1);
+  SetLength(Paths, Length(ASources));
+  for Index := 0 to High(ASources) do
+    Paths[Index] := ASources[Index].Path;
+  PrepareFileDrag(ASources, AKind, ASource, ASourcePanelId, ARightButton);
   try
-    Preview.Clear(0);
-    PrepareFileDrag(ASources, AKind, ASource, ASourcePanelId, ARightButton);
     SourceForm.ReleaseCapture;
-    Service.BeginDragDrop(SourceForm, Data, Preview);
+    ExecuteWindowsFileDrag(Paths, AllowedDragEffects[AKind],
+      PreferredDragEffects[AKind], Effect);
   finally
-    Preview.Free;
+    FinishFileDrag;
   end;
 end;
 

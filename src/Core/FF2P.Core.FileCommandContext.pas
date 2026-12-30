@@ -12,6 +12,7 @@ type
     FSourceDirectory: TFileLocation;
     FDestinationDirectory: TFileLocation;
     FName: string;
+    FTransfer: TTransferOptions;
     FBackground: Boolean;
     FReplaceConfirmed: Boolean;
     FRenameConfirmed: Boolean;
@@ -41,6 +42,7 @@ type
     procedure ConfigureExcludedPaths(const AExcludedPaths: TArray<string>);
     procedure ConfigureExclusions(const AExclusions: ICopyExclusions);
     function CopyRequest: TCopyRequest;
+    property Transfer: TTransferOptions read FTransfer write FTransfer;
     property Background: Boolean read FBackground;
     property ReplaceConfirmed: Boolean read FReplaceConfirmed;
     property RenameConfirmed: Boolean read FRenameConfirmed;
@@ -74,6 +76,7 @@ begin
   Result.FAttributes := AAttributes;
   Result.FSourceDirectory := ASourceDirectory;
   Result.FDestinationDirectory := ADestinationDirectory;
+  Result.FTransfer := Default(TTransferOptions);
   Result.FSelectedLocations := System.Copy(ASelectedLocations);
 end;
 
