@@ -1,0 +1,57 @@
+object GoToLineForm: TGoToLineForm
+  Left = 0
+  Top = 0
+  BorderIcons = [biSystemMenu]
+  BorderStyle = Single
+  Caption = 'Go to line'
+  ClientWidth = 300
+  ClientHeight = 112
+  Position = OwnerFormCenter
+  FormFactor.Width = 320
+  FormFactor.Height = 480
+  FormFactor.Devices = [Desktop]
+  OnShow = FormShow
+  DesignerMasterStyle = 0
+  object PromptLabel: TLabel
+    Position.X = 12.000000000000000000
+    Position.Y = 10.000000000000000000
+    Size.Width = 276.000000000000000000
+    Size.Height = 20.000000000000000000
+    Size.PlatformDefault = False
+    TextSettings.WordWrap = False
+    Text = 'Line number'
+    TabOrder = 3
+  end
+  object LineEdit: TEdit
+    Touch.InteractiveGestures = [LongTap, DoubleTap]
+    TabOrder = 0
+    FilterChar = '0123456789'
+    Position.X = 12.000000000000000000
+    Position.Y = 34.000000000000000000
+    Size.Width = 276.000000000000000000
+    Size.Height = 26.000000000000000000
+    Size.PlatformDefault = False
+  end
+  object OkButton: TButton
+    Position.X = 80.000000000000000000
+    Position.Y = 72.000000000000000000
+    Size.Width = 100.000000000000000000
+    Size.Height = 30.000000000000000000
+    Size.PlatformDefault = False
+    TabOrder = 1
+    Text = 'OK'
+    Default = True
+    ModalResult = 1
+  end
+  object CancelButton: TButton
+    Position.X = 188.000000000000000000
+    Position.Y = 72.000000000000000000
+    Size.Width = 100.000000000000000000
+    Size.Height = 30.000000000000000000
+    Size.PlatformDefault = False
+    TabOrder = 2
+    Text = 'Cancel'
+    Cancel = True
+    ModalResult = 2
+  end
+end

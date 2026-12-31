@@ -50,6 +50,8 @@ uses
   FF2P.Presentation.ContextMenu;
 
 type
+  TDropMenuEvent = reference to procedure(const AScreenPoint: TPointF);
+
   TFileDropEvent = reference to procedure(const ARequest: TFileDragRequest;
     const ATargetPanelId: string; const ADestination: TFileLocation);
   TDirectoryChangedEvent = reference to procedure(const APath: string);
@@ -199,6 +201,7 @@ type
     FLastEscapeTick: Cardinal;
     FDropRequest: TFileDragRequest;
     FDropDestination: TFileLocation;
+    FOnDropMenu: TDropMenuEvent;
     FRightHold: TRightHoldDetector;
     FSystemContextMenu: ISystemContextMenu;
     FHoldTracking, FHoldBackground, FHoldPopupDetached: Boolean;
@@ -222,6 +225,8 @@ type
     procedure CrumbClick(Sender: TObject);
     procedure RememberAddressPath(const APath: string);
     procedure DoDrop(const AKind: TFileDragKind);
+    procedure QueueDropMenu(const APoint: TPointF);
+    procedure CancelRightHold;
     procedure GridDragOver(Sender: TObject; const Data: TDragObject; const Point: TPointF;
       var Operation: TDragOperation);
     procedure GridDragDrop(Sender: TObject; const Data: TDragObject; const Point: TPointF);
@@ -267,6 +272,8 @@ type
     procedure ShowSelectionError(const AMessage: string);
     property TransferDrag: TFileTransferDrag read FTransferDrag;
     property OnDropFiles: TFileDropEvent read FOnDropFiles write FOnDropFiles;
+    // Replaces the popup menu of a right-button drop; the smoke test must not open a modal menu.
+    property OnDropMenu: TDropMenuEvent read FOnDropMenu write FOnDropMenu;
     property OnDirectoryChanged: TDirectoryChangedEvent read FOnDirectoryChanged write FOnDirectoryChanged;
     property OnOpenPlace: TPlaceChosenEvent read FOnOpenPlace write FOnOpenPlace;
     property OnPermissions: TFilePermissionsEvent read FOnPermissions write FOnPermissions;
@@ -415,6 +422,7 @@ begin
   DetailGrid.OnDrawColumnCell := GridCellDraw;
   DetailGrid.DefaultDrawing := False;
   FTransferDrag := TFileTransferDrag.Create;
+  FTransferDrag.OnBegin := CancelRightHold;
   DetailGrid.OnDragOver := GridDragOver;
   DetailGrid.OnDragDrop := GridDragDrop;
 end;
@@ -900,10 +908,41 @@ begin
     FColumnsScroll.Refresh;
 end;
 
-procedure TFilePanelFrame.GridStyleApplied(Sender: TObject);
+{ The grid paints its own selection over the cells, at its own row. FF2P draws
+  the cursor itself, so the native one must stay invisible. Its copies keep the
+  names of the style resources and reset opacity, hence the brushes. }
+procedure HideNativeCursor(AControl: TFmxObject);
 var
-  Background: TControl;
+  Index: Integer;
 begin
+  if AControl is TControl then
+    TControl(AControl).Opacity := 0;
+  if AControl is TShape then
+  begin
+    TShape(AControl).Fill.Kind := TBrushKind.None;
+    TShape(AControl).Stroke.Kind := TBrushKind.None;
+  end;
+  for Index := 0 to AControl.ChildrenCount - 1 do
+    HideNativeCursor(AControl.Children[Index]);
+end;
+
+procedure TFilePanelFrame.GridStyleApplied(Sender: TObject);
+const
+  NativeCursorParts: array[0..1] of string = ('selection', 'focus');
+var
+  Background, Part: TControl;
+  Name: string;
+  Index: Integer;
+begin
+  for Name in NativeCursorParts do
+  begin
+    if DetailGrid.FindStyleResource<TControl>(Name, Part) then
+      HideNativeCursor(Part);
+    if Assigned(DetailGrid.Content) then
+      for Index := 0 to DetailGrid.Content.ChildrenCount - 1 do
+        if SameText(DetailGrid.Content.Children[Index].StyleName, Name) then
+          HideNativeCursor(DetailGrid.Content.Children[Index]);
+  end;
   // The styled background also owns the grid header, cells and scrollbars.
   if DetailGrid.FindStyleResource<TControl>('background', Background) then
     Background.OnPaint := PaintGridSurface;
@@ -1558,8 +1597,11 @@ end;
 
 procedure TFilePanelFrame.GridChanged(Sender: TObject);
 begin
-  if not FUpdating and Assigned(FPresenter) then
-    FPresenter.TrackCursor(DetailGrid.Row);
+  if FUpdating or not Assigned(FPresenter) then
+    Exit;
+  FCursor := DetailGrid.Row;
+  FPresenter.TrackCursor(FCursor);
+  DetailGrid.Repaint;
 end;
 
 procedure TFilePanelFrame.ConfigureFileActions(const AActions: IActionDispatcher;
@@ -2003,8 +2045,8 @@ begin
         ContextHoldTimer.Enabled := False;
       end;
     end;
-    if not FHoldTracking and not FHoldPopupDetached then
-      FTransferDrag.Move(X, Y);
+    // A long press before the movement does not matter: moving means dragging.
+    FTransferDrag.Move(X, Y);
   end
   else
   begin
@@ -2108,10 +2150,35 @@ begin
   begin
     FDropRequest := Request;
     FDropDestination := Destination;
-    DropMenu.Popup(Point.X, Point.Y);
+    QueueDropMenu(Point);
     Exit;
   end;
   FOnDropFiles(Request, FPanelId, Destination);
+end;
+
+{ The drop arrives inside the OLE drag loop, where a modal menu would keep the
+  drag and the mouse capture alive, so the menu opens after the loop returns. }
+procedure TFilePanelFrame.QueueDropMenu(const APoint: TPointF);
+var
+  ScreenPoint: TPointF;
+begin
+  ScreenPoint := DetailGrid.LocalToScreen(APoint);
+  TThread.ForceQueue(nil,
+    procedure
+    begin
+      if Assigned(FOnDropMenu) then
+        FOnDropMenu(ScreenPoint)
+      else
+        DropMenu.Popup(Round(ScreenPoint.X), Round(ScreenPoint.Y));
+    end);
+end;
+
+procedure TFilePanelFrame.CancelRightHold;
+begin
+  FRightHold.Cancel;
+  FHoldTracking := False;
+  FHoldPopupDetached := False;
+  ContextHoldTimer.Enabled := False;
 end;
 
 procedure TFilePanelFrame.DoDrop(const AKind: TFileDragKind);

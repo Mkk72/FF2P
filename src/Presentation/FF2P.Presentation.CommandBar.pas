@@ -56,9 +56,11 @@ type
 const
   ExitShortcut = 'Alt+F4';
   FunctionKeys: array[cbF3..cbF8] of string = ('F3', 'F4', 'F5', 'F6', 'F7', 'F8');
-  Captions: array[0..7] of TCommandCaption = (
+  Captions: array[0..9] of TCommandCaption = (
     (Id: 'files.view'; LanguageKey: 'files.view'; Fallback: 'View'),
     (Id: 'files.edit'; LanguageKey: 'files.edit'; Fallback: 'Edit'),
+    (Id: 'files.view-external'; LanguageKey: 'files.view-external'; Fallback: 'View (ext.)'),
+    (Id: 'files.edit-external'; LanguageKey: 'files.edit-external'; Fallback: 'Edit (ext.)'),
     (Id: 'files.copy'; LanguageKey: 'files.copy'; Fallback: 'Copy'),
     (Id: 'files.move'; LanguageKey: 'files.move'; Fallback: 'Move'),
     (Id: 'files.create-directory'; LanguageKey: 'command_bar.directory'; Fallback: 'Directory'),

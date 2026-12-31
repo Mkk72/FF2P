@@ -106,7 +106,7 @@ type
   end;
 
 const
-  CommandTitles: array[0..51] of TKeyCommandTitle = (
+  CommandTitles: array[0..53] of TKeyCommandTitle = (
     (Id: 'files.clipboard-copy'; Title: 'Copy to clipboard'),
     (Id: 'files.clipboard-cut'; Title: 'Cut to clipboard'),
     (Id: 'files.clipboard-paste'; Title: 'Paste from clipboard'),
@@ -124,6 +124,7 @@ const
     (Id: 'files.delete'; Title: 'Delete'),
     (Id: 'files.delete-permanent'; Title: 'Delete permanently'),
     (Id: 'files.edit'; Title: 'Edit'),
+    (Id: 'files.edit-external'; Title: 'Edit in external program'),
     (Id: 'files.move'; Title: 'Move'),
     (Id: 'files.open-with'; Title: 'Open with'),
     (Id: 'files.properties'; Title: 'Properties'),
@@ -133,6 +134,7 @@ const
     (Id: 'files.search'; Title: 'Find files'),
     (Id: 'files.set-attributes'; Title: 'Attributes'),
     (Id: 'files.view'; Title: 'View'),
+    (Id: 'files.view-external'; Title: 'View in external program'),
     (Id: 'panel.next'; Title: 'Next panel'),
     (Id: 'panel.open-in-peer'; Title: 'Open in the other panel'),
     (Id: 'panel.open-in-tab'; Title: 'Open in a new tab'),

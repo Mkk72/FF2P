@@ -11,7 +11,9 @@ uses
   FMX.Graphics,
   FMX.TextLayout,
   FF2P.Core.Markdown,
-  FF2P.Core.SyntaxHighlight;
+  FF2P.Core.SyntaxHighlight,
+  FF2P.Presentation.DocumentPalette,
+  FF2P.Presentation.Theme;
 
 type
   TMarkdownLinkHit = record
@@ -53,6 +55,7 @@ type
     FDocument: TMarkdownDocument;
     FBaseDirectory: string;
     FWidth, FHeight, FLayoutZoom: Single;
+    FPalette: TDocumentPalette;
     FZoom: Single;
     FOps: TArray<TMarkdownPaintOp>;
     FOpCount: Integer;
@@ -78,6 +81,7 @@ type
     procedure RenderCode(const ABlock: TMarkdownBlock; ALeft, AAvail: Single; var AY: Single);
     procedure RenderTable(const ABlock: TMarkdownBlock; ALeft, AAvail: Single; var AY: Single);
     procedure RenderImage(const ABlock: TMarkdownBlock; ALeft, AAvail: Single; var AY: Single);
+    procedure SetPalette(const AValue: TDocumentPalette);
     function BodyStyle: TMarkdownTextStyle;
     function HeadingStyle(ALevel: Integer): TMarkdownTextStyle;
   public
@@ -91,6 +95,7 @@ type
     property Width: Single read FWidth;
     property HighlightedCodeBlocks: Integer read FHighlightedCodeBlocks;
     property Zoom: Single read FZoom write FZoom;
+    property Palette: TDocumentPalette read FPalette write SetPalette;
   end;
 
 implementation
@@ -99,17 +104,6 @@ uses
   System.IOUtils;
 
 const
-  ColorBackground = TAlphaColor($FFFFFFFF);
-  ColorText = TAlphaColor($FF1F2937);
-  ColorHeading = TAlphaColor($FF111827);
-  ColorMuted = TAlphaColor($FF4B5563);
-  ColorLink = TAlphaColor($FF1D4ED8);
-  ColorCodeBg = TAlphaColor($FFF3F4F6);
-  ColorCodeText = TAlphaColor($FF111827);
-  ColorBorder = TAlphaColor($FFD1D5DB);
-  ColorRule = TAlphaColor($FFE5E7EB);
-  ColorHeaderBg = TAlphaColor($FFF3F4F6);
-  ColorQuoteBar = TAlphaColor($FFD1D5DB);
   BodyFont = 'Segoe UI';
   CodeFont = 'Consolas';
 
@@ -128,7 +122,7 @@ begin
   Result.Size := 13 * Z;
   Result.Bold := False;
   Result.Italic := False;
-  Result.Color := ColorText;
+  Result.Color := FPalette.Text;
 end;
 
 function TMarkdownRenderer.HeadingStyle(ALevel: Integer): TMarkdownTextStyle;
@@ -138,7 +132,7 @@ begin
   Result := BodyStyle;
   Z := Max(FZoom, 0.2);
   Result.Bold := True;
-  Result.Color := ColorHeading;
+  Result.Color := FPalette.Heading;
   case ALevel of
     1: Result.Size := 24 * Z;
     2: Result.Size := 20 * Z;
@@ -157,37 +151,6 @@ begin
     mtaRight: Result := TTextAlign.Trailing;
   else
     Result := TTextAlign.Leading;
-  end;
-end;
-
-function HighlightKindColor(AKind: THighlightKind): TAlphaColor;
-begin
-  case AKind of
-    hlkKeyword: Result := TAlphaColor($FFCF222E);
-    hlkType: Result := TAlphaColor($FF8250DF);
-    hlkBuiltin: Result := TAlphaColor($FF0550AE);
-    hlkString: Result := TAlphaColor($FF0A3069);
-    hlkNumber: Result := TAlphaColor($FF0550AE);
-    hlkComment: Result := TAlphaColor($FF6E7781);
-    hlkOperator: Result := TAlphaColor($FF57606A);
-    hlkPunctuation: Result := TAlphaColor($FF57606A);
-    hlkVariable: Result := TAlphaColor($FF953800);
-    hlkAttributeName: Result := TAlphaColor($FF0550AE);
-    hlkAttributeValue: Result := TAlphaColor($FF0A3069);
-    hlkTag: Result := TAlphaColor($FF116329);
-    hlkKey: Result := TAlphaColor($FF0550AE);
-    hlkPreprocessor: Result := TAlphaColor($FF8250DF);
-    hlkConstant: Result := TAlphaColor($FF0550AE);
-    hlkDecorator: Result := TAlphaColor($FF8250DF);
-    hlkFunction: Result := TAlphaColor($FF8250DF);
-    hlkInserted: Result := TAlphaColor($FF116329);
-    hlkDeleted: Result := TAlphaColor($FF82071E);
-    hlkMeta: Result := TAlphaColor($FF8250DF);
-    hlkDirective: Result := TAlphaColor($FF8250DF);
-    hlkProperty: Result := TAlphaColor($FF0550AE);
-    hlkSelector: Result := TAlphaColor($FF116329);
-  else
-    Result := TAlphaColor($FF1F2328);
   end;
 end;
 
@@ -233,6 +196,14 @@ constructor TMarkdownRenderer.Create;
 begin
   inherited Create;
   FZoom := 1;
+  FPalette := DocumentPalette(atmLight);
+end;
+
+{ The colors are stored in the laid out document, so it is laid out again. }
+procedure TMarkdownRenderer.SetPalette(const AValue: TDocumentPalette);
+begin
+  FPalette := AValue;
+  FWidth := 0;
 end;
 
 destructor TMarkdownRenderer.Destroy;
@@ -378,7 +349,7 @@ begin
   if Abs(FWidth - AWidth) > 0.5 then
     Layout(AWidth);
   ACanvas.Fill.Kind := TBrushKind.Solid;
-  ACanvas.Fill.Color := ColorBackground;
+  ACanvas.Fill.Color := FPalette.Background;
   ACanvas.FillRect(RectF(0, 0, Max(AWidth, FWidth), FHeight), 0, 0, [], 1);
   for Op in FOps do
   begin
@@ -459,7 +430,7 @@ begin
         AY := Bottom;
         if Level <= 2 then
         begin
-          AddLine(X, AY + 2, X + W, AY + 2, ColorRule, IfThen(Level = 1, 2, 1));
+          AddLine(X, AY + 2, X + W, AY + 2, FPalette.Rule, IfThen(Level = 1, 2, 1));
           AY := AY + 12;
         end
         else
@@ -469,21 +440,21 @@ begin
       begin
         Style := BodyStyle;
         if ABlock.QuoteLevel > 0 then
-          Style.Color := ColorMuted;
+          Style.Color := FPalette.Muted;
         AY := LayoutInlines(ABlock.Inlines, X, AY, W, Style,
           TTextAlign.Leading, True) + 9;
       end;
     mbRule:
       begin
         AY := AY + 8;
-        AddLine(X, AY, X + W, AY, ColorRule, 1);
+        AddLine(X, AY, X + W, AY, FPalette.Rule, 1);
         AY := AY + 12;
       end;
     mbListItem:
       begin
         Style := BodyStyle;
         if ABlock.QuoteLevel > 0 then
-          Style.Color := ColorMuted;
+          Style.Color := FPalette.Muted;
         Indent := (28 + ABlock.Level * 20) * Z;
         if Indent > W - 80 then
           Indent := Max(Single(28) * Z, W - 80);
@@ -505,7 +476,7 @@ begin
           Marker := #$2022;
         MarkerLeft := X + Indent - 26 * Z;
         AddText(RectF(MarkerLeft, AY, MarkerLeft + 22 * Z, AY + 21 * Z), Marker, MarkerFamily,
-          Style.Size, False, False, ColorMuted, TTextAlign.Trailing);
+          Style.Size, False, False, FPalette.Muted, TTextAlign.Trailing);
         AY := LayoutInlines(ABlock.Inlines, X + Indent, AY, W - Indent, Style,
           TTextAlign.Leading, True) + 4;
       end;
@@ -519,7 +490,7 @@ begin
   if ABlock.QuoteLevel > 0 then
     for Index := 0 to ABlock.QuoteLevel - 1 do
       AddRect(RectF(ALeft + Index * 16 + 4, QuoteTop, ALeft + Index * 16 + 7,
-        Max(QuoteTop + 2, AY - 4)), ColorQuoteBar);
+        Max(QuoteTop + 2, AY - 4)), FPalette.QuoteBar);
 end;
 
 procedure TMarkdownRenderer.RenderCode(const ABlock: TMarkdownBlock;
@@ -552,7 +523,7 @@ begin
   else
     BlockHeight := Length(Lines) * LineHeight + 2 * Pad;
   AddRect(RectF(ALeft, BlockTop, ALeft + AAvail, BlockTop + BlockHeight),
-    ColorCodeBg, 6);
+    FPalette.CodeBg, 6);
   for Index := 0 to High(Lines) do
   begin
     if (Lang <> '') and (Index <= High(Highlighted)) then
@@ -575,14 +546,14 @@ begin
           AddText(RectF(X, BlockTop + Pad + Index * LineHeight,
             X + TokenWidth + 1, BlockTop + Pad + (Index + 1) * LineHeight),
             Token.Text, CodeFont, CodeSize, TokenBold, TokenItalic,
-            HighlightKindColor(Token.Kind), TTextAlign.Leading);
+            FPalette.Highlight[Token.Kind], TTextAlign.Leading);
         X := X + TokenWidth;
       end;
     end
     else
       AddText(RectF(ALeft + 10, BlockTop + Pad + Index * LineHeight,
         ALeft + AAvail - 10, BlockTop + Pad + (Index + 1) * LineHeight),
-        Lines[Index], CodeFont, CodeSize, False, False, ColorCodeText, TTextAlign.Leading);
+        Lines[Index], CodeFont, CodeSize, False, False, FPalette.CodeText, TTextAlign.Leading);
   end;
   AY := BlockTop + BlockHeight + 10;
 end;
@@ -623,7 +594,7 @@ begin
     Style := BodyStyle;
     Style.Bold := (RowIndex = 0) and ABlock.TableHasHeader;
     if Style.Bold then
-      Style.Color := ColorHeading;
+      Style.Color := FPalette.Heading;
     for ColIndex := 0 to High(Row) do
     begin
       Cell := Row[ColIndex];
@@ -693,14 +664,14 @@ begin
   end;
   Y := AY;
   if ABlock.TableHasHeader then
-    AddRect(RectF(ALeft, Y, ALeft + Total, Y + RowHeights[0]), ColorHeaderBg);
+    AddRect(RectF(ALeft, Y, ALeft + Total, Y + RowHeights[0]), FPalette.HeaderBg);
   for RowIndex := 0 to High(ABlock.Rows) do
   begin
     Row := ABlock.Rows[RowIndex];
     Style := BodyStyle;
     Style.Bold := (RowIndex = 0) and ABlock.TableHasHeader;
     if Style.Bold then
-      Style.Color := ColorHeading;
+      Style.Color := FPalette.Heading;
     X := ALeft;
     for ColIndex := 0 to High(Row) do
     begin
@@ -709,14 +680,14 @@ begin
         Style, TableTextAlign(Cell.Align), True);
       if ColIndex < ColCount - 1 then
         AddLine(X + ColWidths[ColIndex], Y, X + ColWidths[ColIndex],
-          Y + RowHeights[RowIndex], ColorRule, 1);
+          Y + RowHeights[RowIndex], FPalette.Rule, 1);
       X := X + ColWidths[ColIndex];
     end;
     AddLine(ALeft, Y + RowHeights[RowIndex], ALeft + Total,
-      Y + RowHeights[RowIndex], ColorBorder, 1);
+      Y + RowHeights[RowIndex], FPalette.Border, 1);
     Y := Y + RowHeights[RowIndex];
   end;
-  AddLine(ALeft, AY, ALeft + Total, AY, ColorBorder, 1);
+  AddLine(ALeft, AY, ALeft + Total, AY, FPalette.Border, 1);
   AY := Y + 12;
 end;
 
@@ -764,9 +735,9 @@ begin
     end;
     Bitmap.Free;
   end;
-  AddRect(RectF(ALeft, AY, ALeft + AAvail, AY + 36), ColorCodeBg, 5);
+  AddRect(RectF(ALeft, AY, ALeft + AAvail, AY + 36), FPalette.CodeBg, 5);
   AddText(RectF(ALeft + 10, AY + 8, ALeft + AAvail - 10, AY + 28),
-    '[' + ABlock.Info + '] ' + Url, BodyFont, 12, False, True, ColorMuted,
+    '[' + ABlock.Info + '] ' + Url, BodyFont, 12, False, True, FPalette.Muted,
     TTextAlign.Leading);
   AY := AY + 46;
 end;
@@ -865,9 +836,9 @@ begin
     end;
     Color := AStyle.Color;
     if IsCode then
-      Color := ColorCodeText;
+      Color := FPalette.CodeText;
     if Run.Url <> '' then
-      Color := ColorLink;
+      Color := FPalette.Link;
     if Run.Kind = mikImage then
     begin
       RunText := '[' + Run.Text + ']';
@@ -956,7 +927,7 @@ var
           LineTop + (LineHeight + PAtom.Height) / 2);
         if PAtom.IsCode then
           AddRect(RectF(R.Left - 2, R.Top - 1, R.Right + 1, R.Bottom + 1),
-            ColorCodeBg, 3);
+            FPalette.CodeBg, 3);
         AddText(R, PAtom.Text, PAtom.Family, PAtom.Size, PAtom.Bold,
           PAtom.Italic, PAtom.Color, TTextAlign.Leading);
         if PAtom.Url <> '' then

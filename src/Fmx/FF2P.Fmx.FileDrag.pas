@@ -32,6 +32,7 @@ type
   TFileTransferDrag = class
   private
     FOnStart: TFileDragStarter;
+    FOnBegin: TProc;
     FArmed: Boolean;
     FWindow: NativeUInt;
     FOrigin: TPointF;
@@ -45,9 +46,12 @@ type
     procedure EndTracking;
     procedure TrackSource;
     procedure BeginPending;
+    function ButtonMask: NativeUInt;
   public
     destructor Destroy; override;
     property OnStart: TFileDragStarter read FOnStart write FOnStart;
+    // Runs right before a drag starts, whichever path has noticed the movement.
+    property OnBegin: TProc read FOnBegin write FOnBegin;
     procedure Arm(const ASources: TArray<TFileLocation>; AKind: TFileDragKind;
       const ASourcePanelId: string; const ASource: TControl; X, Y: Single;
       ARightButton: Boolean = False; const AFolder: string = '');
@@ -85,6 +89,8 @@ const
     (wdeCopy, wdeMove, wdeLink);
   AllowedDragEffects: array[TFileDragKind] of TWindowsFileDragEffects =
     ([wdeCopy], [wdeMove, wdeCopy], [wdeLink, wdeCopy]);
+  // With the right button the receiver asks what to do, so it may choose anything.
+  RightDragEffects: TWindowsFileDragEffects = [wdeCopy, wdeMove, wdeLink];
 
 var
   ActivePayload: TFileDragPayload;
@@ -197,6 +203,7 @@ var
   Paths: TArray<string>;
   Index: Integer;
   Effect: TWindowsFileDragEffect;
+  Allowed: TWindowsFileDragEffects;
 begin
   if (Length(ASources) = 0) or not Assigned(ASource) or not Assigned(ASource.Root) or
     not (ASource.Root.GetObject is TCommonCustomForm) then
@@ -205,11 +212,14 @@ begin
   SetLength(Paths, Length(ASources));
   for Index := 0 to High(ASources) do
     Paths[Index] := ASources[Index].Path;
+  Allowed := AllowedDragEffects[AKind];
+  if ARightButton then
+    Allowed := RightDragEffects;
   PrepareFileDrag(ASources, AKind, ASource, ASourcePanelId, ARightButton, AFolder);
   try
     SourceForm.ReleaseCapture;
     ExecuteWindowsFileDrag(WindowHandleToPlatform(SourceForm.Handle).Wnd,
-      Paths, AllowedDragEffects[AKind],
+      Paths, Allowed,
       PreferredDragEffects[AKind], Effect);
   finally
     FinishFileDrag;
@@ -225,7 +235,7 @@ begin
   try
     case Msg of
       WM_MOUSEMOVE:
-        if (Key and MK_LBUTTON) <> 0 then
+        if (Key and Drag.ButtonMask) <> 0 then
         begin
           if ReachedDragThreshold(SmallInt(LoWord(Data)) / Drag.FScale - Drag.FOrigin.X,
             SmallInt(HiWord(Data)) / Drag.FScale - Drag.FOrigin.Y) then
@@ -235,7 +245,7 @@ begin
             Exit(0);
           end;
         end;
-      WM_LBUTTONUP:
+      WM_LBUTTONUP, WM_RBUTTONUP:
         Drag.EndTracking; // GridMouseUp still needs IsArmed for single-click opening.
       WM_CANCELMODE, WM_KILLFOCUS, WM_NCDESTROY:
         Drag.Cancel;
@@ -254,7 +264,7 @@ begin
   // The grid can consume subsequent moves after the first small selection movement.
   // The grid also releases capture while selecting, so WM_CAPTURECHANGED alone
   // cannot end a gesture. Follow the source window until release or cancellation.
-  if FRightButton or not Assigned(FSource.Root) or
+  if not Assigned(FSource.Root) or
     not (FSource.Root.GetObject is TCommonCustomForm) then
     Exit;
   Form := TCommonCustomForm(FSource.Root.GetObject);
@@ -263,6 +273,14 @@ begin
   FScale := Max(1, GetDpiForWindow(FWindow) / 96);
   if not SetWindowSubclass(FWindow, TrackPanelMouse, UINT_PTR(Self), DWORD_PTR(Self)) then
     FWindow := 0;
+end;
+
+function TFileTransferDrag.ButtonMask: NativeUInt;
+begin
+  if FRightButton then
+    Result := MK_RBUTTON
+  else
+    Result := MK_LBUTTON;
 end;
 
 procedure TFileTransferDrag.EndTracking;
@@ -319,6 +337,8 @@ begin
   RightButton := FRightButton;
   Folder := FFolder;
   Cancel;
+  if Assigned(FOnBegin) then
+    FOnBegin();
   if Assigned(FOnStart) then
     FOnStart(Sources, Kind, Source, PanelId, RightButton)
   else

@@ -28,6 +28,10 @@ uses
   FF2P.Storage.SkinJson,
   FF2P.Storage.BookmarkJson,
   FF2P.Storage.SettingsIni,
+  FF2P.Storage.TextFile,
+  FF2P.Storage.WindowPlacement,
+  FF2P.Presentation.WindowPlacement,
+  FF2P.Presentation.TextEditor,
   FF2P.Storage.Profile,
   FF2P.Storage.SettingsSchema,
   FF2P.Storage.LanguageIni,
@@ -71,6 +75,7 @@ uses
   FF2P.Windows.ArchiveWrite,
   FF2P.Windows.Archives,
   FF2P.Windows.NetworkDrives,
+  FF2P.Windows.Fonts,
   FF2P.Windows.PluginHost,
   FF2P.Windows.WinScp,
   FF2P.Windows.PluginFiles,
@@ -358,6 +363,9 @@ begin
     end;
 end;
 
+function OpenEditorFile(const ALanguage: IUiLanguage; const ASettingsName,
+  ALocalPath, ADisplayPath: string; out AError: string): Boolean; forward;
+
 procedure ConfigureCopy(AForm: TWorkspaceForm; AHost: TFrameHost; AActivity: TWorkspaceActivity;
   ASmoke: Boolean; const ASmokeRoot: string; const ALanguage: IUiLanguage;
   AActions: TCommandRegistry<TSkinBinding, TNoOutput>;
@@ -380,7 +388,6 @@ var
   ArchiveWriter: TArchiveWriter;
   WFXCopy: TWFXFileCopy;
   WFXDelete: TWFXFileDelete;
-  EditorLauncher: IExternalProgramLauncher;
 begin
   Settings := Default(TShellSettings);
   Settings.MutationRoot := ASmokeRoot;
@@ -427,26 +434,18 @@ begin
       end, AHost.TryCursorEntry)
   else
     Prompt := TFileCommandPrompt.Create(AForm, ALanguage, nil, AHost.TryCursorEntry);
-  EditorLauncher := TWindowsExternalProgramLauncher.Create(ExtractFileDir(ParamStr(0)));
   Copy := TWorkspaceCopyPresenter.Create(AForm, TWorkspaceCopyPanels.Create(AHost, AActivity),
     TCopyJobs.Create(Dispatcher), Prompt, nil,
     TFileConflictPrompt.Create(Application.MainForm, ALanguage),
     TWindowsConflictMetadata.Create, ALanguage,
     procedure(APath: string)
     var
-      Viewer, Editor: string;
-      LaunchOutcome: TOperationOutcome;
+      ErrorText: string;
     begin
-      if ASmoke then
-      begin
-        if Assigned(ASmokeDriver) then
-          ASmokeDriver.OpenedEditorPath := APath;
-        Exit;
-      end;
-      LoadExternalProgramPaths(ASettingsName, Viewer, Editor);
-      LaunchOutcome := EditorLauncher.Launch(Editor, LocalLocation(APath));
-      if LaunchOutcome.Status <> osSucceeded then
-        AForm.ShowCopyStatus(LaunchOutcome.MessageText);
+      if not OpenEditorFile(ALanguage, ASettingsName, APath, APath, ErrorText) then
+        AForm.ShowCopyStatus(ErrorText)
+      else if Assigned(ASmokeDriver) then
+        ASmokeDriver.OpenedEditorPath := APath;
     end);
   AForm.ConfigureCopy(Copy);
   MultiSettings := Settings;
@@ -609,6 +608,72 @@ begin
       end, AWrite, EmptyMessage, SuccessMessage));
 end;
 
+procedure ConfigureViewerEditor(AViewer: TViewerForm; const ALanguage: IUiLanguage;
+  const ASettingsName, ALocalPath, ADisplayPath: string);
+var
+  Setup: TViewerEditorSetup;
+begin
+  Setup := Default(TViewerEditorSetup);
+  Setup.Store := TTextFileStore.Create;
+  Setup.Display := LoadEditorDisplay(ASettingsName);
+  Setup.Fonts := InstalledFontNames;
+  // The local file is a temporary copy then: saving it would change nothing.
+  if not SameText(ALocalPath, ADisplayPath) then
+    Setup.LockedReason := UiText(ALanguage, 'editor.archive',
+      'Files inside an archive open for viewing only');
+  Setup.OnDisplayChanged :=
+    procedure(ADisplay: TEditorDisplay)
+    begin
+      SaveEditorDisplay(ASettingsName, ADisplay);
+    end;
+  AViewer.ConfigureEditor(Setup);
+end;
+
+procedure ConfigureViewerWindow(AViewer: TViewerForm; const ASettingsName: string);
+const
+  Section = 'ViewerWindow';
+var
+  Setup: TViewerWindowSetup;
+begin
+  Setup.Placement := LoadWindowPlacement(ASettingsName, Section);
+  Setup.OnChanged :=
+    procedure(APlacement: TFormPlacement)
+    begin
+      SaveWindowPlacement(ASettingsName, Section, APlacement);
+    end;
+  AViewer.ConfigureWindow(Setup);
+end;
+
+function OpenEditorFile(const ALanguage: IUiLanguage; const ASettingsName,
+  ALocalPath, ADisplayPath: string; out AError: string): Boolean;
+var
+  Viewer: TViewerForm;
+begin
+  AError := '';
+  if ViewerFileKind(ALocalPath) <> vfkText then
+  begin
+    AError := UiText(ALanguage, 'editor.text_only', 'The built-in editor opens text files only');
+    Exit(False);
+  end;
+  Viewer := TViewerForm.Create(Application);
+  try
+    Result := Viewer.Attach(ALanguage, ALocalPath, ADisplayPath);
+    if Result then
+    begin
+      ConfigureViewerEditor(Viewer, ALanguage, ASettingsName, ALocalPath, ADisplayPath);
+      ConfigureViewerWindow(Viewer, ASettingsName);
+      Viewer.StartEditing;
+      Viewer.Show;
+      Viewer.ContentMemo.SetFocus;
+      Viewer := nil;
+    end
+    else
+      AError := Viewer.ErrorText;
+  finally
+    Viewer.Free;
+  end;
+end;
+
 function OpenViewerFile(const ALanguage: IUiLanguage; const ASettingsName,
   ALocalPath, ADisplayPath, ASearchText: string;
   const ASearchOptions: TContentSearchOptions; AMatchCase: Boolean;
@@ -652,6 +717,8 @@ begin
       Viewer := TViewerForm.Create(Application);
       if Viewer.Attach(ALanguage, ALocalPath, ADisplayPath) then
       begin
+        ConfigureViewerEditor(Viewer, ALanguage, ASettingsName, ALocalPath, ADisplayPath);
+        ConfigureViewerWindow(Viewer, ASettingsName);
         if ASearchText <> '' then
           Viewer.SearchInitial(ASearchText, ASearchOptions, AMatchCase);
         Viewer.Show;
@@ -723,6 +790,23 @@ begin
     ADisplayPath, SearchText, SearchOptions, SearchMatchCase, APluginHost, AError);
       end, MessageText));
   AActions.RegisterCommand(EditFileCommandId,
+    TFileViewerAction.Create(AHost.TryCursorEntry, AArchiveCatalog,
+      function(const ALocalPath, ADisplayPath: string; out AError: string): Boolean
+      begin
+        Result := OpenEditorFile(ALanguage, ASettingsName, ALocalPath, ADisplayPath, AError);
+      end, MessageText));
+  AActions.RegisterCommand(ViewExternalCommandId,
+    TFileViewerAction.Create(AHost.TryCursorEntry, AArchiveCatalog,
+      function(const ALocalPath, ADisplayPath: string; out AError: string): Boolean
+      var
+        Outcome: TOperationOutcome;
+      begin
+        Outcome := Launcher.Launch(LoadExternalProgramSettings(ASettingsName).Viewer,
+          LocalLocation(ALocalPath));
+        AError := Outcome.MessageText;
+        Result := Outcome.Status = osSucceeded;
+      end, MessageText));
+  AActions.RegisterCommand(EditExternalCommandId,
     TExternalProgramAction.CreateDynamic(AHost.TryCursorEntry, Launcher,
       function: string
       var Viewer, Editor: string;
@@ -731,6 +815,7 @@ begin
         Result := Editor;
       end, MessageText));
   AForm.ConfigureActions(AActions);
+  AForm.ConfirmClose := ConfirmOpenEditors;
 end;
 
 procedure ConfigureSearch(AForm: TWorkspaceForm; AHost: TFrameHost; AActivity: TWorkspaceActivity;
@@ -813,12 +898,10 @@ begin
               LoadExternalProgramPaths(ASettingsName, Viewer, Editor);
               Result := Viewer;
             end, NoFile),
-          TExternalProgramAction.CreateDynamic(Cursor, ProgramLauncher,
-            function: string
-            var Viewer, Editor: string;
+          TFileViewerAction.Create(Cursor, AArchiveCatalog,
+            function(const ALocalPath, ADisplayPath: string; out AError: string): Boolean
             begin
-              LoadExternalProgramPaths(ASettingsName, Viewer, Editor);
-              Result := Editor;
+              Result := OpenEditorFile(Language, ASettingsName, ALocalPath, ADisplayPath, AError);
             end, NoFile));
         Dialog.SetPreviewHandler(
           function(const AEntry: TFileEntry; const AText: string;

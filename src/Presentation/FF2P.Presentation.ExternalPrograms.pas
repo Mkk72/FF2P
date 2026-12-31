@@ -10,6 +10,8 @@ uses
 const
   ViewFileCommandId = 'files.view';
   EditFileCommandId = 'files.edit';
+  ViewExternalCommandId = 'files.view-external';
+  EditExternalCommandId = 'files.edit-external';
   DefaultViewerProgram = 'Modules\Viewer\QuickLook\QuickLook.exe';
   DefaultEditorProgram = 'Modules\Editor\Npp\notepad++.exe';
 

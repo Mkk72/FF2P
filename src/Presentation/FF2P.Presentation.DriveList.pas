@@ -23,6 +23,12 @@ type
 
   TDriveListEntries = TArray<TDriveListEntry>;
 
+  TDriveListAction = (dlaNone, dlaMove, dlaPick, dlaCancel);
+  TDriveListStep = record
+    Action: TDriveListAction;
+    Index: Integer;
+  end;
+
 const
   DriveListComputerAsset = 'computer.png';
   DriveListDocumentsAsset = 'documents.png';
@@ -37,8 +43,15 @@ function DriveListInitialIndex(const AEntries: TDriveListEntries;
   const ATargetPath, AOppositePath: string): Integer;
 
 function DriveLetterIndex(const AEntries: TDriveListEntries; AKey: Word; AChar: Char): Integer;
+{ What a key without Ctrl and Alt does in the list with the cursor on ACurrent. }
+function DriveListKeyStep(const AEntries: TDriveListEntries; ACurrent, APageSize: Integer;
+  AKey: Word; AChar: Char): TDriveListStep;
 
 implementation
+
+uses
+  System.Math,
+  System.UITypes;
 
 function DriveLetterIndex(const AEntries: TDriveListEntries; AKey: Word; AChar: Char): Integer;
 const
@@ -62,6 +75,45 @@ begin
     if (AEntries[Index].Kind = dlkDrive) and (Length(AEntries[Index].Path) >= 2) and
       (AEntries[Index].Path[2] = ':') and SameText(AEntries[Index].Key, Letter) then
       Exit(Index);
+end;
+
+function DriveListKeyStep(const AEntries: TDriveListEntries; ACurrent, APageSize: Integer;
+  AKey: Word; AChar: Char): TDriveListStep;
+type
+  TCursorMove = record
+    Key: Word;
+    Rows, Pages, Lists: Integer;
+  end;
+const
+  Moves: array[0..5] of TCursorMove = (
+    (Key: vkUp; Rows: -1), (Key: vkDown; Rows: 1),
+    (Key: vkPrior; Pages: -1), (Key: vkNext; Pages: 1),
+    (Key: vkHome; Lists: -1), (Key: vkEnd; Lists: 1));
+var
+  Move: TCursorMove;
+begin
+  Result.Action := dlaNone;
+  Result.Index := ACurrent;
+  if AKey = vkEscape then
+    Result.Action := dlaCancel
+  else if AKey = vkReturn then
+    Result.Action := dlaPick
+  else
+  begin
+    for Move in Moves do
+      if (Move.Key = AKey) and (Length(AEntries) > 0) then
+      begin
+        Result.Action := dlaMove;
+        Result.Index := EnsureRange(ACurrent + Move.Rows + Move.Pages * Max(1, APageSize) +
+          Move.Lists * Integer(Length(AEntries)), 0, Integer(High(AEntries)));
+        Exit;
+      end;
+    Result.Index := DriveLetterIndex(AEntries, AKey, AChar);
+    if Result.Index >= 0 then
+      Result.Action := dlaPick
+    else
+      Result.Index := ACurrent;
+  end;
 end;
 
 function EntryForDrive(const AItem: TDriveItem): TDriveListEntry;

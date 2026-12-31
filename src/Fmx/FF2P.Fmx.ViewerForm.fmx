@@ -9,6 +9,7 @@ object ViewerForm: TViewerForm
   Padding.Right = 8.000000000000000000
   Padding.Bottom = 8.000000000000000000
   OnClose = ViewerClose
+  OnCloseQuery = ViewerCloseQuery
   OnKeyDown = ViewerKeyDown
   FormFactor.Width = 320
   FormFactor.Height = 480
@@ -20,46 +21,124 @@ object ViewerForm: TViewerForm
     Size.PlatformDefault = False
     object CloseButton: TButton
       Align = Right
-      Size.Width = 68.000000000000000000
+      Position.X = 780.000000000000000000
+      Margins.Left = 4.000000000000000000
+      ShowHint = True
+      Size.Width = 32.000000000000000000
       Size.Height = 24.000000000000000000
       Size.PlatformDefault = False
-      StyledSettings = [Family, Style]
+      StyledSettings = [Family, Style, FontColor]
       TextSettings.Font.Size = 11.000000000000000000
-      Text = 'Close'
       OnClick = CloseClick
+      object CloseIcon: TPath
+        Data.Path = {
+          040000000000003040000030400100003C4100003C410000003C410000304001
+          0000304000003C41}
+        Fill.Kind = None
+        HitTest = False
+        Locked = True
+        Position.X = 8.000000000000000000
+        Position.Y = 5.000000000000000000
+        Size.Width = 16.000000000000000000
+        Size.Height = 16.000000000000000000
+        Size.PlatformDefault = False
+        Stroke.Color = xFF374151
+        Stroke.Thickness = 1.500000000000000000
+        Stroke.Cap = Round
+        Stroke.Join = Round
+        WrapMode = Original
+      end
     end
     object SearchButton: TButton
       Align = Right
-      Size.Width = 68.000000000000000000
+      Position.X = 600.000000000000000000
+      Margins.Left = 4.000000000000000000
+      Size.Width = 88.000000000000000000
       Size.Height = 24.000000000000000000
       Size.PlatformDefault = False
-      StyledSettings = [Family, Style]
+      StyledSettings = [Family, Style, FontColor]
       TextSettings.Font.Size = 11.000000000000000000
-      Margins.Right = 4.000000000000000000
       Text = 'Search'
       OnClick = SearchClick
+      object SearchIcon: TPath
+        Data.Path = {
+          0F00000000000024410000B84002000024410000044102000004410000244102
+          0000B84000002441020000504000002441020000A03F00000441020000A03F00
+          00B840020000A03F0000504002000050400000A03F020000B8400000A03F0200
+          0004410000A03F02000024410000504002000024410000B84000000014410000
+          1441010000544100005441}
+        Fill.Kind = None
+        HitTest = False
+        Locked = True
+        Position.X = 8.000000000000000000
+        Position.Y = 5.000000000000000000
+        Size.Width = 16.000000000000000000
+        Size.Height = 16.000000000000000000
+        Size.PlatformDefault = False
+        Stroke.Color = xFF374151
+        Stroke.Thickness = 1.500000000000000000
+        Stroke.Cap = Round
+        Stroke.Join = Round
+        WrapMode = Original
+      end
     end
     object NextButton: TButton
       Align = Right
-      Size.Width = 58.000000000000000000
+      Position.X = 740.000000000000000000
+      Margins.Left = 4.000000000000000000
+      ShowHint = True
+      Size.Width = 32.000000000000000000
       Size.Height = 24.000000000000000000
       Size.PlatformDefault = False
-      StyledSettings = [Family, Style]
+      StyledSettings = [Family, Style, FontColor]
       TextSettings.Font.Size = 11.000000000000000000
-      Margins.Right = 4.000000000000000000
-      Text = 'Next'
       OnClick = NextClick
+      object NextIcon: TPath
+        Data.Path = {
+          03000000000000A8400000104001000024410000E840010000A84000004441}
+        Fill.Kind = None
+        HitTest = False
+        Locked = True
+        Position.X = 8.000000000000000000
+        Position.Y = 5.000000000000000000
+        Size.Width = 16.000000000000000000
+        Size.Height = 16.000000000000000000
+        Size.PlatformDefault = False
+        Stroke.Color = xFF374151
+        Stroke.Thickness = 1.500000000000000000
+        Stroke.Cap = Round
+        Stroke.Join = Round
+        WrapMode = Original
+      end
     end
     object PreviousButton: TButton
       Align = Right
-      Size.Width = 66.000000000000000000
+      Position.X = 700.000000000000000000
+      Margins.Left = 4.000000000000000000
+      ShowHint = True
+      Size.Width = 32.000000000000000000
       Size.Height = 24.000000000000000000
       Size.PlatformDefault = False
-      StyledSettings = [Family, Style]
+      StyledSettings = [Family, Style, FontColor]
       TextSettings.Font.Size = 11.000000000000000000
-      Margins.Right = 4.000000000000000000
-      Text = 'Previous'
       OnClick = PreviousClick
+      object PreviousIcon: TPath
+        Data.Path = {
+          0300000000000014410000104001000088400000E840010000144100004441}
+        Fill.Kind = None
+        HitTest = False
+        Locked = True
+        Position.X = 8.000000000000000000
+        Position.Y = 5.000000000000000000
+        Size.Width = 16.000000000000000000
+        Size.Height = 16.000000000000000000
+        Size.PlatformDefault = False
+        Stroke.Color = xFF374151
+        Stroke.Thickness = 1.500000000000000000
+        Stroke.Cap = Round
+        Stroke.Join = Round
+        WrapMode = Original
+      end
     end
     object EncodingCombo: TComboBox
       Align = Left
@@ -81,20 +160,380 @@ object ViewerForm: TViewerForm
       Align = Client
       Size.Height = 24.000000000000000000
       Size.PlatformDefault = False
-      StyledSettings = [Family, Style]
+      StyledSettings = [Family, Style, FontColor]
       TextSettings.Font.Size = 11.000000000000000000
+      TextSettings.Trimming = Character
+      TextSettings.WordWrap = False
       TextSettings.VertAlign = Center
       Text = ''
     end
   end
-  object StatusLabel: TLabel
-    Align = Bottom
-    Size.Height = 22.000000000000000000
+  object EditBar: TLayout
+    Align = Top
+    Position.Y = 34.000000000000000000
+    Margins.Top = 4.000000000000000000
+    Size.Height = 26.000000000000000000
     Size.PlatformDefault = False
-    StyledSettings = [Family, Style]
-    TextSettings.Font.Size = 10.000000000000000000
-    TextSettings.FontColor = xFF5B687A
-    Text = ''
+    Visible = False
+    object SaveButton: TButton
+      Align = Left
+      Position.X = 0.000000000000000000
+      Margins.Right = 4.000000000000000000
+      ShowHint = True
+      Size.Width = 112.000000000000000000
+      Size.Height = 24.000000000000000000
+      Size.PlatformDefault = False
+      StyledSettings = [Family, Style, FontColor]
+      TextSettings.Font.Size = 11.000000000000000000
+      Text = 'Save'
+      OnClick = SaveClick
+      object SaveIcon: TPath
+        Data.Path = {
+          0E000000000000A03F0000A03F01000024410000A03F01000054410000884001
+          0000544100005441010000A03F00005441030000A03F0000A03F000000884000
+          00A03F01000088400000A84001000014410000A84001000014410000A03F0000
+          00704000005441010000704000000C410100002C4100000C410100002C410000
+          5441}
+        Fill.Kind = None
+        HitTest = False
+        Locked = True
+        Position.X = 8.000000000000000000
+        Position.Y = 5.000000000000000000
+        Size.Width = 16.000000000000000000
+        Size.Height = 16.000000000000000000
+        Size.PlatformDefault = False
+        Stroke.Color = xFF374151
+        Stroke.Thickness = 1.500000000000000000
+        Stroke.Cap = Round
+        Stroke.Join = Round
+        WrapMode = Original
+      end
+    end
+    object UndoButton: TButton
+      Align = Left
+      Position.X = 116.000000000000000000
+      Margins.Right = 4.000000000000000000
+      ShowHint = True
+      Size.Width = 104.000000000000000000
+      Size.Height = 24.000000000000000000
+      Size.PlatformDefault = False
+      StyledSettings = [Family, Style, FontColor]
+      TextSettings.Font.Size = 11.000000000000000000
+      Text = 'Undo'
+      OnClick = UndoClick
+      object UndoIcon: TPath
+        Data.Path = {
+          0C000000000000A84000001040010000E03F0000B840010000A8400000144100
+          0000E03F0000B8400100000C410000B84002000034410000B8400200004C4100
+          00E8400200004C41000014410200004C4100003441020000344100004C410200
+          000C4100004C41010000A84000004C41}
+        Fill.Kind = None
+        HitTest = False
+        Locked = True
+        Position.X = 8.000000000000000000
+        Position.Y = 5.000000000000000000
+        Size.Width = 16.000000000000000000
+        Size.Height = 16.000000000000000000
+        Size.PlatformDefault = False
+        Stroke.Color = xFF374151
+        Stroke.Thickness = 1.500000000000000000
+        Stroke.Cap = Round
+        Stroke.Join = Round
+        WrapMode = Original
+      end
+    end
+    object ReplaceButton: TButton
+      Align = Left
+      Position.X = 224.000000000000000000
+      Margins.Right = 4.000000000000000000
+      ShowHint = True
+      Size.Width = 100.000000000000000000
+      Size.Height = 24.000000000000000000
+      Size.PlatformDefault = False
+      StyledSettings = [Family, Style, FontColor]
+      TextSettings.Font.Size = 11.000000000000000000
+      Text = 'Replace...'
+      OnClick = ReplaceClick
+      object ReplaceIcon: TPath
+        Data.Path = {
+          0A000000000000E03F0000884001000044410000884000000014410000A03F01
+          000044410000884001000014410000E8400000004C4100002441010000104000
+          002441000000A8400000E840010000104000002441010000A84000005441}
+        Fill.Kind = None
+        HitTest = False
+        Locked = True
+        Position.X = 8.000000000000000000
+        Position.Y = 5.000000000000000000
+        Size.Width = 16.000000000000000000
+        Size.Height = 16.000000000000000000
+        Size.PlatformDefault = False
+        Stroke.Color = xFF374151
+        Stroke.Thickness = 1.500000000000000000
+        Stroke.Cap = Round
+        Stroke.Join = Round
+        WrapMode = Original
+      end
+    end
+    object FontCombo: TComboBox
+      Align = Left
+      Size.Width = 160.000000000000000000
+      Size.Height = 24.000000000000000000
+      Size.PlatformDefault = False
+      Margins.Right = 4.000000000000000000
+      Position.X = 330.000000000000000000
+      OnChange = EditorLookChange
+    end
+    object FontSizeBox: TSpinBox
+      Align = Left
+      Size.Width = 76.000000000000000000
+      Size.Height = 24.000000000000000000
+      Size.PlatformDefault = False
+      Margins.Right = 4.000000000000000000
+      Position.X = 496.000000000000000000
+      Min = 6.000000000000000000
+      Max = 48.000000000000000000
+      Value = 11.000000000000000000
+      OnChange = EditorLookChange
+    end
+    object ParagraphButton: TButton
+      Align = Left
+      Position.X = 576.000000000000000000
+      Margins.Right = 8.000000000000000000
+      Size.Width = 108.000000000000000000
+      Size.Height = 24.000000000000000000
+      Size.PlatformDefault = False
+      StyledSettings = [Family, Style, FontColor]
+      TextSettings.Font.Size = 11.000000000000000000
+      Text = 'Paragraphs...'
+      OnClick = ParagraphClick
+      object ParagraphIcon: TPath
+        Data.Path = {
+          0B000000000000A03F00001040010000544100001040000000C8400000B84001
+          000054410000B840000000C84000001441010000544100001441000000A03F00
+          004C41010000544100004C41000000A03F0000A84001000060400000F0400100
+          00A03F00001C41}
+        Fill.Kind = None
+        HitTest = False
+        Locked = True
+        Position.X = 8.000000000000000000
+        Position.Y = 5.000000000000000000
+        Size.Width = 16.000000000000000000
+        Size.Height = 16.000000000000000000
+        Size.PlatformDefault = False
+        Stroke.Color = xFF374151
+        Stroke.Thickness = 1.500000000000000000
+        Stroke.Cap = Round
+        Stroke.Join = Round
+        WrapMode = Original
+      end
+    end
+    object WrapCheck: TCheckBox
+      Align = Left
+      Size.Width = 138.000000000000000000
+      Size.Height = 24.000000000000000000
+      Size.PlatformDefault = False
+      Margins.Right = 4.000000000000000000
+      Position.X = 692.000000000000000000
+      StyledSettings = [Family, Style, FontColor]
+      TextSettings.Font.Size = 11.000000000000000000
+      IsChecked = True
+      Text = 'Word wrap'
+      OnChange = EditorLookChange
+    end
+  end
+  object ReplaceBar: TLayout
+    Align = Top
+    Position.Y = 64.000000000000000000
+    Margins.Top = 4.000000000000000000
+    Size.Height = 26.000000000000000000
+    Size.PlatformDefault = False
+    Visible = False
+    object FindEdit: TEdit
+      Touch.InteractiveGestures = [LongTap, DoubleTap]
+      Align = Left
+      Position.X = 0.000000000000000000
+      Margins.Right = 4.000000000000000000
+      Size.Width = 170.000000000000000000
+      Size.Height = 24.000000000000000000
+      Size.PlatformDefault = False
+      StyledSettings = [Family, Style, FontColor]
+      TextSettings.Font.Size = 11.000000000000000000
+      TextPrompt = 'Find'
+      OnKeyDown = ReplaceKeyDown
+    end
+    object ReplaceEdit: TEdit
+      Touch.InteractiveGestures = [LongTap, DoubleTap]
+      Align = Left
+      Position.X = 174.000000000000000000
+      Margins.Right = 4.000000000000000000
+      Size.Width = 170.000000000000000000
+      Size.Height = 24.000000000000000000
+      Size.PlatformDefault = False
+      StyledSettings = [Family, Style, FontColor]
+      TextSettings.Font.Size = 11.000000000000000000
+      TextPrompt = 'Replace with'
+      OnKeyDown = ReplaceKeyDown
+    end
+    object ReplaceOneButton: TButton
+      Align = Left
+      Position.X = 348.000000000000000000
+      Margins.Right = 4.000000000000000000
+      Size.Width = 84.000000000000000000
+      Size.Height = 24.000000000000000000
+      Size.PlatformDefault = False
+      StyledSettings = [Family, Style, FontColor]
+      TextSettings.Font.Size = 11.000000000000000000
+      Text = 'Replace'
+      OnClick = ReplaceOneClick
+    end
+    object ReplaceAllButton: TButton
+      Align = Left
+      Position.X = 436.000000000000000000
+      Margins.Right = 8.000000000000000000
+      Size.Width = 96.000000000000000000
+      Size.Height = 24.000000000000000000
+      Size.PlatformDefault = False
+      StyledSettings = [Family, Style, FontColor]
+      TextSettings.Font.Size = 11.000000000000000000
+      Text = 'Replace all'
+      OnClick = ReplaceAllClick
+    end
+    object ReplaceCaseCheck: TCheckBox
+      Align = Left
+      Position.X = 540.000000000000000000
+      Margins.Right = 4.000000000000000000
+      Size.Width = 76.000000000000000000
+      Size.Height = 24.000000000000000000
+      Size.PlatformDefault = False
+      StyledSettings = [Family, Style, FontColor]
+      TextSettings.Font.Size = 11.000000000000000000
+      Text = 'Case'
+    end
+    object ReplaceWordsCheck: TCheckBox
+      Align = Left
+      Position.X = 620.000000000000000000
+      Margins.Right = 4.000000000000000000
+      Size.Width = 106.000000000000000000
+      Size.Height = 24.000000000000000000
+      Size.PlatformDefault = False
+      StyledSettings = [Family, Style, FontColor]
+      TextSettings.Font.Size = 11.000000000000000000
+      Text = 'Whole words'
+    end
+    object ReplaceRegexCheck: TCheckBox
+      Align = Left
+      Position.X = 730.000000000000000000
+      Margins.Right = 4.000000000000000000
+      Size.Width = 64.000000000000000000
+      Size.Height = 24.000000000000000000
+      Size.PlatformDefault = False
+      StyledSettings = [Family, Style, FontColor]
+      TextSettings.Font.Size = 11.000000000000000000
+      Text = 'Regex'
+    end
+    object ReplaceCloseButton: TButton
+      Align = Left
+      Position.X = 798.000000000000000000
+      Margins.Right = 0.000000000000000000
+      ShowHint = True
+      Size.Width = 32.000000000000000000
+      Size.Height = 24.000000000000000000
+      Size.PlatformDefault = False
+      StyledSettings = [Family, Style, FontColor]
+      TextSettings.Font.Size = 11.000000000000000000
+      OnClick = ReplaceCloseClick
+      object ReplaceCloseIcon: TPath
+        Data.Path = {
+          040000000000003040000030400100003C4100003C410000003C410000304001
+          0000304000003C41}
+        Fill.Kind = None
+        HitTest = False
+        Locked = True
+        Position.X = 8.000000000000000000
+        Position.Y = 5.000000000000000000
+        Size.Width = 16.000000000000000000
+        Size.Height = 16.000000000000000000
+        Size.PlatformDefault = False
+        Stroke.Color = xFF374151
+        Stroke.Thickness = 1.500000000000000000
+        Stroke.Cap = Round
+        Stroke.Join = Round
+        WrapMode = Original
+      end
+    end
+  end
+  object StatusBar: TLayout
+    Align = Bottom
+    Size.Height = 26.000000000000000000
+    Size.PlatformDefault = False
+    object StatusLabel: TLabel
+      Align = Client
+      StyledSettings = [Family, Style]
+      TextSettings.Font.Size = 10.000000000000000000
+      TextSettings.FontColor = xFF5B687A
+      TextSettings.Trimming = Character
+      TextSettings.WordWrap = False
+      Text = ''
+    end
+    object SaveEncodingBar: TLayout
+      Align = Right
+      Position.X = 480.000000000000000000
+      Margins.Left = 8.000000000000000000
+      Size.Width = 268.000000000000000000
+      Size.Height = 26.000000000000000000
+      Size.PlatformDefault = False
+      Visible = False
+      object SaveEncodingLabel: TLabel
+        Align = Left
+        Position.X = 0.000000000000000000
+        Margins.Right = 6.000000000000000000
+        Size.Width = 84.000000000000000000
+        Size.Height = 26.000000000000000000
+        Size.PlatformDefault = False
+        StyledSettings = [Family, Style]
+        TextSettings.Font.Size = 10.000000000000000000
+        TextSettings.FontColor = xFF5B687A
+        TextSettings.HorzAlign = Trailing
+        TextSettings.WordWrap = False
+        Text = 'Save as:'
+      end
+      object SaveEncodingCombo: TComboBox
+        Align = Left
+        Position.X = 90.000000000000000000
+        Margins.Right = 8.000000000000000000
+        ShowHint = True
+        Size.Width = 112.000000000000000000
+        Size.Height = 24.000000000000000000
+        Size.PlatformDefault = False
+        OnChange = SaveEncodingChange
+      end
+      object BomCheck: TCheckBox
+        Align = Left
+        Position.X = 210.000000000000000000
+        ShowHint = True
+        Size.Width = 56.000000000000000000
+        Size.Height = 24.000000000000000000
+        Size.PlatformDefault = False
+        StyledSettings = [Family, Style, FontColor]
+        TextSettings.Font.Size = 11.000000000000000000
+        Text = 'BOM'
+        OnChange = BomChange
+      end
+    end
+    object PositionLabel: TLabel
+      Align = Right
+      Position.X = 760.000000000000000000
+      Margins.Left = 8.000000000000000000
+      Size.Width = 120.000000000000000000
+      Size.Height = 22.000000000000000000
+      Size.PlatformDefault = False
+      StyledSettings = [Family, Style]
+      TextSettings.Font.Size = 10.000000000000000000
+      TextSettings.FontColor = xFF5B687A
+      TextSettings.HorzAlign = Trailing
+      Text = ''
+      Visible = False
+    end
   end
   object ContentMemo: TMemo
     Align = Client
@@ -105,7 +544,9 @@ object ViewerForm: TViewerForm
     Size.Width = 900.000000000000000000
     Size.Height = 588.000000000000000000
     Size.PlatformDefault = False
+    HideSelectionOnExit = False
     ReadOnly = True
+    OnChangeTracking = MemoChangeTracking
     Text = ''
   end
   object ImageScroll: TScrollBox
@@ -134,6 +575,16 @@ object ViewerForm: TViewerForm
       WrapMode = Fit
     end
   end
+  object MarkdownSheet: TRectangle
+    Align = Client
+    HitTest = False
+    Margins.Left = 2.000000000000000000
+    Margins.Top = 2.000000000000000000
+    Margins.Right = 2.000000000000000000
+    Margins.Bottom = 2.000000000000000000
+    Stroke.Kind = None
+    Visible = False
+  end
   object MarkdownScroll: TVertScrollBox
     Align = Client
     Margins.Left = 2.000000000000000000
@@ -152,6 +603,57 @@ object ViewerForm: TViewerForm
       Size.PlatformDefault = False
       OnPaint = MarkdownPaintPaint
       OnMouseDown = MarkdownPaintMouseDown
+    end
+  end
+  object PositionTimer: TTimer
+    Enabled = False
+    Interval = 100
+    OnTimer = PositionTimerTick
+    Left = 480
+    Top = 200
+  end
+  object ParagraphMenu: TPopupMenu
+    Left = 400
+    Top = 200
+    object IndentItem: TMenuItem
+      Tag = 0
+      Text = 'Increase indent'
+      OnClick = TextEditClick
+    end
+    object OutdentItem: TMenuItem
+      Tag = 1
+      Text = 'Decrease indent'
+      OnClick = TextEditClick
+    end
+    object SeparateItem: TMenuItem
+      Tag = 2
+      Text = 'Blank line between paragraphs'
+      OnClick = TextEditClick
+    end
+    object BlanksItem: TMenuItem
+      Tag = 3
+      Text = 'Remove extra blank lines'
+      OnClick = TextEditClick
+    end
+    object SpacesItem: TMenuItem
+      Tag = 4
+      Text = 'Collapse repeated spaces'
+      OnClick = TextEditClick
+    end
+    object TrimItem: TMenuItem
+      Tag = 5
+      Text = 'Remove spaces at line ends'
+      OnClick = TextEditClick
+    end
+    object UpperItem: TMenuItem
+      Tag = 6
+      Text = 'UPPER CASE'
+      OnClick = TextEditClick
+    end
+    object LowerItem: TMenuItem
+      Tag = 7
+      Text = 'lower case'
+      OnClick = TextEditClick
     end
   end
 end

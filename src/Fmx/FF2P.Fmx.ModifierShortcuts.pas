@@ -11,8 +11,12 @@ type
   TModifierShortcutHandler = reference to function(const AShortcut: string;
     AShift: TShiftState): Boolean;
 
+  { A key without Ctrl and Alt, already resolved to its place on the keyboard. }
+  TPlainKeyHandler = reference to function(AKey: Word): Boolean;
+
   TModifierShortcutHook = class
   private
+    FOnPlainKey: TPlainKeyHandler;
     FWindow: HWND;
     FHandler: TModifierShortcutHandler;
     FSuppressEnter: Boolean;
@@ -20,6 +24,8 @@ type
   public
     constructor Create(AWindow: HWND; const AHandler: TModifierShortcutHandler);
     destructor Destroy; override;
+    { An open popup takes keys here: Windows sends them to the main window. }
+    property OnPlainKey: TPlainKeyHandler read FOnPlainKey write FOnPlainKey;
   end;
 
 function ResolveHardwareShortcutKey(ARawKey, AScanCode: Word;
@@ -160,6 +166,11 @@ begin
     // Ignore Enter repeats/auto-repeat until the key is released after a handled combo.
     Result := True;
     Exit;
+  end;
+  if (Shift * [ssCtrl, ssAlt] = []) and Assigned(FOnPlainKey) and FOnPlainKey(Key) then
+  begin
+    FSuppressEnter := Key = VK_RETURN;
+    Exit(True);
   end;
   if not ((ssCtrl in Shift) or (ssAlt in Shift) or
     ((Key = VK_RETURN) and (ssShift in Shift)) or

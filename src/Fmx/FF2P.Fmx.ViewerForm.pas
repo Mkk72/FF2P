@@ -11,11 +11,15 @@ uses
   System.UITypes,
   FMX.Types,
   FMX.Controls,
+  FMX.Edit,
   FMX.Forms,
   FMX.StdCtrls,
   FMX.Layouts,
   FMX.ListBox,
   FMX.Memo,
+  FMX.Menus,
+  FMX.SpinBox,
+  FMX.Text,
   FMX.Graphics,
   FMX.Objects,
   FF2P.Core.Lister,
@@ -25,16 +29,39 @@ uses
   FF2P.Core.ViewerZoom,
   FF2P.Core.FileSearch,
   FF2P.Core.SearchText,
+  FF2P.Core.TextEdits,
+  FF2P.Core.TextReplace,
   FF2P.Windows.PageRenderer,
   FF2P.Fmx.ViewerSearchForm,
   FF2P.Fmx.MarkdownView,
+  FF2P.Fmx.EditorQuestionForm,
+  FF2P.Presentation.TextEditor,
+  FF2P.Presentation.Theme,
+  FF2P.Presentation.WindowPlacement,
   FF2P.Presentation.Language;
 
 type
   TViewerDocumentKind = (tdPlain, tdMarkdown, tdHtml, tdJson, tdXml);
   TViewerPresentationMode = (vpmFormatted, vpmText, vpmHex);
 
-  TViewerForm = class(TForm)
+  TEditorAsk = reference to function(AQuestion: TEditorQuestion): TEditorAnswer;
+
+  { What the viewer needs to edit the file it shows. }
+  TViewerEditorSetup = record
+    Store: ITextFileStore;
+    Display: TEditorDisplay;
+    Fonts: TArray<string>;
+    { Not empty when the file may only be viewed. }
+    LockedReason: string;
+    OnDisplayChanged: TProc<TEditorDisplay>;
+  end;
+
+  TViewerWindowSetup = record
+    Placement: TFormPlacement;
+    OnChanged: TProc<TFormPlacement>;
+  end;
+
+  TViewerForm = class(TForm, ITextEditorView)
     TopBar: TLayout;
     CloseButton: TButton;
     SearchButton: TButton;
@@ -50,6 +77,65 @@ type
     ImageScroll: TScrollBox;
     MarkdownScroll: TVertScrollBox;
     MarkdownPaint: TPaintBox;
+    EditBar: TLayout;
+    SaveButton: TButton;
+    UndoButton: TButton;
+    FontCombo: TComboBox;
+    FontSizeBox: TSpinBox;
+    WrapCheck: TCheckBox;
+    ParagraphButton: TButton;
+    ParagraphMenu: TPopupMenu;
+    IndentItem: TMenuItem;
+    OutdentItem: TMenuItem;
+    SeparateItem: TMenuItem;
+    BlanksItem: TMenuItem;
+    SpacesItem: TMenuItem;
+    TrimItem: TMenuItem;
+    UpperItem: TMenuItem;
+    LowerItem: TMenuItem;
+    SaveIcon: TPath;
+    UndoIcon: TPath;
+    ParagraphIcon: TPath;
+    SearchIcon: TPath;
+    PreviousIcon: TPath;
+    NextIcon: TPath;
+    CloseIcon: TPath;
+    ReplaceButton: TButton;
+    ReplaceIcon: TPath;
+    ReplaceBar: TLayout;
+    FindEdit: TEdit;
+    ReplaceEdit: TEdit;
+    ReplaceOneButton: TButton;
+    ReplaceAllButton: TButton;
+    ReplaceCaseCheck: TCheckBox;
+    ReplaceWordsCheck: TCheckBox;
+    ReplaceRegexCheck: TCheckBox;
+    ReplaceCloseButton: TButton;
+    ReplaceCloseIcon: TPath;
+    StatusBar: TLayout;
+    PositionLabel: TLabel;
+    SaveEncodingBar: TLayout;
+    SaveEncodingLabel: TLabel;
+    SaveEncodingCombo: TComboBox;
+    BomCheck: TCheckBox;
+    PositionTimer: TTimer;
+    MarkdownSheet: TRectangle;
+    procedure ReplaceClick(Sender: TObject);
+    procedure ReplaceOneClick(Sender: TObject);
+    procedure ReplaceAllClick(Sender: TObject);
+    procedure ReplaceCloseClick(Sender: TObject);
+    procedure ReplaceKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar;
+      Shift: TShiftState);
+    procedure PositionTimerTick(Sender: TObject);
+    procedure SaveEncodingChange(Sender: TObject);
+    procedure BomChange(Sender: TObject);
+    procedure ViewerCloseQuery(Sender: TObject; var CanClose: Boolean);
+    procedure MemoChangeTracking(Sender: TObject);
+    procedure SaveClick(Sender: TObject);
+    procedure UndoClick(Sender: TObject);
+    procedure ParagraphClick(Sender: TObject);
+    procedure TextEditClick(Sender: TObject);
+    procedure EditorLookChange(Sender: TObject);
     procedure ViewerClose(Sender: TObject; var Action: TCloseAction);
     procedure ViewerKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar; Shift: TShiftState);
     procedure ViewModeChange(Sender: TObject);
@@ -97,6 +183,34 @@ type
     FInputWindow: NativeUInt;
     FMarkdownRenderer: TMarkdownRenderer;
     FMarkdownDoc: TMarkdownDocument;
+    FEditor: TTextEditorPresenter;
+    FEditorSetup: TViewerEditorSetup;
+    FEditorLookUpdating: Boolean;
+    FSaveEncodingUpdating: Boolean;
+    FOnAskEditor: TEditorAsk;
+    FWindowSetup: TViewerWindowSetup;
+    function EditorText: string;
+    procedure ShowEditorText(const AText: string);
+    procedure ShowEditorStatus(const AMessage: string; AModified: Boolean);
+    function AskEditor(AQuestion: TEditorQuestion): TEditorAnswer;
+    function EditorActive: Boolean;
+    procedure ShowEditorControls;
+    procedure ApplyTheme;
+    procedure ApplyMemoLook;
+    procedure ShowSheet(AVisible: Boolean);
+    procedure ApplyChange(const AChange: TTextChange);
+    function ReplaceQuery: TReplaceQuery;
+    procedure RunReplace(const AReplace: TProc<TReplaceQuery>);
+    procedure ShowReplaced(ACount: Integer);
+    procedure OpenReplaceBar;
+    procedure AskLine;
+    procedure ShowPosition;
+    procedure ShowSaveEncoding;
+    procedure ChooseSaveEncoding(AEncoding: TViewerEncoding; AHasBom: Boolean);
+    procedure SaveFile;
+    procedure RememberPlacement;
+    procedure ReloadInEncoding(AEncoding: TViewerEncoding);
+    function HandleEditorKey(AKey: Word; AShift: TShiftState): Boolean;
     procedure InstallViewerInputHook;
     procedure ApplyLanguage;
     function IsRichDocument: Boolean;
@@ -135,6 +249,16 @@ type
     function MarkdownHighlightedBlocks: Integer;
     function PageAvailable(AIndex: Integer): Boolean;
     procedure SelectViewIndex(AIndex: Integer);
+    procedure ConfigureEditor(const ASetup: TViewerEditorSetup);
+    { Switches to the text and lets it be changed. When that is not possible
+      the file stays open for viewing and the status line tells why. }
+    function StartEditing: Boolean;
+    function Editing: Boolean;
+    procedure ApplyTextEdit(AEdit: TTextEdit);
+    procedure GoToLine(AIndex: Integer);
+    { Places the window where the previous one was. }
+    procedure ConfigureWindow(const ASetup: TViewerWindowSetup);
+    property OnAskEditor: TEditorAsk read FOnAskEditor write FOnAskEditor;
     procedure SearchInitial(const AText: string;
       const AOptions: TContentSearchOptions; AMatchCase: Boolean);
     property ErrorText: string read FErrorText;
@@ -142,17 +266,50 @@ type
     property ImageZoom: Single read FImageZoom;
   end;
 
+{ Offers to save every open editor. False when the user wants to stay. }
+function ConfirmOpenEditors: Boolean;
+
 implementation
 
 {$R *.fmx}
 
 uses
   System.IOUtils,
+  FF2P.Fmx.GoToLineForm,
+  FF2P.Presentation.DocumentPalette,
+  FF2P.Presentation.TextEncoding,
+  FF2P.Presentation.TextPosition,
   FMX.Platform.Win,
   Winapi.Windows,
   Winapi.CommCtrl,
   Winapi.Messages,
   Winapi.ShellAPI;
+
+type
+  TTextEditCaption = record
+    Key, Text: string;
+  end;
+
+const
+  TextEditCaptions: array[TTextEdit] of TTextEditCaption = (
+    (Key: 'editor.format.indent'; Text: 'Increase indent'),
+    (Key: 'editor.format.outdent'; Text: 'Decrease indent'),
+    (Key: 'editor.format.separate'; Text: 'Blank line between paragraphs'),
+    (Key: 'editor.format.blanks'; Text: 'Remove extra blank lines'),
+    (Key: 'editor.format.spaces'; Text: 'Collapse repeated spaces'),
+    (Key: 'editor.format.trim'; Text: 'Remove spaces at line ends'),
+    (Key: 'editor.format.upper'; Text: 'UPPER CASE'),
+    (Key: 'editor.format.lower'; Text: 'lower case'));
+
+function ConfirmOpenEditors: Boolean;
+var
+  Index: Integer;
+begin
+  for Index := 0 to Screen.FormCount - 1 do
+    if (Screen.Forms[Index] is TViewerForm) and not Screen.Forms[Index].CloseQuery then
+      Exit(False);
+  Result := True;
+end;
 
 function ViewerWindowProc(AWnd: HWND; AMsg: UINT; AWParam: WPARAM;
   ALParam: LPARAM; AId: UINT_PTR; AReference: DWORD_PTR): LRESULT; stdcall;
@@ -177,7 +334,8 @@ begin
   if Assigned(Owner) and Owner.Visible and (AMsg = WM_KEYDOWN) and
     (AWParam in [vkUp, vkDown, vkPrior, vkNext]) and
     (GetKeyState(VK_CONTROL) >= 0) and (GetKeyState(VK_SHIFT) >= 0) and
-    (GetKeyState(VK_MENU) >= 0) and not Owner.ViewModeCombo.IsFocused and
+    (GetKeyState(VK_MENU) >= 0) and not Owner.Editing and
+    not Owner.ViewModeCombo.IsFocused and
     not Owner.EncodingCombo.IsFocused then
   begin
     if Owner.ScrollNavigation(AWParam) then
@@ -229,6 +387,7 @@ begin
   FStrip.Count := 0;
   FPageCache.Free;
   FMarkdownRenderer.Free;
+  FEditor.Free;
   FViewer.Free;
   if Assigned(FPages) then
     FPages.Detach;
@@ -260,7 +419,7 @@ begin
     end;
     Exit;
   end;
-  if (Sender <> ContentMemo) or FChangingText or ContentSizeChanged or (OldPos.Y = NewPos.Y) or
+  if (Sender <> ContentMemo) or Editing or FChangingText or ContentSizeChanged or (OldPos.Y = NewPos.Y) or
     not Assigned(FViewer) or IsFormattedDocument or (FViewer.Mode <> vmText) then
     Exit;
   Step := TTextScrollStep.Plan(OldPos.Y, ContentMemo.ContentBounds.Height,
@@ -291,16 +450,45 @@ begin
 end;
 
 procedure TViewerForm.ApplyLanguage;
+var
+  Entry: TTextEditCaption;
+  Index: Integer;
 begin
   Caption := UiText(FLanguage, 'viewer.title', 'FF2P Viewer');
-  CloseButton.Text := UiText(FLanguage, 'viewer.close', 'Close');
-  PreviousButton.Text := UiText(FLanguage, 'viewer.previous', 'Previous');
-  NextButton.Text := UiText(FLanguage, 'viewer.next', 'Next');
+  CloseButton.Hint := UiText(FLanguage, 'viewer.close', 'Close') + ' (Esc)';
+  PreviousButton.Hint := UiText(FLanguage, 'viewer.previous', 'Previous') + ' (Page Up)';
+  NextButton.Hint := UiText(FLanguage, 'viewer.next', 'Next') + ' (Page Down)';
   SearchButton.Text := UiText(FLanguage, 'viewer.search.button', 'Search');
   FillEncodingItems;
   FillViewModeItems;
   ViewModeCombo.Hint := UiText(FLanguage, 'viewer.view.hint',
     'View: formatted, text or hex');
+  SaveButton.Text := UiText(FLanguage, 'editor.save', 'Save');
+  UndoButton.Text := UiText(FLanguage, 'editor.undo', 'Undo');
+  SaveButton.Hint := 'Ctrl+S';
+  UndoButton.Hint := 'Ctrl+Z';
+  WrapCheck.Text := UiText(FLanguage, 'editor.wrap', 'Word wrap');
+  ReplaceButton.Text := UiText(FLanguage, 'editor.replace', 'Replace...');
+  ReplaceButton.Hint := 'Ctrl+H';
+  SaveEncodingLabel.Text := UiText(FLanguage, 'editor.encoding', 'Save as:');
+  SaveEncodingCombo.Hint := UiText(FLanguage, 'editor.encoding.hint',
+    'The file is converted when it is saved');
+  BomCheck.Hint := UiText(FLanguage, 'editor.bom.hint',
+    'BOM is a few bytes at the start of the file that tell programs its encoding');
+  FindEdit.TextPrompt := UiText(FLanguage, 'editor.replace.find', 'Find');
+  ReplaceEdit.TextPrompt := UiText(FLanguage, 'editor.replace.with', 'Replace with');
+  ReplaceOneButton.Text := UiText(FLanguage, 'editor.replace.one', 'Replace');
+  ReplaceAllButton.Text := UiText(FLanguage, 'editor.replace.all', 'Replace all');
+  ReplaceCaseCheck.Text := UiText(FLanguage, 'editor.replace.case', 'Case');
+  ReplaceWordsCheck.Text := UiText(FLanguage, 'editor.replace.words', 'Whole words');
+  ReplaceRegexCheck.Text := UiText(FLanguage, 'editor.replace.regex', 'Regex');
+  ReplaceCloseButton.Hint := UiText(FLanguage, 'viewer.close', 'Close') + ' (Esc)';
+  ParagraphButton.Text := UiText(FLanguage, 'editor.format', 'Paragraphs...');
+  for Index := 0 to ParagraphMenu.ItemsCount - 1 do
+  begin
+    Entry := TextEditCaptions[TTextEdit(ParagraphMenu.Items[Index].Tag)];
+    ParagraphMenu.Items[Index].Text := UiText(FLanguage, Entry.Key, Entry.Text);
+  end;
 end;
 
 function TViewerForm.IsRichDocument: Boolean;
@@ -357,7 +545,7 @@ end;
 
 procedure TViewerForm.ShowDocumentView;
 begin
-  MarkdownScroll.Visible := (FKind = vfkText) and IsFormattedDocument;
+  ShowSheet((FKind = vfkText) and IsFormattedDocument);
   ContentMemo.Visible := (FKind = vfkText) and not MarkdownScroll.Visible;
   ContentImage.Visible := False;
   ImageScroll.Visible := False;
@@ -397,7 +585,7 @@ begin
   end
   else
   begin
-    ContentMemo.TextSettings.Font.Size := TextFontSizeForZoom(FTextZoom);
+    ApplyMemoLook;
     ContentMemo.Repaint;
   end;
 end;
@@ -522,7 +710,9 @@ begin
   if not Assigned(FViewer) or not Assigned(FMarkdownRenderer) then
     Exit;
   FErrorText := '';
-  if not FViewer.ReadAllText(Text) then
+  if EditorActive then
+    Text := FEditor.Draft
+  else if not FViewer.ReadAllText(Text) then
   begin
     FErrorText := UiText(FLanguage, 'viewer.cannot_open', 'Cannot open file');
     StatusLabel.Text := FErrorText;
@@ -540,7 +730,7 @@ begin
   end;
   FMarkdownRenderer.SetDocument(FMarkdownDoc, ExtractFileDir(FFilePath));
   MarkdownScroll.ViewportPosition := PointF(0, 0);
-  MarkdownScroll.Visible := True;
+  ShowSheet(True);
   ContentMemo.Visible := False;
   ContentImage.Visible := False;
   MarkdownPaint.Height := 1;
@@ -636,6 +826,10 @@ begin
   FPreviewActive := False;
   InstallViewerInputHook;
   FLanguage := ALanguage;
+  ApplyTheme;
+  if EditorActive then
+    FEditor.Finish;
+  ShowEditorControls;
   FDisplayPath := ADisplayPath;
   FFilePath := AFilePath;
   FViewer.Free;
@@ -679,7 +873,7 @@ begin
   ContentMemo.Text := '';
   ContentImage.Bitmap.SetSize(0, 0);
   ImageScroll.Visible := False;
-  MarkdownScroll.Visible := False;
+  ShowSheet(False);
   MarkdownPaint.Height := 1;
   FMarkdownRenderer.SetDocument(Default(TMarkdownDocument), '');
   ApplyLanguage;
@@ -699,9 +893,8 @@ begin
             FillViewModeItems;
           end;
           EncodingCombo.ItemIndex := ViewerEncodingIndex(veAuto);
-          ContentMemo.StyledSettings := [];
-          ContentMemo.TextSettings.Font.Family := 'Consolas';
-          ContentMemo.TextSettings.Font.Size := 11;
+          ContentMemo.StyledSettings := [TStyledSetting.FontColor];
+          ApplyMemoLook;
           ContentImage.Visible := False;
           ShowDocumentView;
           if FViewMode = vpmFormatted then
@@ -738,7 +931,7 @@ begin
           ImageScroll.Visible := True;
           ContentImage.Visible := True;
           ContentMemo.Visible := False;
-          MarkdownScroll.Visible := False;
+          ShowSheet(False);
           PreviousButton.Enabled := False;
           NextButton.Enabled := False;
           LayoutRasterImage;
@@ -818,7 +1011,7 @@ begin
   FStrip.Count := ASource.Count;
   FPages := CreatePageRenderer(ASource, PageReady);
   ContentMemo.Visible := False;
-  MarkdownScroll.Visible := False;
+  ShowSheet(False);
   ContentImage.Visible := False;
   DocumentPaint.Visible := True;
   ImageScroll.Visible := True;
@@ -1009,6 +1202,19 @@ begin
       HighlightSearchMatch(MatchIndex, MatchLength);
       Exit;
     end;
+    if Editing then
+    begin
+      // The whole text is in the memo: go round it instead of reading the file.
+      StartIndex := 0;
+      if not AForward then
+        StartIndex := Length(ContentMemo.Text);
+      Result := SearchVisible(ContentMemo.Text, FOffset, FNextOffset);
+      if Result then
+        HighlightSearchMatch(MatchIndex, MatchLength)
+      else
+        StatusLabel.Text := UiText(FLanguage, 'viewer.search.not_found', 'Text not found');
+      Exit;
+    end;
 
     SearchOffset := FOffset;
     if AForward then
@@ -1114,7 +1320,8 @@ var
   Pos: TPointF;
   Step: TTextScrollStep;
 begin
-  Result := Assigned(FViewer) and (FViewer.Mode = vmText) and not IsFormattedDocument and
+  Result := Assigned(FViewer) and not Editing and (FViewer.Mode = vmText) and
+    not IsFormattedDocument and
     ((FOffset > 0) or (FNextOffset < FViewer.TotalSize));
   if not Result then
     Exit;
@@ -1220,20 +1427,579 @@ begin
   FViewModeUpdating := True;
   ViewModeCombo.ItemIndex := ViewModeComboIndex(Mode);
   FViewModeUpdating := False;
+  if EditorActive and (Mode <> vpmText) then
+    FEditor.Suspend;
   ShowDocumentView;
   if Mode = vpmFormatted then
     RefreshDocument
+  else if EditorActive and (Mode = vpmText) then
+    FEditor.Resume
   else
   begin
     ApplyTextZoom;
     LoadPage(0);
+    if EditorActive and FEditor.Modified then
+      StatusLabel.Text := UiText(FLanguage, 'editor.not_shown',
+        'Unsaved changes are not shown in this view');
   end;
+  ShowEditorControls;
+end;
+
+procedure TViewerForm.ConfigureEditor(const ASetup: TViewerEditorSetup);
+var
+  Encoding: TViewerEncoding;
+begin
+  FreeAndNil(FEditor);
+  FEditorSetup := ASetup;
+  FEditorSetup.Display := ValidEditorDisplay(ASetup.Display);
+  FEditor := TTextEditorPresenter.Create(Self, ASetup.Store);
+  FEditor.ApplyLanguage(FLanguage);
+  FSaveEncodingUpdating := True;
+  try
+    SaveEncodingCombo.Items.Clear;
+    for Encoding in SavedEncodings do
+      SaveEncodingCombo.Items.Add(EncodingCaption(Encoding));
+  finally
+    FSaveEncodingUpdating := False;
+  end;
+  FEditorLookUpdating := True;
+  try
+    FontCombo.Items.Clear;
+    FontCombo.Items.AddStrings(ASetup.Fonts);
+    if FontCombo.Items.IndexOf(FEditorSetup.Display.FontName) < 0 then
+      FontCombo.Items.Insert(0, FEditorSetup.Display.FontName);
+    FontCombo.ItemIndex := FontCombo.Items.IndexOf(FEditorSetup.Display.FontName);
+    FontSizeBox.Min := MinimumEditorFontSize;
+    FontSizeBox.Max := MaximumEditorFontSize;
+    FontSizeBox.Value := FEditorSetup.Display.FontSize;
+    WrapCheck.IsChecked := FEditorSetup.Display.WordWrap;
+  finally
+    FEditorLookUpdating := False;
+  end;
+end;
+
+function TViewerForm.EditorActive: Boolean;
+begin
+  Result := Assigned(FEditor) and FEditor.Active;
+end;
+
+function TViewerForm.Editing: Boolean;
+begin
+  Result := Assigned(FEditor) and FEditor.Editing;
+end;
+
+function TViewerForm.StartEditing: Boolean;
+var
+  Reason: string;
+begin
+  Result := Editing;
+  if Result or not Assigned(FEditor) or (FKind <> vfkText) or not Assigned(FViewer) then
+    Exit;
+  SelectViewIndex(ViewModeComboIndex(vpmText));
+  if EditorActive then
+    Exit(True);
+  Reason := FEditorSetup.LockedReason;
+  if Reason = '' then
+  begin
+    Result := FEditor.Start(FFilePath, FViewer.Encoding);
+    if not Result then
+    begin
+      Reason := FEditor.ErrorText;
+      ApplyTextZoom;
+      LoadPage(0);
+    end;
+  end;
+  ShowEditorControls;
+  if not Result then
+    StatusLabel.Text := Reason
+  else if Visible then
+    ContentMemo.SetFocus;
+end;
+
+procedure TViewerForm.ApplyTheme;
+var
+  Icon: TShape;
+begin
+  for Icon in TArray<TShape>.Create(SaveIcon, UndoIcon, ParagraphIcon, SearchIcon, PreviousIcon, NextIcon, CloseIcon,
+    ReplaceIcon, ReplaceCloseIcon) do
+    Icon.Stroke.Color := AppTheme.TextPrimary;
+  StatusLabel.TextSettings.FontColor := AppTheme.TextSecondary;
+  PositionLabel.TextSettings.FontColor := AppTheme.TextSecondary;
+  SaveEncodingLabel.TextSettings.FontColor := AppTheme.TextSecondary;
+  FMarkdownRenderer.Palette := DocumentPalette(AppThemeMode);
+  MarkdownSheet.Fill.Color := FMarkdownRenderer.Palette.Background;
+end;
+
+procedure TViewerForm.ShowEditorControls;
+begin
+  EditBar.Visible := Editing;
+  ReplaceBar.Visible := ReplaceBar.Visible and Editing;
+  PositionLabel.Visible := Editing;
+  SaveEncodingBar.Visible := Editing;
+  PositionTimer.Enabled := Editing;
+  ShowPosition;
+  ContentMemo.ReadOnly := not Editing;
+  if not EditorActive then
+    FileLabel.Text := FDisplayPath;
+end;
+
+procedure TViewerForm.ShowSheet(AVisible: Boolean);
+begin
+  MarkdownScroll.Visible := AVisible;
+  MarkdownSheet.Visible := AVisible;
+end;
+
+procedure TViewerForm.ApplyMemoLook;
+begin
+  if Editing then
+  begin
+    ContentMemo.TextSettings.Font.Family := FEditorSetup.Display.FontName;
+    ContentMemo.TextSettings.Font.Size := FEditorSetup.Display.FontSize * FTextZoom;
+    ContentMemo.WordWrap := FEditorSetup.Display.WordWrap;
+  end
+  else
+  begin
+    ContentMemo.TextSettings.Font.Family := DefaultEditorDisplay.FontName;
+    ContentMemo.TextSettings.Font.Size := TextFontSizeForZoom(FTextZoom);
+  end;
+end;
+
+function TViewerForm.EditorText: string;
+begin
+  Result := ContentMemo.Text;
+end;
+
+procedure TViewerForm.ShowEditorText(const AText: string);
+begin
+  FChangingText := True;
+  try
+    FOffset := 0;
+    FNextOffset := FViewer.TotalSize;
+    ContentMemo.BeginUpdate;
+    try
+      ApplyMemoLook;
+      ContentMemo.Text := AText;
+      ContentMemo.SelStart := 0;
+      ContentMemo.SelLength := 0;
+    finally
+      ContentMemo.EndUpdate;
+    end;
+  finally
+    FChangingText := False;
+  end;
+  PreviousButton.Enabled := False;
+  NextButton.Enabled := False;
+end;
+
+procedure TViewerForm.ShowEditorStatus(const AMessage: string; AModified: Boolean);
+begin
+  StatusLabel.Text := AMessage;
+  FileLabel.Text := FDisplayPath;
+  if AModified then
+  begin
+    StatusLabel.Text := AMessage + ' - ' + UiText(FLanguage, 'editor.modified', 'modified');
+    FileLabel.Text := '* ' + FDisplayPath;
+  end;
+  SaveButton.Enabled := AModified;
+  ShowSaveEncoding;
+end;
+
+procedure TViewerForm.ShowSaveEncoding;
+begin
+  FSaveEncodingUpdating := True;
+  try
+    SaveEncodingCombo.ItemIndex := SavedEncodingIndex(FEditor.Encoding);
+    BomCheck.IsChecked := FEditor.HasBom;
+    BomCheck.Enabled := CanHaveBom(FEditor.Encoding);
+  finally
+    FSaveEncodingUpdating := False;
+  end;
+end;
+
+procedure TViewerForm.ChooseSaveEncoding(AEncoding: TViewerEncoding; AHasBom: Boolean);
+begin
+  if FSaveEncodingUpdating or not Editing then
+    Exit;
+  FEditor.ChooseEncoding(AEncoding, AHasBom);
+  StatusLabel.Text := BomExplanation(FLanguage, FEditor.Encoding, FEditor.HasBom);
+end;
+
+procedure TViewerForm.SaveEncodingChange(Sender: TObject);
+var
+  Encoding: TViewerEncoding;
+begin
+  if SaveEncodingCombo.ItemIndex < 0 then
+    Exit;
+  Encoding := SavedEncodings[SaveEncodingCombo.ItemIndex];
+  ChooseSaveEncoding(Encoding, UsuallyHasBom(Encoding));
+end;
+
+procedure TViewerForm.BomChange(Sender: TObject);
+begin
+  if Assigned(FEditor) then
+    ChooseSaveEncoding(FEditor.Encoding, BomCheck.IsChecked);
+end;
+
+{ The other views read the file from the disk, so after a conversion they have
+  to read it in the new encoding. A byte mark is recognized by itself. }
+procedure TViewerForm.SaveFile;
+var
+  OldEncoding: TViewerEncoding;
+  OldBom, Converted: Boolean;
+begin
+  Converted := FEditor.EncodingChanged;
+  OldEncoding := FEditor.Encoding;
+  OldBom := FEditor.HasBom;
+  if not FEditor.Save then
+    Exit;
+  if not Converted and (OldEncoding = FEditor.Encoding) and (OldBom = FEditor.HasBom) then
+    Exit;
+  FViewer.Encoding := veAuto;
+  if not FEditor.HasBom then
+    FViewer.Encoding := FEditor.Encoding;
+  EncodingCombo.ItemIndex := ViewerEncodingIndex(FViewer.Encoding);
+end;
+
+function TViewerForm.AskEditor(AQuestion: TEditorQuestion): TEditorAnswer;
+begin
+  if Assigned(FOnAskEditor) then
+    Result := FOnAskEditor(AQuestion)
+  else
+    Result := AskEditorQuestion(Self, FLanguage, FDisplayPath, AQuestion);
+end;
+
+procedure TViewerForm.ApplyTextEdit(AEdit: TTextEdit);
+var
+  Change: TTextChange;
+begin
+  if not Editing then
+    Exit;
+  Change := PlanTextEdit(ContentMemo.Text, ContentMemo.SelStart, ContentMemo.SelLength, AEdit);
+  if not Change.Changed then
+    Exit;
+  ApplyChange(Change);
+  ContentMemo.SetFocus;
+end;
+
+{ One undo takes the change back. The new text stays selected. }
+procedure TViewerForm.ApplyChange(const AChange: TTextChange);
+begin
+  if not AChange.Changed then
+    Exit;
+  ContentMemo.SelLength := 0;
+  if AChange.Length > 0 then
+    ContentMemo.DeleteFrom(ContentMemo.TextPosToPos(AChange.Start), AChange.Length,
+      [TDeleteOption.MoveCaret, TDeleteOption.CanUndo]);
+  if AChange.Replacement <> '' then
+    ContentMemo.InsertAfter(ContentMemo.TextPosToPos(AChange.Start), AChange.Replacement,
+      [TInsertOption.MoveCaret, TInsertOption.CanUndo, TInsertOption.UndoPairedWithPrev]);
+  ContentMemo.SelStart := AChange.Start;
+  ContentMemo.SelLength := AChange.Replacement.Length;
+  FEditor.TextChanged;
+end;
+
+procedure TViewerForm.OpenReplaceBar;
+begin
+  if not Editing then
+    Exit;
+  if (ContentMemo.SelLength > 0) and not ContentMemo.SelText.Contains(#10) then
+    FindEdit.Text := ContentMemo.SelText
+  else if FindEdit.Text = '' then
+    FindEdit.Text := FSearchText;
+  ReplaceBar.Visible := True;
+  FindEdit.SetFocus;
+  FindEdit.SelectAll;
+end;
+
+function TViewerForm.ReplaceQuery: TReplaceQuery;
+begin
+  Result := Default(TReplaceQuery);
+  Result.Find := FindEdit.Text;
+  Result.Replacement := ReplaceEdit.Text;
+  Result.MatchCase := ReplaceCaseCheck.IsChecked;
+  Result.Options.WholeWords := ReplaceWordsCheck.IsChecked;
+  Result.Options.UseRegex := ReplaceRegexCheck.IsChecked;
+end;
+
+{ F3 then goes on with the same text. A wrong expression is only reported. }
+procedure TViewerForm.RunReplace(const AReplace: TProc<TReplaceQuery>);
+var
+  Query: TReplaceQuery;
+begin
+  Query := ReplaceQuery;
+  if not Editing or (Query.Find = '') then
+    Exit;
+  FSearchText := Query.Find;
+  FSearchOptions := Query.Options;
+  FSearchMatchCase := Query.MatchCase;
+  try
+    AReplace(Query);
+  except
+    on Error: Exception do
+      StatusLabel.Text := Error.Message;
+  end;
+end;
+
+procedure TViewerForm.ShowReplaced(ACount: Integer);
+begin
+  StatusLabel.Text := Format(UiText(FLanguage, 'editor.replace.done', 'Replaced: %d'), [ACount]);
+end;
+
+procedure TViewerForm.ReplaceOneClick(Sender: TObject);
+begin
+  RunReplace(
+    procedure(AQuery: TReplaceQuery)
+    var
+      Step: TReplaceStep;
+    begin
+      Step := PlanReplaceNext(ContentMemo.Text, ContentMemo.SelStart, ContentMemo.SelLength, AQuery);
+      ApplyChange(Step.Change);
+      if Step.Found then
+      begin
+        ContentMemo.SelStart := Step.SelStart;
+        ContentMemo.SelLength := Step.SelLength;
+      end
+      else if Step.Change.Changed then
+        ShowReplaced(1)
+      else
+        StatusLabel.Text := UiText(FLanguage, 'viewer.search.not_found', 'Text not found');
+    end);
+end;
+
+procedure TViewerForm.ReplaceAllClick(Sender: TObject);
+begin
+  RunReplace(
+    procedure(AQuery: TReplaceQuery)
+    var
+      Change: TTextChange;
+      Count: Integer;
+    begin
+      Change := PlanReplaceAll(ContentMemo.Text, AQuery, Count);
+      ApplyChange(Change);
+      if Change.Changed then
+        ContentMemo.SelLength := 0;
+      ShowReplaced(Count);
+    end);
+end;
+
+procedure TViewerForm.ReplaceClick(Sender: TObject);
+begin
+  OpenReplaceBar;
+end;
+
+procedure TViewerForm.ReplaceCloseClick(Sender: TObject);
+begin
+  ReplaceBar.Visible := False;
+  ContentMemo.SetFocus;
+end;
+
+procedure TViewerForm.ReplaceKeyDown(Sender: TObject; var Key: Word; var KeyChar: WideChar;
+  Shift: TShiftState);
+begin
+  if (Key <> vkReturn) or (Shift <> []) then
+    Exit;
+  Key := 0;
+  KeyChar := #0;
+  ReplaceOneClick(Sender);
+end;
+
+procedure TViewerForm.GoToLine(AIndex: Integer);
+begin
+  ContentMemo.SelLength := 0;
+  ContentMemo.CaretPosition := TCaretPosition.Create(AIndex, 0);
+  ContentMemo.SetFocus;
+  ShowPosition;
+end;
+
+procedure TViewerForm.AskLine;
+var
+  Index: Integer;
+begin
+  if AskLineIndex(Self, FLanguage, ContentMemo.CaretPosition.Line, ContentMemo.Lines.Count, Index) then
+    GoToLine(Index);
+end;
+
+procedure TViewerForm.ShowPosition;
+begin
+  if Editing then
+    PositionLabel.Text := TextPositionCaption(FLanguage, ContentMemo.CaretPosition.Line,
+      ContentMemo.CaretPosition.Pos);
+end;
+
+{ The memo tells nobody that its caret has moved. }
+procedure TViewerForm.PositionTimerTick(Sender: TObject);
+begin
+  ShowPosition;
+end;
+
+procedure TViewerForm.ConfigureWindow(const ASetup: TViewerWindowSetup);
+var
+  Areas: TArray<TRect>;
+  Occupied: TArray<TPoint>;
+  Index: Integer;
+begin
+  FWindowSetup := ASetup;
+  if not ASetup.Placement.Known then
+    Exit;
+  for Index := 0 to Screen.DisplayCount - 1 do
+    Areas := Areas + [Screen.Displays[Index].Workarea.Round];
+  for Index := 0 to Screen.FormCount - 1 do
+    if (Screen.Forms[Index] is TViewerForm) and (Screen.Forms[Index] <> Self) and
+      Screen.Forms[Index].Visible then
+      Occupied := Occupied + [TPoint.Create(Screen.Forms[Index].Left, Screen.Forms[Index].Top)];
+  FWindowSetup.Placement := FitPlacement(ASetup.Placement, Areas, Occupied);
+  Position := TFormPosition.Designed;
+  Bounds := FWindowSetup.Placement.Bounds;
+  if FWindowSetup.Placement.Maximized then
+    WindowState := TWindowState.wsMaximized;
+end;
+
+{ A maximized window keeps the size it had before. }
+procedure TViewerForm.RememberPlacement;
+begin
+  if not Assigned(FWindowSetup.OnChanged) or (WindowState = TWindowState.wsMinimized) then
+    Exit;
+  FWindowSetup.Placement.Maximized := WindowState = TWindowState.wsMaximized;
+  if not FWindowSetup.Placement.Maximized or not FWindowSetup.Placement.Known then
+  begin
+    FWindowSetup.Placement.Left := Left;
+    FWindowSetup.Placement.Top := Top;
+    FWindowSetup.Placement.Width := Width;
+    FWindowSetup.Placement.Height := Height;
+  end;
+  FWindowSetup.OnChanged(FWindowSetup.Placement);
+end;
+
+function TViewerForm.HandleEditorKey(AKey: Word; AShift: TShiftState): Boolean;
+type
+  TEditorKey = record
+    Key: Word;
+    Shift: TShiftState;
+    OnlyInText: Boolean;
+    Run: TProc;
+  end;
+var
+  Keys: TArray<TEditorKey>;
+  Item: TEditorKey;
+
+  procedure Add(AItemKey: Word; AItemShift: TShiftState; AOnlyInText: Boolean;
+    const ARun: TProc);
+  begin
+    Item.Key := AItemKey;
+    Item.Shift := AItemShift;
+    Item.OnlyInText := AOnlyInText;
+    Item.Run := ARun;
+    Keys := Keys + [Item];
+  end;
+
+begin
+  Result := False;
+  if (AShift = []) and (AKey = vkF4) then
+    Exit(StartEditing);
+  if not Editing then
+    Exit;
+  Add(Ord('S'), [ssCtrl], False, procedure begin SaveFile end);
+  Add(Ord('F'), [ssCtrl], False, procedure begin OpenSearchDialog end);
+  Add(Ord('H'), [ssCtrl], False, procedure begin OpenReplaceBar end);
+  Add(Ord('G'), [ssCtrl], False, procedure begin AskLine end);
+  Add(vkTab, [ssShift], True, procedure begin ApplyTextEdit(teOutdent) end);
+  Add(vkTab, [], True,
+    procedure
+    begin
+      if ContentMemo.SelLength > 0 then
+        ApplyTextEdit(teIndent)
+      else
+        ContentMemo.InsertAfter(ContentMemo.CaretPosition, #9,
+          [TInsertOption.MoveCaret, TInsertOption.CanUndo]);
+    end);
+  for Item in Keys do
+    if (Item.Key = AKey) and (Item.Shift = AShift) and
+      (not Item.OnlyInText or ContentMemo.IsFocused) then
+    begin
+      Item.Run();
+      Exit(True);
+    end;
+end;
+
+procedure TViewerForm.ViewerCloseQuery(Sender: TObject; var CanClose: Boolean);
+begin
+  CanClose := not EditorActive or FEditor.ConfirmLeave;
+end;
+
+procedure TViewerForm.MemoChangeTracking(Sender: TObject);
+begin
+  if not FChangingText and Editing then
+    FEditor.TextChanged;
+end;
+
+procedure TViewerForm.SaveClick(Sender: TObject);
+begin
+  if EditorActive then
+    SaveFile;
+end;
+
+procedure TViewerForm.UndoClick(Sender: TObject);
+begin
+  ContentMemo.UnDo;
+  ContentMemo.SetFocus;
+end;
+
+procedure TViewerForm.ParagraphClick(Sender: TObject);
+var
+  Corner: TPointF;
+begin
+  Corner := ParagraphButton.LocalToScreen(PointF(0, ParagraphButton.Height));
+  ParagraphMenu.Popup(Round(Corner.X), Round(Corner.Y));
+end;
+
+procedure TViewerForm.TextEditClick(Sender: TObject);
+begin
+  ApplyTextEdit(TTextEdit(TMenuItem(Sender).Tag));
+end;
+
+procedure TViewerForm.EditorLookChange(Sender: TObject);
+begin
+  if FEditorLookUpdating or not Editing or (FontCombo.ItemIndex < 0) then
+    Exit;
+  FEditorSetup.Display.FontName := FontCombo.Items[FontCombo.ItemIndex];
+  FEditorSetup.Display.FontSize := Round(FontSizeBox.Value);
+  FEditorSetup.Display.WordWrap := WrapCheck.IsChecked;
+  FEditorSetup.Display := ValidEditorDisplay(FEditorSetup.Display);
+  ApplyMemoLook;
+  if Assigned(FEditorSetup.OnDisplayChanged) then
+    FEditorSetup.OnDisplayChanged(FEditorSetup.Display);
+end;
+
+{ Another encoding means another text, so the editor starts over. }
+procedure TViewerForm.ReloadInEncoding(AEncoding: TViewerEncoding);
+var
+  WasEditing: Boolean;
+begin
+  if AEncoding = FViewer.Encoding then
+    Exit;
+  if not FEditor.ConfirmLeave then
+  begin
+    EncodingCombo.ItemIndex := ViewerEncodingIndex(FViewer.Encoding);
+    Exit;
+  end;
+  WasEditing := FEditor.Editing;
+  FEditor.Finish;
+  FViewer.Encoding := AEncoding;
+  if WasEditing then
+    StartEditing
+  else
+    LoadPage(0);
 end;
 
 procedure TViewerForm.EncodingChange(Sender: TObject);
 begin
   if (FKind <> vfkText) or not Assigned(FViewer) or (EncodingCombo.ItemIndex < 0) then
     Exit;
+  if EditorActive then
+  begin
+    ReloadInEncoding(ViewerEncodingFromIndex(EncodingCombo.ItemIndex));
+    Exit;
+  end;
   FViewer.Encoding := ViewerEncodingFromIndex(EncodingCombo.ItemIndex);
   if IsFormattedDocument then
     RefreshDocument
@@ -1289,6 +2055,7 @@ end;
 
 procedure TViewerForm.ViewerClose(Sender: TObject; var Action: TCloseAction);
 begin
+  RememberPlacement;
   Action := TCloseAction.caFree;
 end;
 
@@ -1312,6 +2079,14 @@ end;
 procedure TViewerForm.ViewerKeyDown(Sender: TObject; var Key: Word;
   var KeyChar: WideChar; Shift: TShiftState);
 begin
+  if HandleEditorKey(Key, Shift) then
+  begin
+    Key := 0;
+    KeyChar := #0;
+    Exit;
+  end;
+  if Editing and (Key in [vkUp, vkDown, vkPrior, vkNext]) then
+    Exit;
   if (Shift = []) and (Key in [vkUp, vkDown, vkPrior, vkNext]) and ScrollNavigation(Key) then
   begin
     Key := 0;
@@ -1320,7 +2095,10 @@ begin
   if Key = vkEscape then
   begin
     Key := 0;
-    Close;
+    if ReplaceBar.Visible then
+      ReplaceCloseClick(Sender)
+    else
+      Close;
   end
   else if Key = vkF7 then
   begin

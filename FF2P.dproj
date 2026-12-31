@@ -271,6 +271,27 @@
     </DCCReference>
     <DCCReference Include="src\Presentation\FF2P.Presentation.Drives.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.DriveList.pas"/>
+    <DCCReference Include="src\Core\FF2P.Core.TextDocument.pas"/>
+    <DCCReference Include="src\Core\FF2P.Core.TextEdits.pas"/>
+    <DCCReference Include="src\Core\FF2P.Core.TextReplace.pas"/>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.TextPosition.pas"/>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.TextEncoding.pas"/>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.WindowPlacement.pas"/>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.DocumentPalette.pas"/>
+    <DCCReference Include="src\Storage\FF2P.Storage.WindowPlacement.pas"/>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.GoToLineForm.pas">
+      <Form>GoToLineForm</Form>
+      <FormType>fmx</FormType>
+      <DesignClass>TForm</DesignClass>
+    </DCCReference>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.TextEditor.pas"/>
+    <DCCReference Include="src\Storage\FF2P.Storage.TextFile.pas"/>
+    <DCCReference Include="src\Platform\Windows\FF2P.Windows.Fonts.pas"/>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.EditorQuestionForm.pas">
+      <Form>EditorQuestionForm</Form>
+      <FormType>fmx</FormType>
+      <DesignClass>TForm</DesignClass>
+    </DCCReference>
     <DCCReference Include="src\Presentation\FF2P.Presentation.NetworkConnections.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.Actions.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.Toolbar.pas"/>

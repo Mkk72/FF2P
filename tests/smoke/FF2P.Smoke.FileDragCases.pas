@@ -9,6 +9,9 @@ implementation
 uses
   System.SysUtils,
   FF2P.Core.FilePorts,
+  FF2P.Core.Operations,
+  FF2P.Core.FileCommands,
+  FF2P.Core.FileCommandContext,
   FF2P.Presentation.FileDrag,
   FF2P.Presentation.NameEdit;
 
@@ -40,6 +43,63 @@ begin
   Writeln('File Drag Tests Found: 7; Passed: 7');
 end;
 
+type
+  TShortcutPortFake = class(TInterfacedObject, IShortcutCreate)
+  public
+    Targets: TArray<string>;
+    function CreateShortcut(const ATarget: TFileLocation; const ADestination: TFileLocation;
+      const AName: string; const AContext: TOperationContext): TOperationOutcome;
+  end;
+
+function TShortcutPortFake.CreateShortcut(const ATarget: TFileLocation;
+  const ADestination: TFileLocation; const AName: string;
+  const AContext: TOperationContext): TOperationOutcome;
+begin
+  Targets := Targets + [ATarget.Path];
+  if SameText(ATarget.Path, 'D:\Files\taken.txt') then
+    Result := TOperationOutcome.Create(osFailed, 'taken')
+  else
+    Result := TOperationOutcome.Create(osSucceeded);
+end;
+
+function At(const APath: string): TFileLocation;
+begin
+  Result := Default(TFileLocation);
+  Result.Path := APath;
+end;
+
+procedure CheckShortcuts;
+var
+  Port: TShortcutPortFake;
+  Command: IOperation<TFileCommandContext, TNoOutput>;
+  Output: TNoOutput;
+  Outcome: TOperationOutcome;
+
+  function Run(const ASources: TArray<TFileLocation>; const AName: string): TOperationOutcome;
+  begin
+    Port.Targets := nil;
+    Result := Command.Execute(TFileCommandContext.Capture(At('D:\Files'), At('D:\Target'),
+      ASources, AName, False), Default(TOperationContext), Output);
+  end;
+
+begin
+  Port := TShortcutPortFake.Create;
+  Command := TCreateShortcut.Create(Port);
+  Outcome := Run([At('D:\Files\a.txt'), At('D:\Files\b.txt')], '');
+  Check((Outcome.Status = osSucceeded) and (Length(Port.Targets) = 2) and
+    (Port.Targets[1] = 'D:\Files\b.txt'), 'every dropped file gets its own shortcut');
+  Outcome := Run([At('D:\Files\taken.txt'), At('D:\Files\b.txt')], '');
+  Check((Outcome.Status = osFailed) and (Outcome.MessageText = 'taken') and
+    (Length(Port.Targets) = 2), 'a taken name is reported and does not stop the others');
+  Outcome := Run([At('D:\Files\a.txt'), At('D:\Files\b.txt')], 'one');
+  Check((Outcome.Status = osFailed) and (Length(Port.Targets) = 0),
+    'one name cannot serve several shortcuts');
+  Outcome := Run(nil, '');
+  Check((Outcome.Status = osFailed) and (Length(Port.Targets) = 0),
+    'an empty selection creates no shortcut');
+  Writeln('Shortcut Tests Found: 4; Passed: 4');
+end;
+
 procedure CheckNameRange(const AText: string; AKind: TNameEditKind; const AExpected, AMessage: string);
 var
   Range: TNameRange;
@@ -65,6 +125,7 @@ end;
 procedure RunFileDragSmoke;
 begin
   CheckFileDragRules;
+  CheckShortcuts;
   CheckNameRanges;
 end;
 

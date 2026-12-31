@@ -530,6 +530,20 @@
       },
       "command": "files.edit",
       "source": "active"
+    },
+    {
+      "trigger": {
+        "key": "Alt+F3"
+      },
+      "command": "files.view-external",
+      "source": "active"
+    },
+    {
+      "trigger": {
+        "key": "Alt+F4"
+      },
+      "command": "files.edit-external",
+      "source": "active"
     }
   ]
 }

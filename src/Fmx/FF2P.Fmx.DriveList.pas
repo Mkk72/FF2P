@@ -38,6 +38,8 @@ type
     procedure Attach(const AEntries: TDriveListEntries; const AInitialIndex: Integer);
     procedure SelectIndex(const AIndex: Integer);
     procedure ActivateSelected;
+    { True when the key belongs to the list. }
+    function HandleKey(AKey: Word; AChar: Char): Boolean;
     procedure FocusList;
     function SelectedEntry: TDriveListEntry;
     property Entries: TDriveListEntries read FEntries;
@@ -128,6 +130,7 @@ begin
   DriveList.ItemIndex := AIndex;
   FSelectedIndex := AIndex;
   UpdateSelection;
+  DriveList.ScrollToItem(DriveList.ItemByIndex(AIndex));
 end;
 
 procedure TDriveListFrame.ActivateSelected;
@@ -158,33 +161,27 @@ end;
 
 procedure TDriveListFrame.DriveListKeyDown(Sender: TObject; var Key: Word;
   var KeyChar: WideChar; Shift: TShiftState);
-var
-  Index: Integer;
 begin
-  if Key = vkEscape then
+  if (Shift * [ssCtrl, ssAlt, ssCommand] = []) and HandleKey(Key, KeyChar) then
   begin
-    if Assigned(FOnCancel) then
-      FOnCancel;
     Key := 0;
     KeyChar := #0;
-  end
-  else if Key = vkReturn then
-  begin
-    PickSelected;
-    Key := 0;
-    KeyChar := #0;
-  end
-  else if (Shift * [ssCtrl, ssAlt, ssCommand] = []) then
-  begin
-    Index := DriveLetterIndex(FEntries, Key, KeyChar);
-    if Index >= 0 then
-    begin
-      Key := 0;
-      KeyChar := #0;
-      SelectIndex(Index);
-      PickSelected;
-    end;
   end;
+end;
+
+function TDriveListFrame.HandleKey(AKey: Word; AChar: Char): Boolean;
+var
+  Step: TDriveListStep;
+begin
+  Step := DriveListKeyStep(FEntries, FSelectedIndex,
+    Trunc(DriveList.Height / DriveListRowHeight), AKey, AChar);
+  Result := Step.Action <> dlaNone;
+  if Step.Action in [dlaMove, dlaPick] then
+    SelectIndex(Step.Index);
+  if Step.Action = dlaPick then
+    PickSelected
+  else if (Step.Action = dlaCancel) and Assigned(FOnCancel) then
+    FOnCancel;
 end;
 
 procedure TDriveListFrame.DriveListChange(Sender: TObject);

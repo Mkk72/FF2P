@@ -50,6 +50,16 @@ object WorkspaceForm: TWorkspaceForm
         Tag = 102
         OnClick = WorkspaceMenuClick
       end
+      object MenuViewExternal: TMenuItem
+        Text = 'View in external program'
+        Tag = 183
+        OnClick = WorkspaceMenuClick
+      end
+      object MenuEditExternal: TMenuItem
+        Text = 'Edit in external program'
+        Tag = 184
+        OnClick = WorkspaceMenuClick
+      end
       object MenuOpenWith: TMenuItem
         Text = 'Open with...'
         Tag = 176

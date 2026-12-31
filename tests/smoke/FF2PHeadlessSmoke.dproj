@@ -106,6 +106,17 @@
     <DCCReference Include="FF2P.Smoke.SelectionCases.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.Drives.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.DriveList.pas"/>
+    <DCCReference Include="..\..\src\Core\FF2P.Core.TextDocument.pas"/>
+    <DCCReference Include="..\..\src\Core\FF2P.Core.TextEdits.pas"/>
+    <DCCReference Include="..\..\src\Core\FF2P.Core.TextReplace.pas"/>
+    <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.TextPosition.pas"/>
+    <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.TextEncoding.pas"/>
+    <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.WindowPlacement.pas"/>
+    <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.DocumentPalette.pas"/>
+    <DCCReference Include="..\..\src\Storage\FF2P.Storage.WindowPlacement.pas"/>
+    <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.TextEditor.pas"/>
+    <DCCReference Include="..\..\src\Storage\FF2P.Storage.TextFile.pas"/>
+    <DCCReference Include="FF2P.Smoke.TextEditorCases.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.NetworkConnections.pas"/>
     <DCCReference Include="..\..\src\Storage\FF2P.Storage.NetworkConnectionsIni.pas"/>
     <DCCReference Include="..\..\src\Presentation\FF2P.Presentation.TransferConflicts.pas"/>

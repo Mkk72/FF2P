@@ -220,7 +220,6 @@ type
     ViewerEditorMissingDivider: TRectangle;
     ViewerByTypeCheck: TCheckBox;
     ViewerShiftF3Check: TCheckBox;
-    ViewerAltF3Check: TCheckBox;
     ViewerInternalCheck: TCheckBox;
     ViewerEditorMissingHint: TLabel;
     ProgramDialog: TOpenDialog;
@@ -1105,15 +1104,13 @@ begin
   ViewerBrowseButton.Text := UiText(FLanguage, 'settings.viewer_editor.browse', 'Browse...');
   EditorBrowseButton.Text := UiText(FLanguage, 'settings.viewer_editor.browse', 'Browse...');
   ViewerEditorHint.Text := UiText(FLanguage, 'settings.viewer_editor.hint',
-    'Relative paths are resolved from the FF2P folder. F3/F4 are changed in Key bindings.');
+    'Relative paths are resolved from the FF2P folder. Alt+F3 and Alt+F4 start these programs.');
   ViewerEditorMissingGroup.Text := UiText(FLanguage, 'settings.viewer_editor.missing_group',
     'Other viewer options');
   ViewerByTypeCheck.Text := UiText(FLanguage, 'settings.viewer_editor.missing_types',
     'Viewer by file type');
   ViewerShiftF3Check.Text := UiText(FLanguage, 'settings.viewer_editor.missing_shift_f3',
     'Shift+F3 view');
-  ViewerAltF3Check.Text := UiText(FLanguage, 'settings.viewer_editor.missing_alt_f3',
-    'Alt+F3 alternative viewer');
   ViewerInternalCheck.Text := UiText(FLanguage, 'settings.viewer_editor.missing_internal',
     'Internal viewer');
   ViewerEditorMissingHint.Text := UiText(FLanguage, 'settings.viewer_editor.missing_hint',

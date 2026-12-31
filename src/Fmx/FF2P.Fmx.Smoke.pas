@@ -5,6 +5,7 @@ interface
 uses
   System.Classes,
   System.Types,
+  System.Generics.Collections,
   FMX.Types,
   FMX.Forms,
   FMX.Platform.Win,
@@ -22,6 +23,9 @@ uses
   FMX.Objects,
   FMX.Grid,
   FMX.TextLayout,
+  FMX.Text,
+  FMX.Memo,
+  FMX.SpinBox,
   System.Rtti,
   FF2P.Fmx.Files,
   FF2P.Fmx.PathHistoryList,
@@ -64,6 +68,12 @@ uses
   FF2P.Fmx.SystemInfoForm,
   FF2P.Core.SystemInfo,
   FF2P.Core.Lister,
+  FF2P.Core.TextEdits,
+  FF2P.Presentation.TextEditor,
+  FF2P.Presentation.DocumentPalette,
+  FF2P.Presentation.WindowPlacement,
+  FF2P.Storage.TextFile,
+  FF2P.Windows.Fonts,
   FF2P.Presentation.SystemInfo,
   FMX.ListBox,
   FF2P.Fmx.BookmarkDrag,
@@ -2086,7 +2096,8 @@ var
   KeyChar: WideChar;
   Root, Folder, Marked, Original, Renamed, Created: string;
   MarkedEntries: TArray<TFileEntry>;
-  DialogCalls: Integer;
+  DialogCalls, Index: Integer;
+  Editor: TViewerForm;
 begin
   Root := TPath.Combine(ARoot, 'file names ' + APanelId);
   TDirectory.CreateDirectory(Root);
@@ -2173,8 +2184,16 @@ begin
     TFile.Exists(Created) and (TFile.ReadAllText(Created, TEncoding.ASCII) = '') and
     (ADriver.OpenedEditorPath = Created) and
     WaitForNamedRow(Panel, 4, Created, False),
-    'Shift+F4 creates an empty text file, refreshes the panel and opens it in the configured editor');
-  WriteSmokeLine('File Naming Dialog (' + APanelId + ') Tests Found: 8; Passed: 8');
+    'Shift+F4 creates an empty text file, refreshes the panel and opens it for editing');
+  Editor := nil;
+  for Index := 0 to Screen.FormCount - 1 do
+    if Screen.Forms[Index] is TViewerForm then
+      Editor := TViewerForm(Screen.Forms[Index]);
+  Check(Assigned(Editor) and Editor.Visible and Editor.Editing and Editor.FileLabel.Text.Contains(Created),
+    'Shift+F4 uses the built-in editor');
+  Editor.Close;
+  Application.ProcessMessages;
+  WriteSmokeLine('File Naming Dialog (' + APanelId + ') Tests Found: 9; Passed: 9');
 end;
 
 procedure CheckCommandBarModifiers;
@@ -4296,6 +4315,223 @@ begin
   end;
 end;
 
+type
+  TDropRecorder = class(TInterfacedObject, IDropTarget)
+  public
+    Drops: Integer;
+    Allowed: Longint;
+    function DragEnter(const dataObj: IDataObject; grfKeyState: Longint; pt: TPoint;
+      var dwEffect: Longint): HResult; stdcall;
+    function DragOver(grfKeyState: Longint; pt: TPoint; var dwEffect: Longint): HResult; stdcall;
+    function DragLeave: HResult; stdcall;
+    function Drop(const dataObj: IDataObject; grfKeyState: Longint; pt: TPoint;
+      var dwEffect: Longint): HResult; stdcall;
+  end;
+
+function TDropRecorder.DragEnter(const dataObj: IDataObject; grfKeyState: Longint; pt: TPoint;
+  var dwEffect: Longint): HResult;
+begin
+  Allowed := dwEffect;
+  dwEffect := DROPEFFECT_COPY;
+  Result := S_OK;
+end;
+
+function TDropRecorder.DragOver(grfKeyState: Longint; pt: TPoint; var dwEffect: Longint): HResult;
+begin
+  dwEffect := DROPEFFECT_COPY;
+  Result := S_OK;
+end;
+
+function TDropRecorder.DragLeave: HResult;
+begin
+  Result := S_OK;
+end;
+
+function TDropRecorder.Drop(const dataObj: IDataObject; grfKeyState: Longint; pt: TPoint;
+  var dwEffect: Longint): HResult;
+begin
+  Inc(Drops);
+  dwEffect := DROPEFFECT_NONE;
+  Result := S_OK;
+end;
+
+{ Runs the real OLE loop: releasing the right button must drop, not cancel. }
+procedure CheckRightOleDrop(AFrame: TFilePanelFrame);
+var
+  Cursor: TPoint;
+  TargetWindow, SourceWindow: HWND;
+  Recorder: TDropRecorder;
+  Target: IDropTarget;
+  States, Saved: TKeyboardState;
+  Packet: LPARAM;
+  ThreadId: DWORD;
+  Releaser: TThread;
+begin
+  if not GetCursorPos(Cursor) then
+  begin
+    WriteSmokeLine('SKIP: no desktop for the right-button receiver');
+    Exit;
+  end;
+  OleCheck(OleInitialize(nil));
+  try
+    Recorder := TDropRecorder.Create;
+    Target := Recorder;
+    TargetWindow := CreateWindowEx(WS_EX_TOPMOST or WS_EX_TOOLWINDOW or WS_EX_NOACTIVATE,
+      'BUTTON', 'FF2P Smoke target', WS_POPUP or BS_PUSHBUTTON, Cursor.X - 15, Cursor.Y - 15, 32, 32,
+      0, 0, HInstance, nil);
+    try
+      OleCheck(RegisterDragDrop(TargetWindow, Target));
+      try
+        SetWindowPos(TargetWindow, HWND_TOPMOST, 0, 0, 0, 0,
+          SWP_SHOWWINDOW or SWP_NOMOVE or SWP_NOACTIVATE or SWP_NOSIZE);
+        UpdateWindow(TargetWindow);
+        if WindowFromPoint(Cursor) <> TargetWindow then
+        begin
+          WriteSmokeLine('SKIP: the right-button receiver is not under the pointer');
+          Exit;
+        end;
+        Packet := FileRowPacket(AFrame.DetailGrid, 2, SourceWindow);
+        GetKeyboardState(Saved);
+        try
+          States := Saved;
+          States[VK_RBUTTON] := $80;
+          SetKeyboardState(States);
+          ThreadId := GetCurrentThreadId;
+          Releaser := TThread.CreateAnonymousThread(
+            procedure
+            begin
+              for var I := 1 to 5 do
+              begin
+                Sleep(32);
+                PostThreadMessage(ThreadId, WM_MOUSEMOVE, MK_RBUTTON, MakeLParam(Cursor.X, Cursor.Y));
+              end;
+              PostThreadMessage(ThreadId, WM_RBUTTONUP, 0, MakeLParam(Cursor.X, Cursor.Y));
+            end);
+          Releaser.FreeOnTerminate := False;
+          Releaser.Start;
+          try
+            SendMessage(SourceWindow, WM_MOUSEMOVE, 0, Packet);
+            SendMessage(SourceWindow, WM_RBUTTONDOWN, MK_RBUTTON, Packet);
+            SendMessage(SourceWindow, WM_MOUSEMOVE, MK_RBUTTON, Packet + 20);
+          finally
+            Releaser.WaitFor;
+            Releaser.Free;
+          end;
+          Check(Recorder.Drops = 1, 'releasing the right button drops the files exactly once');
+          Check(Recorder.Allowed and (DROPEFFECT_COPY or DROPEFFECT_MOVE or DROPEFFECT_LINK) =
+            DROPEFFECT_COPY or DROPEFFECT_MOVE or DROPEFFECT_LINK,
+            'a right-button receiver may copy, move or link');
+          WriteSmokeLine('Right OLE Drop Tests Found: 2; Passed: 2');
+        finally
+          SetKeyboardState(Saved);
+          AFrame.TransferDrag.Cancel;
+        end;
+      finally
+        RevokeDragDrop(TargetWindow);
+      end;
+    finally
+      DestroyWindow(TargetWindow);
+    end;
+  finally
+    Target := nil;
+    OleUninitialize;
+  end;
+end;
+
+procedure CheckRightFileDrag(AFrame, AOther: TFilePanelFrame; const AExpected: string);
+var
+  Window: HWND;
+  Packet: LPARAM;
+  Seen, Menus: Integer;
+  Right: Boolean;
+  MenuPoint, Wanted: TPointF;
+  Dropped: TArray<TFileDragKind>;
+  SavedDrop: TFileDropEvent;
+
+  procedure DropWithRightButton;
+  var
+    Data: TDragObject;
+  begin
+    PrepareFileDrag([LocalLocation(AExpected)], fdkCopy, AFrame.DetailGrid, 'files.left', True);
+    try
+      Data := Default(TDragObject);
+      Data.Files := [AExpected];
+      AOther.DetailGrid.OnDragDrop(AOther.DetailGrid, Data, PointF(30, 40));
+    finally
+      FinishFileDrag;
+    end;
+  end;
+
+begin
+  Packet := FileRowPacket(AFrame.DetailGrid, 2, Window);
+  Seen := 0;
+  Menus := 0;
+  Right := False;
+  Dropped := nil;
+  AFrame.TransferDrag.OnStart :=
+    procedure(const APaths: TArray<TFileLocation>; AKind: TFileDragKind;
+      ASource: TControl; const APanel: string; ARight: Boolean)
+    begin
+      Inc(Seen);
+      Right := ARight and (Length(APaths) = 1) and SameText(APaths[0].Path, AExpected);
+    end;
+  SavedDrop := AOther.OnDropFiles;
+  AOther.OnDropFiles :=
+    procedure(const ARequest: TFileDragRequest; const ATargetPanelId: string;
+      const ADestination: TFileLocation)
+    begin
+      Dropped := Dropped + [ARequest.Kind];
+    end;
+  AOther.OnDropMenu :=
+    procedure(const AScreenPoint: TPointF)
+    begin
+      Inc(Menus);
+      MenuPoint := AScreenPoint;
+    end;
+  try
+    SendMessage(Window, WM_MOUSEMOVE, 0, Packet);
+    SendMessage(Window, WM_RBUTTONDOWN, MK_RBUTTON, Packet);
+    SendMessage(Window, WM_MOUSEMOVE, MK_RBUTTON, Packet + 1);
+    Check(AFrame.TransferDrag.IsArmed and (Seen = 0), 'one-pixel motion keeps the right click armed');
+    SendMessage(Window, WM_MOUSEMOVE, MK_RBUTTON, Packet + 16);
+    SendMessage(Window, WM_MOUSEMOVE, MK_RBUTTON, Packet + 31);
+    Check((Seen = 1) and Right, 'a right-button drag starts exactly once with the pressed file');
+    Check(not AFrame.ContextHoldTimer.Enabled, 'a started right drag cancels the pending context menu');
+    SendMessage(Window, WM_RBUTTONUP, 0, Packet + 31);
+
+    SendMessage(Window, WM_RBUTTONDOWN, MK_RBUTTON, Packet);
+    Sleep(1100);
+    AFrame.ContextHoldTimer.OnTimer(AFrame.ContextHoldTimer);
+    SendMessage(Window, WM_MOUSEMOVE, MK_RBUTTON, Packet + 16);
+    Check(Seen = 2, 'a right drag also starts after a long press');
+    SendMessage(Window, WM_RBUTTONUP, 0, Packet + 16);
+
+    Wanted := AOther.DetailGrid.LocalToScreen(PointF(30, 40));
+    DropWithRightButton;
+    Check((Menus = 0) and (Length(Dropped) = 0), 'a right drop waits for the drag loop to end');
+    Application.ProcessMessages;
+    CheckSynchronize;
+    Check((Menus = 1) and (Length(Dropped) = 0) and (MenuPoint.Distance(Wanted) < 1),
+      'the drop menu opens once at the pointer and transfers nothing by itself');
+    AOther.DropCopyItem.OnClick(AOther.DropCopyItem);
+    DropWithRightButton;
+    AOther.DropMoveItem.OnClick(AOther.DropMoveItem);
+    DropWithRightButton;
+    AOther.DropShortcutItem.OnClick(AOther.DropShortcutItem);
+    Application.ProcessMessages;
+    CheckSynchronize;
+    Check((Length(Dropped) = 3) and (Dropped[0] = fdkCopy) and (Dropped[1] = fdkMove) and
+      (Dropped[2] = fdkShortcut), 'the menu items copy, move and create a shortcut');
+  finally
+    // No WM_RBUTTONUP here: after a failed check it would open the modal context menu.
+    AFrame.TransferDrag.OnStart := nil;
+    AFrame.TransferDrag.Cancel;
+    AOther.OnDropMenu := nil;
+    AOther.OnDropFiles := SavedDrop;
+  end;
+  WriteSmokeLine('Right Drag FMX Tests Found: 7; Passed: 7');
+end;
+
 procedure CheckFileDragGesture(AFrame: TFilePanelFrame; const AExpected: string);
 var
   Starts: Integer;
@@ -6234,7 +6470,8 @@ var
 begin
   SkinFile := TPath.Combine(ARoot, 'exit-shortcut.json');
   SkinText := TFile.ReadAllText(TPath.Combine(ASkinDirectory, 'commander.json'), TEncoding.UTF8);
-  TFile.WriteAllText(SkinFile, SkinText.Replace('"Alt+F7"', '"Alt+F4"'), TEncoding.UTF8);
+  TFile.WriteAllText(SkinFile, SkinText.Replace('"Alt+F4"', '"Ctrl+Shift+F12"')
+    .Replace('"Alt+F7"', '"Alt+F4"'), TEncoding.UTF8);
   RequireSkin(AForm, SkinFile);
   SearchCalls := 0;
   AForm.ConfigureSearch(
@@ -6371,6 +6608,8 @@ begin
     CheckWindowFileDrag(Frame, BetaPath);
     CheckShellFileDrop(Frame, BetaPath);
     CheckFileDragGesture(Frame, BetaPath);
+    CheckRightFileDrag(Frame, Other, BetaPath);
+    CheckRightOleDrop(Frame);
     PrepareFileDrag(Panel.DragLocations(2), fdkCopy, Frame.DetailGrid, 'files.left');
     var DragData := Default(TDragObject);
     var Operation := TDragOperation.None;
@@ -6713,6 +6952,548 @@ begin
     (FindEntry(TgzPath + '\' + GzipTarMember + '\inner.tar\sub\b.txt') >= 0),
     'folders inside the nested tar archive open like normal folders');
   WriteSmokeLine('Archive Browse FMX Tests Found: 30; Passed: 30');
+end;
+
+procedure CheckTextEditor(AForm: TWorkspaceForm; const ARoot: string);
+const
+  Wide = 'alpha needle beta';
+var
+  Path: string;
+  Viewer: TViewerForm;
+  Setup: TViewerEditorSetup;
+  Asked, Count: Integer;
+  Answer: TEditorAnswer;
+  CanClose: Boolean;
+  Key: Word;
+  KeyChar: WideChar;
+  Saved: TEditorDisplay;
+  Watch: TStopwatch;
+  Large: TStringBuilder;
+  Line: Integer;
+
+  procedure CheckEditor(ACondition: Boolean; const AMessage: string);
+  begin
+    Check(ACondition, AMessage);
+    Inc(Count);
+  end;
+
+  procedure Press(AKey: Word; AShift: TShiftState);
+  begin
+    Key := AKey;
+    KeyChar := #0;
+    Viewer.ViewerKeyDown(Viewer, Key, KeyChar, AShift);
+  end;
+
+  procedure TypeText(const AText: string);
+  begin
+    Viewer.ContentMemo.InsertAfter(Viewer.ContentMemo.CaretPosition, AText,
+      [TInsertOption.MoveCaret, TInsertOption.CanUndo]);
+  end;
+
+begin
+  Count := 0;
+  Asked := 0;
+  Answer := eaCancel;
+  Path := TPath.Combine(ARoot, 'edit.md');
+  TFile.WriteAllBytes(Path, TEncoding.UTF8.GetBytes('# ' + Wide + #10#10'needle'#10));
+  Setup := Default(TViewerEditorSetup);
+  Setup.Store := TTextFileStore.Create;
+  Setup.Display := DefaultEditorDisplay;
+  Setup.Fonts := InstalledFontNames;
+  Setup.OnDisplayChanged :=
+    procedure(ADisplay: TEditorDisplay)
+    begin
+      Saved := ADisplay;
+    end;
+  Viewer := TViewerForm.Create(Application);
+  try
+    Viewer.OnAskEditor :=
+      function(AQuestion: TEditorQuestion): TEditorAnswer
+      begin
+        Inc(Asked);
+        Result := Answer;
+      end;
+    CheckEditor(Viewer.Attach(nil, Path, Path) and Viewer.MarkdownScroll.Visible and
+      not Viewer.EditBar.Visible and Viewer.ContentMemo.ReadOnly, 'F3 opens the file for viewing only');
+    Viewer.ConfigureEditor(Setup);
+    Viewer.Show;
+    Press(vkF4, []);
+    Application.ProcessMessages;
+    CheckEditor((Key = 0) and Viewer.Editing and Viewer.ContentMemo.Visible and
+      not Viewer.ContentMemo.ReadOnly and Viewer.EditBar.Visible and
+      (Viewer.ViewModeCombo.ItemIndex = 1), 'F4 forces the text view and lets the text be changed');
+    CheckEditor((Viewer.EditBar.Position.Y > Viewer.TopBar.Position.Y) and
+      (Viewer.SaveButton.Position.X < Viewer.FontCombo.Position.X) and
+      (Viewer.FontCombo.Position.X < Viewer.WrapCheck.Position.X) and
+      (Viewer.WrapCheck.Position.X + Viewer.WrapCheck.Width <= Viewer.EditBar.Width),
+      'the edit bar is under the top bar and its controls fit');
+    CheckEditor((Viewer.SearchButton.Position.X + Viewer.SearchButton.Width + 4 <=
+        Viewer.PreviousButton.Position.X) and
+      (Viewer.PreviousButton.Position.X + Viewer.PreviousButton.Width + 4 <=
+        Viewer.NextButton.Position.X) and
+      (Viewer.NextButton.Position.X + Viewer.NextButton.Width + 4 <= Viewer.CloseButton.Position.X),
+      'the top buttons go search, back, forward, close and do not touch each other');
+    CheckEditor(not Viewer.SaveIcon.Data.IsEmpty and not Viewer.CloseIcon.Data.IsEmpty and
+      (Viewer.SaveIcon.Stroke.Color = AppTheme.TextPrimary) and
+      Viewer.CloseButton.Hint.Contains('Esc') and
+      (TStyledSetting.FontColor in Viewer.ContentMemo.StyledSettings) and
+      (TStyledSetting.FontColor in Viewer.SaveButton.StyledSettings),
+      'buttons carry icons in the theme color and the text takes its color from the theme');
+    CheckEditor((Viewer.FontCombo.Items.Count > 5) and
+      (Viewer.FontCombo.Items[Viewer.FontCombo.ItemIndex] = 'Consolas'), 'installed fonts are offered');
+    CheckEditor(not Viewer.SaveButton.Enabled, 'there is nothing to save yet');
+    TypeText('X');
+    CheckEditor(Viewer.SaveButton.Enabled and Viewer.FileLabel.Text.StartsWith('* '),
+      'typing marks the file as modified');
+    Viewer.SelectViewIndex(0);
+    CheckEditor(not Viewer.Editing and Viewer.MarkdownScroll.Visible and not Viewer.EditBar.Visible,
+      'another view leaves the editor and shows the document');
+    Viewer.SelectViewIndex(2);
+    CheckEditor(Viewer.ContentMemo.ReadOnly and Viewer.ContentMemo.Text.StartsWith('00000000') and
+      (Viewer.StatusLabel.Text = 'Unsaved changes are not shown in this view'),
+      'the hex view is read only and says that the changes are not saved');
+    Viewer.SelectViewIndex(1);
+    CheckEditor(Viewer.Editing and Viewer.ContentMemo.Text.StartsWith('X# alpha') and
+      Viewer.SaveButton.Enabled, 'back in the text view the unsaved text can be edited again');
+    CanClose := True;
+    Viewer.ViewerCloseQuery(Viewer, CanClose);
+    CheckEditor(not CanClose and (Asked = 1) and not ConfirmOpenEditors and not AForm.CloseQuery,
+      'an unsaved text stops both its window and the whole program from closing');
+    Press(Ord('S'), [ssCtrl]);
+    CheckEditor((Key = 0) and not Viewer.SaveButton.Enabled and
+      (TFile.ReadAllText(Path) = 'X# ' + Wide + #10#10'needle'#10),
+      'Ctrl+S saves and keeps LF endings');
+    Viewer.ContentMemo.SelStart := 0;
+    Viewer.ContentMemo.SelLength := 0;
+    Viewer.SearchInitial('needle', Default(TContentSearchOptions), False);
+    Line := Viewer.ContentMemo.SelStart;
+    Press(vkF3, []);
+    CheckEditor((Line = 9) and (Viewer.ContentMemo.SelStart > Line) and Viewer.Editing,
+      'the search works on the edited text');
+    Press(vkF3, []);
+    CheckEditor(Viewer.ContentMemo.SelStart = 9, 'the search goes round the text');
+    Viewer.ContentMemo.SelStart := 0;
+    Viewer.ContentMemo.SelLength := 1;
+    Viewer.ContentMemo.SetFocus;
+    Press(vkTab, []);
+    CheckEditor((Key = 0) and Viewer.ContentMemo.Text.StartsWith(#9'X#'), 'Tab indents the selected lines');
+    Press(vkTab, [ssShift]);
+    CheckEditor(Viewer.ContentMemo.Text.StartsWith('X#'), 'Shift+Tab removes the indent');
+    Viewer.ApplyTextEdit(teUpperCase);
+    Viewer.UndoButton.OnClick(Viewer.UndoButton);
+    CheckEditor(Viewer.ContentMemo.Text.StartsWith('X# alpha'), 'one undo cancels one text operation');
+    Viewer.FontSizeBox.Value := 16;
+    Viewer.WrapCheck.IsChecked := False;
+    CheckEditor((Saved.FontSize = 16) and not Saved.WordWrap and not Viewer.ContentMemo.WordWrap and
+      (Abs(Viewer.ContentMemo.TextSettings.Font.Size - 16) < 0.01),
+      'the font size and wrapping apply at once and are remembered');
+    Viewer.WrapCheck.IsChecked := True;
+    CheckEditor(Viewer.ContentMemo.WordWrap and
+      (Viewer.ContentMemo.Lines[0] = 'X# ' + Wide), 'wrapping does not split the line itself');
+    TypeText('Z');
+    Answer := eaNo;
+    CanClose := False;
+    Viewer.ViewerCloseQuery(Viewer, CanClose);
+    CheckEditor(CanClose and not TFile.ReadAllText(Path).Contains('Z'), 'No closes without saving');
+  finally
+    Viewer.Free;
+  end;
+
+  Setup.LockedReason := 'locked';
+  Viewer := TViewerForm.Create(Application);
+  try
+    Viewer.Attach(nil, Path, 'archive.zip');
+    Viewer.ConfigureEditor(Setup);
+    CheckEditor(not Viewer.StartEditing and Viewer.ContentMemo.ReadOnly and
+      (Viewer.StatusLabel.Text = 'locked') and Viewer.ContentMemo.Text.StartsWith('X#'),
+      'a file from an archive is only shown and the reason is given');
+  finally
+    Viewer.Free;
+  end;
+
+  Setup.LockedReason := '';
+  Path := TPath.Combine(ARoot, 'large.txt');
+  Large := TStringBuilder.Create;
+  try
+    while Large.Length < MaximumEditedFileSize - 200 do
+      Large.Append('A line of an ordinary text file with several words in it, number ')
+        .Append(Large.Length).Append(#13#10);
+    TFile.WriteAllText(Path, Large.ToString, TEncoding.ASCII);
+  finally
+    Large.Free;
+  end;
+  Viewer := TViewerForm.Create(Application);
+  try
+    Viewer.Attach(nil, Path, Path);
+    Viewer.ConfigureEditor(Setup);
+    Viewer.Show;
+    Watch := TStopwatch.StartNew;
+    CheckEditor(Viewer.StartEditing, 'the largest allowed file opens for editing');
+    Application.ProcessMessages;
+    WriteSmokeLine(Format('Editor benchmark: open %d ms', [Watch.ElapsedMilliseconds]));
+    Watch := TStopwatch.StartNew;
+    for Line := 1 to 10 do
+      TypeText('q');
+    WriteSmokeLine(Format('Editor benchmark: 10 keys %d ms', [Watch.ElapsedMilliseconds]));
+    Viewer.FindEdit.Text := 'line';
+    Viewer.ReplaceEdit.Text := 'row';
+    Watch := TStopwatch.StartNew;
+    Viewer.ReplaceOneClick(nil);
+    WriteSmokeLine(Format('Editor benchmark: find one %d ms', [Watch.ElapsedMilliseconds]));
+    Watch := TStopwatch.StartNew;
+    Viewer.ReplaceAllClick(nil);
+    WriteSmokeLine(Format('Editor benchmark: replace all %d ms, %s',
+      [Watch.ElapsedMilliseconds, Viewer.StatusLabel.Text]));
+    Watch := TStopwatch.StartNew;
+    Viewer.UndoClick(nil);
+    WriteSmokeLine(Format('Editor benchmark: undo %d ms', [Watch.ElapsedMilliseconds]));
+    Watch := TStopwatch.StartNew;
+    Viewer.SearchInitial('e', Default(TContentSearchOptions), False);
+    WriteSmokeLine(Format('Editor benchmark: F3 on a frequent letter %d ms', [Watch.ElapsedMilliseconds]));
+  finally
+    Viewer.Free;
+  end;
+  WriteSmokeLine(Format('Text Editor FMX Tests Found: %d; Passed: %d', [Count, Count]));
+end;
+
+procedure CheckRecodingForm(const ARoot: string);
+const
+  Hello = #$041F#$0440#$0438;
+var
+  Path: string;
+  Viewer: TViewerForm;
+  Setup: TViewerEditorSetup;
+  Count: Integer;
+  Data: TBytes;
+
+  procedure CheckRecode(ACondition: Boolean; const AMessage: string);
+  begin
+    Check(ACondition, AMessage);
+    Inc(Count);
+  end;
+
+begin
+  Count := 0;
+  Path := TPath.Combine(ARoot, 'recode.md');
+  TFile.WriteAllBytes(Path, TEncoding.UTF8.GetBytes(Hello));
+  Setup := Default(TViewerEditorSetup);
+  Setup.Store := TTextFileStore.Create;
+  Setup.Display := DefaultEditorDisplay;
+  Setup.Fonts := InstalledFontNames;
+  Viewer := TViewerForm.Create(Application);
+  try
+    Viewer.Attach(nil, Path, Path);
+    Viewer.ConfigureEditor(Setup);
+    Viewer.Show;
+    CheckRecode(not Viewer.SaveEncodingBar.Visible, 'a viewed file offers no conversion');
+    Viewer.StartEditing;
+    Application.ProcessMessages;
+    CheckRecode(Viewer.SaveEncodingBar.Visible and (Viewer.SaveEncodingCombo.Items.Count = 4) and
+      (Viewer.SaveEncodingCombo.ItemIndex = 0) and not Viewer.BomCheck.IsChecked and
+      not Viewer.SaveButton.Enabled, 'the list shows the encoding of the file and changes nothing');
+    CheckRecode((Viewer.StatusLabel.Width > 300) and
+      (Viewer.SaveEncodingBar.Position.X > Viewer.StatusLabel.Position.X) and
+      (Viewer.PositionLabel.Position.X >= Viewer.SaveEncodingBar.Position.X + Viewer.SaveEncodingBar.Width) and
+      (Viewer.BomCheck.Position.X + Viewer.BomCheck.Width <= Viewer.SaveEncodingBar.Width) and
+      (Viewer.BomCheck.Hint <> ''), 'the status line has room for everything');
+    Viewer.BomCheck.IsChecked := True;
+    CheckRecode(Viewer.SaveButton.Enabled and Viewer.StatusLabel.Text.Contains('Delphi'),
+      'BOM can be saved and is explained');
+    Viewer.SaveEncodingCombo.ItemIndex := 1;
+    CheckRecode(not Viewer.BomCheck.Enabled and not Viewer.BomCheck.IsChecked and
+      Viewer.StatusLabel.Text.Contains('ANSI'), 'ANSI has no BOM');
+    Viewer.SaveEncodingCombo.ItemIndex := 2;
+    CheckRecode(Viewer.BomCheck.Enabled and Viewer.BomCheck.IsChecked, 'UTF-16 gets BOM by itself');
+    Viewer.BomCheck.IsChecked := False;
+    Viewer.SaveClick(nil);
+    Data := TFile.ReadAllBytes(Path);
+    CheckRecode((Length(Data) = 6) and (Data[0] = $1F) and (Data[1] = $04) and
+      not Viewer.SaveButton.Enabled, 'the file is saved in UTF-16 without BOM');
+    CheckRecode((Viewer.EncodingCombo.ItemIndex = 3) and Viewer.Editing and
+      (Viewer.ContentMemo.Text = Hello), 'the reading encoding follows and the text stays open');
+    Viewer.SelectViewIndex(0);
+    CheckRecode(Viewer.MarkdownScroll.Visible and not Viewer.SaveEncodingBar.Visible,
+      'the document view reads the converted file');
+    Viewer.SelectViewIndex(1);
+    Viewer.SaveEncodingCombo.ItemIndex := 0;
+    Viewer.BomCheck.IsChecked := True;
+    Viewer.SaveClick(nil);
+    Data := TFile.ReadAllBytes(Path);
+    CheckRecode((Length(Data) = 9) and (Data[0] = $EF) and (Viewer.EncodingCombo.ItemIndex = 0) and
+      (Viewer.ContentMemo.Text = Hello), 'and back to UTF-8 with BOM');
+  finally
+    Viewer.Free;
+  end;
+  WriteSmokeLine(Format('Text Recoding FMX Tests Found: %d; Passed: %d', [Count, Count]));
+end;
+
+{ Replacing, the caret position, the dark sheet and the window placement. }
+procedure CheckEditorTools(const ARoot: string);
+var
+  Path: string;
+  Viewer, Second: TViewerForm;
+  Setup: TViewerEditorSetup;
+  Window: TViewerWindowSetup;
+  Kept: TFormPlacement;
+  Count: Integer;
+  States, Saved: TKeyboardState;
+  Shot: FMX.Graphics.TBitmap;
+  Data: TBitmapData;
+  Dark: Boolean;
+
+  procedure CheckTool(ACondition: Boolean; const AMessage: string);
+  begin
+    Check(ACondition, AMessage);
+    Inc(Count);
+  end;
+
+  { A real key message, so that the control characters come along. }
+  procedure PressReal(AKey: Word; AControl: Boolean);
+  var
+    Wnd: HWND;
+  begin
+    Wnd := WindowHandleToPlatform(Viewer.Handle).Wnd;
+    GetKeyboardState(Saved);
+    States := Saved;
+    if AControl then
+      States[VK_CONTROL] := $80;
+    SetKeyboardState(States);
+    try
+      SendMessage(Wnd, WM_KEYDOWN, AKey, MapVirtualKey(AKey, MAPVK_VK_TO_VSC) shl 16 or 1);
+    finally
+      SetKeyboardState(Saved);
+    end;
+    Application.ProcessMessages;
+  end;
+
+begin
+  Count := 0;
+  Path := TPath.Combine(ARoot, 'tools.md');
+  TFile.WriteAllBytes(Path, TEncoding.UTF8.GetBytes('# cat'#10#10'Cat and cat'#10#10'`code`'#10));
+  Setup := Default(TViewerEditorSetup);
+  Setup.Store := TTextFileStore.Create;
+  Setup.Display := DefaultEditorDisplay;
+  Setup.Fonts := InstalledFontNames;
+  Window := Default(TViewerWindowSetup);
+  Window.Placement.Left := 60;
+  Window.Placement.Top := 50;
+  Window.Placement.Width := 960;
+  Window.Placement.Height := 560;
+  Window.OnChanged :=
+    procedure(APlacement: TFormPlacement)
+    begin
+      Kept := APlacement;
+    end;
+  Kept := Default(TFormPlacement);
+  Viewer := TViewerForm.Create(Application);
+  try
+    Viewer.Attach(nil, Path, Path);
+    Viewer.ConfigureEditor(Setup);
+    Viewer.ConfigureWindow(Window);
+    Viewer.Show;
+    Application.ProcessMessages;
+    CheckTool((Viewer.Left = 60) and (Viewer.Top = 50) and (Viewer.Width = 960) and (Viewer.Height = 560),
+      'the window opens where the last one was');
+    Second := TViewerForm.Create(Application);
+    try
+      Second.ConfigureWindow(Window);
+      CheckTool((Second.Left > 60) and (Second.Top > 50) and (Second.Width = 960),
+        'a second window stands aside');
+    finally
+      Second.Free;
+    end;
+    CheckTool(not Viewer.PositionLabel.Visible, 'a viewed file shows no caret position');
+    Viewer.StartEditing;
+    Application.ProcessMessages;
+    CheckTool(Viewer.PositionLabel.Visible and (Viewer.PositionLabel.Text = 'Ln 1, Col 1') and
+      (Viewer.PositionLabel.Position.X > Viewer.StatusLabel.Position.X), 'the editor shows the position');
+    Viewer.GoToLine(2);
+    CheckTool(Viewer.PositionLabel.Text = 'Ln 3, Col 1', 'going to a line moves the caret');
+    PressReal(VK_RIGHT, False);
+    Viewer.PositionTimerTick(nil);
+    CheckTool(Viewer.PositionTimer.Enabled and (Viewer.PositionLabel.Text = 'Ln 3, Col 2'),
+      'the position follows the arrow keys');
+    Viewer.ContentMemo.SelStart := 2;
+    Viewer.ContentMemo.SelLength := 3;
+    PressReal(Ord('H'), True);
+    CheckTool(Viewer.ReplaceBar.Visible and (Viewer.FindEdit.Text = 'cat') and Viewer.FindEdit.IsFocused and
+      Viewer.ContentMemo.Text.StartsWith('# cat'), 'Ctrl+H offers the selected text and deletes nothing');
+    CheckTool((Viewer.ReplaceBar.Position.Y > Viewer.EditBar.Position.Y) and
+      (Viewer.ContentMemo.Position.Y > Viewer.ReplaceBar.Position.Y) and
+      (Viewer.FindEdit.Position.X < Viewer.ReplaceEdit.Position.X) and
+      (Viewer.ReplaceEdit.Position.X < Viewer.ReplaceOneButton.Position.X) and
+      (Viewer.ReplaceCloseButton.Position.X + Viewer.ReplaceCloseButton.Width <= 884) and
+      (Viewer.WrapCheck.Position.X + Viewer.WrapCheck.Width <= 884),
+      'both bars go in order and fit the usual window');
+    Viewer.ReplaceEdit.Text := 'dog';
+    PressReal(VK_RETURN, False);
+    CheckTool(Viewer.ContentMemo.Text.StartsWith('# dog') and (Viewer.ContentMemo.SelText = 'Cat') and
+      Viewer.FindEdit.IsFocused, 'Enter replaces, goes on and leaves the focus in the bar');
+    Viewer.ReplaceAllClick(nil);
+    CheckTool(Viewer.ContentMemo.Text.Contains('dog and dog') and
+      (Viewer.StatusLabel.Text = 'Replaced: 2') and Viewer.SaveButton.Enabled, 'the rest is replaced at once');
+    Viewer.UndoClick(nil);
+    CheckTool(Viewer.ContentMemo.Text.Contains('Cat and cat') and Viewer.ContentMemo.Text.StartsWith('# dog'),
+      'one undo takes the whole replacement back');
+    Viewer.FindEdit.Text := '`code`';
+    Viewer.ReplaceOneClick(nil);
+    Viewer.ReplaceOneClick(nil);
+    CheckTool(not Viewer.ContentMemo.Text.Contains('code') and (Viewer.StatusLabel.Text = 'Replaced: 1'),
+      'replacing the last match is reported as a replacement');
+    Viewer.ReplaceRegexCheck.IsChecked := True;
+    Viewer.FindEdit.Text := '(';
+    Viewer.ReplaceAllClick(nil);
+    CheckTool(Viewer.ContentMemo.Text.Contains('Cat and cat') and (Viewer.StatusLabel.Text <> 'Replaced: 0'),
+      'a wrong expression is explained and changes nothing');
+    PressReal(VK_ESCAPE, False);
+    CheckTool(not Viewer.ReplaceBar.Visible and Viewer.Visible and Viewer.Editing,
+      'Esc closes the bar and not the window');
+    Viewer.SelectViewIndex(0);
+    CheckTool(not Viewer.PositionLabel.Visible and not Viewer.PositionTimer.Enabled and
+      Viewer.MarkdownSheet.Visible, 'the document view has a sheet and no caret');
+    Viewer.SetBounds(90, 70, 900, 600);
+    Viewer.OnAskEditor :=
+      function(AQuestion: TEditorQuestion): TEditorAnswer
+      begin
+        Result := eaNo;
+      end;
+    Viewer.Close;
+    CheckTool((Kept.Left = 90) and (Kept.Top = 70) and (Kept.Width = 900) and (Kept.Height = 600) and
+      not Kept.Maximized, 'closing remembers the new place and size');
+  finally
+    Application.ProcessMessages;
+  end;
+
+  for Dark := False to True do
+  begin
+    if Dark then
+      SetAppThemeMode(atmDark);
+    Viewer := TViewerForm.Create(Application);
+    Shot := FMX.Graphics.TBitmap.Create(700, 300);
+    try
+      Viewer.Attach(nil, Path, Path);
+      Viewer.Show;
+      Application.ProcessMessages;
+      if Shot.Canvas.BeginScene then
+      try
+        Viewer.MarkdownPaintPaint(nil, Shot.Canvas);
+      finally
+        Shot.Canvas.EndScene;
+      end;
+      Shot.Map(TMapAccess.Read, Data);
+      try
+        CheckTool((Data.GetPixel(5, 5) = DocumentPalette(AppThemeMode).Background) and
+          (Viewer.MarkdownSheet.Fill.Color = DocumentPalette(AppThemeMode).Background),
+          'the document is painted on the sheet of the theme');
+      finally
+        Shot.Unmap(Data);
+      end;
+    finally
+      Shot.Free;
+      Viewer.Free;
+      SetAppThemeMode(atmLight);
+    end;
+  end;
+  WriteSmokeLine(Format('Text Editor Tools FMX Tests Found: %d; Passed: %d', [Count, Count]));
+end;
+
+{ Rows painted unlike the rest: a plain row looks the same as the others of its
+  parity, so a row whose picture is unique carries a cursor. }
+function PaintedCursorRows(AFrame: TFilePanelFrame; ARows: Integer): TArray<Integer>;
+var
+  Shot: FMX.Graphics.TBitmap;
+  Data: TBitmapData;
+  Row, Y: Integer;
+  Picture: string;
+  Bounds: TRectF;
+  Shift: TPointF;
+  Counts: TDictionary<string, Integer>;
+  Pictures: TArray<string>;
+begin
+  Result := nil;
+  Shot := AFrame.DetailGrid.MakeScreenshot;
+  Counts := TDictionary<string, Integer>.Create;
+  try
+    if not Shot.Map(TMapAccess.Read, Data) then
+      Exit;
+    try
+      for Row := 0 to ARows - 1 do
+      begin
+        Bounds := AFrame.DetailGrid.CellRect(0, Row);
+        Shift := AFrame.DetailGrid.AbsoluteToLocal(
+          AFrame.DetailGrid.Content.LocalToAbsolute(TPointF.Zero));
+        Bounds.Offset(Shift);
+        // The right side of the name cell has neither an icon nor a text.
+        Picture := '';
+        for Y := Round(Bounds.Top * Shot.BitmapScale) + 1 to Round(Bounds.Bottom * Shot.BitmapScale) - 2 do
+          Picture := Picture + IntToHex(Data.GetPixel(Round((Bounds.Right - 12) * Shot.BitmapScale), Y), 8);
+        Pictures := Pictures + [Picture];
+        if Counts.ContainsKey(Picture) then
+          Counts[Picture] := Counts[Picture] + 1
+        else
+          Counts.Add(Picture, 1);
+      end;
+    finally
+      Shot.Unmap(Data);
+    end;
+    for Row := 0 to High(Pictures) do
+      if Counts[Pictures[Row]] = 1 then
+        Result := Result + [Row];
+  finally
+    Counts.Free;
+    Shot.Free;
+  end;
+end;
+
+procedure CheckSingleCursor(AHost: TFrameHost; const ARoot: string);
+const
+  RowsShown = 7;
+var
+  Root, Child: string;
+  Panel: TFilePanelPresenter;
+  Frame: TFilePanelFrame;
+  Index: Integer;
+
+  procedure CheckRow(ARow: Integer; const AMessage: string);
+  var
+    Rows: TArray<Integer>;
+    Text: string;
+    Row: Integer;
+  begin
+    Application.ProcessMessages;
+    Rows := PaintedCursorRows(Frame, RowsShown);
+    for Row in Rows do
+      Text := Text + ' ' + IntToStr(Row);
+    Check((Length(Rows) = 1) and (Rows[0] = ARow),
+      Format('%s (expected row %d, painted%s)', [AMessage, ARow, Text]));
+  end;
+
+begin
+  Root := TPath.Combine(ARoot, 'single cursor');
+  Child := TPath.Combine(Root, 'b-child');
+  for Index := 1 to 8 do
+  begin
+    TDirectory.CreateDirectory(TPath.Combine(Root, Char(Ord('a') + Index - 1) + '-child'));
+    TDirectory.CreateDirectory(TPath.Combine(Child, 'inner' + IntToStr(Index)));
+  end;
+  AHost.FocusFilePanel('files.left');
+  Panel := AHost.FindFilePanel('files.left');
+  Frame := AHost.ActiveFileFrame;
+  Panel.Navigate(Root);
+  Check(WaitForDirectory(Panel, Root), 'the cursor test folder opens');
+  AHost.FocusFilePanel('files.left');
+  Frame.DetailGrid.Row := 2;
+  CheckRow(2, 'one cursor is painted in the list');
+  Frame.DetailGrid.Row := 4;
+  CheckRow(4, 'the painted cursor follows the row of the grid');
+  Frame.DetailGrid.Row := 2;
+  Panel.OpenSelected;
+  Check(WaitForDirectory(Panel, Child), 'the child folder opens');
+  CheckRow(Panel.CursorIndex, 'one cursor is painted one level down');
+  Panel.NavigateUp;
+  Check(WaitForDirectory(Panel, Root), 'the parent folder opens');
+  CheckRow(2, 'one cursor is painted on the folder that was left');
+  WriteSmokeLine('Single Cursor FMX Tests Found: 7; Passed: 7');
 end;
 
 procedure RunViewerFormSmoke(AForm: TWorkspaceForm; const ASmokeRoot: string);
@@ -7317,6 +8098,9 @@ begin
     Viewer.Free;
   end;
   CheckDocuments;
+  CheckTextEditor(AForm, Root);
+  CheckEditorTools(Root);
+  CheckRecodingForm(Root);
   WriteSmokeLine(Format('Internal Viewer FMX Tests Found: %d; Passed: %d',
     [ViewerCheckCount, ViewerCheckCount]));
 end;
@@ -8168,7 +8952,9 @@ var
   List: TDriveListFrame;
   Entries: TDriveListEntries;
   LeftDir, RightDir, LeftRoot, RightRoot, EntryRoot: string;
-  LeftIndex, RightIndex, Index: Integer;
+  LeftIndex, RightIndex, Index, FileCursor: Integer;
+  Window: HWND;
+  LetterKey: Cardinal;
   Key: Word;
   KeyChar: WideChar;
 begin
@@ -8300,7 +9086,33 @@ begin
   List.DriveListKeyDown(List.DriveList, Key, KeyChar, []);
   Check(not AForm.DriveListPopup.IsOpen and (Key = 0),
     'Escape closes the compact drive list');
-  WriteSmokeLine('Drive List FMX Tests Found: 19; Passed: 19');
+
+  // Windows sends keys to the main window even while the list is open.
+  AHost.FocusFilePanel('files.left');
+  Check(AForm.HandleModifierShortcut('Alt+F1', [ssAlt]) and AForm.DriveListPopup.IsOpen,
+    'the drive list opens for real window keys');
+  Window := WindowHandleToPlatform(AForm.Handle).Wnd;
+  FileCursor := LeftPanel.CursorIndex;
+  List.SelectIndex(0);
+  SendMessage(Window, WM_KEYDOWN, VK_DOWN, $01500001);
+  Check((List.SelectedIndex = 1) and (LeftPanel.CursorIndex = FileCursor),
+    'Down moves the cursor in the drive list and not in the files');
+  SendMessage(Window, WM_KEYDOWN, VK_UP, $01480001);
+  Check((List.SelectedIndex = 0) and (LeftPanel.CursorIndex = FileCursor),
+    'Up moves it back');
+  SendMessage(Window, WM_KEYDOWN, VK_ESCAPE, $00010001);
+  Check(not AForm.DriveListPopup.IsOpen and LeftPanel.IsActive,
+    'Escape in the main window closes the list and returns to the files');
+  Check(AForm.HandleModifierShortcut('Alt+F1', [ssAlt]) and AForm.DriveListPopup.IsOpen,
+    'the drive list opens again');
+  // A layout may report any virtual key: the place of the key decides.
+  LetterKey := Ord(UpCase(Entries[RightIndex].Key[1]));
+  SendMessage(Window, WM_KEYDOWN, VK_OEM_3,
+    1 or (LPARAM(MapVirtualKeyEx(LetterKey, 0, LoadKeyboardLayout('00000409', 0))) shl 16));
+  Check(WaitForDirectory(LeftPanel, RightDir) and not AForm.DriveListPopup.IsOpen,
+    'the letter key opens its drive in any keyboard layout');
+  CheckSingleCursor(AHost, ASmokeRoot);
+  WriteSmokeLine('Drive List FMX Tests Found: 25; Passed: 25');
 end;
 
 end.

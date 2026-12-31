@@ -48,13 +48,15 @@ const
   ExemptCursorCommands: array[0..3] of string = (
     'selection.up', 'selection.down', 'selection.extend-up', 'selection.extend-down'
   );
-  Rules: array[0..66] of TMenuShortcutRule = (
+  Rules: array[0..68] of TMenuShortcutRule = (
     (ItemName: 'MenuPack'; FixedTriggers: 'Alt+F5'),
     (ItemName: 'MenuUnpack'; FixedTriggers: 'Alt+F9'),
     (ItemName: 'MenuTestArchives'; FixedTriggers: 'Alt+Shift+F9'),
     (ItemName: 'MenuOpen'; FixedTriggers: 'Enter'),
     (ItemName: 'MenuViewFile'; CommandId: 'files.view'),
     (ItemName: 'MenuEditFile'; CommandId: 'files.edit'),
+    (ItemName: 'MenuViewExternal'; CommandId: 'files.view-external'),
+    (ItemName: 'MenuEditExternal'; CommandId: 'files.edit-external'),
     (ItemName: 'MenuOpenWith'; CommandId: 'files.open-with'),
     (ItemName: 'MenuRunAs'; CommandId: 'files.run-as'),
     (ItemName: 'MenuRunAsUser'; CommandId: 'files.run-as-user'),
@@ -176,16 +178,27 @@ begin
   end;
 end;
 
+function IsBoundKey(const ABindings: TArray<TSkinBinding>; const AKey: string): Boolean;
+var
+  Binding: TSkinBinding;
+begin
+  for Binding in ABindings do
+    if SameText(Binding.Key, AKey) then
+      Exit(True);
+  Result := False;
+end;
+
 function BuildMenuShortcutHints(const ABindings: TArray<TSkinBinding>;
   const ALanguage: IUiLanguage): TMenuShortcutHints;
 var
-  RuleIndex, BindingIndex: Integer;
+  RuleIndex, BindingIndex, Count: Integer;
   Rule: TMenuShortcutRule;
   Hint: TMenuShortcutHint;
   Triggers: TArray<string>;
   FixedPart: string;
 begin
   SetLength(Result, Length(Rules));
+  Count := 0;
   for RuleIndex := 0 to High(Rules) do
   begin
     Rule := Rules[RuleIndex];
@@ -196,9 +209,13 @@ begin
       Hint.Text := UiText(ALanguage, Rule.HintKey, Rule.HintFallback);
       if Hint.Text <> '' then
         Hint.Triggers := [Hint.Text];
-      Result[RuleIndex] := Hint;
+      Result[Count] := Hint;
+      Inc(Count);
       Continue;
     end;
+    // A window key such as Alt+F4 is not a hint any more once the skin takes it.
+    if (Rule.CommandId = '') and IsBoundKey(ABindings, Rule.FixedTriggers) then
+      Continue;
     Triggers := nil;
     if Rule.CommandId <> '' then
       for BindingIndex := 0 to High(ABindings) do
@@ -216,8 +233,10 @@ begin
         Hint.Text := Hint.Text + ShortcutSeparator;
       Hint.Text := Hint.Text + FixedPart;
     end;
-    Result[RuleIndex] := Hint;
+    Result[Count] := Hint;
+    Inc(Count);
   end;
+  SetLength(Result, Count);
 end;
 
 function FindMenuShortcutHint(const AHints: TMenuShortcutHints;

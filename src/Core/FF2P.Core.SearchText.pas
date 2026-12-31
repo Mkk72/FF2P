@@ -4,11 +4,16 @@ interface
 
 uses
   System.SysUtils,
+  System.RegularExpressions,
   FF2P.Core.FileSearch;
 
 function DefaultContentSearchOptions: TContentSearchOptions;
 function MatchesContentBytes(const AData: TBytes; const APattern: string;
   const AOptions: TContentSearchOptions; AMatchCase: Boolean): Boolean;
+{ The regular expression that finds APattern under these options. False when the
+  pattern is empty or is not a valid hex code. }
+function TrySearchPattern(const APattern: string; const AOptions: TContentSearchOptions;
+  AMatchCase: Boolean; out ARegex: string; out ARegexOptions: TRegExOptions): Boolean;
 function FindTextMatch(const AText, APattern: string;
   const AOptions: TContentSearchOptions; AMatchCase: Boolean; AStart: Integer;
   AReverse: Boolean; out AIndex, ALength: Integer): Boolean;
@@ -17,7 +22,6 @@ implementation
 
 uses
   System.Classes,
-  System.RegularExpressions,
   System.StrUtils;
 
 function DefaultContentSearchOptions: TContentSearchOptions;
@@ -167,11 +171,34 @@ begin
   Result := Matched;
 end;
 
+function TrySearchPattern(const APattern: string; const AOptions: TContentSearchOptions;
+  AMatchCase: Boolean; out ARegex: string; out ARegexOptions: TRegExOptions): Boolean;
+var
+  PlainPattern: string;
+begin
+  Result := False;
+  if APattern = '' then
+    Exit;
+  PlainPattern := APattern;
+  if AOptions.Hex and not HexPatternText(APattern, PlainPattern) then
+    Exit;
+  ARegexOptions := [roSingleLine];
+  if not AMatchCase then
+    ARegexOptions := ARegexOptions + [roIgnoreCase];
+  if AOptions.UseRegex and not AOptions.Hex then
+    ARegex := PlainPattern
+  else
+    ARegex := TRegEx.Escape(PlainPattern);
+  if AOptions.WholeWords then
+    ARegex := '(?<!\w)(?:' + ARegex + ')(?!\w)';
+  Result := True;
+end;
+
 function FindTextMatch(const AText, APattern: string;
   const AOptions: TContentSearchOptions; AMatchCase: Boolean; AStart: Integer;
   AReverse: Boolean; out AIndex, ALength: Integer): Boolean;
 var
-  Pattern, PlainPattern: string;
+  Pattern: string;
   Options: TRegExOptions;
   Matches: TMatchCollection;
   Match: TMatch;
@@ -180,20 +207,8 @@ begin
   AIndex := 0;
   ALength := 0;
   Result := False;
-  if APattern = '' then
+  if not TrySearchPattern(APattern, AOptions, AMatchCase, Pattern, Options) then
     Exit;
-  PlainPattern := APattern;
-  if AOptions.Hex and not HexPatternText(APattern, PlainPattern) then
-    Exit;
-  Options := [roSingleLine];
-  if not AMatchCase then
-    Options := Options + [roIgnoreCase];
-  if AOptions.UseRegex and not AOptions.Hex then
-    Pattern := PlainPattern
-  else
-    Pattern := TRegEx.Escape(PlainPattern);
-  if AOptions.WholeWords then
-    Pattern := '(?<!\w)(?:' + Pattern + ')(?!\w)';
   Matches := TRegEx.Matches(AText, Pattern, Options);
   MatchStart := -1;
   MatchLength := 0;

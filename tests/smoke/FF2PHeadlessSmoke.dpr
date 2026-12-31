@@ -56,6 +56,17 @@ uses
   FF2P.Presentation.Cancellation in '..\..\src\Presentation\FF2P.Presentation.Cancellation.pas',
   FF2P.Presentation.Drives in '..\..\src\Presentation\FF2P.Presentation.Drives.pas',
   FF2P.Presentation.DriveList in '..\..\src\Presentation\FF2P.Presentation.DriveList.pas',
+  FF2P.Core.TextDocument in '..\..\src\Core\FF2P.Core.TextDocument.pas',
+  FF2P.Core.TextEdits in '..\..\src\Core\FF2P.Core.TextEdits.pas',
+  FF2P.Core.TextReplace in '..\..\src\Core\FF2P.Core.TextReplace.pas',
+  FF2P.Presentation.TextPosition in '..\..\src\Presentation\FF2P.Presentation.TextPosition.pas',
+  FF2P.Presentation.TextEncoding in '..\..\src\Presentation\FF2P.Presentation.TextEncoding.pas',
+  FF2P.Presentation.WindowPlacement in '..\..\src\Presentation\FF2P.Presentation.WindowPlacement.pas',
+  FF2P.Presentation.DocumentPalette in '..\..\src\Presentation\FF2P.Presentation.DocumentPalette.pas',
+  FF2P.Storage.WindowPlacement in '..\..\src\Storage\FF2P.Storage.WindowPlacement.pas',
+  FF2P.Presentation.TextEditor in '..\..\src\Presentation\FF2P.Presentation.TextEditor.pas',
+  FF2P.Storage.TextFile in '..\..\src\Storage\FF2P.Storage.TextFile.pas',
+  FF2P.Smoke.TextEditorCases in 'FF2P.Smoke.TextEditorCases.pas',
   FF2P.Presentation.NetworkConnections in '..\..\src\Presentation\FF2P.Presentation.NetworkConnections.pas',
   FF2P.Storage.NetworkConnectionsIni in '..\..\src\Storage\FF2P.Storage.NetworkConnectionsIni.pas',
   FF2P.Presentation.TransferConflicts in '..\..\src\Presentation\FF2P.Presentation.TransferConflicts.pas',
@@ -153,6 +164,7 @@ begin
     RunHtmlSmoke;
     RunStructuredSmoke;
     RunViewerZoomSmoke;
+    RunTextEditorSmoke;
     RunArchiveSmoke;
     RunSignatureSmoke;
     RunArchiveIntegrationSmoke;

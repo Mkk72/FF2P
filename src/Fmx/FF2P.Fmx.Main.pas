@@ -132,6 +132,7 @@ type
     FTrayWindow: NativeUInt;
     FTrayIconAdded: Boolean;
     FModifierHook: TModifierShortcutHook;
+    FConfirmClose: TFunc<Boolean>;
     FSyncBrowsing: Boolean;
     FSyncFrames: TArray<TFilePanelFrame>;
     FSyncPaths: TArray<string>;
@@ -210,6 +211,7 @@ type
     procedure ShowDriveList(const ASource: string);
     function EnsureDriveListFrame: TDriveListFrame;
     procedure CloseDriveList;
+    function HandleDriveListKey(AKey: Word): Boolean;
     procedure CancelDriveList;
     procedure DriveListPicked(const AEntry: TDriveListEntry);
     function ActivePanelId: string;
@@ -285,6 +287,9 @@ type
     function HandleModifierShortcut(const AShortcut: string;
       AShift: TShiftState): Boolean;
     procedure UpdateDriveBars;
+    function CloseQuery: Boolean; override;
+    { Asked before the program closes; False keeps it open. }
+    property ConfirmClose: TFunc<Boolean> read FConfirmClose write FConfirmClose;
   end;
 
 var
@@ -454,6 +459,7 @@ begin
     FTrayWindow := Window;
   FreeAndNil(FModifierHook);
   FModifierHook := TModifierShortcutHook.Create(Window, HandleModifierShortcut);
+  FModifierHook.OnPlainKey := HandleDriveListKey;
 end;
 
 destructor TWorkspaceForm.Destroy;
@@ -970,6 +976,11 @@ end;
 procedure TWorkspaceForm.ConfigureSession(const AStore: IWorkspaceSessionStore);
 begin
   FSessionStore := AStore;
+end;
+
+function TWorkspaceForm.CloseQuery: Boolean;
+begin
+  Result := inherited CloseQuery and (not Assigned(FConfirmClose) or FConfirmClose());
 end;
 
 procedure TWorkspaceForm.WorkspaceClosing(Sender: TObject; var Action: TCloseAction);
@@ -2903,6 +2914,14 @@ begin
     DriveListPopup.IsOpen := False;
 end;
 
+function TWorkspaceForm.HandleDriveListKey(AKey: Word): Boolean;
+begin
+  // While the list is open no key may reach the files behind it.
+  Result := Assigned(DriveListPopup) and DriveListPopup.IsOpen and Assigned(FDriveListFrame);
+  if Result then
+    FDriveListFrame.HandleKey(AKey, #0);
+end;
+
 procedure TWorkspaceForm.CancelDriveList;
 begin
   CloseDriveList;
@@ -3177,6 +3196,8 @@ begin
   case AAction of
     181: begin AddActiveFolderToBookmarks; Exit; end;
     182: begin ShowSystemInfoDialog; Exit; end;
+    183: begin InvokeMenuTriggers('MenuViewExternal', 'Alt+F3'); Exit; end;
+    184: begin InvokeMenuTriggers('MenuEditExternal', 'Alt+F4'); Exit; end;
     175: begin InvokeMenuTriggers('MenuDeletePermanent', 'Shift+Delete'); Exit; end;
     176: begin InvokeMenuTriggers('MenuOpenWith', 'Ctrl+Shift+O'); Exit; end;
     177: begin InvokeMenuTriggers('MenuRunAs', 'Ctrl+Shift+R'); Exit; end;

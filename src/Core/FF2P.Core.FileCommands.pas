@@ -393,12 +393,22 @@ function TCreateShortcut.Execute(const AInput: TFileCommandContext; const AConte
   out AOutput: TNoOutput): TOperationOutcome;
 var
   Request: TCopyRequest;
+  Source: TFileLocation;
+  Outcome: TOperationOutcome;
 begin
   AOutput := Default(TNoOutput);
   Request := AInput.CopyRequest;
-  if Length(Request.Sources) <> 1 then
+  if (Length(Request.Sources) = 0) or
+    ((Length(Request.Sources) > 1) and (AInput.Name <> '')) then
     Exit(TOperationOutcome.Create(osFailed, 'Select one item to create a shortcut'));
-  Result := FPort.CreateShortcut(Request.Sources[0], Request.Destination, AInput.Name, AContext);
+  // One name that is already taken must not stop the other shortcuts.
+  Result := TOperationOutcome.Create(osSucceeded);
+  for Source in Request.Sources do
+  begin
+    Outcome := FPort.CreateShortcut(Source, Request.Destination, AInput.Name, AContext);
+    if (Outcome.Status <> osSucceeded) and (Result.Status = osSucceeded) then
+      Result := Outcome;
+  end;
 end;
 
 constructor TSetAttributes.Create(const APort: IFileAttributes);

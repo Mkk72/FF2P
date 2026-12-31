@@ -2045,7 +2045,7 @@ object SettingsForm: TSettingsForm
                 TextSettings.Font.Size = 10.000000000000000000
                 TextSettings.FontColor = xFF5B687A
                 TextSettings.WordWrap = True
-                Text = 'Relative paths are resolved from the FF2P folder. F3/F4 are changed in Key bindings.'
+                Text = 'Relative paths are resolved from the FF2P folder. Alt+F3 and Alt+F4 start these programs.'
               end
               object ViewerEditorMissingGroup: TLabel
                 Align = Top
@@ -2080,13 +2080,6 @@ object SettingsForm: TSettingsForm
                 Size.Height = 24.000000000000000000
                 Size.PlatformDefault = False
                 Text = 'Shift+F3 view'
-                Enabled = False
-              end
-              object ViewerAltF3Check: TCheckBox
-                Align = Top
-                Size.Height = 24.000000000000000000
-                Size.PlatformDefault = False
-                Text = 'Alt+F3 alternative viewer'
                 Enabled = False
               end
               object ViewerInternalCheck: TCheckBox
