@@ -15,6 +15,7 @@ uses
   FF2P.Fmx.Composition,
   FF2P.Fmx.Files,
   FF2P.Fmx.FrameHost,
+  FF2P.Fmx.StartActivation,
   FF2P.Fmx.Startup,
   FF2P.Presentation.CommandLine,
   FF2P.Presentation.ErrorReporter,
@@ -162,6 +163,7 @@ begin
     AWorkspace.Form.ShowSkinError(AWorkspace.StartupError);
   AWorkspace.Form.SetUiFontSettingsThemes(AWorkspace.UiFontsLight, AWorkspace.UiFontsDark,
     AWorkspace.DarkTheme);
+  ActivateWhenRunning(AWorkspace.Form);
   Application.Run;
 end;
 

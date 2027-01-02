@@ -217,6 +217,7 @@ uses
   FF2P.Fmx.Module.SystemCaret in 'src\Fmx\FF2P.Fmx.Module.SystemCaret.pas',
   FF2P.Fmx.Modules in 'src\Fmx\FF2P.Fmx.Modules.pas',
   FF2P.Fmx.UserApplication in 'src\Fmx\FF2P.Fmx.UserApplication.pas',
+  FF2P.Fmx.StartActivation in 'src\Fmx\FF2P.Fmx.StartActivation.pas',
   FF2P.Fmx.Startup in 'src\Fmx\FF2P.Fmx.Startup.pas',
   FF2P.Fmx.ThemeStyle in 'src\Fmx\FF2P.Fmx.ThemeStyle.pas';
 

@@ -413,6 +413,7 @@
     <DCCReference Include="..\..\src\SystemCaret\SystemCaret.Fmx.pas"/>
     <DCCReference Include="..\..\src\Fmx\FF2P.Fmx.Module.SystemCaret.pas"/>
     <DCCReference Include="..\..\src\Fmx\FF2P.Fmx.Modules.pas"/>
+    <DCCReference Include="..\..\src\Fmx\FF2P.Fmx.StartActivation.pas"/>
     <DCCReference Include="..\..\src\Fmx\FF2P.Fmx.Startup.pas"/>
     <DCCReference Include="..\..\src\Fmx\FF2P.Fmx.ThemeStyle.pas"/>
     <DCCReference Include="..\smoke\FF2P.Smoke.Temp.pas"/>

@@ -28,6 +28,7 @@ uses
   FMX.Platform.Win,
   FF2P.Fmx.Files,
   FF2P.Fmx.SelectionMaskDialog,
+  FF2P.Fmx.StartActivation,
   FF2P.Fmx.Smoke,
   FF2P.Presentation.FilePanel;
 
@@ -126,6 +127,45 @@ end;
 function RunningState: TApplicationState;
 begin
   Result := TApplicationState.Running;
+end;
+
+function CursorDrawn(AField: TControl): Boolean;
+var
+  Caret: TCustomCaret;
+  Drawn: TControl;
+begin
+  Settle;
+  Caret := (AField as ICaret).GetObject;
+  Drawn := (Caret.Flasher as IControl).GetObject as TControl;
+  Result := Caret.Displayed and (Caret.Flasher.Caret = Caret) and Drawn.Visible and
+    (Drawn.Width >= 1) and (Drawn.Height > 5);
+end;
+
+// The window became active before the message loop, so FMX missed it.
+procedure CheckFirstCursor(AForm: TWorkspaceForm; AHost: TFrameHost);
+var
+  StateQuery: TApplicationStateEvent;
+begin
+  AHost.FocusFilePanel('files.left');
+  AForm.CommandLineEdit.Text := '';
+  AForm.Active := False;
+  AForm.CommandLineEdit.SetFocus;
+  Check(not CursorDrawn(AForm.CommandLineEdit), 'FMX draws no cursor in a window it takes for inactive');
+  AHost.FocusFilePanel('files.left');
+  StateQuery := Application.ApplicationStateQuery;
+  Application.ApplicationStateQuery := RunningState;
+  try
+    ActivateWhenRunning(AForm);
+    Check(not AForm.Active, 'the start activation waits for the message loop');
+    CheckSynchronize;
+    Check(AForm.Active, 'the message loop activates the window after the start');
+    AForm.CommandLineEdit.SetFocus;
+    Check(CursorDrawn(AForm.CommandLineEdit) and AForm.CommandLineEdit.Text.IsEmpty,
+      'the first visit to the command line shows the cursor before typing');
+    Check(CaretOn(AForm), 'the first visit to the command line has the system caret');
+  finally
+    Application.ApplicationStateQuery := StateQuery;
+  end;
 end;
 
 procedure CheckPlace(AForm: TWorkspaceForm; AHost: TFrameHost);
@@ -362,12 +402,13 @@ procedure RunSystemCaretFmxSmoke(AForm: TWorkspaceForm; AHost: TFrameHost; const
 begin
   AForm.Activate;
   Winapi.Windows.SetFocus(FormToHWND(AForm));
+  CheckFirstCursor(AForm, AHost);
   CheckFields(AForm, AHost);
   CheckPlace(AForm, AHost);
   CheckRename(AForm, AHost, ASmokeRoot);
   CheckWindows(AForm);
   CheckDialogs(AForm, AHost);
-  WriteSmokeLine('System Caret FMX Tests Found: 29; Passed: 29');
+  WriteSmokeLine('System Caret FMX Tests Found: 34; Passed: 34');
 end;
 
 end.
