@@ -98,6 +98,9 @@ function BookmarkMenuHeight(ARowHeight: Single; ACount, AMaxRows: Integer;
   AGap: Single = 0; APadding: Single = 12): Single;
 function BookmarkRectSpan(AItemSize: Single; ACount: Integer; AGap: Single): Single;
 function BookmarkPopupSize(const AColumns: TArray<TSizeF>): TSizeF;
+// Top of a submenu whose first row continues the folder row it was opened from.
+// A menu that would cross the bottom of the screen moves up just enough to fit.
+function BookmarkSubmenuTop(ARowTop, APaddingTop, AMenuHeight, AAvailableHeight: Single): Single;
 function BookmarkDestination(const ABindings: TArray<TSkinBinding>;
   const AFrameId, AActiveId: string): string;
 
@@ -211,6 +214,11 @@ begin
     Result.Width := Result.Width + Column.Width;
     Result.Height := Max(Result.Height, Column.Height);
   end;
+end;
+
+function BookmarkSubmenuTop(ARowTop, APaddingTop, AMenuHeight, AAvailableHeight: Single): Single;
+begin
+  Result := Max(0, Min(ARowTop - APaddingTop, AAvailableHeight - AMenuHeight));
 end;
 
 procedure TBookmarkDragGesture.Arm(const APath: string; AX, AY: Single);

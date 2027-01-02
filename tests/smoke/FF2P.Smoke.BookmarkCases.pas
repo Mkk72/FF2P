@@ -14,6 +14,7 @@ uses
   FF2P.Presentation.FileView,
   FF2P.Presentation.Language,
   FF2P.Storage.LanguageIni,
+  FF2P.Storage.WorkspaceSettings,
   FF2P.Storage.SettingsIni,
   FF2P.Presentation.Skin,
   FF2P.Presentation.Bookmarks;
@@ -292,6 +293,27 @@ begin
     (Links[0].Address = 'C:\Users\Public\Documents'), 'Public Documents keeps its own Windows path');
 end;
 
+procedure CheckWorkspaceSettings(const ARoot: string);
+var
+  Settings: TWorkspaceSettings;
+  FileName: string;
+begin
+  Settings := DefaultWorkspaceSettings;
+  Check((Settings.DriveTop = 1) and not Assigned(Settings.Language) and
+    (Settings.BookmarkMenu.MaxRows = DefaultBookmarkMenuSettings.MaxRows),
+    'workspace settings have defaults without a file');
+  FileName := TPath.Combine(ARoot, 'workspace.ini');
+  TFile.WriteAllText(FileName, '[BookmarkMenus]'#13#10'MaxRows=7'#13#10'[DriveButtons]'#13#10'PaddingTop=4'#13#10,
+    TEncoding.UTF8);
+  Check((LoadWorkspaceSettings(FileName, ARoot, Settings) = '') and
+    (Settings.BookmarkMenu.MaxRows = 7) and (Settings.DriveTop = 4) and Assigned(Settings.Language),
+    'workspace settings load every group from one file');
+  Settings := DefaultWorkspaceSettings;
+  Check((LoadWorkspaceSettings(TPath.Combine(FileName, 'ff2p.ini'), ARoot, Settings) <> '') and
+    (Settings.DriveTop = 1) and not Assigned(Settings.Language),
+    'an unwritable settings folder is reported and keeps the defaults');
+end;
+
 procedure CheckBookmarkIni(const AFileName: string);
 var
   Settings: TBookmarkMenuSettings;
@@ -549,13 +571,18 @@ begin
     PopupSize := BookmarkPopupSize([TSizeF.Create(144, 200), TSizeF.Create(420, 60)]);
     Check((PopupSize.Width = 564) and (PopupSize.Height = 200),
       'cascade keeps different column widths and fits the tallest group');
+    Check((BookmarkSubmenuTop(56, 2, 100, 900) = 54) and (BookmarkSubmenuTop(2, 2, 100, 900) = 0),
+      'submenu starts at the row of its folder');
+    Check((BookmarkSubmenuTop(700, 2, 300, 900) = 600) and (BookmarkSubmenuTop(700, 2, 950, 900) = 0),
+      'submenu near the screen bottom moves up only as far as needed');
     Check((BookmarkTopButtonWidth(12, 6, 6, 180) = 26) and
       (BookmarkTopButtonWidth(300, 6, 6, 180) = 180) and
       (BookmarkTopButtonsSpan([26, 180], DefaultBookmarkMenuSettings) = 212),
       'top bookmark layout uses real widths, gap and padding');
     CheckBookmarkIni(TPath.Combine(Root, 'ff2p.ini'));
     CheckLanguage(Root);
-    Writeln('Bookmark Headless Tests Found: 54; Passed: 54');
+    CheckWorkspaceSettings(Root);
+    Writeln('Bookmark Headless Tests Found: 59; Passed: 59');
   finally
     RemoveSmokeRoot(Root);
   end;

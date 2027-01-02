@@ -94,6 +94,7 @@ type
     procedure HoverButton(Sender: TObject);
     procedure LeaveButton(Sender: TObject);
     procedure OpenMenu(AButton: TRectangle; ALevel: Integer);
+    function SubmenuTop(AButton: TRectangle; AParent, AMenu: TBookmarkMenuFrame): Single;
   procedure TrimMenus(AKeep: Integer);
   procedure ScheduleAutoClose;
     procedure CancelAutoClose;
@@ -569,18 +570,10 @@ begin
 end;
 
 procedure TBookmarkBarFrame.HoverButton(Sender: TObject);
-var
-  Button: TRectangle;
-  Index: Integer;
 begin
-  Button := TRectangle(Sender);
-  TBookmarkButtonFrame(Button.Owner).ShowHover(True);
+  // Groups open on click only; a hover just highlights the button.
+  TBookmarkButtonFrame(TRectangle(Sender).Owner).ShowHover(True);
   CancelAutoClose;
-  Index := BookmarkIndex(FItems, Button.TagString);
-  if (Index >= 0) and (FItems[Index].Kind = bkFolder) then
-    OpenMenu(Button, Button.Tag + 1)
-  else if Button.Tag >= 0 then
-    TrimMenus(Button.Tag + 1);
 end;
 
 procedure TBookmarkBarFrame.LeaveButton(Sender: TObject);
@@ -687,8 +680,21 @@ begin
   Menu.Width := Menu.Items.Width + FSettings.PaddingLeft + FSettings.PaddingRight;
   Menu.Card.Height := BookmarkMenuHeight(FSettings.RowHeight, Menu.Items.ChildrenCount,
     FSettings.MaxRows, FSettings.ButtonGap, FSettings.PaddingTop + FSettings.PaddingBottom);
+  if ALevel > 0 then
+    Menu.Card.Margins.Top := SubmenuTop(AButton, FMenus[ALevel - 1], Menu);
   ResizePopup;
   GroupPopup.IsOpen := True;
+end;
+
+function TBookmarkBarFrame.SubmenuTop(AButton: TRectangle;
+  AParent, AMenu: TBookmarkMenuFrame): Single;
+var
+  Origin: TPointF;
+begin
+  Origin := AParent.LocalToScreen(PointF(0, 0));
+  Result := BookmarkSubmenuTop(AButton.AbsoluteRect.Top - AParent.AbsoluteRect.Top,
+    FSettings.PaddingTop, AMenu.Card.Height,
+    Screen.DisplayFromPoint(Origin).WorkareaRect.Bottom - Origin.Y);
 end;
 
 procedure TBookmarkBarFrame.ResizePopup;

@@ -86,6 +86,10 @@ uses
   FF2P.Smoke.WindowsCases in 'FF2P.Smoke.WindowsCases.pas',
   FF2P.Core.Bookmarks in '..\..\src\Core\FF2P.Core.Bookmarks.pas',
   FF2P.Core.SystemInfo in '..\..\src\Core\FF2P.Core.SystemInfo.pas',
+  FF2P.Core.ErrorLog in '..\..\src\Core\FF2P.Core.ErrorLog.pas',
+  FF2P.Storage.ErrorLogFile in '..\..\src\Storage\FF2P.Storage.ErrorLogFile.pas',
+  FF2P.Presentation.ErrorReporter in '..\..\src\Presentation\FF2P.Presentation.ErrorReporter.pas',
+  FF2P.Windows.StackTrace in '..\..\src\Platform\Windows\FF2P.Windows.StackTrace.pas',
   FF2P.Presentation.SystemInfo in '..\..\src\Presentation\FF2P.Presentation.SystemInfo.pas',
   FF2P.Windows.SystemInfo in '..\..\src\Platform\Windows\FF2P.Windows.SystemInfo.pas',
   FF2P.Storage.SettingsIni in '..\..\src\Storage\FF2P.Storage.SettingsIni.pas',
@@ -100,7 +104,9 @@ uses
   FF2P.Presentation.Theme in '..\..\src\Presentation\FF2P.Presentation.Theme.pas',
   FF2P.Presentation.PanelChrome in '..\..\src\Presentation\FF2P.Presentation.PanelChrome.pas',
   FF2P.Presentation.PathHistory in '..\..\src\Presentation\FF2P.Presentation.PathHistory.pas',
+  SystemCaret.Core in '..\..\src\SystemCaret\SystemCaret.Core.pas',
   FF2P.Storage.LanguageIni in '..\..\src\Storage\FF2P.Storage.LanguageIni.pas',
+  FF2P.Storage.WorkspaceSettings in '..\..\src\Storage\FF2P.Storage.WorkspaceSettings.pas',
   FF2P.Storage.BookmarkJson in '..\..\src\Storage\FF2P.Storage.BookmarkJson.pas',
   FF2P.Presentation.Bookmarks in '..\..\src\Presentation\FF2P.Presentation.Bookmarks.pas',
   FF2P.Smoke.PanelCases in 'FF2P.Smoke.PanelCases.pas',
@@ -114,6 +120,8 @@ uses
   FF2P.Smoke.BookmarkCases in 'FF2P.Smoke.BookmarkCases.pas',
   FF2P.Smoke.SignatureCases in 'FF2P.Smoke.SignatureCases.pas',
   FF2P.Smoke.SystemInfoCases in 'FF2P.Smoke.SystemInfoCases.pas',
+  FF2P.Smoke.SystemCaretCases in 'FF2P.Smoke.SystemCaretCases.pas',
+  FF2P.Smoke.ErrorLogCases in 'FF2P.Smoke.ErrorLogCases.pas',
   FF2P.Smoke.CopyCases in 'FF2P.Smoke.CopyCases.pas',
   FF2P.Smoke.SelectionCases in 'FF2P.Smoke.SelectionCases.pas',
   FF2P.Smoke.DriveCases in 'FF2P.Smoke.DriveCases.pas',
@@ -157,6 +165,8 @@ begin
     RunViewSmoke;
     RunBookmarkSmoke;
     RunSystemInfoSmoke;
+    RunErrorLogSmoke;
+    RunSystemCaretSmoke;
     RunCopySmoke;
     RunSelectionSmoke;
     RunMarkdownSmoke;

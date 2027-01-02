@@ -20,7 +20,6 @@
     <DCCReference Include="src\Core\FF2P.Core.FilePorts.pas"/>
     <DCCReference Include="src\Core\FF2P.Core.FileSearch.pas"/>
     <DCCReference Include="src\Core\FF2P.Core.SearchText.pas"/>
-    <DCCReference Include="tests\smoke\FF2P.Smoke.Temp.pas"/>
     <DCCReference Include="src\Core\FF2P.Core.FileCommandContext.pas"/>
     <DCCReference Include="src\Core\FF2P.Core.FileCommands.pas"/>
     <DCCReference Include="src\Core\FF2P.Core.FileCompare.pas"/>
@@ -215,6 +214,10 @@
     <DCCReference Include="src\Fmx\FF2P.Fmx.FileDrag.pas"/>
     <DCCReference Include="src\Core\FF2P.Core.Bookmarks.pas"/>
     <DCCReference Include="src\Core\FF2P.Core.SystemInfo.pas"/>
+    <DCCReference Include="src\Core\FF2P.Core.ErrorLog.pas"/>
+    <DCCReference Include="src\Storage\FF2P.Storage.ErrorLogFile.pas"/>
+    <DCCReference Include="src\Presentation\FF2P.Presentation.ErrorReporter.pas"/>
+    <DCCReference Include="src\Platform\Windows\FF2P.Windows.StackTrace.pas"/>
     <DCCReference Include="src\Storage\FF2P.Storage.BookmarkJson.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.Bookmarks.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.SystemInfo.pas"/>
@@ -375,7 +378,6 @@
       <FormType>fmx</FormType>
       <DesignClass>TForm</DesignClass>
     </DCCReference>
-    <DCCReference Include="src\Fmx\FF2P.Fmx.Smoke.pas"/>
     <DCCReference Include="src\Core\FF2P.Core.CommandRegistry.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.Cancellation.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.Copy.pas"/>
@@ -396,6 +398,23 @@
     <DCCReference Include="src\Core\FF2P.Core.FileSelection.pas"/>
     <DCCReference Include="src\Presentation\FF2P.Presentation.Selection.pas"/>
     <DCCReference Include="src\Fmx\FF2P.Fmx.BookmarkDrag.pas"/>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.Composition.pas"/>
+    <DCCReference Include="src\Storage\FF2P.Storage.WorkspaceSettings.pas"/>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.FileWindows.pas"/>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.Module.FileCommands.pas"/>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.Module.Bookmarks.pas"/>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.Module.Panels.pas"/>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.Module.Toolbar.pas"/>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.Module.Search.pas"/>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.Module.Programs.pas"/>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.Module.Clipboard.pas"/>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.Module.CommandLine.pas"/>
+    <DCCReference Include="src\SystemCaret\SystemCaret.Core.pas"/>
+    <DCCReference Include="src\SystemCaret\SystemCaret.Windows.pas"/>
+    <DCCReference Include="src\SystemCaret\SystemCaret.Fmx.pas"/>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.Module.SystemCaret.pas"/>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.Modules.pas"/>
+    <DCCReference Include="src\Fmx\FF2P.Fmx.UserApplication.pas"/>
     <DCCReference Include="src\Fmx\FF2P.Fmx.Startup.pas"/>
     <DCCReference Include="src\Fmx\FF2P.Fmx.ThemeStyle.pas"/>
     <BuildConfiguration Include="Debug">
